@@ -1,0 +1,56 @@
+import 'dart:math';
+import 'model.dart';
+
+/// Meter-based centre-line camera. Keep the near baseline in frame as
+/// elevation changes, without resizing people or equipment independently.
+class CourtCamera {
+  final double width, height, focal;
+  static const distance = 15.5;
+  static const matEnd = 7.1;
+  final double vertical, depth, centre;
+
+  factory CourtCamera(double width, double height) {
+    // Fit the near baseline and the high far-court contact zone once.
+    // The shuttle, feathers and trail use the same projection as the floor.
+    const near = .978, nearY = 6.7, top = .021;
+    final angle = (.712 + max(0.0, 1.84 - width / height) * .36).clamp(
+      .712,
+      .87,
+    );
+    final v = sin(angle), d = cos(angle);
+    final nearDepth = distance - nearY * d;
+    double elevation(double y, double z) =>
+        (v * y + d * z) / (distance + d * y - v * z);
+    final upper = max(elevation(5.42, 2.94), elevation(6.7, 2.18));
+    final span = upper - elevation(-nearY, 0);
+    final zoom = min(
+      height * (near - top) / span,
+      width * .514 * nearDepth / 6.1,
+    );
+    return CourtCamera._(
+      width,
+      height,
+      zoom,
+      v,
+      d,
+      near - zoom * nearY * v / (height * nearDepth),
+    );
+  }
+
+  CourtCamera._(
+    this.width,
+    this.height,
+    this.focal,
+    this.vertical,
+    this.depth,
+    this.centre,
+  );
+  double scale(P p) => focal / (distance + depth * p.y - vertical * p.z);
+  P project(P p) {
+    final f = scale(p);
+    return P(
+      width * .5 + p.x * f,
+      height * centre - (vertical * p.y + depth * p.z) * f,
+    );
+  }
+}

@@ -1,0 +1,207 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:badminton_pro/main.dart' as game;
+import 'package:badminton_pro/model.dart';
+import 'package:badminton_pro/motion.dart';
+import 'package:badminton_pro/equipment.dart';
+
+/// Offline publicity stills and a deterministic exhibition rally, using the
+/// match painter itself without any menus or input automation.
+Future<void> main() async {
+  final keepAlive = Timer.periodic(const Duration(milliseconds: 10), (_) {});
+  Body.loadAthletes(
+    File('assets/athletes.bin').readAsBytesSync().buffer.asByteData(),
+  );
+  var g = game.Match((_) {}, random: Random(23));
+  final frames = ValueNotifier(0);
+  const size = Size(1920, 1080);
+  final background = game.Arena(g);
+  var play = game.Arena(g, frames);
+  final rec = PictureRecorder();
+  background.paint(Canvas(rec), size);
+  final still = rec.endRecording();
+  Future<Image> render({bool crop = false}) async {
+    final rec = PictureRecorder();
+    final c = Canvas(rec);
+    if (crop) c.translate(-420, 0);
+    c.drawPicture(still);
+    play.paint(c, size);
+    final picture = rec.endRecording();
+    final image = await picture.toImage(crop ? 1080 : 1920, 1080);
+    picture.dispose();
+    return image;
+  }
+
+  Future<void> save(Image image, String name) async {
+    final data = await image.toByteData(format: ImageByteFormat.png);
+    File('models/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    image.dispose();
+  }
+
+  await save(await render(), 'game');
+  final gear = PictureRecorder();
+  final c = Canvas(gear);
+  c.drawColor(const Color(0xff15263b), BlendMode.src);
+  final racket = Body(true, detail: true);
+  racket.racket(
+    const P(0, 0),
+    const P(.8, 0, .6) * gripToCenter,
+    const P(0, 1),
+  );
+  const eye = P(0, -1, .2);
+  game.drawBody(
+    c,
+    racket,
+    (p) => Offset(116 + p.x * 1230, 533 - p.z * 1230),
+    eye,
+  );
+  final shuttle = Body(false, detail: true);
+  shuttle.shuttlecock(const P(0, 0), const P(.42, -.24, .87), size: 1);
+  game.drawBody(
+    c,
+    shuttle,
+    (p) => Offset(858 + p.x * 3450, 448 - (p.z + p.y * .2) * 3450),
+    eye,
+    bright: true,
+  );
+  final scene = gear.endRecording();
+  await save(await scene.toImage(1200, 640), 'equipment');
+  scene.dispose();
+  final video = Platform.environment['RALLY_VIDEO'] == '1';
+  final showcase = Platform.environment['SMASH_VIDEO'] == '1';
+  final defense = Platform.environment['DEFENSE_VIDEO'] == '1';
+  final late = showcase && Platform.environment['LATE_SWING'] == '1';
+  final encoder = video
+      ? await Process.start('ffmpeg', [
+          '-loglevel',
+          'error',
+          '-y',
+          '-f',
+          'rawvideo',
+          '-pix_fmt',
+          'rgba',
+          '-s',
+          '1080x1080',
+          '-r',
+          '60',
+          '-i',
+          '-',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '16',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          defense
+              ? 'models/defense.mp4'
+              : late
+              ? 'models/quick-smash.mp4'
+              : showcase
+              ? 'models/smash.mp4'
+              : 'models/rally.mp4',
+        ])
+      : null;
+  encoder?.stderr.listen(stderr.add);
+  // Montage of long serves and returns down the middle and to either side.
+  final clips = video ? 3 : 60;
+  final length = defense
+      ? clips * 180
+      : video
+      ? (late ? 214 : 480)
+      : 100;
+  final returns = [0, 0, 0];
+  for (int frame = 0; frame < length; frame++) {
+    final clip = frame ~/ 180, direction = clip % 3;
+    if (defense) {
+      if (frame % 180 == 0) {
+        g = game.Match((_) {}, random: Random(23 + clip ~/ 3));
+        play = game.Arena(g, frames);
+        g.a = g.b = (clip ~/ 3) % 2;
+        g.serving = false;
+        g.level = int.parse(Platform.environment['LEVEL'] ?? '1');
+        g.setup();
+        g.pendingServe = Shot.clear;
+      }
+      if (g.canReturn && g.hits == 1 && g.queued == null) {
+        g.aim = [0.0, -1.0, 1.0][direction];
+        // Hold through contact to show the maximum player smash.
+        g.press(Shot.smash, 1);
+      }
+    } else if (showcase) {
+      // Use the same smash command against a high and a low serve.
+      if (frame == 0 || frame == 240) {
+        g.serving = false;
+        g.setup();
+      }
+      if (frame == 15) g.pendingServe = Shot.clear;
+      if (frame == 255) g.pendingServe = Shot.drop;
+      if (g.canReturn &&
+          g.hits == 1 &&
+          g.queued == null &&
+          (!late || g.remaining <= .22)) {
+        g.play(Shot.smash);
+      }
+    } else if (frame == 18) {
+      g.play(Shot.clear);
+    }
+    if (!defense && !showcase && g.canReturn && g.queued == null) {
+      g.aim = g.hits % 4 == 0 ? -1 : 1;
+      g.play(
+        g.hits == 2
+            ? Shot.clear
+            : g.hits == 4
+            ? Shot.smash
+            : Shot.drop,
+      );
+    }
+    for (int i = 0; i < 3; i++) {
+      g.tick(1 / 180);
+    }
+    if (defense && frame % 180 == 179 && g.hits >= 3) returns[direction]++;
+    if (!defense && !showcase && frame == 60) {
+      await save(await render(), 'flight');
+    }
+    if (encoder != null) {
+      final image = await render(crop: true);
+      final data = await image.toByteData();
+      encoder.stdin.add(data!.buffer.asUint8List());
+      await encoder.stdin.flush();
+      image.dispose();
+    }
+  }
+  if (defense) {
+    stdout.writeln(
+      'Returns (centre, left, right): $returns per ${clips ~/ 3} serves',
+    );
+  }
+  if (encoder != null) {
+    await encoder.stdin.close();
+    if (await encoder.exitCode != 0) exit(1);
+  }
+  // Show both sides of the net after identical short shots into an open corner.
+  for (final far in [true, false]) {
+    g.reset();
+    final hitter = far ? g.me : g.cpu;
+    final defender = far ? g.cpu : g.me;
+    g.ball = hitter.pos + P(.31 * hitter.dir, .36 * hitter.dir, 2.25);
+    g.aim = 1;
+    g.hit(hitter, Shot.drop, false);
+    defender.pos = P(g.flight!.to.x > 0 ? -2.35 : 2.35, hitter.dir * 5.9);
+    final duration = g.flight!.duration;
+    for (int i = 0; i < (duration + .28) * 180; i++) {
+      g.tick(1 / 180);
+    }
+    await save(await render(crop: true), far ? 'landing-far' : 'landing-near');
+  }
+  still.dispose();
+  frames.dispose();
+  keepAlive.cancel();
+  exit(0);
+}
