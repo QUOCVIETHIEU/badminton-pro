@@ -480,6 +480,61 @@ class Arena extends CustomPainter {
     }
   }
 
+  // A short, tapered afterimage suggests the smash line. The real cork
+  // and its trail always follow the original flight, above the afterimage.
+  void _sliceFlash(Flight f, double side, double t) {
+    final start = project(f.from);
+    final unit = camera.scale(f.from);
+    final fade = 1 - ease(.06, .255, t);
+    final run = ease(0, .115, t);
+    final ray = Offset(-side * .86, -.59) * unit;
+    final end = start + ray * (1.2 + 1.25 * run);
+    final arc = start + ray * .72 + Offset(0, -.25 * unit);
+    final color = Color.fromARGB((180 * fade).round(), 255, 212, 91);
+    final brush = Paint()
+      ..shader = ui.Gradient.linear(
+        start,
+        end,
+        [color, color.withAlpha((100 * fade).round()), const Color(0x00ffd45b)],
+        const [0, .48, 1],
+      );
+    final edge = Offset(side * .038, -.055) * unit;
+    c.drawPath(
+      Path()
+        ..moveTo(start.dx, start.dy)
+        ..quadraticBezierTo(arc.dx + edge.dx, arc.dy + edge.dy, end.dx, end.dy)
+        ..quadraticBezierTo(
+          arc.dx - edge.dx,
+          arc.dy - edge.dy,
+          start.dx,
+          start.dy,
+        )
+        ..close(),
+      brush,
+    );
+    if (t >= .145) return;
+    final blink = 1 - ease(.025, .145, t);
+    final radius = unit * (.22 + .21 * run);
+    c.save();
+    c.translate(start.dx, start.dy);
+    c.rotate(side * .35);
+    c.scale(radius);
+    c.drawPath(
+      Path()
+        ..moveTo(-1, 0)
+        ..lineTo(-.14, -.09)
+        ..lineTo(0, -.65)
+        ..lineTo(.14, -.09)
+        ..lineTo(1, 0)
+        ..lineTo(.14, .09)
+        ..lineTo(0, .65)
+        ..lineTo(-.14, .09)
+        ..close(),
+      ink(Color.fromARGB((240 * blink).round(), 255, 251, 199)),
+    );
+    c.restore();
+  }
+
   void shuttle() {
     final f = g.flight!;
     final scale = camera.scale(g.ball);
@@ -490,9 +545,16 @@ class Arena extends CustomPainter {
     final heading = g.heading;
     final center = g.ball + Body.up * max(0.0, .014 * magnify - g.ball.z);
     if (g.live) {
+      final trick = g.receiver == g.cpu && g.me.slice != 0;
+      if (trick && g.elapsed < .255) {
+        _sliceFlash(f, g.me.slice, g.elapsed);
+      }
       // Sample the actual flight, with a translucent tapered edge.
       final speed = f.velocity(g.elapsed).length;
-      final span = min(g.elapsed, min(.157, 2.21 / max(1.0, speed)));
+      final span = min(
+        g.elapsed,
+        min(trick ? .19 : .157, (trick ? 2.6 : 2.21) / max(1.0, speed)),
+      );
       final stroke = Paint()..strokeCap = StrokeCap.round;
       final (edge, core) = switch (g.quality) {
         ShotQuality.clean => (const Color(0xff52ff72), const Color(0xffa2ff68)),
@@ -502,7 +564,7 @@ class Arena extends CustomPainter {
         ),
         ShotQuality.poor => (const Color(0xffff943e), const Color(0xffffb16b)),
       };
-      final width = max(1.72, scale * .0355);
+      final width = max(1.72, scale * .0355) * (trick ? 1.35 : 1);
       var from = project(f.at(g.elapsed - span));
       for (int i = 1; i <= 20; i++) {
         final t = i / 20;

@@ -282,20 +282,13 @@ class MatchControls extends StatelessWidget {
       const smashRight = 0.0;
 
       // Leave the sideline clear when the controls have narrow side gutters.
-      final showTrick = g.trickReady || g.trickQueued;
-      final stackTrick = bounds.maxWidth < 1.97 * bounds.maxHeight;
-      final trickSize = stackTrick
-          ? min(
-              1.06 * d,
-              max(
-                38.0,
-                bounds.maxHeight -
-                    small -
-                    10 -
-                    (shotBottom + upperRow + smashSize + 2 * shotPadding),
-              ),
-            )
-          : 1.06 * d;
+      final showTrick = g.trickReady;
+      final stackedBottom =
+          shotBottom + upperRow + smashSize + 2 * shotPadding + 2;
+      final roomAbove = bounds.maxHeight - small - stackedBottom - 8;
+      final stackTrick =
+          bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
+      final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
       final panelWidth = min(_scoreWidth * hudScale, bounds.maxWidth * .29);
       final panelHeight = (2 * _rowHeight + 1) * panelWidth / _scoreWidth;
       final drinkHeight = max(44.0, 40 * hudScale);
@@ -469,19 +462,18 @@ class MatchControls extends StatelessWidget {
             if (showTrick)
               key(
                 _Glyph.trick,
-                'Trick shot',
+                'Trickshot',
                 g.playTrick,
                 right: stackTrick
                     ? (smashSize - trickSize) / 2 + shotPadding - 3
                     : smashRight + smashSize + 2 * shotPadding + d * .04,
                 bottom: stackTrick
-                    ? shotBottom + upperRow + smashSize + 2 * shotPadding + 2
+                    ? stackedBottom
                     : shotBottom + upperRow + (smashSize - trickSize) / 2,
                 diameter: trickSize,
                 hitPadding: stackTrick ? 3 : shotPadding,
-                caption: 'TRICK',
+                caption: 'Trickshot',
                 hint: true,
-                selected: g.trickQueued,
               ),
             if (g.smashReady && !(showTrick && stackTrick))
               Positioned(
@@ -602,6 +594,10 @@ class _PadState extends State<_Pad> {
         child: Padding(
           padding: EdgeInsets.all(widget.hitPadding),
           child: AnimatedScale(
+            alignment:
+                widget.icon == _Glyph.smash || widget.icon == _Glyph.clear
+                ? Alignment.centerRight
+                : Alignment.center,
             scale: down ? (power == null ? .91 : .93 + .07 * power) : 1,
             duration: Duration(
               milliseconds: widget.hitPadding > 0 && down ? 25 : 65,
@@ -622,13 +618,17 @@ class _PadState extends State<_Pad> {
                 child: widget.caption == null
                     ? null
                     : Align(
-                        alignment: const Alignment(0, .57),
+                        alignment: widget.icon == _Glyph.trick
+                            ? const Alignment(0, .49)
+                            : const Alignment(0, .57),
                         child: ExcludeSemantics(
                           child: Text(
                             widget.caption!,
                             textScaler: TextScaler.noScaling,
                             style: TextStyle(
-                              fontSize: d * .132,
+                              fontSize:
+                                  d *
+                                  (widget.icon == _Glyph.trick ? .137 : .132),
                               fontWeight: FontWeight.w900,
                               color: navy,
                             ),
@@ -732,12 +732,10 @@ class _Disc extends CustomPainter {
     if (icon == _Glyph.trick) {
       disk(
         42,
-        RadialGradient(
-          center: const Alignment(.28, -.5),
+        const RadialGradient(
+          center: Alignment(.28, -.5),
           radius: .86,
-          colors: selected
-              ? const [white, lime]
-              : const [Color(0xfffffff0), Color(0xffffd059)],
+          colors: [Color(0xfffffff0), Color(0xffffd059)],
         ),
       );
     }
@@ -885,40 +883,82 @@ class _Disc extends CustomPainter {
             ..close(),
         );
       case _Glyph.smash:
-        // Compact airborne silhouette with a high elbow and scissor kick.
+        // One silhouette keeps the shoulder, waist and knees connected
+        // even at the smallest control size.
         c.save();
         c.translate(50, 50);
-        c.scale(.92);
-        c.translate(-49, -49);
-        c.drawCircle(const Offset(54, 36), 6.25, p..style = PaintingStyle.fill);
+        c.scale(.54);
+        c.translate(-98, -93);
         fill(
           Path()
-            ..moveTo(40, 40)
-            ..quadraticBezierTo(48, 38, 56, 45)
-            ..lineTo(51, 53)
-            ..lineTo(51, 60)
-            ..lineTo(40, 62)
-            ..quadraticBezierTo(43, 52, 40, 40)
+            ..moveTo(91, 75)
+            ..lineTo(88, 71)
+            ..cubicTo(79, 66, 85, 54, 92, 57)
+            ..quadraticBezierTo(97, 58, 98, 68)
+            ..lineTo(97, 73)
+            ..quadraticBezierTo(107, 71, 116, 67)
+            ..lineTo(131, 61)
+            ..lineTo(144, 53)
+            ..quadraticBezierTo(151, 52, 149, 56)
+            ..lineTo(145, 59)
+            ..lineTo(142, 59)
+            ..lineTo(119, 74)
+            ..lineTo(110, 79)
+            ..quadraticBezierTo(118, 94, 116, 103)
+            ..lineTo(118, 112)
+            ..lineTo(115, 113)
+            ..quadraticBezierTo(116, 124, 110, 136)
+            ..lineTo(100, 143)
+            ..lineTo(99, 154)
+            ..quadraticBezierTo(98, 160, 94, 156)
+            ..quadraticBezierTo(91, 152, 92, 142)
+            ..lineTo(102, 132)
+            ..quadraticBezierTo(101, 124, 104, 112)
+            ..quadraticBezierTo(97, 117, 90, 127)
+            ..quadraticBezierTo(86, 135, 78, 125)
+            ..lineTo(74, 130)
+            ..quadraticBezierTo(65, 133, 69, 125)
+            ..lineTo(76, 117)
+            ..quadraticBezierTo(79, 115, 82, 119)
+            ..lineTo(91, 104)
+            ..lineTo(94, 102)
+            ..quadraticBezierTo(91, 84, 82, 86)
+            ..quadraticBezierTo(72, 89, 63, 87)
+            ..lineTo(51, 74)
+            ..quadraticBezierTo(44, 71, 51, 66)
+            ..quadraticBezierTo(56, 64, 56, 72)
+            ..lineTo(66, 81)
+            ..lineTo(79, 78)
             ..close(),
         );
-        line(52, 46, 62, 51, 5.6);
-        line(62, 51, 73, 46, 4.5);
-        line(45, 44, 33, 34, 6);
-        line(33, 34, 43, 25, 4.6);
-        line(44, 59, 35, 71, 8);
-        line(35, 71, 22, 65, 5.8);
-        line(48, 58, 61, 61, 8);
-        line(61, 61, 66, 75, 6);
-        // Put the handle, shaft and oval on one continuous axis.
-        c.translate(43, 25);
-        c.rotate(1.27);
-        line(0, 1, 0, -13, 2);
-        line(0, 2, 0, -3, 3.6);
+        c.save();
+        c.translate(52, 70);
+        c.rotate(.57);
+        line(0, 3, 0, -19, 2.4);
+        line(0, 3, 0, -5, 4);
+        const hoop = Rect.fromLTWH(-6.3, -35, 12.6, 16);
+        c.drawOval(hoop, Paint()..color = const Color(0x50302e30));
         c.drawOval(
-          const Rect.fromLTWH(-4.5, -26, 9, 14),
+          hoop,
           p
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5,
+            ..strokeWidth = 2.8,
+        );
+        c.restore();
+        // Taper the flight trail away from the cork.
+        fill(
+          Path()
+            ..moveTo(93, 32)
+            ..quadraticBezierTo(113, 27, 136, 40)
+            ..quadraticBezierTo(112, 33, 96, 36)
+            ..close(),
+        );
+        fill(
+          Path()
+            ..moveTo(83, 40)
+            ..lineTo(87, 32)
+            ..lineTo(93, 39)
+            ..close(),
         );
         c.restore();
       case _Glyph.pause:

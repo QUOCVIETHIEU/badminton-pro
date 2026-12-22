@@ -130,12 +130,18 @@ Motion pose({
     .067 * lunge + .075 * plant,
     hipZ,
   );
+  // Sell the opposite corner with the eyes and chest. Keep the gaze
+  // there slightly longer than the shoulders as the wrist reverses.
+  final fake = slicing
+      ? slice * ease(-.40, -.17, t) * (1 - ease(-.075, .045, t))
+      : 0.0;
   final hipYaw = rear
       ? 2.26 * ease(-.49, -.18, t) * (1 - ease(-.025, .36, t))
       : reverse
       ? .81 * pivot
       : high
-      ? -.64 * wind +
+      ? .25 * fake -
+            .64 * wind +
             .32 * hit +
             .55 * follow +
             airborne * (.53 * unwind - .18) +
@@ -148,7 +154,8 @@ Motion pose({
       : reverse
       ? 1.36 * pivot - .19 * follow
       : high
-      ? -(1.05 + .21 * drive) * wind +
+      ? .49 * fake -
+            (1.05 + .21 * drive) * wind +
             (.13 + .23 * drive) * hit +
             (soft ? .43 : .88 + .19 * drive) * follow
       : serve
@@ -285,7 +292,11 @@ Motion pose({
     hipYaw: hipYaw,
     roll: roll,
     look: overhead * (.42 - .49 * follow) - .17 * lunge,
-    headYaw: rear ? 1.16 * pivot + .47 * coil : .58 * pivot,
+    headYaw: slicing
+        ? .66 * slice * engage * (1 - ease(.025, .20, t))
+        : rear
+        ? 1.16 * pivot + .47 * coil
+        : .58 * pivot,
   );
   final left = chest - across * .202;
   final balance = left + P(-.31, .31, -.23);
@@ -301,7 +312,7 @@ Motion pose({
     offHand =
         left +
         P(-.31 - .12 * pivot, .31 - .23 * pivot, -.23 + .10 * coil).yaw(turn);
-  } else if (smash) {
+  } else if (smash || slicing) {
     offHand = offHand.mix(left + const P(.14, .22, -.31), reachUp);
   }
   if (serve) {
@@ -420,11 +431,13 @@ Motion pose({
   // Show a smash preparation, hold the elbow high, then brush across
   // the cork. Both paths meet the ordinary contact solution at t = 0.
   if (slicing) {
-    final hold = ease(-.28, -.115, t) * (1 - ease(-.095, 0, t));
-    final sweep = ease(0, .125, t) * (1 - ease(.15, .43, t));
+    final hold = ease(-.32, -.15, t) * (1 - ease(-.068, 0, t));
+    final extend = ease(0, .048, t) * (1 - ease(.048, .125, t));
+    final sweep = ease(.028, .155, t) * (1 - ease(.17, .46, t));
     wrist = wrist
-        .mix(shoulder + const P(.30, -.15, .418), hold)
-        .mix(shoulder + P(-.27 * slice, .41, .12), sweep);
+        .mix(shoulder + P(.27 - .12 * fake, -.15, .418), hold)
+        .mix(shoulder + const P(.08, .43, .35), extend)
+        .mix(shoulder + P(-.38 * slice, .36, -.18), sweep);
   }
   final arm = wrist - shoulder;
   wrist = shoulder + arm.unit * arm.length.clamp(.145, .583);
@@ -488,8 +501,11 @@ Motion pose({
         .unit;
   }
   if (slicing) {
-    final brush = ease(0, .10, t) * (1 - ease(.11, .32, t));
-    shaft = shaft.mix(P(-.8 * slice, .55, .16), brush).unit;
+    final bluff = ease(-.21, -.095, t) * (1 - ease(-.062, 0, t));
+    shaft = shaft.mix(P(-.69 * slice, -.64, .39), bluff).unit;
+    final brush = ease(0, .068, t) * (1 - ease(.14, .36, t));
+    final rollOver = ease(.035, .18, t);
+    shaft = shaft.mix(P(-.74 * slice, .69, .24 - .83 * rollOver), brush).unit;
   }
   if (lift > 0) shaft = shaft.mix((pickup - wrist).unit, lift).unit;
   if (serve) {

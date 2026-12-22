@@ -2,7 +2,9 @@
 
 Play best-of-three singles against a computer opponent. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
-In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and attack high clears more often.
+In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and place shots closer to the lines.
+
+The opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
 
 [Eight-second rally](models/rally.mp4) · [Full court](models/game.png) · [Shuttle in flight](models/flight.png) · [Racket and shuttle at different magnifications](models/equipment.png)
 
@@ -14,11 +16,11 @@ Shots go down the middle by default. Tap left or right to place one return off c
 
 [Compare both diagonals and a center shot](models/cross-court.mp4). A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
 
-For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
+For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. On supported phones, a light pulse is requested about 340 ms before the direction limit. Full-range diagonals do not trigger it. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
 
 | Row | Left button | Right button |
 | --- | --- | --- |
-| Top | Trick when available (above Smash on narrow layouts) | Jump smash |
+| Top | Trickshot when available (above Smash on narrow layouts) | Jump smash |
 | Bottom | Drop | Clear |
 
 Hold a shot button or its keyboard key to build power. Release to lock the power shown around the button. If you keep holding, contact locks the power automatically. The ring fills around the selected shot. Clear slows from 80% to 90% so you can release near the baseline. It takes about 0.7 seconds to reach 90%. Red warns of a net or out fault. Serving uses separate Short and Long controls.
@@ -31,7 +33,7 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Drive (keyboard only) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
 
-[Trick shot and slow-motion replay](models/trick-shot.mp4). Tap **TRICK** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears for reachable, descending overhead feeds with at least 0.4 seconds to prepare and 12 stamina. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
+[Trickshot and slow-motion replay](models/trick-shot.mp4). Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 stamina. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 
@@ -62,7 +64,7 @@ Run `flutter pub get`, then `flutter run -d macos --release`. For a connected ph
 | Aim left or right for one shot | ← → |
 | Reset aim to center | ↑ |
 | Clear, drop, smash or drive | A S D F |
-| Trick shot when available | T |
+| Trickshot when available | T |
 | Drink energy bottle | E |
 | Pause | Esc |
 
@@ -85,6 +87,8 @@ The opponent uses your position and movement to pick between a body smash and th
 To defend a smash, press Drop for a soft block or Clear to lift as the opponent strikes. Your player moves into position automatically, but you must choose a shot. The defender needs 60 ms to prepare the racket and must meet the shuttle in front before it falls too low. Before launching a smash, the bot checks for a reachable interception using the defender's position, momentum and stamina. The flight stays fixed after launch.
 
 After a lift or long serve, the opponent recovers toward the line of attack. Reaction time, movement speed and shuttle position determine the interception point. A stretched defender may block short or lift. A balanced defender can counter with a drive.
+
+The opponent tracks how often you lift after defending a smash and adjusts its recovery depth during the match. A return beyond 5.45 m after a smash prompts a change of pace. Shorter lifts can invite another jump if the opponent can get behind the shuttle, brake and prepare in time. The opponent weighs drops, drives and clears using your position, momentum and its own stamina.
 
 ## Venues and supporters
 

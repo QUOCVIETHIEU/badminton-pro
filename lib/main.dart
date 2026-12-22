@@ -372,7 +372,7 @@ class _GameState extends State<Game>
                         label(
                           mobile
                               ? 'Hold left or right to aim wider • Red means out'
-                              : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive     T   Trick',
+                              : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive     T   Trickshot',
                           13,
                           lime,
                         ),
