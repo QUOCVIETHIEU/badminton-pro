@@ -719,6 +719,9 @@ class Season {
         final guest = i < pool.length ? pool[i] : extras[i - pool.length];
         people.add({
           ...guest,
+          // Borrowed foreign entrants are local stand-ins, not the real pro
+          // with that id, so head-to-head records stay separate.
+          if (i >= pool.length) 'id': 'guest-${guest['id']}',
           'nation': p['nation'],
           'rating': rating[e.numAt('chapter')] + random.nextInt(6),
         });
@@ -1133,6 +1136,58 @@ class Season {
       week,
     ]);
     return '$summary  +\$$money  +$xp XP';
+  });
+
+  /// Leave the current tournament between matches. The fee is not refunded.
+  /// The last completed round is paid, never more than the R32 share, and a
+  /// chapter goal cannot be met by withdrawing.
+  Future<void> withdraw() => action('Withdrew', (t) async {
+    final e = event;
+    if (e == null) throw StateError('No tournament to leave');
+    if (e['tier'] == 'Nations') {
+      throw StateError('The team needs you until the tie is over');
+    }
+    final played = gameNo > 0 && e['tier'] != 'Club';
+    final reached = draw['stage'] == 'Qualifier'
+        ? 'QUAL'
+        : draw['stage'] == 'Group'
+        ? 'GROUP'
+        : switch (fieldSize) {
+            2 => 'F',
+            4 => 'SF',
+            8 => 'QF',
+            _ => 'R$fieldSize',
+          };
+    const share = {'QUAL': (1, 5), 'R64': (2, 10)};
+    final (pct, pts) = !played ? (0, 0) : share[reached] ?? (4, 25);
+    final amount = (e.numAt('prize') * pct / 100).round();
+    final points = (e.numAt('points') * pts / 100).round();
+    if (amount > 0) await cash(t, amount, 'Prize');
+    if (points > 0) {
+      await t.insert('result', {
+        'owner': id,
+        'athlete': 'SELF',
+        'week_no': week,
+        'event': e['id'],
+        'place': 'WD',
+        'world': points,
+        'race': e.str('tier').startsWith('Lift') || e['tier'] == 'Crown'
+            ? points
+            : 0,
+      });
+    }
+    await t.update(
+      'entry',
+      {'state': 'withdrawn', 'result': 'WD'},
+      where: 'owner=? AND week_no=?',
+      whereArgs: [id, week],
+    );
+    await t.rawDelete('DELETE FROM checkpoint WHERE owner=? AND week_no=?', [
+      id,
+      week,
+    ]);
+    await advance(t, 0, 16, chapter);
+    return "${e['name']}  ·  Withdrew${amount > 0 ? '  +\$$amount' : ''}${points > 0 ? '  +$points pts' : ''}";
   });
 
   Future<void> keep(Transaction t, String key, String summary) async {

@@ -1,0 +1,90 @@
+// Smoke test for the Career screens: every tab builds without layout errors
+// on a phone landscape and a desktop window.
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:badminton_pro/model.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:badminton_pro/career_store.dart';
+import 'package:badminton_pro/main.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
+  setUpAll(
+    () async => Body.loadAthletes(await rootBundle.load('assets/athletes.bin')),
+  );
+
+  const pages = [
+    'Calendar',
+    'Locker',
+    'Store',
+    'Rankings',
+    'Journal',
+    'Road',
+    'Home',
+  ];
+
+  for (final size in const [Size(740, 360), Size(844, 390), Size(1280, 800)]) {
+    testWidgets('career tabs build at ${size.width.toInt()}', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final dir = await tester.runAsync(
+        () => Directory.systemTemp.createTemp('career_ui'),
+      );
+      await tester.runAsync(() async {
+        await databaseFactory.setDatabasesPath(dir!.path);
+        final store = await CareerStore.open();
+        await store.create('Smoke', 'VN', 'AS', 'MS', 0, leftHanded: false);
+        await store.db.close();
+      });
+
+      WidgetController.hitTestWarningShouldBeFatal = true;
+      Future<void> press(Finder f) async {
+        await tester.ensureVisible(f.first);
+        await tester.pump();
+        await tester.tap(f.first);
+      }
+
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(theme: ThemeData.dark(), home: const CareerMenu()),
+      );
+      await settle();
+      await press(find.textContaining('Continue'));
+      await settle();
+      expect(find.text('Smoke'), findsWidgets);
+      for (final title in pages) {
+        await press(find.widgetWithText(TextButton, title));
+        await settle();
+        await tester.pump(const Duration(seconds: 1));
+        if (title == 'Store') {
+          for (final cat in ['Shoes', 'Kit', 'Accessory', 'Drink', 'Racket']) {
+            await press(find.widgetWithText(ChoiceChip, cat));
+            await settle();
+          }
+        }
+      }
+      expect(find.textContaining('CHAPTER 1'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+    });
+  }
+}

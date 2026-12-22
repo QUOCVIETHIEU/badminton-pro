@@ -842,7 +842,7 @@ class _CareerMenuState extends State<CareerMenu> {
               itemCount: list.length,
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 360,
-                mainAxisExtent: 255,
+                mainAxisExtent: 262,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
               ),
@@ -1333,6 +1333,22 @@ class _CareerMenuState extends State<CareerMenu> {
                   ),
               ],
               _cta('View draw', () => _draw(s), primary: false),
+              if (saved == null && e['tier'] != 'Nations')
+                TextButton(
+                  onPressed: () async {
+                    final ok = await _choose(
+                      'Withdraw from ${e['name']}?',
+                      s.gameNo == 0
+                          ? 'You leave before your first match. The fee is not refunded and nothing is paid.'
+                          : 'The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.',
+                      [('leave', 'Withdraw')],
+                    );
+                    if (ok == 'leave') {
+                      await change(s.withdraw, home: true);
+                    }
+                  },
+                  child: const Text('Withdraw'),
+                ),
               if (s.draw['stage'] == 'Knockout')
                 Text('${(log(s.fieldSize) / ln2).round()} wins to the title'),
               for (final line in s.draw['results']) Text('$line'),
@@ -1342,25 +1358,40 @@ class _CareerMenuState extends State<CareerMenu> {
               _caption(
                 s.chapter == 24
                     ? 'ENDLESS TOUR'
-                    : "CHAPTER ${s.chapter + 1}    /    ${goal['tier']}",
+                    : "CHAPTER ${s.chapter + 1}    /    ${goal['tier'] == 'ANY' ? 'RANKING' : goal['tier']}",
               ),
-              _heading(goal.str('title'), 28),
+              _heading(
+                s.chapter == 24 ? 'Endless Tour' : goal.str('title'),
+                28,
+              ),
               LinearProgressIndicator(value: s.chapter / 24, color: lime),
               Text(
                 '${s.chapter} / 24 milestones complete',
                 style: const TextStyle(color: _muted),
               ),
               Text(
-                goal.str('scene'),
+                s.chapter == 24
+                    ? 'The key has a new keeper. Every chapter is complete. Your locker, titles and ranking carry on.'
+                    : goal.str('scene'),
                 style: const TextStyle(height: 1.38, color: _muted),
               ),
-              Text(
-                "Goal   ·   ${goal['target']}      Bonus   ·   \$${goal['bonus']}",
-              ),
+              if (s.chapter < 24)
+                Text(
+                  "Goal   ·   ${_goals[goal['target']] ?? goal['target']}${goal['tier'] == 'ANY' ? '' : ' at ${goal['tier']}'}      Bonus   ·   \$${goal['bonus']}",
+                ),
+              if (s.chapter == 23)
+                Text(
+                  'Weeks at #1   ·   ${s.p['streak']} / 13',
+                  style: const TextStyle(color: lime),
+                ),
               if (upcoming != null) ...[
                 Text("Next   ·   ${upcoming['name']}   W${upcoming['week']}"),
                 ..._prepare(s, upcoming),
-              ],
+              ] else if (s.chapter < 22 && goal['tier'] != 'ANY')
+                Text(
+                  "No ${goal['tier']} event is left this season. Skip ahead or play other events for points.",
+                  style: const TextStyle(color: _muted),
+                ),
             ]),
             _cta(
               'Road map   ·   ${s.chapter}/24 milestones',
@@ -1385,15 +1416,20 @@ class _CareerMenuState extends State<CareerMenu> {
               ),
             ],
             if (!today.any((r) => r['id'] == 'T00-01'))
-              _cta(
-                'Rematch Night   ·   Free',
-                () => change(
-                  () =>
-                      s.enter(s.events.firstWhere((r) => r['id'] == 'T00-01')),
-                  home: true,
-                ),
-                primary: today.every((row) => s.gate(row) != null),
-              ),
+              () {
+                final night = s.events.firstWhere((r) => r['id'] == 'T00-01');
+                final why = s.gate(night);
+                return _cta(
+                  why == null
+                      ? 'Rematch Night   ·   Free'
+                      : 'Rematch Night   ·   $why',
+                  why == null
+                      ? () => change(() => s.enter(night), home: true)
+                      : null,
+                  primary:
+                      why == null && today.every((row) => s.gate(row) != null),
+                );
+              }(),
             for (final row in today.where((row) => s.gate(row) == null))
               _event(s, row),
             for (final row in today.where((row) => s.gate(row) != null))
@@ -1607,10 +1643,15 @@ class _CareerMenuState extends State<CareerMenu> {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
       ),
-      Text(
-        drink
-            ? "Fitness +${item['recovery']}"
-            : "P +${item['power']}    A +${item['accuracy']}    E +${item['endurance']}",
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          drink
+              ? "Fitness +${item['recovery']}"
+              : "P +${item['power']}    A +${item['accuracy']}    E +${item['endurance']}",
+          maxLines: 1,
+        ),
       ),
       const Spacer(),
       _cta(

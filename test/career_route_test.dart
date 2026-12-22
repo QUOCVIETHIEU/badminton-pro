@@ -271,6 +271,62 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('withdrawing leaves the event without meeting the chapter', () async {
+    final dir = await Directory.systemTemp.createTemp('withdraw');
+    await databaseFactory.setDatabasesPath(dir.path);
+    final store = await CareerStore.open();
+    final id = await store.create(
+      'Leaver',
+      'VN',
+      'AS',
+      'MS',
+      0,
+      leftHanded: false,
+    );
+    var s = await store.load(id);
+    RowData? open() => s.events
+        .where((r) => r['id'] != 'T00-01' && r['tier'] != 'Nations')
+        .where((r) => s.gate(r) == null)
+        .firstOrNull;
+    for (var i = 0; i < 30 && open() == null; i++) {
+      await s.activity('Rest');
+      s = await store.load(id);
+    }
+    final e = open();
+    expect(e, isNotNull, reason: 'no open event in 30 weeks');
+    await s.enter(e!);
+    s = await store.load(id);
+    final money = s.money;
+    final chapter = s.chapter;
+    final week = s.week;
+    await s.finish(const [(15, 9), (15, 12)], false, const []);
+    s = await store.load(id);
+    expect(s.event, isNotNull, reason: 'one win should keep the player in');
+    {
+      final paid = s.money - money;
+      await s.withdraw();
+      s = await store.load(id);
+      expect(s.event, isNull);
+      expect(s.chapter, chapter);
+      expect(s.week, week + 1);
+      // A first-round win at Club pays nothing, elsewhere at most R32.
+      final gain = s.money - money - paid;
+      expect(
+        gain,
+        e['tier'] == 'Club'
+            ? 0
+            : lessThanOrEqualTo((e.numAt('prize') * .04).round()),
+      );
+      final row = (await store.db.rawQuery(
+        'SELECT state,result FROM entry WHERE owner=? AND week_no=?',
+        [id, week],
+      )).single;
+      expect(row['state'], 'withdrawn');
+    }
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
   for (final [nation, zone, division] in cases) {
     test(
       'career road $nation $division',
