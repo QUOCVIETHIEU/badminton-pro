@@ -203,17 +203,19 @@ Motion pose({
       (1 - (forehandLift ? ease(.055, .305, t) : ease(.015, .25, t)));
   // Ballistic rise with contact just after the apex. Compress on landing.
   final peak = smash ? smashRise : .59;
-  final jump = power * max(0.0, peak - 4.905 * pow(t + .014, 2));
+  // Speed up only the descent and leg recovery, keeping racket timing fixed.
+  final legTime = smash && t > 0 ? t * 1.10 : t;
+  final jump = power * max(0.0, peak - 4.905 * pow(legTime + .014, 2));
   final airborne = jump / peak;
   // Plant both feet before takeoff. Fold both heels behind the hips,
   // then bring the racket foot forward only after the strings pass the cork.
   final jumpStance = smash
-      ? ease(-preparationTime, -.432, t) * (1 - ease(.41, .61, t))
+      ? ease(-preparationTime, -.432, t) * (1 - ease(.41, .61, legTime))
       : 0.0;
   final tuck = smash
-      ? power * ease(-.36, -.128, t) * (1 - ease(.038, .325, t))
+      ? power * ease(-.36, -.128, t) * (1 - ease(.038, .325, legTime))
       : 0.0;
-  final switchFeet = smash ? ease(-.095, .205, t) : 0.0;
+  final switchFeet = smash ? ease(-.095, .205, legTime) : 0.0;
   final arch = smash
       ? drive * ease(-.36, -.185, t) * (1 - ease(-.105, 0, t))
       : 0.0;
@@ -221,7 +223,7 @@ Motion pose({
       power *
       .19 *
       (ease(-preparationTime, -.44, t) * (1 - ease(-.44, -.378, t)) +
-          ease(.35, .414, t) * (1 - ease(.414, .61, t)));
+          ease(.35, .414, legTime) * (1 - ease(.414, .61, legTime)));
   final unwind = ease(-.175, -.008, t);
   // Let the last approach step finish under the stroke preparation.
   // The stroke itself still owns the plant, takeoff and landing.

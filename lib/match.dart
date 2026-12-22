@@ -437,14 +437,15 @@ class Match {
     }
     // Accept a press just ahead of the opponent's contact. Keep its original
     // charge clock but wait for the incoming flight to plan the interception.
-    if (!canReturn && !canBuffer) return;
+    final returnNow = canReturn || (shot == Shot.smash && _canCallSmash);
+    if (!returnNow && !canBuffer) return;
     final doubleTap =
         (shot == Shot.drop || shot == Shot.clear) &&
         queued == shot &&
         _holding == null &&
         clock - _lastTap <= _doubleTap;
     if (twoBeatQueued && queued == shot) return;
-    if (canReturn) {
+    if (returnNow) {
       play(shot);
     } else {
       if (queued != shot) _clearInput();
@@ -621,7 +622,7 @@ class Match {
   }
 
   bool get smashReady =>
-      canReturn &&
+      (canReturn || _canCallSmash) &&
       !trickQueued &&
       queued != Shot.smash &&
       _lastSmash >= 0 &&
@@ -778,6 +779,7 @@ class Match {
 
   void play(Shot s) {
     if (paused || trickQueued) return;
+    if (s == Shot.smash && _canCallSmash) _callSmash();
     if (phase == Phase.over) {
       reset();
       return;

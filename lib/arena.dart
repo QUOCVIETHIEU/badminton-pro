@@ -608,28 +608,26 @@ class Arena extends CustomPainter {
     }
     drawBody(c, motion.body, world, P(0, -camera.depth * d, camera.vertical));
     _rallyBar(p, world(motion.head));
-    if (g.doubles && near) {
+    if (g.doubles && p == g.me) {
       final active = g.phase == Phase.ready
           ? (g.serving ? g.server : g.serviceReceiver) == p
           : g.live && g.receiver == p && !g.flight!.fault;
       final anchor = world(motion.head);
-      if (active || p == g.me) {
-        final color = active ? lime : white;
-        final y = anchor.dy - camera.scale(p.pos) * .25 - 6;
-        final size = (camera.scale(p.pos) * .087).clamp(4.0, 9.0);
-        final marker = Path()
-          ..moveTo(anchor.dx, y)
-          ..lineTo(anchor.dx - size, y - size)
-          ..lineTo(anchor.dx + size, y - size)
-          ..close();
-        c.drawPath(
-          marker,
-          ink(navy)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2,
-        );
-        c.drawPath(marker, ink(color));
-      }
+      final color = active ? lime : white;
+      final y = anchor.dy - camera.scale(p.pos) * .25 - 6;
+      final size = (camera.scale(p.pos) * .087).clamp(4.0, 9.0);
+      final marker = Path()
+        ..moveTo(anchor.dx, y)
+        ..lineTo(anchor.dx - size, y - size)
+        ..lineTo(anchor.dx + size, y - size)
+        ..close();
+      c.drawPath(
+        marker,
+        ink(navy)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      c.drawPath(marker, ink(color));
     }
   }
 

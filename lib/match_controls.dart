@@ -418,7 +418,7 @@ class MatchControls extends StatelessWidget {
         glyph,
         labels[s.index],
         () {
-          if (g.canReturn) g.play(s);
+          if (g.canReturn || (s == Shot.smash && g.smashReady)) g.play(s);
         },
         diameter: s == Shot.smash ? smashSize : d,
         right: right,

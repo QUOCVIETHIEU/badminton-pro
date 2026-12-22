@@ -192,6 +192,34 @@ extension _Pairs on Match {
     return choice;
   }
 
+  // A lob can pass over the front player's lane while the rear player
+  // still has time to get behind it. Let an explicit smash call take priority
+  // until the partner commits to a swing.
+  bool get _canCallSmash {
+    // _pairReply only opens a partner's window on a legal deep return.
+    if (!doubles ||
+        !live ||
+        missed ||
+        receiver != partner ||
+        remaining <= preparationTime ||
+        _lastSmash < 0 ||
+        _smashTime > _lastSmash) {
+      return false;
+    }
+    final stance =
+        flight!.at(_idealSmash).flat - me.worldOffset(const P(.31, .36));
+    final travel =
+        (stance - me.pos - me.velocity * .08).length /
+        (Match._playerSpeed * me.pace);
+    return elapsed + travel + Match._quickSwing <= _lastSmash;
+  }
+
+  void _callSmash() {
+    receiver = me;
+    delay = Match._playerDelay;
+    _biteUntil = _misstep = 0;
+  }
+
   void _pairReply(
     Player hitter,
     Flight f,
@@ -204,12 +232,22 @@ extension _Pairs on Match {
     final defense = incoming == Shot.smash && !f.fault
         ? _pairBlock(hitter, f)
         : null;
-    final r = serve ? serviceReceiver : defense?.$1 ?? _interceptor(hitter, q);
+    var r = serve ? serviceReceiver : defense?.$1 ?? _interceptor(hitter, q);
     receiver = r;
     _botBeat = false;
     _blockStance = null;
     _leaveAt = null;
     _biteUntil = _misstep = 0;
+    _lastSmash = -1;
+    if (!f.fault &&
+        (r == me ||
+            (r == partner && !serve && defense == null && f.to.y <= -4.5))) {
+      _findSmashWindow(f);
+      if (queued == Shot.smash && _canCallSmash) {
+        _callSmash();
+        r = me;
+      }
+    }
     if (r != me || f.fault) {
       _clearInput();
       clearAim();
@@ -235,9 +273,7 @@ extension _Pairs on Match {
       _blockStance = defense.$2;
       standingTime = defense.$3;
     }
-    if (r == me) {
-      _findSmashWindow(f);
-    } else {
+    if (r != me) {
       final roll = rng.nextDouble();
       final canAttack = q.z > 2.02 && r.rallyEnergy > 12 && standingTime > .6;
       bot = canAttack && roll < .32 + _tactics * .41
