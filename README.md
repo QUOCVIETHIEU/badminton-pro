@@ -6,15 +6,11 @@ In each set, the first player to 15 wins unless the score reaches 14–14. From 
 
 The opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
 
-[Eight-second rally](models/rally.mp4) · [Full court](models/game.png) · [Shuttle in flight](models/flight.png) · [Racket and shuttle at different magnifications](models/equipment.png)
-
 ## Match controls
-
-[Serving](models/mobile-serve.png) · [Returning](models/mobile-controls.png) · [Small screen](models/mobile-small.png) · [Desktop](models/desktop-controls.png) · [Deep return](models/mobile-rear.png)
 
 Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. Release either to lock it until contact. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
 
-[Compare both diagonals and a center shot](models/cross-court.mp4). A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
+A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
 
 For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. On supported phones, a light pulse is requested about 340 ms before the direction limit. Full-range diagonals do not trigger it. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
 
@@ -33,15 +29,11 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Drive (keyboard only) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
 
-[Trickshot and slow-motion replay](models/trick-shot.mp4). Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 stamina. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
+Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 stamina. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 
-[Compare shot power](models/shot-power.mp4) · [Power ring](models/mobile-power.png)
-
-[Straight and cross-court clears](models/deep-clear.mp4) use a fixed camera. A low pickup close to the tape can rise earlier to keep the whole shuttle in view while preserving the intended landing spot.
-
-[Quick smash](models/quick-smash.mp4) · [High and low feeds](models/smash.mp4) · [Slow-motion jump](models/jump-slow.mp4) · [Slow-motion miss](models/miss-slow.mp4) · [Shuttle trail](models/smash-trail.png)
+Straight and cross-court clears use a fixed camera. A low pickup close to the tape can rise earlier to keep the whole shuttle in view while preserving the intended landing spot.
 
 ## Stamina
 
@@ -78,10 +70,6 @@ Your player moves automatically. Choose one shot per incoming shuttle. You can c
 
 The net shadow marks the boundary between the two halves. A white ring marks first contact on the far side. Points are decided at first contact, before the cork bounces and slides to rest. The scoreboard updates without a popup. The shuttle is rendered at 1.29 times its physical size with up to 1.28 times additional magnification on small screens.
 
-[Far-side landing](models/landing-far.png) · [Near-side landing](models/landing-near.png) · [Defending three smash directions](models/defense.mp4)
-
-[Slow-motion smash and defense](models/smash-impact.mp4)
-
 The opponent uses your position and movement to pick between a body smash and the open court. A short lift invites a steeper attack. On a block, incoming speed affects the racket recoil, shuttle turnover, return speed and depth.
 
 To defend a smash, press Drop for a soft block or Clear to lift as the opponent strikes. Your player moves into position automatically, but you must choose a shot. The defender needs 60 ms to prepare the racket and must meet the shuttle in front before it falls too low. Before launching a smash, the bot checks for a reachable interception using the defender's position, momentum and stamina. The flight stays fixed after launch.
@@ -92,7 +80,7 @@ The opponent tracks how often you lift after defending a smash and adjusts its r
 
 ## Venues and supporters
 
-[Preview the four courts and crowd reactions](models/venues.mp4). A new match picks one of 100 seating layouts and a red court with navy, violet, teal or graphite surrounds. Both remain fixed between sets. The opponent wears gold for contrast.
+A new match picks one of 100 seating layouts and a red court with navy, violet, teal or graphite surrounds. Both remain fixed between sets. The opponent wears gold for contrast.
 
 The crowd uses 100 character designs with five poses each. Supporters applaud a won point or react quietly to a lost point. The game sound toggle covers both reactions.
 
@@ -121,19 +109,13 @@ Open **Pause → View players in 3D**. Choose Minh or Khoa, drag sideways to rot
 
 Both fictional players use `lib/model.dart`. The viewer uses a detailed mesh. Matches use a lighter mesh with articulated limbs. `lib/mesh_view.dart` projects vertices, computes lighting and sorts triangles by depth using reusable buffers. Intersecting surfaces may show jagged edges.
 
-![Minh and Khoa](models/preview.png)
-
 The face, ears, neck and limbs use adapted MakeHuman geometry. See [sources and regeneration instructions](models/SOURCES.md). The GLB files in `models/` are static meshes with vertex colors and no skeleton or animation clips. Run `dart tool/export.dart` to regenerate them. On macOS, run `dart tool/preview.dart` followed by `sips -s format png /tmp/rally-model.bmp --out models/preview.png` to render multiple angles.
 
 ## Stroke animation
 
-[Backhand in a rally](models/backhand-match.mp4) · [Slow motion from three angles](models/backhand.mp4)
-
-The upper row shows a deep backhand clear. The lower row shows a low backhand pickup. Use `dart tool/sequence.dart video backhand` as the frame source to render this comparison.
+PNG and MP4 previews in `models/` are generated locally and ignored by Git. Use `dart tool/sequence.dart video backhand` as the frame source to compare a deep backhand clear (upper row) with a low backhand pickup (lower row).
 
 `lib/motion.dart` computes poses relative to the moment of contact. Two-bone inverse kinematics positions the elbows and knees. The hips, shoulders, balancing arm and jump height change throughout each stroke. The animation is procedural.
-
-[Slow-motion smashes and drops from three angles](models/strokes.mp4) · [Key poses](models/motion.png) · [Court scale](models/scale.png) · [Service stance](models/serve.png) · [Slow-motion serve](models/serve.mp4)
 
 The pose clips use illustrative shuttle paths and the same pose functions as the game. Add `court` to the arguments of `tool/sequence.dart` to use the lighter match mesh. The full-court scale image omits controls, spectators and shadows.
 
