@@ -1,5 +1,11 @@
 part of 'main.dart';
 
+Color _energyColor(double energy) => energy > 50
+    ? const Color(0xff51edb4)
+    : energy > 25
+    ? const Color(0xffffcc55)
+    : const Color(0xffff6654);
+
 enum _Glyph { left, right, clear, drop, smash, trick, pause, sound, mute }
 
 class SetIndicator extends StatelessWidget {
@@ -81,6 +87,160 @@ class SetIndicator extends StatelessWidget {
   }
 }
 
+class MatchScoreboard extends StatelessWidget {
+  const MatchScoreboard({super.key, required this.game});
+  final Match game;
+  static const width = 258.0, height = 89.0;
+  static const _cell = 46.0;
+  static const _muted = Color(0xff9aafc1);
+
+  Widget _column(int index) {
+    final played = index < game.setScores.length;
+    final current = !game.setFinished && index == game.setScores.length;
+    final (a, b) = played ? game.setScores[index] : (game.a, game.b);
+    final title = index == 2 ? 'FINAL' : 'SET ${index + 1}';
+    Widget points(bool human) {
+      final server = current && human == game.serving;
+      final winner = played && (human ? a > b : b > a);
+      final score = human ? a : b;
+      return Container(
+        height: 33,
+        alignment: Alignment.center,
+        color: server
+            ? lime
+            : current
+            ? const Color(0xff24384a)
+            : Colors.transparent,
+        child: Text(
+          played || current ? '$score' : '–',
+          semanticsLabel: played || current
+              ? "${human ? 'You' : 'Opponent'} $score"
+              : 'Not played',
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: current ? 20 : 17,
+            fontWeight: current || winner ? FontWeight.w900 : FontWeight.w600,
+            color: server
+                ? navy
+                : current || winner
+                ? white
+                : played
+                ? _muted
+                : Colors.white24,
+            fontFeatures: const [ui.FontFeature.tabularFigures()],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: _cell,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 22,
+            alignment: Alignment.center,
+            color: current ? const Color(0xff344655) : const Color(0xff162839),
+            child: Text(
+              title,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: current ? lime : _muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          points(true),
+          const SizedBox(height: 1),
+          points(false),
+        ],
+      ),
+    );
+  }
+
+  Widget _name(bool human) => SizedBox(
+    height: 33,
+    child: Row(
+      children: [
+        Container(
+          width: 5,
+          color: human ? Colors.blueAccent : Colors.redAccent,
+        ),
+        const SizedBox(width: 9),
+        Text(
+          human ? 'YOU' : 'OPPONENT',
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            color: white,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .3,
+          ),
+        ),
+        const Spacer(),
+        if (!game.setFinished && human == game.serving)
+          Semantics(
+            label: 'Serving',
+            child: Icon(Icons.circle, size: 8, color: lime),
+          ),
+        const SizedBox(width: 9),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: height,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: ColoredBox(
+        color: const Color(0xf5091827),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 22,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.only(left: 14),
+                    color: const Color(0xff162839),
+                    child: const Text(
+                      'SINGLES',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: _muted,
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  _name(true),
+                  const Divider(height: 1, thickness: 1, color: Colors.white12),
+                  _name(false),
+                ],
+              ),
+            ),
+            for (var i = 0; i < 3; i++) ...[
+              const VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: Colors.white12,
+              ),
+              _column(i),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class MatchControls extends StatelessWidget {
   const MatchControls({
     super.key,
@@ -97,121 +257,13 @@ class MatchControls extends StatelessWidget {
   final bool audio;
   final VoidCallback toggleAudio, pause;
 
-  static const _scoreWidth = 246.0, _rowHeight = 44.0;
-
-  Widget _score(bool human) {
-    final energy = (human ? game.me : game.cpu).stamina;
-    final percent = '${energy.round()}%';
-    final serving = human == game.serving;
-    final color = energy > 50
-        ? const Color(0xff51edb4)
-        : energy > 25
-        ? const Color(0xffffcc55)
-        : const Color(0xffff6654);
-    return Container(
-      width: _scoreWidth,
-      height: _rowHeight,
-      color: const Color(0xf2091827),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            color: human ? Colors.blueAccent : Colors.redAccent,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      human ? 'YOU' : 'OPPONENT',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        color: white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: .4,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (serving)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: lime,
-                        ),
-                      ),
-                    const Spacer(),
-                    Text(
-                      percent,
-                      semanticsLabel: 'Stamina $percent',
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [ui.FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                ExcludeSemantics(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Container(
-                      height: 7,
-                      color: Colors.white24,
-                      alignment: Alignment.centerLeft,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: energy / 100),
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOut,
-                        builder: (_, fill, _) => FractionallySizedBox(
-                          widthFactor: fill,
-                          child: ColoredBox(
-                            color: color,
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 40,
-            color: serving ? lime : Colors.white12,
-            alignment: Alignment.center,
-            child: Text(
-              '${human ? game.a : game.b}',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: serving ? navy : white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _drinkButton() {
     final enabled = game.canDrink && onDrink != null;
     final tint = enabled ? lime : const Color(0xffa3b0c2);
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Drink to restore 30 stamina, ${game.bottles} bottles left',
+      label: 'Drink to restore 30 rally energy, ${game.bottles} bottles left',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onDrink : null,
@@ -289,8 +341,12 @@ class MatchControls extends StatelessWidget {
       final stackTrick =
           bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
       final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
-      final panelWidth = min(_scoreWidth * hudScale, bounds.maxWidth * .29);
-      final panelHeight = (2 * _rowHeight + 1) * panelWidth / _scoreWidth;
+      final panelWidth = min(
+        MatchScoreboard.width * hudScale,
+        bounds.maxWidth * .29,
+      );
+      final panelHeight =
+          MatchScoreboard.height * panelWidth / MatchScoreboard.width;
       final drinkHeight = max(44.0, 40 * hudScale);
       final drinkTop = panelHeight + 16 * hudScale;
       final serving = g.phase == Phase.ready && g.serving;
@@ -377,18 +433,8 @@ class MatchControls extends StatelessWidget {
             left: 0,
             top: 0,
             width: panelWidth,
-            child: FittedBox(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _score(true),
-                    const SizedBox(height: 1),
-                    _score(false),
-                  ],
-                ),
-              ),
+            child: IgnorePointer(
+              child: FittedBox(child: MatchScoreboard(game: g)),
             ),
           ),
           if (g.phase != Phase.over)

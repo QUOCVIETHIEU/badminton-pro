@@ -17,6 +17,10 @@ enum CourtClip {
 
   const CourtClip(this.asset);
   final String asset;
+
+  bool get isStroke => this != applause && this != sigh && this != floor;
+  String fileName(bool second, {required bool indoor}) =>
+      '${indoor && isStroke ? "indoor_" : ""}$asset${second ? "_b" : ""}.wav';
 }
 
 typedef SoundCue = ({CourtClip clip, double volume});
@@ -72,6 +76,28 @@ class CourtAudio {
   final _pools = <String, Future<AudioPool>>{};
   final _alternate = <CourtClip>{};
   bool _disposed = false;
+  late final Future<bool> _indoor = _hasIndoorBank();
+
+  // Select one complete bank for the entire session, even on a cold start.
+  Future<bool> _hasIndoorBank() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final files = manifest.listAssets().toSet();
+      return CourtClip.values
+          .where((clip) => clip.isStroke)
+          .every(
+            (clip) => [false, true].every(
+              (second) => files.contains(
+                'assets/${clip.fileName(second, indoor: true)}',
+              ),
+            ),
+          );
+    } catch (error) {
+      debugPrint('Cannot read audio manifest: $error');
+      return false;
+    }
+  }
+
   bool enabled = true;
 
   bool get _android =>
@@ -80,7 +106,7 @@ class CourtAudio {
   Future<AudioPool> _pool(String name) => _pools.putIfAbsent(
     name,
     () => AudioPool.create(
-      source: AssetSource('$name.wav'),
+      source: AssetSource(name),
       maxPlayers: 1,
       playerMode: _android ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
       audioContext: _android
@@ -97,11 +123,12 @@ class CourtAudio {
 
   Future<void> warmUp() async {
     // Prepare the primary bank first, then the alternate recordings.
-    for (final suffix in ['', '_b']) {
+    final indoor = await _indoor;
+    for (final second in [false, true]) {
       for (final clip in CourtClip.values) {
         if (_disposed) return;
-        if (clip == CourtClip.floor && suffix.isNotEmpty) continue;
-        final name = clip.asset + suffix;
+        if (clip == CourtClip.floor && second) continue;
+        final name = clip.fileName(second, indoor: indoor);
         try {
           await _pool(name);
         } catch (error) {
@@ -117,7 +144,8 @@ class CourtAudio {
     final clip = cue.clip;
     final second = clip != CourtClip.floor && !_alternate.add(clip);
     if (second) _alternate.remove(clip);
-    final name = clip.asset + (second ? '_b' : '');
+    final name = clip.fileName(second, indoor: await _indoor);
+    if (_disposed || !enabled) return;
     try {
       final pool = await _pool(name);
       if (_disposed || !enabled) return;

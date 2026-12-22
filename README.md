@@ -10,7 +10,9 @@ The opponent learns your preferred side, return depth and tendency to smash clea
 
 Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. Release either to lock it until contact. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
 
-A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
+Against a smash, drive or fast drop (under 720 ms to the planned contact), tap either direction to target 8 cm inside that sideline immediately. Holding the direction cannot send this defense wide. Shot power still controls depth. With no direction selected, the return stays central.
+
+For other shots a full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
 
 For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. On supported phones, a light pulse is requested about 340 ms before the direction limit. Full-range diagonals do not trigger it. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
 
@@ -33,21 +35,25 @@ Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for
 
 Both players can use these feints during rallies. The preparation costs a little extra stamina and delays contact by up to 95 ms while the shuttle keeps moving. A low feed shortens the hold. A late second tap leaves less time to fool the defender. A successful disguise draws a step in the wrong direction before recovery.
 
-Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 stamina. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
+Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 points of rally energy. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 
-Straight and cross-court clears use a fixed camera. A low pickup close to the tape can rise earlier to keep the whole shuttle in view while preserving the intended landing spot.
+Straight and cross-court clears use a fixed camera. At contact, the game solves for a launch velocity under gravity and quadratic air resistance along the full 3D path. The net crossing, flight trail and racket contact use that same path. A low pickup too close to the tape to reach the intended depth within the camera view can land shorter.
 
 ## Stamina
 
-Both players start each match with 100 stamina. The bars beneath the names turn amber at 50 and red at 25. Sprinting, braking and turning cost more than covering the same distance at a steady jog. Stroke effort depends on power, clear distance, reach, low lunges and backhand rotation. Jumping and landing cost energy even on a feint or missed smash.
+The scoreboard shows each set’s score and highlights the server. The bar above each athlete shows their only energy reserve. It turns amber at 50 and red at 25.
 
-Short-term strain builds during intense exchanges. Slowing down after a high clear gives you time to recover. Rest between points relieves strain faster and restores up to 18% of the previous rally's stamina cost, capped at 0.42 points. Between sets both players also recover half their missing stamina. Pausing freezes both systems.
+Both players start at 100%. Each completed point lowers the next rally’s starting energy by three percentage points, down to 60% from rally 15 onward. This carries across sets. During a rally, energy can fall to zero.
 
-Match fatigue and short-term strain both reduce acceleration, running speed, jump height and shot strength. Below 5 stamina the maximum movement speed drops to about 19% of fresh pace. Smash effort increases quadratically with charge. The visible bar drains more slowly below 55 to keep long games playable. The timing for net faults and overcharged clears stays the same.
+A full reserve lasts about 200 combined hits at reference effort. Each hit costs both players half a unit. Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
 
-Tap the bottle below the score or press E to restore 30 stamina, up to 100. Each drink uses one bottle, even if less than 30 stamina is missing. You cannot drink at full stamina. The initial 1,000 bottles are shared across matches and saved locally on this device.
+At similar reach, a soft block uses less arm effort than a drive or a deep clear. A jump smash adds takeoff and landing costs, and its explosive swing cost grows with the square of power. A disguised drop still costs preparation and any jump. The model also accounts for flight distance, backhand rotation and low pickups. These are relative gameplay weights.
+
+Energy affects acceleration, running speed, jump height and shot strength. Exhausted players can still return reachable shots. Pausing freezes energy.
+
+Tap the bottle below the score or press E before serving or during a rally to restore up to 30 energy points, capped at 100. Drinking uses one bottle and affects only the current rally. The initial 1,000 bottles are shared across matches and saved locally on this device.
 
 ## Running the game
 
@@ -72,6 +78,10 @@ Your player moves automatically. Choose one shot per incoming shuttle. You can c
 
 ## Court and defense
 
+Four line judges follow the shuttle. The pair behind the far court watches the active singles or doubles sidelines. The pair along the right side watches the two baselines. At first landing, a judge spreads both arms for an out call or points down for an in call within 25 cm of the line. A landing on the line counts as in. The chair umpire handles net faults and signals the side awarded the point and next serve.
+
+A shuttle attendant sits opposite the chair umpire beside a tray of spare shuttles. This seated figure is part of the court scenery.
+
 The net shadow marks the boundary between the two halves. A white ring marks first contact on the far side. Points are decided at first contact, before the cork bounces and slides to rest. The scoreboard updates without a popup. The shuttle is rendered at 1.29 times its physical size with up to 1.28 times additional magnification on small screens.
 
 The opponent uses your position and movement to pick between a body smash and the open court. A short lift invites a steeper attack. On a block, incoming speed affects the racket recoil, shuttle turnover, return speed and depth.
@@ -84,7 +94,7 @@ The opponent tracks how often you lift after defending a smash and adjusts its r
 
 ## Venues and supporters
 
-A new match picks one of 100 seating layouts and a red court with navy, violet, teal or graphite surrounds. Both remain fixed between sets. The opponent wears gold for contrast.
+A new match picks one of 100 seating layouts and one of four fictional arenas. Ignite has a red court and amber lightning, Crown pairs emerald with gold, Pacific uses blue wave panels, and Aurora has violet prism lighting. Each arena has a fixed broadcast camera, its own seating blocks and illuminated aisles. Rematches use a different venue. The seating and court stay fixed between sets. The opponent wears gold for contrast.
 
 The crowd uses 100 character designs with five poses each. Supporters applaud a won point or react quietly to a lost point. The game sound toggle covers both reactions.
 
@@ -92,9 +102,13 @@ Applause uses excerpts from [BigSoundBank #3518](https://bigsoundbank.com/applau
 
 ## Court audio
 
-[Listen to eight shots](models/court-sounds.wav). Each pair goes from soft to strong, starting with backhand flicks, then scoops, smashes and finally short and deep clears.
+The indoor mix combines *Hard Badminton Smash Hit* with *Indoor Badminton Game Ambience* from [FreeSFX](http://www.freesfx.co.uk). The [license](https://freesfx.co.uk/Page/4/End-User-License-Agreement) requires attribution and permits use in the game. Keep the source recordings and isolated edits out of public repositories and sound packs.
 
-The 20 stroke clips use four real racket contacts recorded by Joseph Sardin for [BigSoundBank #0537](https://bigsoundbank.com/badminton-volant-sur-raquette-s0537.html) (CC0). The sound design adds string resonance, racket air movement and stereo hall reflections with a diffuse tail. To regenerate the bank and preview, install NumPy and SciPy and run `python3 tool/court_audio.py /path/to/0537.wav` with the original [48 kHz WAV](https://bigsoundbank.com/UPLOAD/bwf-en/0537.wav).
+To rebuild locally, obtain both recordings from the [badminton collection](https://freesfx.co.uk/Category/Badminton/157) as `19188_Badminton_DIGIH07-49.mp3` and `19187_Badminton_DIGIFX4-54.mp3`. With FFmpeg, NumPy and SciPy installed, run `python3 tool/indoor_audio.py /path/to/recordings` before building Flutter. The game selects all 20 local indoor edits when present and otherwise loads the CC0 fallback.
+
+[Listen to the ten fallback stroke sounds](models/court-sounds.wav). The sequence is a soft touch, two scoops, two backhand flicks, a drive, two clears and two smashes.
+
+The 20 fallback stereo clips use seven contacts from [Badminton.wav by 13FPanska_Marval_Lukas](https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379325/) (CC0). The mix keeps the recorded reflections, attenuates frame knocks and brings out the short string attack. To rebuild the clips and preview, install FFmpeg, NumPy and SciPy, download the [HQ MP3](https://cdn.freesound.org/previews/379/379325_7020229-hq.mp3) and run `python3 tool/court_audio.py /path/to/379325_7020229-hq.mp3`.
 
 `lib/court_audio.dart` preloads the clips and alternates two takes per sound. It selects a sound at contact using the resolved shot, contact height, backhand stance, effort and landing depth.
 

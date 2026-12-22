@@ -236,7 +236,16 @@ class Body {
     }
   }
 
-  void arm(P shoulder, P elbow, P wrist, int d, {int side = 1}) {
+  void arm(
+    P shoulder,
+    P elbow,
+    P wrist,
+    int d, {
+    int side = 1,
+    P? gripAxis,
+    P? thumbFace,
+    double pinch = 0,
+  }) {
     limb(shoulder, elbow, wrist, true, side);
     final sleeveStart = points.length;
     bone(
@@ -286,7 +295,69 @@ class Body {
       snow,
       paint: (j, t) => j == 1 ? kit : snow,
     );
-    oval(wrist, .036, .04, .047, skin, segments: 10);
+    if (gripAxis != null) {
+      // The grip passes through the palm. Wrap the fingers about the shaft
+      // in the plane of the forearm, including during wrist rotation.
+      bone(wrist, wrist + gripAxis, const [
+        (-.041, .022, .022),
+        (-.026, .037, .037),
+        (.025, .036, .036),
+        (.043, .022, .022),
+      ], skin);
+      if (thumbFace != null) {
+        // Seat the thumb along the bevel behind the strings. Keep the
+        // index finger toward the cone and the little finger at the butt.
+        final bevel = gripAxis.cross(thumbFace);
+        if (bevel.length > .01) {
+          final edge = bevel.unit;
+          final pad = gripAxis.cross(edge);
+          final base = wrist + pad * .024 + edge * .018;
+          final end = wrist + pad * .020 + gripAxis * .063;
+          strip(base, end, .014, skin);
+          if (detail) {
+            oval(end, .013, .013, .013, skin);
+            for (int i = 0; i < 4; i++) {
+              final finger = wrist + gripAxis * (.031 - i * .02) - pad * .029;
+              strip(finger - edge * .022, finger + edge * .022, .01, skin);
+            }
+          }
+          return;
+        }
+      }
+      if (detail) {
+        final forearm = (wrist - elbow).unit;
+        final across = gripAxis.cross(forearm);
+        final side = across.length > .01
+            ? across.unit
+            : gripAxis
+                  .cross(gripAxis.x.abs() < .95 ? const P(1, 0) : const P(0, 1))
+                  .unit;
+        final front = side.cross(gripAxis);
+        for (int i = 0; i < 4; i++) {
+          final knuckle = wrist + gripAxis * (.032 - i * .02) + front * .029;
+          strip(knuckle - side * .021, knuckle + side * .021, .01, skin);
+        }
+        strip(
+          wrist - side * .033,
+          wrist + gripAxis * .041 + front * .018,
+          .014,
+          skin,
+        );
+      }
+      return;
+    }
+    oval(wrist, .036, .04, .047 - .009 * pinch, skin, segments: 10);
+    if (pinch > 0) {
+      // The index and thumb straddle one edge of the feather skirt.
+      for (final sign in [-1, 1]) {
+        final root = wrist + P(.018, .023 * sign, -.003);
+        final tip =
+            wrist + P(.021 + .031 * pinch, sign * (.024 - .014 * pinch), -.017);
+        strip(root, tip, .011, skin);
+        oval(tip, .011, .011, .011, skin);
+      }
+      return;
+    }
     if (detail) {
       for (int i = 0; i < 4; i++) {
         final start = wrist + P(.026 * d, .021 * d, .031 - i * .019);

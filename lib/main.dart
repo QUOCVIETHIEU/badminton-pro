@@ -17,6 +17,8 @@ part 'match.dart';
 part 'court_audio.dart';
 part 'arena.dart';
 part 'crowd.dart';
+part 'venue_art.dart';
+part 'officials.dart';
 part 'match_controls.dart';
 
 void main() async {
@@ -137,8 +139,6 @@ class _GameState extends State<Game>
         g.queued,
         g.charge,
         g.serving,
-        (g.me.stamina * 2).floor(),
-        (g.cpu.stamina * 2).floor(),
         g.canDrink,
       );
       if (hud != state) {
@@ -163,6 +163,7 @@ class _GameState extends State<Game>
     ticker.dispose();
     frames.dispose();
     g.crowd.dispose();
+    g._officialPictures.dispose();
     sounds.dispose();
     super.dispose();
   }
@@ -366,8 +367,8 @@ class _GameState extends State<Game>
                         label('Hold to power up • Release to lock power', 14),
                         label(
                           mobile
-                              ? 'Tap the bottle to restore 30 stamina'
-                              : 'E   Drink • Restore 30 stamina',
+                              ? 'Tap the bottle to restore 30 rally energy'
+                              : 'E   Drink • Restore 30 rally energy',
                           13,
                         ),
                         label(
@@ -432,6 +433,12 @@ class _GameState extends State<Game>
                           g.reset();
                           pause();
                         }, width: 300),
+                        const SizedBox(height: 10),
+                        label(
+                          'Sound effects • http://www.freesfx.co.uk',
+                          11,
+                          Colors.white70,
+                        ),
                       ],
                     ),
                   ),

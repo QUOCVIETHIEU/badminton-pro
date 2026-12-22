@@ -5,5 +5,14 @@ awww 01.wav by tim.kahn (CC BY 4.0), trimmed, filtered, retuned and mixed with r
 https://freesound.org/people/tim.kahn/sounds/336998/
 https://creativecommons.org/licenses/by/4.0/
 
-Racket contacts, Joseph Sardin, BigSoundBank #0537 (CC0), edited and layered
-https://bigsoundbank.com/badminton-volant-sur-raquette-s0537.html
+Indoor racket sounds by FreeSFX — http://www.freesfx.co.uk
+Hard Badminton Smash Hit and Indoor Badminton Game Ambience
+https://freesfx.co.uk/Category/Badminton/157
+https://freesfx.co.uk/Page/4/End-User-License-Agreement
+Used within Rally Court only. No standalone redistribution.
+
+Fallback racket contacts: Badminton.wav by 13FPanska_Marval_Lukas (CC0 1.0)
+https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379325/
+https://creativecommons.org/publicdomain/zero/1.0/
+Stereo excerpts trimmed, equalized, retuned, layered and level matched.
+Source preview: https://cdn.freesound.org/previews/379/379325_7020229-hq.mp3

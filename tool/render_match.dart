@@ -41,8 +41,8 @@ Future<void> main() async {
     image.dispose();
   }
 
-  if (Platform.environment['TWO_BEAT_VIDEO'] == '1') {
-    // Film both disguises from both ends, using the match camera and AI.
+  final officials = Platform.environment['OFFICIALS_VIDEO'] == '1';
+  if (officials || Platform.environment['TWO_BEAT_VIDEO'] == '1') {
     final movie = await Process.start('ffmpeg', [
       '-loglevel',
       'error',
@@ -52,7 +52,7 @@ Future<void> main() async {
       '-pix_fmt',
       'rgba',
       '-s',
-      '1080x1080',
+      officials ? '1920x1080' : '1080x1080',
       '-r',
       '30',
       '-i',
@@ -67,52 +67,101 @@ Future<void> main() async {
       'yuv420p',
       '-movflags',
       '+faststart',
-      'models/two-beat-review.mp4',
+      officials ? 'models/officials-review.mp4' : 'models/two-beat-review.mp4',
     ]);
     movie.stderr.listen(stderr.add);
-    for (final human in [true, false]) {
-      for (final shot in [Shot.drop, Shot.clear]) {
-        // Select a rally in which the opponent naturally plays this stroke.
-        for (var seed = 1; seed <= 300; seed++) {
-          g = game.Match((_) {}, random: Random(seed))..level = 3;
-          g.serving = false;
-          g.setup();
-          g.pendingServe = shot == Shot.drop ? Shot.clear : Shot.drop;
-          while (!g.live) {
+    Future<void> clip(int count) async {
+      play = game.Arena(g, frames);
+      for (var frame = 0; frame < count; frame++) {
+        for (var i = 0; i < 3; i++) {
+          g.tick(1 / 180);
+        }
+        final image = await render(crop: !officials);
+        movie.stdin.add((await image.toByteData())!.buffer.asUint8List());
+        await movie.stdin.flush();
+        image.dispose();
+      }
+    }
+
+    if (officials) {
+      // Show both sidelines, a long clear, a close serve and a net fault.
+      for (final scene in ['left', 'right', 'long', 'in', 'net', 'winner']) {
+        g.reset();
+        if (scene == 'winner') {
+          // A drop into an open forecourt, with the defender still deep.
+          g.ball = g.me.pos + const P(.31, .36, 2.25);
+          g.aim = 1;
+          g.cpu.pos = const P(-2.35, 5.9);
+          g.hit(g.me, Shot.drop, false);
+          await clip(((g.flight!.duration + .72) * 60).floor());
+          continue;
+        }
+        g.serving = false;
+        g.b = scene == 'left' ? 1 : 0;
+        g.setup();
+        g.pendingServe = Shot.clear;
+        while (!g.live) {
+          g.tick(1 / 180);
+        }
+        if (scene != 'in') {
+          if (scene == 'left' || scene == 'right') {
+            g.pressAim(scene == 'left' ? -1 : 1, 2);
+          }
+          g.press(scene == 'net' ? Shot.drop : Shot.clear, 1);
+          final hold = switch (scene) {
+            'net' => 4,
+            'long' => 155,
+            _ => 93,
+          };
+          for (var i = 0; i < hold; i++) {
             g.tick(1 / 180);
           }
-          if (human) {
-            for (final id in [1, 2]) {
-              g.press(shot, id);
-              for (var i = 0; i < 13; i++) {
-                g.tick(1 / 180);
-              }
-              g.release(id);
-              for (var i = 0; i < 11; i++) {
-                g.tick(1 / 180);
-              }
-            }
-          } else {
-            g.play(shot);
-            while (g.canReturn) {
-              g.tick(1 / 180);
-            }
-            if (!g.live || g.cpu.beat == 0 || g.bot != shot) continue;
-          }
-          while (g.remaining > .54) {
+          g.release(1);
+          while (g.canReturn) {
             g.tick(1 / 180);
           }
-          play = game.Arena(g, frames);
-          for (var frame = 0; frame < 108; frame++) {
-            for (var i = 0; i < 3; i++) {
+        }
+        while (g.live && g.flight!.duration - g.elapsed > .68) {
+          g.tick(1 / 180);
+        }
+        await clip(84);
+      }
+    } else {
+      for (final human in [true, false]) {
+        for (final shot in [Shot.drop, Shot.clear]) {
+          // Select a rally in which the opponent naturally plays this stroke.
+          for (var seed = 1; seed <= 300; seed++) {
+            g = game.Match((_) {}, random: Random(seed))..level = 3;
+            g.serving = false;
+            g.setup();
+            g.pendingServe = shot == Shot.drop ? Shot.clear : Shot.drop;
+            while (!g.live) {
               g.tick(1 / 180);
             }
-            final image = await render(crop: true);
-            movie.stdin.add((await image.toByteData())!.buffer.asUint8List());
-            await movie.stdin.flush();
-            image.dispose();
+            if (human) {
+              for (final id in [1, 2]) {
+                g.press(shot, id);
+                for (var i = 0; i < 13; i++) {
+                  g.tick(1 / 180);
+                }
+                g.release(id);
+                for (var i = 0; i < 11; i++) {
+                  g.tick(1 / 180);
+                }
+              }
+            } else {
+              g.play(shot);
+              while (g.canReturn) {
+                g.tick(1 / 180);
+              }
+              if (!g.live || g.cpu.beat == 0 || g.bot != shot) continue;
+            }
+            while (g.remaining > .54) {
+              g.tick(1 / 180);
+            }
+            await clip(108);
+            break;
           }
-          break;
         }
       }
     }

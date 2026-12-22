@@ -2,25 +2,30 @@ import 'dart:math';
 import 'model.dart';
 
 const serveDuration = .21;
-const servePoint = P(.375, .52, 1.035);
+const servePoint = P(-.135, .535, 1.115);
 const gripToCenter = .415;
 const athleteScale = .95;
 const shuttleScale = 1.29;
 const heldScale = shuttleScale / athleteScale;
 const featherHeight = .084;
 
-// The cork drops under gravity while the free hand withdraws.
+// Pinch the feather rim until the final forward stroke. The cork
+// points back toward the strings, then drops freely before contact.
+const serveRelease = .07;
+final serveTail = const P(0, .48, .88).unit;
 P serviceCork(double time) {
-  final elapsed = (time + serveDuration).clamp(0.0, serveDuration);
+  final elapsed = (time + serveRelease).clamp(0.0, serveRelease);
   return servePoint +
-      Body.up * (4.905 * (serveDuration * serveDuration - elapsed * elapsed));
+      Body.up * (4.905 * (serveRelease * serveRelease - elapsed * elapsed));
 }
 
 final holdingHand =
-    serviceCork(-serveDuration) + const P(-.034, 0, featherHeight * heldScale);
+    serviceCork(-serveDuration) +
+    serveTail * (featherHeight * heldScale) +
+    const P(-.084, 0, .017);
 
 extension Equipment on Body {
-  void heldShuttle(P cork) => shuttlecock(cork, Body.up, size: heldScale);
+  void heldShuttle(P cork) => shuttlecock(cork, serveTail, size: heldScale);
 
   /// A rounded cork, dark binding, exposed stems and overlapping vanes.
   /// The tail points away from the direction of travel.

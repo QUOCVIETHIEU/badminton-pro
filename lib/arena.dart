@@ -14,7 +14,7 @@ class Arena extends CustomPainter {
       _venue = g.crowd.venue,
       super(repaint: frames);
   late Canvas c;
-  late double w, h, k;
+  late double w, h;
   late CourtCamera camera;
   Offset project(P p) {
     final point = camera.project(p);
@@ -55,8 +55,8 @@ class Arena extends CustomPainter {
     c = canvas;
     w = size.width;
     h = size.height;
-    camera = CourtCamera(w, h);
-    k = camera.focal * 24.8 / CourtCamera.distance;
+    final event = _venue.event;
+    camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
       g.crowd.paint(
         c,
@@ -66,11 +66,13 @@ class Arena extends CustomPainter {
         g.clock - g.pointAt,
         g.lastPointWon,
       );
+      _officials();
       players();
       return;
     }
     _stands();
     _court();
+    _shuttleAttendant();
   }
 
   void _court() {
@@ -94,6 +96,7 @@ class Arena extends CustomPainter {
     for (double y = -7; y < CourtCamera.matEnd; y += .24) {
       quad(-3.48, y, 3.48, y + .009, const Color(0x0effffff));
     }
+    _matDetail(court);
     for (final x in [-3.05, -2.59, 2.59, 3.05]) {
       quad(x - .021, -6.72, x + .021, 6.72, white);
     }
@@ -109,171 +112,88 @@ class Arena extends CustomPainter {
       final spread = .045 + i * .027;
       quad(-3.05, -spread, 3.05, spread, const Color(0x06002231));
     }
+    for (final side in [-1.0, 1.0]) {
+      _postBase(side);
+    }
   }
 
-  // Stadium fascia, behind the seating and all moving objects.
-  void _endBoard() {
-    final edge = project(const P(3.5, CourtCamera.matEnd));
-    final span = edge.dx - w / 2;
-    final height = min(edge.dy * .82, span * .27);
-    if (height < 1) return;
-    final bottom = edge.dy - height * .22;
-    c.save();
-    c.translate(w / 2, bottom - height);
-    final board = Rect.fromLTWH(-span * 1.3, 0, span * 2.6, height);
-    c.drawRect(
-      board.shift(Offset(0, height * .09)),
-      ink(const Color(0xff061321)),
-    );
-    c.drawRect(
-      board,
+  static const _socketHeight = .125;
+
+  // Mirror the counterweight outwards from each doubles sideline. The
+  // stationary base is painted with the court, below the moving athletes.
+  void _postBase(double side) {
+    Offset at(double x, double y, double z) =>
+        project(P(side * (3.05 + x), y, z));
+    final scale = camera.scale(P(side * 3.05, 0));
+    shadow(at(.21, -.025, 0), scale * .43, .55, 205);
+
+    // Chamfered rubber foot, graphite housing and inset metal lid.
+    List<Offset> rim(double z, double inset) {
+      final l = -.055 + inset, r = .475 - inset, d = .175 - inset;
+      const b = .045;
+      return [
+        at(l, d - b, z),
+        at(l + b, d, z),
+        at(r - b, d, z),
+        at(r, d - b, z),
+        at(r, -d + b, z),
+        at(r - b, -d, z),
+        at(l + b, -d, z),
+        at(l, -d + b, z),
+      ];
+    }
+
+    final bottom = rim(0, 0),
+        lip = rim(.088, .008),
+        lid = rim(_socketHeight, .038);
+    path(bottom, ink(const Color(0xff06111f)));
+    for (final i in [3, 4, 5, 6, 7]) {
+      final j = (i + 1) % 8;
+      path([
+        bottom[i],
+        bottom[j],
+        lip[j],
+        lip[i],
+      ], ink(i == 5 ? navy : const Color(0xff20374b)));
+    }
+    path(lip, ink(const Color(0xff24394c)));
+    path([lip[6], lip[5], lid[5], lid[6]], ink(const Color(0xff8da6b8)));
+    path([lip[7], lip[6], lid[6], lid[7]], ink(const Color(0xffd5e1e5)));
+    path(
+      lid,
       Paint()
         ..shader = const LinearGradient(
-          colors: [
-            Color(0xff09586b),
-            Color(0xff0c2946),
-            Color(0xff071a32),
-            Color(0xff0c2946),
-            Color(0xff09586b),
-          ],
-        ).createShader(board),
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff526b80), Color(0xff23394f)],
+        ).createShader(Rect.fromPoints(lid[0], lid[4])),
     );
-    for (final side in [-1.0, 1.0]) {
-      c.save();
-      c.scale(side, 1);
-      void stripe(double start, double width, Color color) {
-        final x = start * span, end = x + width * span, skew = height * .59;
-        path([
-          Offset(x + skew, 0),
-          Offset(end + skew, 0),
-          Offset(end, height),
-          Offset(x, height),
-        ], ink(color));
-      }
-
-      stripe(.51, .31, const Color(0x55237aa0));
-      stripe(.54, .025, _venue.light);
-      stripe(.58, .012, const Color(0xff2a818e));
-      stripe(.82, .33, _venue.light.withAlpha(94));
-      for (int i = 0; i < 8; i++) {
-        stripe(.85 + i * .04, .014, const Color(0x44113053));
-      }
-      line(
-        Offset(span * .46, height),
-        Offset(span * 1.24, height),
-        _venue.light,
-        height * .025,
-      );
-      c.restore();
-    }
-    final title = TextPainter(
-      textDirection: TextDirection.ltr,
-      text: TextSpan(
-        style: TextStyle(
-          fontSize: height * .46,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          letterSpacing: height * .025,
-          color: const Color(0xffa1bacd),
-        ),
-        children: [
-          const TextSpan(text: 'RALLY '),
-          TextSpan(
-            text: 'COURT',
-            style: TextStyle(color: _venue.light),
-          ),
-        ],
-      ),
-    )..layout();
-    title.paint(c, Offset(-title.width / 2, (height - title.height) / 2));
-    title.dispose();
-    c.restore();
-  }
-
-  // Side seating is painted once with the static court.
-  void _stands() {
-    final bounds = Rect.fromLTWH(0, 0, w, h);
-    c.drawRect(
-      bounds,
-      Paint()
-        ..shader = RadialGradient(
-          radius: .78,
-          colors: [_venue.apron, _venue.apron, const Color(0xff061328)],
-        ).createShader(bounds),
+    // Recessed carrying grip and a gold strip wrapping over the nose.
+    line(
+      at(.14, 0, _socketHeight),
+      at(.265, 0, _socketHeight),
+      navy,
+      scale * .056,
     );
-    void seats(double outer, double Function(double) edge, double limit) {
-      c.drawColor(const Color(0xff07152a), BlendMode.src);
-      for (double y = 0; y < limit;) {
-        final step = _Crowd.pitch(y, h);
-        line(
-          Offset(outer, y),
-          Offset(edge(y), y),
-          const Color(0xff172f48),
-          step * .28,
-        );
-        y += step;
-      }
-    }
-
-    // Inlaid graphics sit outside the playing surface.
-    final design = _venues.indexOf(_venue);
-    for (final d in [-1.0, 1.0]) {
-      final color = _venue.light.withAlpha(58);
-      quad(3.56 * d, -7.25, 3.59 * d, CourtCamera.matEnd, color);
-      for (int i = -6; i <= 6; i++) {
-        final y = i.toDouble();
-        final lean = switch (design) {
-          0 => .44,
-          1 => i.isEven ? .37 : -.37,
-          2 => -.48,
-          _ => .0,
-        };
-        final width = design == 3 ? .12 : .26;
-        path([
-          project(P(3.71 * d, y)),
-          project(P(4.12 * d, y + lean)),
-          project(P(4.12 * d, y + lean + width)),
-          project(P(3.71 * d, y + width)),
-        ], ink(color.withAlpha(28)));
-      }
-    }
-    // Continue the stands behind the banner in the extra camera headroom.
-    final far = project(const P(0, CourtCamera.matEnd)).dy;
-    c.save();
-    c.clipRect(Rect.fromLTWH(0, 0, w, far * .86));
-    seats(w, (_) => 0, far);
-    c.restore();
-    _endBoard();
-    for (final side in [-1, 1]) {
-      final top = project(P(4.32 * side, 8.6));
-      final base = project(P(4.32 * side, -7.5));
-      double edge(double y) =>
-          top.dx + (base.dx - top.dx) * (y - top.dy) / (base.dy - top.dy);
-      final outer = side < 0 ? 0.0 : w;
-      c.save();
-      c.clipPath(
-        Path()
-          ..moveTo(outer, 0)
-          ..lineTo(edge(0), 0)
-          ..lineTo(edge(h), h)
-          ..lineTo(outer, h)
-          ..close(),
-      );
-      seats(outer, edge, h * 1.05);
-      c.restore();
-      line(
-        Offset(edge(0), 0),
-        Offset(edge(h), h),
-        const Color(0xff0a1d35),
-        h * .027,
-      );
-      line(
-        Offset(edge(0), 0),
-        Offset(edge(h), h),
-        _venue.light.withAlpha(145),
-        h * .003,
-      );
-    }
+    line(
+      at(.14, -.025, _socketHeight),
+      at(.265, -.025, _socketHeight),
+      const Color(0xff91aabd),
+      scale * .012,
+    );
+    path([
+      at(.32, .137, _socketHeight),
+      at(.375, .137, _socketHeight),
+      at(.40, -.167, .088),
+      at(.345, -.167, .088),
+    ], ink(const Color(0xffffc137)));
+    path([
+      at(.345, -.167, .088),
+      at(.40, -.167, .088),
+      at(.40, -.175, .022),
+      at(.345, -.175, .022),
+    ], ink(const Color(0xffdc8a18)));
+    oval(at(0, 0, _socketHeight), scale * .072, scale * .043, navy);
   }
 
   void shadow(Offset center, double radius, double ratio, int opacity) {
@@ -421,21 +341,8 @@ class Arena extends CustomPainter {
     c.restore();
 
     for (final x in [-3.05, 3.05]) {
-      final foot = project(P(x, 0)), tip = project(P(x, 0, 1.55));
-      shadow(foot, unit * 25, .38, 148);
-      oval(foot, unit * 14, unit * 7, navy);
-      oval(
-        foot - Offset(0, unit * 2),
-        unit * 13,
-        unit * 6,
-        const Color(0xff354e62),
-      );
-      oval(
-        foot - Offset(0, unit * 2),
-        unit * 10,
-        unit * 4.7,
-        const Color(0xff14283c),
-      );
+      final foot = project(P(x, 0, _socketHeight)),
+          tip = project(P(x, 0, 1.55));
 
       // Local coordinates follow each upright's perspective tilt.
       c.save();
@@ -570,21 +477,23 @@ class Arena extends CustomPainter {
         final t = i / 20;
         final to = project(f.at(g.elapsed - span * (1 - t)));
         final thickness = width * (.22 + .78 * t);
+        // Near the projected apex the round caps overlap. Fade by screen
+        // distance so a slow turn does not flash as a bright stationary dot.
+        final opacity = t * min(1.0, (to - from).distance / thickness);
         stroke
           ..strokeWidth = thickness * 1.8
-          ..color = edge.withAlpha((22 * t).round());
+          ..color = edge.withAlpha((22 * opacity).round());
         c.drawLine(from, to, stroke);
         stroke
           ..strokeWidth = thickness
-          ..color = core.withAlpha((112 * t).round());
+          ..color = core.withAlpha((112 * opacity).round());
         c.drawLine(from, to, stroke);
         from = to;
       }
     }
     final bird = Body(false);
     final eye =
-        (P(0, -camera.depth, camera.vertical) * CourtCamera.distance - center)
-            .unit;
+        (P(0, -camera.depth, camera.vertical) * camera.range - center).unit;
     bird.shuttlecock(
       const P(0, 0),
       heading * -1,
@@ -593,14 +502,14 @@ class Arena extends CustomPainter {
     );
     final cork = camera.project(center);
     // Keep pale feathers legible over the lettering on the end board.
-    final matTop = camera.project(const P(0, CourtCamera.matEnd)).y;
+    final matTop = camera.project(const P(0, CourtCamera.rearStand)).y;
     if (cork.y < matTop) {
       final contrast = 1 - ease(.85 * matTop, matTop, cork.y);
       shadow(
         project(center - heading * (.036 * magnify)),
-        scale * magnify * .145,
+        scale * magnify * .19,
         1,
-        (165 * contrast).round(),
+        (214 * contrast).round(),
       );
     }
     drawBody(c, bird, (p) => project(p + center), eye, bright: true);
@@ -618,6 +527,12 @@ class Arena extends CustomPainter {
     final preparing =
         g.requested != null && g.receiver == p && g.remaining < preparationTime;
     final waiting = g.phase == Phase.ready && near == g.serving;
+    // Only the first flight releases the receiver from the service stance.
+    final receive = g.phase == Phase.ready && !waiting
+        ? 1.0
+        : g.live && g.hits == 1 && g.receiver == p
+        ? 1 - ease(0, .18, g.elapsed)
+        : 0.0;
     final afterPoint = g.phase == Phase.point || g.setFinished;
     final watch = !near && g._leaveAt != null
         ? (afterPoint ? 1 - ease(.12, .43, g.elapsed) : 1.0)
@@ -632,6 +547,12 @@ class Arena extends CustomPainter {
     );
     final motion = pose(
       blue: near,
+      receive: receive,
+      defense: g.live && g.receiver == p && g._blockStance != null
+          ? ease(0, .105, g.elapsed)
+          : p.blockingSmash && !preparing
+          ? 1 - ease(0, .16, p.swing)
+          : 0,
       beat: waiting ? 0 : p.beat,
       wrongStep: g.live && g.receiver == p && g._biteUntil > 0
           ? g._misstep *
@@ -643,6 +564,7 @@ class Arena extends CustomPainter {
       watchPitch: watch * g._watchPitch,
       celebration: celebrate,
       pointTime: g.elapsed,
+      blockingSmash: p.blockingSmash,
       backhand: p.backhand,
       time: waiting
           ? g.serviceTime
@@ -656,6 +578,7 @@ class Arena extends CustomPainter {
       impact: preparing || waiting ? 0 : p.impact,
       velocity: p.localOffset(p.velocity),
       step: p.step,
+      splitTime: g.live && g.receiver == p && g.hits > 1 ? g.elapsed : null,
       clock: g.clock,
       serve: waiting || (!preparing && p.served),
     );
@@ -672,5 +595,45 @@ class Arena extends CustomPainter {
       );
     }
     drawBody(c, motion.body, world, P(0, -camera.depth * d, camera.vertical));
+    _rallyBar(p, world(motion.head));
+  }
+
+  void _rallyBar(Player p, Offset head) {
+    final scale = camera.scale(p.pos);
+    final width = (scale * .46).clamp(17.0, 38.0);
+    final height = (width * .082).clamp(1.9, 3.1);
+    final centre = Offset(head.dx, max(height, head.dy - scale * .25));
+    // Fade locally as the shuttle passes the bar, including on a deep clear.
+    final delta = project(g.ball) - centre;
+    final opacity = g.live
+        ? .15 +
+              .85 *
+                  ease(
+                    0,
+                    max(8.0, scale * .17),
+                    max(delta.dx.abs() - width / 2, delta.dy.abs() - height),
+                  )
+        : 1.0;
+    final bounds = Rect.fromCenter(
+      center: centre,
+      width: width,
+      height: height,
+    );
+    final radius = Radius.circular(height);
+    c.drawRRect(
+      RRect.fromRectAndRadius(bounds, radius),
+      ink(navy.withAlpha((158 * opacity).round())),
+    );
+    final track = bounds.deflate(height * .12);
+    final fill = track.width * p.rallyEnergy / 100;
+    if (fill > 0) {
+      c.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(track.left, track.top, fill, track.height),
+          radius,
+        ),
+        ink(_energyColor(p.rallyEnergy).withAlpha((238 * opacity).round())),
+      );
+    }
   }
 }
