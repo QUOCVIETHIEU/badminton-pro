@@ -1,5 +1,7 @@
 # Rally Court
 
+The offline career design is in [career/README.md](career/README.md). Open [career/index.html](career/index.html) locally to browse the story, equipment, events and rankings. This is a design preview, separate from the playable modes below.
+
 Play best-of-three offline singles or doubles. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
 In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and place shots closer to the lines.

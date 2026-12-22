@@ -1,0 +1,95 @@
+id,category,name,tier,rarity,price,power,accuracy,endurance,recovery,shape,colors,motif,detail
+R00,Racket,Yard Oval,0,Starter,0,0,0,0,0,Oval,334155/E2E8F0,Arc,1
+R10,Racket,Mica Box Force,1,Common,55,2,1,0,0,Box,045D67/7FFFD4,Arc,4
+R11,Racket,Mica Isometric Line,1,Common,58,1,2,0,0,Isometric,045D67/7FFFD4,Slash,5
+R12,Racket,Mica Aero Endure,1,Common,62,1,1,1,0,Aero,045D67/7FFFD4,Orbit,6
+R20,Racket,Kite Isometric Force,2,Uncommon,150,4,2,1,0,Isometric,203358/FAB55C,Arc,7
+R21,Racket,Kite Aero Line,2,Uncommon,159,3,3,1,0,Aero,203358/FAB55C,Slash,8
+R22,Racket,Kite Oval Endure,2,Uncommon,168,3,2,2,0,Oval,203358/FAB55C,Orbit,9
+R30,Racket,Gale Aero Force,3,Rare,360,6,3,1,0,Aero,711B46/FF92A9,Arc,1
+R31,Racket,Gale Oval Line,3,Rare,382,4,5,1,0,Oval,711B46/FF92A9,Slash,2
+R32,Racket,Gale Box Endure,3,Rare,403,4,3,3,0,Box,711B46/FF92A9,Orbit,3
+R40,Racket,Fjord Oval Force,4,Epic,800,8,4,2,0,Oval,005C95/A3EEFF,Arc,4
+R41,Racket,Fjord Box Line,4,Epic,848,6,6,2,0,Box,005C95/A3EEFF,Slash,5
+R42,Racket,Fjord Isometric Endure,4,Epic,896,6,4,4,0,Isometric,005C95/A3EEFF,Orbit,6
+R50,Racket,Comet Box Force,5,Elite,1800,9,5,2,0,Box,8F290D/FFDB66,Arc,7
+R51,Racket,Comet Isometric Line,5,Elite,1908,7,7,2,0,Isometric,8F290D/FFDB66,Slash,8
+R52,Racket,Comet Aero Endure,5,Elite,2016,7,5,4,0,Aero,8F290D/FFDB66,Orbit,9
+R60,Racket,Vesper Isometric Force,6,Legendary,3800,12,6,3,0,Isometric,251954/DAB6FF,Arc,1
+R61,Racket,Vesper Aero Line,6,Legendary,4028,9,9,3,0,Aero,251954/DAB6FF,Slash,2
+R62,Racket,Vesper Oval Endure,6,Legendary,4256,9,6,6,0,Oval,251954/DAB6FF,Orbit,3
+R70,Racket,Solstice Aero Force,7,Mythic,7200,13,7,3,0,Aero,101522/D8FE50,Arc,4
+R71,Racket,Solstice Oval Line,7,Mythic,7632,10,10,3,0,Oval,101522/D8FE50,Slash,5
+R72,Racket,Solstice Box Endure,7,Mythic,8064,10,7,6,0,Box,101522/D8FE50,Orbit,6
+S00,Shoes,Yard Pivot,0,Starter,0,0,0,0,0,Pivot,334155/E2E8F0,Arc,2
+S10,Shoes,Mica Glide Force,1,Common,44,1,1,1,0,Glide,045D67/7FFFD4,Arc,5
+S11,Shoes,Mica Flex Line,1,Common,47,0,2,1,0,Flex,045D67/7FFFD4,Slash,6
+S12,Shoes,Mica Dash Endure,1,Common,49,0,1,2,0,Dash,045D67/7FFFD4,Orbit,7
+S20,Shoes,Kite Flex Force,2,Uncommon,120,2,2,3,0,Flex,203358/FAB55C,Arc,8
+S21,Shoes,Kite Dash Line,2,Uncommon,127,1,3,3,0,Dash,203358/FAB55C,Slash,9
+S22,Shoes,Kite Pivot Endure,2,Uncommon,134,1,2,4,0,Pivot,203358/FAB55C,Orbit,1
+S30,Shoes,Gale Dash Force,3,Rare,288,3,3,4,0,Dash,711B46/FF92A9,Arc,2
+S31,Shoes,Gale Pivot Line,3,Rare,305,1,5,4,0,Pivot,711B46/FF92A9,Slash,3
+S32,Shoes,Gale Glide Endure,3,Rare,323,1,3,6,0,Glide,711B46/FF92A9,Orbit,4
+S40,Shoes,Fjord Pivot Force,4,Epic,640,4,4,6,0,Pivot,005C95/A3EEFF,Arc,5
+S41,Shoes,Fjord Glide Line,4,Epic,678,2,6,6,0,Glide,005C95/A3EEFF,Slash,6
+S42,Shoes,Fjord Flex Endure,4,Epic,717,2,4,8,0,Flex,005C95/A3EEFF,Orbit,7
+S50,Shoes,Comet Glide Force,5,Elite,1440,4,5,7,0,Glide,8F290D/FFDB66,Arc,8
+S51,Shoes,Comet Flex Line,5,Elite,1526,2,7,7,0,Flex,8F290D/FFDB66,Slash,9
+S52,Shoes,Comet Dash Endure,5,Elite,1613,2,5,9,0,Dash,8F290D/FFDB66,Orbit,1
+S60,Shoes,Vesper Flex Force,6,Legendary,3040,6,6,9,0,Flex,251954/DAB6FF,Arc,2
+S61,Shoes,Vesper Dash Line,6,Legendary,3222,3,9,9,0,Dash,251954/DAB6FF,Slash,3
+S62,Shoes,Vesper Pivot Endure,6,Legendary,3405,3,6,12,0,Pivot,251954/DAB6FF,Orbit,4
+S70,Shoes,Solstice Dash Force,7,Mythic,5760,6,7,10,0,Dash,101522/D8FE50,Arc,5
+S71,Shoes,Solstice Pivot Line,7,Mythic,6106,3,10,10,0,Pivot,101522/D8FE50,Slash,6
+S72,Shoes,Solstice Glide Endure,7,Mythic,6451,3,7,13,0,Glide,101522/D8FE50,Orbit,7
+K00,Kit,Yard Raglan,0,Starter,0,0,0,0,0,Raglan,334155/E2E8F0,Arc,3
+K10,Kit,Mica Chevron Force,1,Common,33,1,0,1,0,Chevron,045D67/7FFFD4,Arc,6
+K11,Kit,Mica Panel Line,1,Common,35,0,1,1,0,Panel,045D67/7FFFD4,Slash,7
+K12,Kit,Mica Fade Endure,1,Common,37,0,0,2,0,Fade,045D67/7FFFD4,Orbit,8
+K20,Kit,Kite Panel Force,2,Uncommon,90,2,1,2,0,Panel,203358/FAB55C,Arc,9
+K21,Kit,Kite Fade Line,2,Uncommon,95,1,2,2,0,Fade,203358/FAB55C,Slash,1
+K22,Kit,Kite Raglan Endure,2,Uncommon,101,1,1,3,0,Raglan,203358/FAB55C,Orbit,2
+K30,Kit,Gale Fade Force,3,Rare,216,3,1,3,0,Fade,711B46/FF92A9,Arc,3
+K31,Kit,Gale Raglan Line,3,Rare,229,1,3,3,0,Raglan,711B46/FF92A9,Slash,4
+K32,Kit,Gale Chevron Endure,3,Rare,242,1,1,5,0,Chevron,711B46/FF92A9,Orbit,5
+K40,Kit,Fjord Raglan Force,4,Epic,480,4,2,4,0,Raglan,005C95/A3EEFF,Arc,6
+K41,Kit,Fjord Chevron Line,4,Epic,509,2,4,4,0,Chevron,005C95/A3EEFF,Slash,7
+K42,Kit,Fjord Panel Endure,4,Epic,538,2,2,6,0,Panel,005C95/A3EEFF,Orbit,8
+K50,Kit,Comet Chevron Force,5,Elite,1080,4,2,5,0,Chevron,8F290D/FFDB66,Arc,9
+K51,Kit,Comet Panel Line,5,Elite,1145,2,4,5,0,Panel,8F290D/FFDB66,Slash,1
+K52,Kit,Comet Fade Endure,5,Elite,1210,2,2,7,0,Fade,8F290D/FFDB66,Orbit,2
+K60,Kit,Vesper Panel Force,6,Legendary,2280,6,3,6,0,Panel,251954/DAB6FF,Arc,3
+K61,Kit,Vesper Fade Line,6,Legendary,2417,3,6,6,0,Fade,251954/DAB6FF,Slash,4
+K62,Kit,Vesper Raglan Endure,6,Legendary,2554,3,3,9,0,Raglan,251954/DAB6FF,Orbit,5
+K70,Kit,Solstice Fade Force,7,Mythic,4320,6,3,7,0,Fade,101522/D8FE50,Arc,6
+K71,Kit,Solstice Raglan Line,7,Mythic,4579,3,6,7,0,Raglan,101522/D8FE50,Slash,7
+K72,Kit,Solstice Chevron Endure,7,Mythic,4838,3,3,10,0,Chevron,101522/D8FE50,Orbit,8
+A00,Accessory,Yard Band,0,Starter,0,0,0,0,0,Band,334155/E2E8F0,Arc,4
+A10,Accessory,Mica Wrap Force,1,Common,22,1,1,0,0,Wrap,045D67/7FFFD4,Arc,7
+A11,Accessory,Mica Sleeve Line,1,Common,23,0,2,0,0,Sleeve,045D67/7FFFD4,Slash,8
+A12,Accessory,Mica Tape Endure,1,Common,25,0,1,1,0,Tape,045D67/7FFFD4,Orbit,9
+A20,Accessory,Kite Sleeve Force,2,Uncommon,60,2,2,1,0,Sleeve,203358/FAB55C,Arc,1
+A21,Accessory,Kite Tape Line,2,Uncommon,64,1,3,1,0,Tape,203358/FAB55C,Slash,2
+A22,Accessory,Kite Band Endure,2,Uncommon,67,1,2,2,0,Band,203358/FAB55C,Orbit,3
+A30,Accessory,Gale Tape Force,3,Rare,144,3,3,1,0,Tape,711B46/FF92A9,Arc,4
+A31,Accessory,Gale Band Line,3,Rare,153,1,5,1,0,Band,711B46/FF92A9,Slash,5
+A32,Accessory,Gale Wrap Endure,3,Rare,161,1,3,3,0,Wrap,711B46/FF92A9,Orbit,6
+A40,Accessory,Fjord Band Force,4,Epic,320,4,4,2,0,Band,005C95/A3EEFF,Arc,7
+A41,Accessory,Fjord Wrap Line,4,Epic,339,2,6,2,0,Wrap,005C95/A3EEFF,Slash,8
+A42,Accessory,Fjord Sleeve Endure,4,Epic,358,2,4,4,0,Sleeve,005C95/A3EEFF,Orbit,9
+A50,Accessory,Comet Wrap Force,5,Elite,720,4,5,2,0,Wrap,8F290D/FFDB66,Arc,1
+A51,Accessory,Comet Sleeve Line,5,Elite,763,2,7,2,0,Sleeve,8F290D/FFDB66,Slash,2
+A52,Accessory,Comet Tape Endure,5,Elite,806,2,5,4,0,Tape,8F290D/FFDB66,Orbit,3
+A60,Accessory,Vesper Sleeve Force,6,Legendary,1520,6,6,3,0,Sleeve,251954/DAB6FF,Arc,4
+A61,Accessory,Vesper Tape Line,6,Legendary,1611,3,9,3,0,Tape,251954/DAB6FF,Slash,5
+A62,Accessory,Vesper Band Endure,6,Legendary,1702,3,6,6,0,Band,251954/DAB6FF,Orbit,6
+A70,Accessory,Solstice Tape Force,7,Mythic,2880,6,7,3,0,Tape,101522/D8FE50,Arc,7
+A71,Accessory,Solstice Band Line,7,Mythic,3053,3,10,3,0,Band,101522/D8FE50,Slash,8
+A72,Accessory,Solstice Wrap Endure,7,Mythic,3226,3,7,6,0,Wrap,101522/D8FE50,Orbit,9
+D0,Drink,Citrus Boost,1,Common,8,0,0,0,10,Bottle,045D67/7FFFD4,Drop,1
+D1,Drink,Mint Boost,2,Uncommon,17,0,0,0,18,Bottle,203358/FAB55C,Drop,2
+D2,Drink,Berry Boost,3,Rare,28,0,0,0,25,Bottle,711B46/FF92A9,Drop,3
+D3,Drink,Ginger Boost,4,Epic,45,0,0,0,30,Bottle,005C95/A3EEFF,Drop,4
+D4,Drink,Polar Boost,5,Elite,70,0,0,0,40,Bottle,8F290D/FFDB66,Drop,5
+D5,Drink,Ember Boost,6,Legendary,95,0,0,0,50,Bottle,251954/DAB6FF,Drop,6
