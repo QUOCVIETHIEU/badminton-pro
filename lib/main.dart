@@ -103,13 +103,20 @@ class _GameState extends State<Game>
     loadBottles();
     ticker = createTicker((t) {
       final now = t.inMicroseconds;
-      var dt = min(.055, (now - last) / 1e6);
+      final frameSeconds = min(.055, (now - last) / 1e6);
+      var dt = frameSeconds;
       last = now;
       if (g.paused) return;
       while (dt > 0) {
         final step = min(.008, dt);
         g.tick(step);
         dt -= step;
+      }
+      if (g.takeAimWarning(frameSeconds) &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        HapticFeedback.lightImpact();
       }
       frames.value++;
       final state = (
@@ -121,6 +128,7 @@ class _GameState extends State<Game>
         g.b,
         g.aim,
         g.aimCharge,
+        g.aimLimit,
         g.canReturn,
         g.smashReady,
         g.queued,

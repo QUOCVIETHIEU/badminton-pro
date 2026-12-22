@@ -331,7 +331,7 @@ class MatchControls extends StatelessWidget {
               ? g.charge
               : null,
           limit: direction != null
-              ? g.sidelines.limit
+              ? g.aimLimit
               : shot == Shot.clear
               ? Match.longClear
               : null,

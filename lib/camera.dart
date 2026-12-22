@@ -6,7 +6,8 @@ import 'model.dart';
 /// elevation changes, without resizing people or equipment independently.
 class CourtCamera {
   final double width, height, focal;
-  static const distance = 15.5;
+  // A longer lens reduces the difference between the two baseline widths.
+  static const distance = 21.5;
   static const matEnd = 7.1;
   final double vertical, depth, centre;
 
@@ -14,8 +15,10 @@ class CourtCamera {
     // Fit the near baseline and the high far-court contact zone once.
     // The shuttle, feathers and trail use the same projection as the floor.
     const near = .978, nearY = 6.7, top = .021;
-    final angle = (.712 + max(0.0, 1.84 - width / height) * .36).clamp(
-      .712,
+    // Keep a lower broadcast angle in landscape. Tilt down only when
+    // narrower windows would otherwise leave unused space above the court.
+    final angle = (.625 + max(0.0, 1.62 - width / height) * .38).clamp(
+      .625,
       .87,
     );
     final v = sin(angle), d = cos(angle);

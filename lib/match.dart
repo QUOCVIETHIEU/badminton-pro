@@ -217,22 +217,49 @@ class Match {
   Sidelines sidelines = Sidelines.singles;
   static const aimWindow = .72;
   double _aimStart = 0, _aimLocked = .66;
+  bool _aimWarned = false;
   double get aimCharge => aim == 0
       ? 0
       : _aimPointer == null
       ? _aimLocked
       : ((clock - _aimStart) / aimWindow).clamp(0.0, 1.0);
-  bool get wide => aimCharge > sidelines.limit + 1e-9;
+  // Moving away from the centre gives a longer diagonal to the opposite
+  // sideline. Use the stance at contact, not the racket's lateral offset.
+  double get aimLimit {
+    final base = sidelines.limit;
+    if (aim == 0 || (phase == Phase.ready && serving)) return base;
+    final cross = ease(.35, .85, -me.pos.x * aim);
+    return base + (1 - base) * cross;
+  }
+
+  bool get wide => aimCharge > aimLimit + 1e-9;
+
+  bool takeAimWarning(double frameSeconds) {
+    if (_aimPointer == null || _aimWarned || paused) return false;
+    final limit = aimLimit;
+    // Fully extended diagonals cannot go wide. For other shots choose the
+    // frame closest to the warning, since 2% is only 14.4 ms at full speed.
+    if (limit >= 1) return false;
+    final lead = min(frameSeconds / 2, .010);
+    if (aimCharge + lead / aimWindow < limit - .02) return false;
+    _aimWarned = true;
+    return true;
+  }
+
   double get _aimX {
+    if (aim == 0) return 0;
     final edge = sidelines.halfWidth;
+    final limit = aimLimit;
+    final power = aimCharge;
     if (wide) {
-      return aim *
-          (edge +
-              .06 +
-              .22 * (aimCharge - sidelines.limit) / (1 - sidelines.limit));
+      return aim * (edge + .06 + .22 * (power - limit) / (1 - limit));
     }
-    // Even a down/up pair between ticks must place the shuttle off centre.
-    return aim * min(edge, .92 + (edge - .92) * aimCharge / sidelines.limit);
+    // Blend the extra cross-court range into the last part of the ring.
+    // A 90% diagonal stays close to the corner even before full charge.
+    final progress = min(1.0, power / limit);
+    final cross = (limit - sidelines.limit) / (1 - sidelines.limit);
+    final reach = progress + .55 * cross * progress * (1 - progress);
+    return aim * min(edge, .92 + (edge - .92) * reach);
   }
 
   double _start = 0, _window = .5;
@@ -489,6 +516,7 @@ class Match {
     if (paused || phase == Phase.point || setFinished) return;
     _aimPointer = input;
     _aimStart = clock;
+    _aimWarned = false;
     aim = direction;
   }
 
@@ -712,6 +740,9 @@ class Match {
                 : 1.34)) {
       contactTime -= .005;
     }
+    if (human && !serve && !f.fault) {
+      contactTime = max(contactTime, _wideContactTime(f));
+    }
     standingTime = contactTime;
     // A buffered return belongs to this incoming shot only.
     if (human || f.fault) _clearInput();
@@ -812,11 +843,35 @@ class Match {
     return (flight: f, stance: P(q.x, q.y - .8), time: t);
   }
 
+  // For a hard diagonal the defender covers the far channel instead of
+  // cutting it off at midcourt. Keep the last low pickup playable.
+  double _wideContactTime(Flight f) {
+    final side = f.to.x.sign;
+    final width = f.to.x.abs();
+    final strength =
+        ease(.72, .96, width / f.sidelines.halfWidth) *
+        ease(0, .9, -side * f.from.x);
+    if (strength == 0) return 0;
+    final channel = (width - .42) * strength;
+    final t = f.timeAtProgress(
+      (channel - side * f.from.x) / (width - side * f.from.x),
+    );
+    if (f.at(t).z >= .52) return t;
+    var last = t;
+    while (last > f.duration * f.crossing && f.at(last).z < .52) {
+      last -= .005;
+    }
+    return last;
+  }
+
   void _defendSmash(Flight f) {
     // A split step permits a quicker lateral push than the normal recovery run.
     delay = _skill.block + rng.nextDouble() * .059;
     _blockBoost = _skill.push;
-    final first = max(delay, f.duration * f.crossing + .02);
+    final first = max(
+      _wideContactTime(f),
+      max(delay, f.duration * f.crossing + .02),
+    );
     final depth = (cpu.pos.y - .38).clamp(1.1, 3.55);
     // Meet the shuttle in front, allowing a deeper, lower block if needed.
     double best = double.infinity;
@@ -906,7 +961,7 @@ class Match {
       }
     } else if (shot == Shot.smash && f.at(standingTime).z > 2.1) {
       final earliest = max(
-        f.duration * f.crossing + .04,
+        max(_wideContactTime(f), f.duration * f.crossing + .04),
         elapsed + preparationTime,
       );
       while (contactTime - .005 >= earliest &&

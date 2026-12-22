@@ -12,7 +12,9 @@ In each set, the first player to 15 wins unless the score reaches 14–14. From 
 
 Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. Release either to lock it until contact. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
 
-[Watch three directional clears](models/directional-clears.mp4). A full direction charge takes 720 ms. The white tick marks the line and the ring turns red when the shot will go wide. Singles uses the inner line at 90% (648 ms). Pause and switch Sidelines to Doubles to use the outer line at 95% (684 ms) for subsequent shots. This setting changes only the width of the court for one-on-one play. The smash button sits above Drop and Clear and is 1.5 times their diameter.
+[Compare both diagonals and a center shot](models/cross-court.mp4). A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
+
+For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. The separate clear power limit still applies at the baseline. The smash button sits above Drop and Clear and is 1.5 times their diameter.
 
 | Row | Left button | Right button |
 | --- | --- | --- |

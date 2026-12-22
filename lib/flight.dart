@@ -150,6 +150,10 @@ class Flight {
     );
   }
 
+  // Inverse of the horizontal drag equation in at().
+  double timeAtProgress(double fraction) =>
+      _airTime * (exp(_k * fraction.clamp(0.0, 1.0)) - 1) / _excess;
+
   P at(double time) {
     if (time <= 0) return from;
     if (time >= duration) return to;
