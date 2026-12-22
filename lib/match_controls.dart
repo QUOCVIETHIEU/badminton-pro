@@ -2,19 +2,257 @@ part of 'main.dart';
 
 enum _Glyph { left, right, clear, drop, smash, pause, sound, mute }
 
+class SetIndicator extends StatelessWidget {
+  const SetIndicator({super.key, required this.game, required this.scale});
+  final Match game;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget wins(int count, Color team) => Container(
+      width: 34,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: team.withAlpha(68),
+        border: Border(bottom: BorderSide(color: team, width: 3)),
+      ),
+      child: Text(
+        '$count',
+        textScaler: TextScaler.noScaling,
+        style: const TextStyle(
+          color: white,
+          fontWeight: FontWeight.w900,
+          fontSize: 18,
+        ),
+      ),
+    );
+    return IgnorePointer(
+      child: SafeArea(
+        bottom: false,
+        left: false,
+        right: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: EdgeInsets.only(top: 6 * scale),
+            child: Semantics(
+              label:
+                  '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
+              excludeSemantics: true,
+              child: SizedBox(
+                width: 152 * scale,
+                height: 32 * scale,
+                child: FittedBox(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: ColoredBox(
+                      color: const Color(0xf2091827),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          wins(game.setsWon, Colors.blueAccent),
+                          SizedBox(
+                            width: 84,
+                            child: Text(
+                              game.setLabel,
+                              textAlign: TextAlign.center,
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.2,
+                                color: lime,
+                              ),
+                            ),
+                          ),
+                          wins(game.setsLost, Colors.redAccent),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MatchControls extends StatelessWidget {
   const MatchControls({
     super.key,
     required this.game,
+    this.onDrink,
     this.hudScale = .75,
     required this.audio,
     required this.toggleAudio,
     required this.pause,
   });
   final Match game;
+  final VoidCallback? onDrink;
   final double hudScale;
   final bool audio;
   final VoidCallback toggleAudio, pause;
+
+  static const _scoreWidth = 246.0, _rowHeight = 44.0;
+
+  Widget _score(bool human) {
+    final energy = (human ? game.me : game.cpu).stamina;
+    final percent = '${energy.round()}%';
+    final serving = human == game.serving;
+    final color = energy > 50
+        ? const Color(0xff51edb4)
+        : energy > 25
+        ? const Color(0xffffcc55)
+        : const Color(0xffff6654);
+    return Container(
+      width: _scoreWidth,
+      height: _rowHeight,
+      color: const Color(0xf2091827),
+      child: Row(
+        children: [
+          Container(
+            width: 5,
+            color: human ? Colors.blueAccent : Colors.redAccent,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      human ? 'YOU' : 'OPPONENT',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        color: white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .4,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (serving)
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: lime,
+                        ),
+                      ),
+                    const Spacer(),
+                    Text(
+                      percent,
+                      semanticsLabel: 'Stamina $percent',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [ui.FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ExcludeSemantics(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: Container(
+                      height: 7,
+                      color: Colors.white24,
+                      alignment: Alignment.centerLeft,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: energy / 100),
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOut,
+                        builder: (_, fill, _) => FractionallySizedBox(
+                          widthFactor: fill,
+                          child: ColoredBox(
+                            color: color,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 40,
+            color: serving ? lime : Colors.white12,
+            alignment: Alignment.center,
+            child: Text(
+              '${human ? game.a : game.b}',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: serving ? navy : white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _drinkButton() {
+    final enabled = game.canDrink && onDrink != null;
+    final tint = enabled ? lime : const Color(0xffa3b0c2);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: 'Drink to restore 30 stamina, ${game.bottles} bottles left',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onDrink : null,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xf2091827),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: tint.withAlpha(145)),
+          ),
+          child: FittedBox(
+            child: Row(
+              children: [
+                CustomPaint(size: const Size(18, 26), painter: _Bottle(tint)),
+                const SizedBox(width: 7),
+                Text(
+                  '×${game.bottles}',
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(
+                    color: white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '+',
+                  style: TextStyle(
+                    color: tint,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -42,6 +280,10 @@ class MatchControls extends StatelessWidget {
       final upperRow = d * 1.34;
       final smashRight = (lowerPitch + d - smashSize) / 2;
 
+      final panelWidth = min(_scoreWidth * hudScale, bounds.maxWidth * .29);
+      final panelHeight = (2 * _rowHeight + 1) * panelWidth / _scoreWidth;
+      final drinkHeight = max(44.0, 40 * hudScale);
+      final drinkTop = panelHeight + 16 * hudScale;
       final serving = g.phase == Phase.ready && g.serving;
       Widget key(
         _Glyph icon,
@@ -112,9 +354,35 @@ class MatchControls extends StatelessWidget {
             diameter: small,
           ),
           key(_Glyph.pause, 'Pause', pause, right: 0, top: 0, diameter: small),
+          Positioned(
+            left: 0,
+            top: 0,
+            width: panelWidth,
+            child: FittedBox(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _score(true),
+                    const SizedBox(height: 1),
+                    _score(false),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (g.phase != Phase.over)
+            Positioned(
+              top: drinkTop,
+              left: 0,
+              height: drinkHeight,
+              width: min(panelWidth, max(94.0, 125 * hudScale)),
+              child: _drinkButton(),
+            ),
           if (g.live)
             Positioned(
-              top: 69 * hudScale + 6,
+              top: drinkTop + drinkHeight + 3,
               left: 0,
               width: min(bounds.maxWidth * .215, 182 * hudScale),
               child: IgnorePointer(
@@ -142,7 +410,7 @@ class MatchControls extends StatelessWidget {
                 ),
               ),
             ),
-          if (g.phase != Phase.over) ...[
+          if (!g.setFinished) ...[
             key(
               _Glyph.left,
               'Aim left',
@@ -492,8 +760,6 @@ class _Disc extends CustomPainter {
         ..strokeWidth = w
         ..style = PaintingStyle.stroke,
     );
-    void dot(double x, double y, double r) =>
-        c.drawCircle(Offset(x, y), r, p..style = PaintingStyle.fill);
     switch (icon) {
       case _Glyph.left:
       case _Glyph.right:
@@ -528,7 +794,7 @@ class _Disc extends CustomPainter {
             ..close(),
         );
       case _Glyph.smash:
-        dot(47, 38, 7.5);
+        c.drawCircle(const Offset(47, 38), 7.5, p..style = PaintingStyle.fill);
         fill(
           Path()
             ..moveTo(35, 47)
@@ -545,15 +811,17 @@ class _Disc extends CustomPainter {
         line(67, 41, 77, 29, 5);
         line(53, 72, 43, 81, 9);
         line(62, 69, 73, 75, 8);
-        line(32, 43, 28, 32, 2.8);
+        // Anchor the grip at the original hand and align the shaft to the hoop.
         c.save();
-        c.translate(25, 26);
-        c.rotate(-.43);
+        c.translate(32, 40);
+        c.rotate(-.32);
+        line(0, -7, 0, 0, 1.9);
+        line(0, -1.9, 0, 2.2, 3.1);
         c.drawOval(
-          const Rect.fromLTWH(-5.5, -9, 11, 18),
+          const Rect.fromLTWH(-4.8, -21, 9.6, 14),
           p
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.3,
+            ..strokeWidth = 2.5,
         );
         c.restore();
       case _Glyph.pause:
@@ -598,4 +866,47 @@ class _Disc extends CustomPainter {
       old.selected != selected ||
       old.hint != hint ||
       old.caption != caption;
+}
+
+class _Bottle extends CustomPainter {
+  const _Bottle(this.tint);
+  final Color tint;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = tint;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(5, 0, 8, 3),
+        const Radius.circular(1),
+      ),
+      paint,
+    );
+    final bottle = Path()
+      ..moveTo(5, 4)
+      ..lineTo(13, 4)
+      ..lineTo(13, 6)
+      ..quadraticBezierTo(17, 8, 17, 11)
+      ..lineTo(17, 23)
+      ..quadraticBezierTo(17, 26, 14, 26)
+      ..lineTo(4, 26)
+      ..quadraticBezierTo(1, 26, 1, 23)
+      ..lineTo(1, 11)
+      ..quadraticBezierTo(1, 8, 5, 6)
+      ..close();
+    canvas.drawPath(bottle, paint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(10, 9)
+        ..lineTo(4, 17)
+        ..lineTo(8, 17)
+        ..lineTo(7, 23)
+        ..lineTo(14, 14)
+        ..lineTo(10, 14)
+        ..close(),
+      paint..color = navy,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Bottle oldDelegate) => oldDelegate.tint != tint;
 }

@@ -2,11 +2,90 @@ part of 'main.dart';
 
 const labels = ['Clear', 'Drop', 'Smash', 'Drive'];
 
-enum Phase { ready, rally, point, over }
+enum Phase { ready, rally, point, setBreak, over }
+
+enum ShotQuality { clean, normal, poor }
 
 class Player {
   final int dir;
   Player(this.dir);
+  // Stamina persists across points. Strain rises on bursts and dissipates
+  // during quieter parts of the rally.
+  double stamina = 100;
+  double _strain = 0, _rallyCost = 0, _restBudget = 0;
+
+  double get fatigue => .68 * (1 - stamina / 100) + .32 * _strain;
+  double get pace => 1 - .20 * fatigue;
+  double get push => 1 - .30 * fatigue;
+  double get jump => 1 - .21 * fatigue;
+
+  void resetFitness() {
+    stamina = 100;
+    _strain = _rallyCost = _restBudget = 0;
+  }
+
+  void _work(double effort) {
+    // Taper the visible drain late in long games without discounting the
+    // immediate effort of a sprint or a jump.
+    final drain = .24 + .76 * ease(0, 55, stamina);
+    final spent = min(stamina, effort * drain * (1 + .12 * _strain));
+    stamina -= spent;
+    _rallyCost += spent;
+    _strain = min(1.0, _strain + effort * .56);
+  }
+
+  void recover(double amount) {
+    stamina = min(100.0, stamina + amount);
+  }
+
+  void finishRally() {
+    // Only part of this rally's expenditure can be recovered. Waiting to
+    // serve cannot refill match stamina or make brief rallies profitable.
+    _restBudget = min(.42, .18 * _rallyCost);
+    _rallyCost = 0;
+  }
+
+  void rest(double dt) {
+    _strain *= exp(-1.25 * dt);
+    final gain = min(_restBudget, dt * (.18 + .15 * _strain));
+    recover(gain);
+    _restBudget -= gain;
+  }
+
+  void swingCost(Shot shot, double power, P shuttle, {double distance = 0}) {
+    // The legs still jump and absorb the landing on a feint or a miss.
+    final jumpLoad = shot == Shot.smash ? .17 * jumpWeight : 0.0;
+    final reach = localOffset(shuttle - pos);
+    final stretch = ease(.65, 1.35, reach.flat.length);
+    final low = 1 - ease(.42, 1.42, reach.z);
+    final lunge = .055 * stretch + .065 * low;
+    final rotation = backhand ? (reach.z > 1.85 ? .038 : .014) : 0.0;
+    final arm = switch (shot) {
+      Shot.drop => .025 + .03 * power,
+      Shot.drive => .05 + .065 * power,
+      Shot.clear => .045 + .065 * power + .05 * ease(3, 12, distance),
+      Shot.smash => .055 + .135 * power * power,
+    };
+    _work(arm + jumpLoad + rotation + lunge);
+  }
+
+  void footwork(double dt, double distance, P before) {
+    // Integrate speed and velocity changes, not the number of frames.
+    // A turn at constant speed still requires braking and pushing off.
+    final initial = before.length, current = velocity.length;
+    final speed = (initial + current) * .5;
+    final change = current - initial;
+    final steering = max(0.0, (velocity - before).length - change.abs());
+    final sprint = ease(1.5, 6.5, speed);
+    final travel = distance * (.011 + .014 * sprint);
+    final burst =
+        speed *
+        (change.abs() * (change > 0 ? .00125 : .0008) + .00145 * steering);
+    // A high clear buys breathing room only if the player can slow down.
+    _strain *= exp(-dt * (.045 + .39 * (1 - sprint)));
+    _work(travel + burst);
+  }
+
   P pos = const P(0, 0), velocity = const P(0, 0), contact = const P(0, 0);
   double step = 0, swing = 1, jumpWeight = 0;
   bool served = false, backhand = false;
@@ -16,6 +95,9 @@ class Player {
   P localOffset(P v) => P(v.x * dir, v.y * dir, v.z) * (1 / athleteScale);
 
   void run(P dest, double dt, double speed, {double acceleration = 32}) {
+    final start = pos, before = velocity;
+    speed *= pace;
+    acceleration *= push;
     final delta = dest - pos;
     final accel =
         delta * (min(speed / max(.001, delta.length), 10.0)) - velocity;
@@ -24,6 +106,7 @@ class Player {
         accel * min(1.0, acceleration * dt / max(.001, accel.length));
     pos = pos + velocity * dt;
     pos = P(pos.x.clamp(-2.8, 2.8), -dir * (-dir * pos.y).clamp(.55, 6.6));
+    footwork(dt, (pos - start).length, before);
     step += velocity.length * dt * 4.4;
     swing += dt;
   }
@@ -36,7 +119,24 @@ class Match {
   }
   final Random rng;
   final me = Player(1), cpu = Player(-1);
+  static const initialBottles = 1000;
+  int bottles = initialBottles;
+  bool get canDrink =>
+      !paused && phase != Phase.over && bottles > 0 && me.stamina < 100;
+  bool drink() {
+    if (!canDrink) return false;
+    bottles--;
+    me.recover(30);
+    return true;
+  }
+
   int a = 0, b = 0, hits = 0, level = 1;
+  final setScores = <(int, int)>[];
+  int get setsWon => setScores.where((s) => s.$1 > s.$2).length;
+  int get setsLost => setScores.length - setsWon;
+  bool get setFinished => phase == Phase.setBreak || phase == Phase.over;
+  int get setNumber => setScores.length + (setFinished ? 0 : 1);
+  String get setLabel => setNumber == 3 ? 'FINAL' : 'SET $setNumber';
   bool serving = true, paused = false;
   Phase phase = Phase.ready;
   double clock = 0, elapsed = 0, aim = 0, delay = 0, contactTime = 0;
@@ -134,6 +234,41 @@ class Match {
   double _blockBoost = 0;
   P ball = const P(0, 0), target = const P(0, 0);
   Flight? flight;
+  ShotQuality quality = ShotQuality.normal;
+
+  // Judge the stroke once, before the receiver can intercept the shuttle.
+  // A low pickup has a longer natural reach than an overhead strike.
+  ShotQuality _qualityOf(Player p, Shot shot, Flight outgoing, double? power) {
+    if (outgoing.fault) return ShotQuality.poor;
+    if (p.served) return ShotQuality.normal;
+    final contact = p.localOffset(outgoing.from - p.pos);
+    final high = contact.z > 1.85;
+    final ideal = P(
+      p.backhand ? (high ? -.54 : -.39) : .31,
+      high
+          ? .36
+          : outgoing.from.z < 1.1
+          ? 1.15
+          : .94,
+    );
+    final error = p == cpu && _blockStance != null
+        ? (_blockStance! - p.pos).length / athleteScale
+        : (contact.flat - ideal).length;
+    final depth = outgoing.to.y.abs();
+    if (error > .65 ||
+        outgoing.from.z < .55 ||
+        (shot == Shot.clear && depth < 3.8)) {
+      return ShotQuality.poor;
+    }
+    final placed = switch (shot) {
+      Shot.clear => depth >= 5.95,
+      Shot.drop => depth <= 1.25,
+      Shot.smash => contact.z >= 2.55 && (power ?? 1) >= .75,
+      Shot.drive => depth >= 5.2,
+    };
+    return placed && error <= .25 ? ShotQuality.clean : ShotQuality.normal;
+  }
+
   P initialHeading = const P(0, 0, -1);
   P get heading {
     final f = flight;
@@ -194,7 +329,7 @@ class Match {
   double get _smashTime {
     final spot =
         flight!.at(_idealSmash).flat - const P(.31, .36) * athleteScale;
-    final travel = max(0.0, (spot - me.pos).length - .32) / 7.5;
+    final travel = max(0.0, (spot - me.pos).length - .32) / (7.5 * me.pace);
     return max(_idealSmash, elapsed + max(_quickSwing, travel));
   }
 
@@ -208,6 +343,9 @@ class Match {
   int get side => (serving ? a : b).isEven ? 1 : -1;
   void reset() {
     a = b = 0;
+    setScores.clear();
+    me.resetFitness();
+    cpu.resetFitness();
     serving = true;
     setup();
   }
@@ -218,6 +356,7 @@ class Match {
     hits = 0;
     missed = false;
     flight = null;
+    quality = ShotQuality.normal;
     receiver = null;
     _clearInput();
     clearAim();
@@ -244,7 +383,7 @@ class Match {
   }
 
   void pressAim(double direction, Object input) {
-    if (paused || phase == Phase.point || phase == Phase.over) return;
+    if (paused || phase == Phase.point || setFinished) return;
     // Defer a second tap's reset so a simultaneous shot uses the held side,
     // independent of which finger Flutter reports first.
     _toggleOnRelease = aim == direction && _holding == null;
@@ -264,7 +403,7 @@ class Match {
       reset();
       return;
     }
-    if (phase == Phase.point) return;
+    if (phase == Phase.point || phase == Phase.setBreak) return;
     if (phase == Phase.ready) {
       if (serving && (s == Shot.clear || s == Shot.drop)) pendingServe ??= s;
     } else if (canReturn) {
@@ -339,7 +478,16 @@ class Match {
         Shot.drive => 1.75 + 4.56 * power,
       };
     }
-    final end = P(x, d * y);
+    // Keep input thresholds and intentional faults independent of fatigue.
+    final tired = p.fatigue;
+    final depthLoss = switch (s) {
+      Shot.clear => .12,
+      Shot.drive => .10,
+      Shot.smash => .06,
+      Shot.drop => .04,
+    };
+    final depth = net || y > 6.7 ? y : y * (1 - depthLoss * tired);
+    final end = P(x, d * depth);
     final dist = (end - ball.flat).length;
     var time = serve
         ? (s == Shot.clear ? 1.62 : .85)
@@ -371,6 +519,20 @@ class Match {
           time *= 1.34 - .51 * power;
       }
     }
+    time *=
+        1 +
+        tired *
+            switch (s) {
+              Shot.smash => .20,
+              Shot.drive => .12,
+              Shot.drop => .04,
+              Shot.clear => 0.0,
+            };
+    if (serve) {
+      p._work(s == Shot.clear ? .075 : .03);
+    } else {
+      p.swingCost(p.stroke, power ?? 1, ball, distance: dist);
+    }
     final f = Flight(
       ball,
       end,
@@ -380,6 +542,7 @@ class Match {
       intoNet: net,
     );
     final u = f.crossing;
+    quality = _qualityOf(p, s, f, power);
     final timeOfFlight = f.duration;
     initialHeading = flight?.heading(elapsed) ?? const P(0, 0, -1);
     flight = f;
@@ -444,8 +607,8 @@ class Match {
       final dx = (q.x - cpu.pos.x).abs();
       final available = t - delay;
       final travel = min(
-        .5 * (32 + _blockBoost) * available * available,
-        available * [4.45, 5.65, 6.7][level],
+        .5 * (32 + _blockBoost) * cpu.push * available * available,
+        available * [4.45, 5.65, 6.7][level] * cpu.pace,
       );
       final stretch = max(0.0, dx - travel - .65);
       final cost =
@@ -487,7 +650,7 @@ class Match {
       if (_lastSmash < 0) _lastSmash = t;
       if (f.velocity(t).z > 0) break;
       _idealSmash = t;
-      if (z >= 2.84 * athleteScale) break;
+      if (z >= (2.25 + .59 * me.jump) * athleteScale) break;
     }
   }
 
@@ -495,20 +658,20 @@ class Match {
   void planContact(Shot? shot) {
     final f = flight!;
     contactTime = standingTime;
-    _jumpPower = 1;
+    _jumpPower = receiver!.jump;
     if (shot == Shot.smash && receiver == me) {
       if (_lastSmash >= 0 && elapsed + _quickSwing <= _lastSmash) {
         contactTime = min(_lastSmash, _smashTime);
         // Wait a few frames if a short approach cannot reach the ideal height.
         while (contactTime + .005 <= _lastSmash &&
             f.at(contactTime).z >
-                2.24 + .53 * min(1.0, (contactTime - elapsed) / .36)) {
+                2.24 + .53 * min(me.jump, (contactTime - elapsed) / .36)) {
           contactTime += .005;
         }
         final height = f.at(contactTime).z;
         // A shorter jump keeps a late but playable shuttle above the shoulder.
         _jumpPower = min(
-          ((height - _minSmashHeight) / .65).clamp(.24, 1.0),
+          ((height - _minSmashHeight) / .65).clamp(.24, me.jump),
           ((contactTime - elapsed) / .36).clamp(.24, 1.0),
         );
       } else {
@@ -521,7 +684,7 @@ class Match {
         elapsed + preparationTime,
       );
       while (contactTime - .005 >= earliest &&
-          f.at(contactTime).z < 2.91 * athleteScale) {
+          f.at(contactTime).z < (2.32 + .59 * cpu.jump) * athleteScale) {
         final earlier = f.at(contactTime - .005);
         if (earlier.z <= f.at(contactTime).z) break;
         contactTime -= .005;
@@ -560,15 +723,24 @@ class Match {
     serving = win;
     if (requested != null) {
       receiver!.swing = -remaining;
-      if (requested == Shot.smash) receiver!.jumpWeight = 1;
+      // A swing still in preparation when the shuttle lands never reaches
+      // the contact branch. Already recorded misses have no requested shot.
+      final r = receiver!;
+      if (requested == Shot.smash) r.jumpWeight = max(r.jumpWeight, _jumpPower);
+      r.swingCost(requested!, r == me ? charge ?? 1 : 1, ball);
       receiver!.strikeOrigin = receiver!.pos;
     }
     sound('floor');
     elapsed = 0;
     _clearInput();
-    phase = (max(a, b) >= 21 && (a - b).abs() >= 2 || max(a, b) == 30)
-        ? Phase.over
-        : Phase.point;
+    // At 14-all play to a two-point lead. At 20-all the next rally decides.
+    final leader = max(a, b);
+    if (leader >= 15 && (a - b).abs() >= 2 || leader == 21) {
+      setScores.add((a, b));
+      phase = setsWon == 2 || setsLost == 2 ? Phase.over : Phase.setBreak;
+    } else {
+      phase = Phase.point;
+    }
     info = flight!.net
         ? 'Net'
         : flight!.out
@@ -577,6 +749,7 @@ class Match {
         ? 'You score'
         : 'Opponent scores';
     for (final p in [me, cpu]) {
+      p.finishRally();
       p.served = false;
       p.velocity = const P(0, 0);
     }
@@ -586,11 +759,25 @@ class Match {
     if (paused) return;
     clock += dt;
 
-    if (phase == Phase.point || phase == Phase.over) {
+    if (phase == Phase.point ||
+        phase == Phase.ready ||
+        phase == Phase.setBreak) {
+      me.rest(dt);
+      cpu.rest(dt);
+    }
+    if (phase == Phase.point || setFinished) {
       me.swing += dt;
       cpu.swing += dt;
       elapsed += dt;
       if (phase == Phase.point && elapsed >= .75) setup();
+      if (phase == Phase.setBreak && elapsed >= 2.5) {
+        // The previous set winner retains service at 0–0.
+        a = b = 0;
+        for (final p in [me, cpu]) {
+          p.recover((100 - p.stamina) * .5);
+        }
+        setup();
+      }
       return;
     }
     if (phase == Phase.ready) {
@@ -692,6 +879,7 @@ class Match {
         }
         // Consume the swing once, keeping the incoming flight and its clock.
         if (r == me) clearAim();
+        r.swingCost(shot, r == me ? charge ?? 1 : 1, ball);
         missed = true;
         _clearInput();
         r.swing = -remaining;

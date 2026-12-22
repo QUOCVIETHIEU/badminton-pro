@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +49,48 @@ class _GameState extends State<Game>
   final frames = ValueNotifier<int>(0);
   Object? hud;
   int last = 0;
+  static const bottleKey = 'energyBottles';
+  final inventory = SharedPreferencesAsync();
+  bool inventoryReady = false;
+  Future<void> loadBottles() async {
+    try {
+      final count = await inventory.getInt(bottleKey);
+      if (mounted) {
+        setState(() {
+          g.bottles = max(0, count ?? Match.initialBottles);
+          inventoryReady = true;
+        });
+      }
+    } catch (error) {
+      debugPrint('Unable to load energy bottles: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Cannot load energy bottles.'),
+            action: SnackBarAction(label: 'Retry', onPressed: loadBottles),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> drink() async {
+    if (!inventoryReady || !g.drink()) return;
+    setState(() => inventoryReady = false);
+    try {
+      await inventory.setInt(bottleKey, g.bottles);
+    } catch (error) {
+      debugPrint('Unable to save energy bottles: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bottle count could not be saved.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => inventoryReady = true);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +102,7 @@ class _GameState extends State<Game>
         player.play(AssetSource('$name.wav'));
       }
     });
+    loadBottles();
     ticker = createTicker((t) {
       final now = t.inMicroseconds;
       var dt = min(.055, (now - last) / 1e6);
@@ -72,6 +116,7 @@ class _GameState extends State<Game>
       frames.value++;
       final state = (
         g.phase,
+        g.setScores.length,
         g.hits,
         g.info,
         g.a,
@@ -82,6 +127,9 @@ class _GameState extends State<Game>
         g.queued,
         g.charge,
         g.serving,
+        (g.me.stamina * 2).floor(),
+        (g.cpu.stamina * 2).floor(),
+        g.canDrink,
       );
       if (hud != state) {
         hud = state;
@@ -129,6 +177,10 @@ class _GameState extends State<Game>
       return true;
     }
     if (g.paused) return false;
+    if (k == LogicalKeyboardKey.keyE) {
+      drink();
+      return true;
+    }
     final n = [
       LogicalKeyboardKey.keyA,
       LogicalKeyboardKey.keyS,
@@ -191,33 +243,6 @@ class _GameState extends State<Game>
       ),
     ),
   );
-  Widget score(bool human) => Container(
-    width: 182,
-    height: 34,
-    color: const Color(0xf2091827),
-    child: Row(
-      children: [
-        Container(
-          width: 5,
-          color: human ? Colors.blueAccent : Colors.redAccent,
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: label(human ? 'YOU' : 'OPPONENT', 13)),
-        if (human == g.serving) const Icon(Icons.circle, size: 8, color: lime),
-        const SizedBox(width: 12),
-        Container(
-          width: 40,
-          color: human == g.serving ? lime : Colors.white12,
-          alignment: Alignment.center,
-          child: label(
-            '${human ? g.a : g.b}',
-            19,
-            human == g.serving ? navy : white,
-          ),
-        ),
-      ],
-    ),
-  );
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -230,6 +255,7 @@ class _GameState extends State<Game>
       min(size.height / 520, size.width / 960),
     ).clamp(.6, 1.3);
     final over = g.phase == Phase.over;
+    final between = g.phase == Phase.setBreak;
     Widget scaled(Widget child, Alignment a) => Align(
       alignment: a,
       child: Transform.scale(scale: scale, alignment: a, child: child),
@@ -242,6 +268,8 @@ class _GameState extends State<Game>
           RepaintBoundary(
             child: CustomPaint(painter: Arena(g), isComplex: true),
           ),
+          // Draw the shuttle over the set indicator during deep clears.
+          SetIndicator(game: g, scale: scale),
           RepaintBoundary(
             child: CustomPaint(painter: Arena(g, frames), willChange: true),
           ),
@@ -250,28 +278,16 @@ class _GameState extends State<Game>
               padding: EdgeInsets.all(16 * scale),
               child: Stack(
                 children: [
-                  scaled(
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          score(true),
-                          const SizedBox(height: 1),
-                          score(false),
-                        ],
-                      ),
-                    ),
-                    Alignment.topLeft,
-                  ),
                   MatchControls(
                     hudScale: scale,
                     game: g,
+                    onDrink: inventoryReady ? drink : null,
                     audio: audio,
                     toggleAudio: () => setState(() => audio = !audio),
                     pause: pause,
                   ),
                   if (over ||
+                      between ||
                       (g.phase == Phase.point &&
                           (g.ball.y > 0 || g.flight!.fault)))
                     scaled(
@@ -281,14 +297,29 @@ class _GameState extends State<Game>
                           children: [
                             label(
                               over
-                                  ? (g.a > g.b ? 'You win' : 'You lose')
+                                  ? (g.setsWon == 2 ? 'You win' : 'You lose')
+                                  : between
+                                  ? (g.a > g.b
+                                        ? 'You win the set'
+                                        : 'Opponent wins set')
                                   : g.info,
                               21,
                               lime,
                             ),
+                            if (over)
+                              label(
+                                g.setScores
+                                    .map((s) => '${s.$1}–${s.$2}')
+                                    .join('   '),
+                                15,
+                              ),
                             label(
                               over
                                   ? 'Play again'
+                                  : between
+                                  ? (g.setNumber == 1
+                                        ? 'Up next • SET 2'
+                                        : 'Up next • FINAL')
                                   : g.flight!.fault
                                   ? 'Opponent scores'
                                   : 'Shuttle landed in',
@@ -298,9 +329,11 @@ class _GameState extends State<Game>
                         ),
                         () => g.play(Shot.clear),
                         width: 228,
-                        height: 72,
+                        height: over ? 96 : 72,
                       ),
-                      Alignment.topCenter,
+                      g.setFinished
+                          ? Alignment.center
+                          : const Alignment(0, -.62),
                     ),
                 ],
               ),
@@ -329,6 +362,12 @@ class _GameState extends State<Game>
                         ),
                         const SizedBox(height: 12),
                         label('Hold to power up • Release to lock power', 14),
+                        label(
+                          mobile
+                              ? 'Tap the bottle to restore 30 stamina'
+                              : 'E   Drink • Restore 30 stamina',
+                          13,
+                        ),
                         label(
                           mobile
                               ? 'Tap left or right once per shot • Default is center'

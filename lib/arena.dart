@@ -506,6 +506,14 @@ class Arena extends CustomPainter {
       final speed = f.velocity(g.elapsed).length;
       final span = min(g.elapsed, min(.145, 2.05 / max(1.0, speed)));
       final stroke = Paint()..strokeCap = StrokeCap.round;
+      final (edge, core) = switch (g.quality) {
+        ShotQuality.clean => (const Color(0xff52ff72), const Color(0xffa2ff68)),
+        ShotQuality.normal => (
+          const Color(0xff7ed8e2),
+          const Color(0xffddf5f8),
+        ),
+        ShotQuality.poor => (const Color(0xffff943e), const Color(0xffffb16b)),
+      };
       final width = max(1.6, scale * .033);
       var from = project(f.at(g.elapsed - span));
       for (int i = 1; i <= 20; i++) {
@@ -514,11 +522,11 @@ class Arena extends CustomPainter {
         final thickness = width * (.22 + .78 * t);
         stroke
           ..strokeWidth = thickness * 1.8
-          ..color = Color.fromARGB((22 * t).round(), 126, 216, 226);
+          ..color = edge.withAlpha((22 * t).round());
         c.drawLine(from, to, stroke);
         stroke
           ..strokeWidth = thickness
-          ..color = Color.fromARGB((112 * t).round(), 221, 245, 248);
+          ..color = core.withAlpha((112 * t).round());
         c.drawLine(from, to, stroke);
         from = to;
       }

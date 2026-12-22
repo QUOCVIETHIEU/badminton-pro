@@ -1,6 +1,8 @@
 # Rally Court
 
-Play singles badminton in landscape mode against a computer opponent. The first player to 21 wins by two points, with a cap of 30. Pause to choose Easy, Normal or Hard.
+Play best-of-three singles against a computer opponent. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
+
+In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Easy, Normal or Hard.
 
 [Eight-second rally](models/rally.mp4) · [Full court](models/game.png) · [Shuttle in flight](models/flight.png) · [Racket and shuttle at different magnifications](models/equipment.png)
 
@@ -31,6 +33,16 @@ When **SMASH NOW** appears, press early for a full jump. A later press can trigg
 
 [Quick smash](models/quick-smash.mp4) · [High and low feeds](models/smash.mp4) · [Slow-motion jump](models/jump-slow.mp4) · [Slow-motion miss](models/miss-slow.mp4) · [Shuttle trail](models/smash-trail.png)
 
+## Stamina
+
+Both players start each match with 100 stamina. The bars beneath the names turn amber at 50 and red at 25. Sprinting, braking and turning cost more than covering the same distance at a steady jog. Stroke effort depends on power, clear distance, reach, low lunges and backhand rotation. Jumping and landing cost energy even on a feint or missed smash.
+
+Short-term strain builds during intense exchanges. Slowing down after a high clear gives you time to recover. Rest between points relieves strain faster and restores up to 18% of the previous rally's stamina cost, capped at 0.42 points. Between sets both players also recover half their missing stamina. Pausing freezes both systems.
+
+Match fatigue and short-term strain both reduce acceleration, running speed, jump height and shot strength. The visible bar drains more slowly below 55 to keep long games playable. The timing for net faults and overcharged clears stays the same.
+
+Tap the bottle below the score or press E to restore 30 stamina, up to 100. Each drink uses one bottle, even if less than 30 stamina is missing. You cannot drink at full stamina. The initial 1,000 bottles are shared across matches and saved locally on this device.
+
 ## Running the game
 
 Run `flutter pub get`, then `flutter run -d macos --release`. For a connected phone, use `flutter devices` and `flutter run -d <device-id>`. For iOS, open `ios/Runner.xcworkspace` and select a signing team in Xcode. The minimum versions are macOS 12 and iOS 15.
@@ -42,6 +54,7 @@ Run `flutter pub get`, then `flutter run -d macos --release`. For a connected ph
 | Aim left or right for one shot | ← → |
 | Reset aim to center | ↑ |
 | Clear, drop, smash or drive | A S D F |
+| Drink energy bottle | E |
 | Pause | Esc |
 
 When you serve, choose Short or Long to start each rally. The bot serves automatically about 1.7 seconds after winning a point. Pause freezes its countdown.
