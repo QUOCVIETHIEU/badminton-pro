@@ -119,6 +119,7 @@ class _CareerMenuState extends State<CareerMenu> {
     'Store',
     'Rankings',
     'Journal',
+    'Road',
   ];
   static const icons = [
     Icons.home_rounded,
@@ -127,6 +128,7 @@ class _CareerMenuState extends State<CareerMenu> {
     Icons.shopping_bag_outlined,
     Icons.leaderboard,
     Icons.auto_stories_outlined,
+    Icons.route_rounded,
   ];
   int look = 1;
   double angle = -.28;
@@ -546,6 +548,11 @@ class _CareerMenuState extends State<CareerMenu> {
           );
         },
       ),
+      6 => CareerRoadMap(
+        s,
+        key: ValueKey('road${s.week}'),
+        onCalendar: () => setState(() => tab = 1),
+      ),
       _ => ListView(
         children: [
           _heading('Career journal'),
@@ -963,6 +970,11 @@ class _CareerMenuState extends State<CareerMenu> {
                 ..._prepare(s, upcoming),
               ],
             ]),
+            _cta(
+              'Road map   ·   ${s.chapter}/24 milestones',
+              () => setState(() => tab = 6),
+              primary: false,
+            ),
             _cta(
               'First Night   ·   ${s.mastered.length}/3 drills',
               () => run(firstNight),

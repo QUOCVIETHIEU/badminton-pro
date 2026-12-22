@@ -17,6 +17,7 @@ import 'equipment.dart';
 part 'mesh_view.dart';
 part 'match.dart';
 part 'career_ui.dart';
+part 'career_road.dart';
 part 'career_match.dart';
 part 'first_night.dart';
 part 'doubles.dart';

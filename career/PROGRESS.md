@@ -44,3 +44,10 @@ The Trials route assumes three group wins, a semifinal win and a final win. Chec
 - Fixed: the chapter rival's style used to go to a random entrant who might never be met. It now goes to the top seed in knockout draws, or to the last opponent in the player's Trials group. New draws only. Saved brackets keep their styles.
 - Added the missed-goal consequences from README. Chapter 2 grants one Free court journal pass that makes one weekly Train cost no Fitness and is consumed when the fifth feed is saved. Only one pass can be unused at a time. Chapter 4 adds the next National draw and its week to the loss line. Chapter 5 writes a Counter-attack report from the last opponent with the three most recent lost points.
 - flutter analyze lib and git diff --check passed. macOS debug build passed. Still need a played route through chapters 1–5, including a District loss followed by free training and a Trials group exit.
+
+## Career road map · 2026-12-22
+
+- lib/career_road.dart adds the Road tab (also opened from Home). Parent milestones are the four acts, each drawn as an island: Lights Out (1–5), Going Alone (6–10), The Calendar (11–16), The Last Light (17–24). Child milestones are the 24 chapters on a dashed route. The route runs east along the north islands, returns west and ends next to the home club.
+- Whole road shows act plates with progress. Selecting an act zooms in and shows chapter labels with tier and target. Lime marks cleared stops, the flag marks the current chapter and later stops stay locked. Tapping a chapter opens its goal, bonus, rival style, scene and this year's tournaments for that tier with their gate status. Wide layouts show the panel on the side. Narrow layouts show it as a bottom sheet.
+- Season.read now loads every chapter row. No schema change.
+- Rendered offline with a temporary widget test at 900×410 for acts I and IV, Whole road and the detail panel. Labels in Act IV fit at that width. Not yet checked on a phone or at narrow widths.

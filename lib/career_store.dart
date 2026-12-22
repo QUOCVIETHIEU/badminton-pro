@@ -126,7 +126,7 @@ class Season {
     return wear ? 'National shirt on' : 'Club colours restored';
   });
   bool get woman => p['division'] == 'WS';
-  late List<RowData> items, events, logs, table;
+  late List<RowData> items, events, logs, table, chapters;
   late RowData goal;
   RowData? event;
   RowData draw = {};
@@ -263,6 +263,7 @@ class Season {
         0;
     matchCount = totals['Match'] ?? 0;
     tickets = matchCount ~/ 3 - (totals['Lucky spin'] ?? 0);
+    chapters = await db.query('chapter', orderBy: 'id');
     goal = (await db.query(
       'chapter',
       where: 'id=?',
