@@ -75,17 +75,19 @@ Mỗi chương có một điều kiện cần đạt ở đúng hạng giải tr
 
 Mỗi năm có 52 tuần, một hoạt động chính mỗi tuần. Giải chạy khi (năm − offset) chia hết cho period. ALL mở toàn cầu, AS châu Á, EU châu Âu, AF châu Phi, PA châu Mỹ, OC châu Đại Dương. MS/WS dùng cho cúp đội nam/nữ. Lịch là lịch game. Đổi quốc gia sau khi tạo hồ sơ cần tạo sự nghiệp khác. Dùng liên đoàn thể thao đã chọn để phân khu vực, cho phép chọn quốc gia ngoài 12 nhóm tên mẫu. Tạo đối thủ địa phương bổ sung nếu thiếu người.
 
-Đọc từng dòng [events.csv](data/events.csv) để áp dụng **đồng thời** Lv, số chương, hạng tối đa (0 là tự do), cấp tối thiểu của từng món R/S/K/A, thể lực, phí và đi lại. Ví dụ T12-01 yêu cầu xong 16 chương, Lv.35, top 32, đồ 5/5/4/4, Fitness 75, $520. Tiền dưới đây là mức vô địch cơ sở, có biến thể theo sân. Tất cả là tiền ảo.
+Đọc từng dòng [events.csv](data/events.csv) để áp dụng **đồng thời** Lv, số chương, hạng tối đa (0 là tự do), cấp tối thiểu của từng món R/S/K/A, thể lực, phí và đi lại. Ví dụ T12-01 yêu cầu xong 16 chương, Lv.35, top 40, đồ 5/5/4/4, Fitness 75, $520. Tiền dưới đây là mức vô địch cơ sở, có biến thể theo sân. Tất cả là tiền ảo.
 
 | Hạng | Lv | Hạng tối đa | $ cơ sở | Điểm nhất |
 |---|---:|---:|---:|---:|
-|Club / District / Province|1 / 2 / 3|–|40 / 85 / 160|0|
-|National / Trials|5 / 6|–|300 / 390|0|
-|Future / Series / Challenge|8 / 10 / 13|– / 400 / 260|520 / 750 / 1.100|1.700 / 2.500 / 4.000|
-|Lift100 / 300 / 500|16 / 20 / 25|160 / 95 / 60|1.600 / 2.400 / 3.600|5.500 / 7.000 / 8.500|
-|Lift750 / Crown|30 / 35|32 / 32|5.600 / 8.800|10.000 / 12.000|
-|Continental / Nations|18 / 21|120 / 85|2.100 / 2.600|7.000 / 0|
-|World / Finals / Games|38 / 40 / 42|32 / 16 / 16|12.500 / 14.500 / 18.000|13.500 / 12.500 / 14.500|
+|Club / District / Province|1 / 2 / 3|–|40 / 85 / 160|0 / 0 / 150|
+|National / Trials|5 / 6|–|300 / 390|500 / 400|
+|Future / Series / Challenge|8 / 10 / 13|– / 400 / 260|450 / 560 / 700|1.700 / 2.500 / 4.000|
+|Lift100 / 300 / 500|16 / 20 / 25|160 / 95 / 80|900 / 1.150 / 1.500|5.500 / 7.000 / 8.500|
+|Lift750 / Crown|30 / 35|48 / 40|2.000 / 2.800|10.000 / 12.000|
+|Continental / Nations|18 / 21|120 / 85|1.000 / 1.200|7.000 / 0|
+|World / Finals / Games|38 / 40 / 42|64 / 16 / 16|3.800 / 4.500 / 5.500|13.500 / 12.500 / 14.500|
+
+Cân bằng ngày 22/12/2026 dựa trên route test: tiền thưởng từ Future trở lên giảm để đồ cấp 5–7 còn ý nghĩa, Province có 8 giải mỗi năm, Province/National/Trials cho điểm xếp hạng để rời hạng #500 sớm hơn, cổng hạng Lift500/Lift750/Crown/World nới ra.
 
 ### Bốc thăm và thi đấu
 

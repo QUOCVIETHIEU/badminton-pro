@@ -1,0 +1,268 @@
+// Drives the real career store through all 24 chapters with a bot that
+// wins every match the player controls. It reports where the road stalls.
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:badminton_pro/career_store.dart';
+
+const slots = {
+  'racket': 'Racket',
+  'shoes': 'Shoes',
+  'kit': 'Kit',
+  'accessory': 'Accessory',
+};
+
+class Route {
+  final CareerStore store;
+  final String id;
+  final log = <String>[];
+  final reached = <int, int>{};
+  int matches = 0, trained = 0, worked = 0, rested = 0, planned = 0;
+  int outlooks = 0;
+  final bool usePlanner;
+  final double skill; // Chance of winning each match the player controls.
+  int lowCash = 1 << 30;
+  Route(this.store, this.id, {this.usePlanner = false, this.skill = 1});
+
+  /// Uses Plan next cycle the way a player would while waiting for the next
+  /// chapter event. The planner must never clear a chapter by itself.
+  Future<Season> plan(Season s) async {
+    final next = await s.nextGoal();
+    if (next == null || next.$2 - s.week <= 2) return s;
+    final start = s.chapter;
+    while (true) {
+      s = await load();
+      expect(s.chapter, start, reason: 'Planner cleared a chapter');
+      if (s.event == null && (s.week >= next.$2 || s.money < 100)) break;
+      await s.autoStep();
+      planned++;
+    }
+    return s;
+  }
+
+  Future<Season> load() => store.load(id);
+
+  /// Next event at the current chapter's tier, this year or the next.
+  RowData? target(Season s) {
+    final tier = s.goal['tier'];
+    final pool = s.events
+        .where((e) => tier == 'ANY' || e['tier'] == tier)
+        .toList();
+    return pool.where((e) => e.numAt('week') >= s.day).firstOrNull ??
+        pool.firstOrNull;
+  }
+
+  // Equip the cheapest owned or affordable item for every missing tier.
+  Future<Season> gear(Season s, RowData e) async {
+    for (final MapEntry(key: k, value: category) in slots.entries) {
+      final need = e.numAt(k);
+      if ((s.p[k] as int? ?? 0) >= need) continue;
+      final options =
+          s.items
+              .where(
+                (i) => i['category'] == category && i.numAt('tier') >= need,
+              )
+              .toList()
+            ..sort((a, b) {
+              final owned = b.numAt('owned').compareTo(a.numAt('owned'));
+              return owned != 0 ? owned : a.numAt('price') - b.numAt('price');
+            });
+      final pick = options.firstOrNull;
+      if (pick == null) continue;
+      final spare = s.money - s.cost(e);
+      if (pick.numAt('owned') > 0 || pick.numAt('price') <= spare) {
+        await s.purchase(pick);
+        s = await load();
+      }
+    }
+    return s;
+  }
+
+  Future<Season> play(Season s) async {
+    while (s.event != null) {
+      if (s.draw['stage'] == 'Group' && s.draw['groupGames'] == 2) {
+        final outlook = s.groupOutlook();
+        expect(outlook, hasLength(4));
+        outlooks++;
+      }
+      final won = Random(s.week * 131 + matches * 7 + 3).nextDouble() < skill;
+      await s.finish(
+        won ? const [(15, 9), (15, 12)] : const [(12, 15), (13, 15)],
+        false,
+        const [],
+      );
+      matches++;
+      s = await load();
+    }
+    return s;
+  }
+
+  Future<Season> train(Season s) async {
+    for (int n = 1; n <= 5; n++) {
+      await s.savePractice('clear', '1' * n, weekly: true);
+    }
+    trained++;
+    return load();
+  }
+
+  Future<void> run(int weeks) async {
+    var s = await load();
+    for (int guard = 0; guard < weeks && s.chapter < 24; guard++) {
+      final before = s.chapter;
+      if (usePlanner && s.chapter >= 5 && s.chapter < 22 && s.event == null) {
+        s = await plan(s);
+      }
+      final goal = target(s);
+      if (goal != null) s = await gear(s, goal);
+      final today = s.events
+          .where(
+            (e) =>
+                (e.numAt('week') == s.day || e['id'] == 'T00-01') &&
+                s.gate(e) == null,
+          )
+          .toList();
+      // Chapter events first, then the richest ranking points.
+      today.sort((a, b) {
+        final ga = a['tier'] == s.goal['tier'] ? 1 : 0;
+        final gb = b['tier'] == s.goal['tier'] ? 1 : 0;
+        if (ga != gb) return gb - ga;
+        return b.numAt('points') - a.numAt('points');
+      });
+      final pick = today.firstOrNull;
+      if (pick != null && s.fitness >= 45) {
+        final chapterEvent = pick['tier'] == s.goal['tier'];
+        await s.enter(
+          pick,
+          prep: chapterEvent && s.chapter == 10
+              ? 'borrow'
+              : chapterEvent && s.chapter == 15
+              ? 'rest'
+              : null,
+        );
+        s = await play(await load());
+      } else {
+        final why = goal == null ? null : s.gate(goal);
+        if (s.fitness < 50) {
+          await s.activity('Rest');
+          rested++;
+        } else if (why != null && why.startsWith('Reach level')) {
+          s = await train(s);
+        } else if (why != null && why.startsWith('Need')) {
+          await s.activity('Work');
+          worked++;
+        } else if (s.fitness >= 60) {
+          s = await train(s);
+        } else {
+          await s.activity('Rest');
+          rested++;
+        }
+      }
+      s = await load();
+      if (s.week > 20) lowCash = min(lowCash, s.money);
+      if (s.chapter > before) {
+        reached[s.chapter] = s.week;
+        log.add(
+          'Ch ${s.chapter.toString().padLeft(2)}  week ${s.week.toString().padLeft(3)}  '
+          'Lv ${s.level.toString().padLeft(2)}  #${s.p['world_rank']}  \$${s.money}',
+        );
+      }
+    }
+    if (s.chapter < 24) {
+      final goal = target(s);
+      log.add(
+        'STALLED at chapter ${s.chapter + 1} ${s.goal['tier']} ${s.goal['target']} '
+        'week ${s.week}  Lv ${s.level}  #${s.p['world_rank']}  \$${s.money}  '
+        'fit ${s.fitness}  gear ${s.p['racket']}/${s.p['shoes']}/${s.p['kit']}/${s.p['accessory']}  '
+        'gate: ${goal == null ? 'no event' : s.gate(goal)} (${goal?['name']} W${goal?['week']})',
+      );
+    }
+    log.add(
+      'group outlooks $outlooks  h2h ${s.h2h.length}  milestones ${s.milestones.length}  keepsakes ${s.keepsakes.length}\n'
+      'matches $matches  trained $trained  worked $worked  rested $rested  planner steps $planned  lowest cash $lowCash',
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  final cases = (Platform.environment['ROUTE_CASES'] ?? 'VN:AS:MS')
+      .split(',')
+      .map((c) => c.split(':'));
+  final weeks = int.parse(Platform.environment['ROUTE_WEEKS'] ?? '520');
+  final planner = Platform.environment['ROUTE_PLANNER'] == '1';
+  final skill = double.parse(Platform.environment['ROUTE_SKILL'] ?? '1');
+
+  test('version 1 saves migrate to the current catalog', () async {
+    final dir = await Directory.systemTemp.createTemp('migrate');
+    await databaseFactory.setDatabasesPath(dir.path);
+    var store = await CareerStore.open();
+    final id = await store.create(
+      'Old Save',
+      'VN',
+      'AS',
+      'MS',
+      0,
+      leftHanded: false,
+    );
+    final crown = (await store.db.rawQuery(
+      "SELECT prize FROM event WHERE id='T12-01'",
+    )).single['prize'];
+    // Recreate a version 1 save with the old catalog prize.
+    await store.db.execute("UPDATE event SET prize=8800 WHERE id='T12-01'");
+    await store.db.execute('PRAGMA user_version=1');
+    await store.db.close();
+    store = await CareerStore.open();
+    expect(await store.db.getVersion(), CareerStore.catalogVersion);
+    expect(
+      (await store.db.rawQuery(
+        "SELECT prize FROM event WHERE id='T12-01'",
+      )).single['prize'],
+      crown,
+    );
+    final s = await store.load(id);
+    expect(s.money, 100);
+    expect(
+      await databaseExists('${dir.path}/rally-career.sqlite.v1.bak'),
+      isTrue,
+    );
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
+  for (final [nation, zone, division] in cases) {
+    test(
+      'career road $nation $division',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('route');
+        await databaseFactory.setDatabasesPath(dir.path);
+        final store = await CareerStore.open();
+        final id = await store.create(
+          'Route Bot',
+          nation,
+          zone,
+          division,
+          Random(1).nextInt(12),
+          leftHanded: false,
+        );
+        final route = Route(store, id, usePlanner: planner, skill: skill);
+        await route.run(weeks);
+        // ignore: avoid_print
+        print('--- $nation $zone $division\n${route.log.join('\n')}');
+        if (skill == 1) {
+          expect(route.reached[24], isNotNull, reason: route.log.last);
+          final s = await store.load(id);
+          expect(s.milestones, hasLength(24));
+          expect(s.h2h, isNotEmpty);
+          expect(route.outlooks, greaterThan(0));
+        }
+        await store.db.close();
+        await dir.delete(recursive: true);
+      },
+      timeout: const Timeout(Duration(minutes: 30)),
+    );
+  }
+}

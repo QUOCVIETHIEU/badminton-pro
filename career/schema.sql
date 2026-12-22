@@ -67,5 +67,5 @@ CREATE VIEW calendar AS SELECT p.id AS owner,e.id AS event,e.name,e.tier,p.week_
  FROM profile p JOIN loadout l ON l.owner=p.id JOIN balance b ON b.owner=p.id JOIN event e
  ON (p.week_no-1)%52+1=e.week AND (CAST((p.week_no-1)/52 AS INTEGER)+1-e.offset)%e.period=0
  AND e.scope IN ('ALL',p.zone,p.division);
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 COMMIT;

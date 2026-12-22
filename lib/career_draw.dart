@@ -46,10 +46,7 @@ class _Draw {
     for (int i = 0; i < 5; i++) {
       final match = i == 0
           ? singles
-          : simulate(
-              {...a, 'rating': (a.numAt('rating') + 70) ~/ 2},
-              {...b, 'rating': (b.numAt('rating') + 70) ~/ 2},
-            );
+          : simulate({...a, 'rating': squad(a)}, {...b, 'rating': squad(b)});
       final sets = match.where((s) => s.$1 > s.$2).length;
       games.add((sets, match.length - sets));
       if (sets == 2) wins++;
@@ -57,6 +54,11 @@ class _Draw {
     }
     return games;
   }
+
+  // The player's teammates are a fixed national squad. Their strength must
+  // not follow the player's own level, or early Nations ties are hopeless.
+  static int squad(RowData side) =>
+      side['id'] == 'SELF' ? 82 : (side.numAt('rating') + 70) ~/ 2;
 
   static bool won(List<(int, int)> scores) =>
       scores.where((s) => s.$1 > s.$2).length > scores.length ~/ 2;

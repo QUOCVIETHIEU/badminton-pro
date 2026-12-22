@@ -77,6 +77,8 @@ class _Crowd {
   final _random = Random();
   late int layout = _random.nextInt(100);
   late int _theme = _random.nextInt(_venues.length);
+  // Share of seats in use. Career sets it from the tournament tier.
+  double fill = 1;
   _Venue get venue => _venues[_theme];
   void nextVenue() {
     layout = (layout + 1 + _random.nextInt(99)) % 100;
@@ -102,7 +104,7 @@ class _Crowd {
     _fans.clear();
     final r = Random(layout * 7919 + 17);
     final w = size.width, h = size.height;
-    final density = .82 + .16 * r.nextDouble();
+    final density = (.82 + .16 * r.nextDouble()) * fill;
     final far = camera.project(const P(0, CourtCamera.rearStand));
     final top = camera.project(const P(CourtCamera.sideStand, 8.6));
     final base = camera.project(const P(CourtCamera.sideStand, -7.5));

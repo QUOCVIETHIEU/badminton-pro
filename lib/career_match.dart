@@ -68,8 +68,43 @@ class _CareerMatch extends Match {
   final commands = <List<dynamic>>[];
   final pointers = <Object, int>{};
   late RowData base;
+  // Home setting. Mutes applause and sighs, keeps rackets and the floor.
+  static bool crowdMuted = false;
+  static const _fill = {
+    'Club': .12,
+    'District': .2,
+    'Province': .3,
+    'National': .5,
+    'Trials': .15,
+    'Future': .25,
+    'Series': .04,
+    'Challenge': .45,
+    'Lift100': .55,
+    'Continental': .8,
+    'Lift300': .65,
+    'Nations': .85,
+    'Lift500': .75,
+    'Lift750': .85,
+  };
+
+  /// The AI reads carried between matches against the same rival.
+  List<double> get memory => [
+    _liftRead,
+    _sideRead,
+    _depthRead,
+    _smashRead,
+    _beatRead,
+    _beatDepth,
+  ];
+
   _CareerMatch(this.season, RowData? saved, void Function(SoundCue) audio)
-    : super(audio) {
+    : super((cue) {
+        if (crowdMuted &&
+            (cue.clip == CourtClip.applause || cue.clip == CourtClip.sigh)) {
+          return;
+        }
+        audio(cue);
+      }) {
     me.leftHanded = season.leftHanded;
     cpu.leftHanded = season.rival['hand'] == 'L';
     final rating = season.rival.numAt('rating');
@@ -78,7 +113,11 @@ class _CareerMatch extends Match {
     final a = difficulties[u.floor()], b = difficulties[u.ceil()];
     double blend(double x, double y) => x + (y - x) * (u - u.floor());
     final assist = ((55 - rating) / 15).clamp(.0, 1.0);
-    final style = season.rival.str('style');
+    // A rival studied on tape before the draw loses the edge of their style.
+    final scouted =
+        season.draw['prep'] == 'video' &&
+        season.rival['style'] == season.goal['opponent'];
+    final style = scouted ? 'Scouted' : season.rival.str('style');
     _customSkill = (
       name: style,
       speed: blend(a.speed, b.speed) * (1 - .1 * assist),
@@ -96,6 +135,19 @@ class _CareerMatch extends Match {
       _ => 1,
     };
     bottles = 0;
+    crowd.fill = _fill[season.event!['tier']] ?? 1;
+    if (saved == null) {
+      final past = season.h2h[season.rival['id']]?['ai'];
+      if (past is List && past.length == 6) {
+        final ai = past.map((v) => (v as num).toDouble()).toList();
+        _liftRead = ai[0];
+        _sideRead = ai[1];
+        _depthRead = ai[2];
+        _smashRead = ai[3];
+        _beatRead = ai[4];
+        _beatDepth = ai[5];
+      }
+    }
     if (saved != null) {
       final state = saved['base'] as RowData;
       if (state['lost'] case final List history) {

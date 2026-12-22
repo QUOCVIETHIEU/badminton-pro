@@ -56,7 +56,7 @@ for c,(group,shapes,weights,base) in enumerate([
             if tier: stats[v]+=1+tier//3
             key='RSKA'[c]+str(tier)+str(v)
             shape=shapes[(tier+v)%4]
-            price=round(base*[0, .55,1.5,3.6,8,18,38,72][tier]*(1+.06*v))
+            price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
                 tier,rarities[tier],price,*stats,0,shape,palettes[tier],['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
@@ -64,25 +64,27 @@ for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail',items)
 # Tier, unlock chapter (completed), level, rank ceiling, min R/S/K/A, fitness,
 # fee, travel, champion dollars, champion points, draw, qualifier field MS/WS.
+# Late prizes and tier 4+ prices were rebalanced on 2026-12-22 against a
+# full route simulation (test/career_route_test.dart).
 tiers=[
 ('Club',0,1,0,'0000',20,0,0,40,0,8,0,0),
 ('District',1,2,0,'1000',30,5,0,85,0,16,0,0),
-('Province',2,3,0,'1100',35,10,5,160,0,16,0,0),
-('National',3,5,0,'1110',45,15,10,300,0,32,0,0),
-('Trials',4,6,0,'2111',55,0,0,390,0,8,0,0),
-('Future',5,8,0,'2211',45,20,25,520,1700,32,0,0),
-('Series',6,10,400,'2221',50,30,35,750,2500,32,0,0),
-('Challenge',7,13,260,'3222',55,40,55,1100,4000,32,0,0),
-('Lift100',8,16,160,'3322',55,55,80,1600,5500,32,16,8),
-('Lift300',10,20,95,'3332',60,85,120,2400,7000,32,16,8),
-('Lift500',12,25,60,'4433',65,120,150,3600,8500,32,16,8),
-('Lift750',14,30,32,'4443',70,160,210,5600,10000,32,0,0),
-('Crown',16,35,32,'5544',75,220,300,8800,12000,32,0,0),
-('Continental',9,18,120,'3322',60,30,70,2100,7000,32,0,0),
-('Nations',11,21,85,'3332',60,0,0,2600,0,16,0,0),
-('World',17,38,32,'5554',75,0,250,12500,13500,64,0,0),
-('Finals',18,40,16,'6555',80,0,200,14500,12500,8,0,0),
-('Games',19,42,16,'6655',85,0,0,18000,14500,32,0,0)]
+('Province',2,3,0,'1100',35,10,5,160,150,16,0,0),
+('National',3,5,0,'1110',45,15,10,300,500,32,0,0),
+('Trials',4,6,0,'2111',55,0,0,390,400,8,0,0),
+('Future',5,8,0,'2211',45,20,25,450,1700,32,0,0),
+('Series',6,10,400,'2221',50,30,35,560,2500,32,0,0),
+('Challenge',7,13,260,'3222',55,40,55,700,4000,32,0,0),
+('Lift100',8,16,160,'3322',55,55,80,900,5500,32,16,8),
+('Lift300',10,20,95,'3332',60,85,120,1150,7000,32,16,8),
+('Lift500',12,25,80,'4433',65,120,150,1500,8500,32,16,8),
+('Lift750',14,30,48,'4443',70,160,210,2000,10000,32,0,0),
+('Crown',16,35,40,'5544',75,220,300,2800,12000,32,0,0),
+('Continental',9,18,120,'3322',60,30,70,1000,7000,32,0,0),
+('Nations',11,21,85,'3332',60,0,0,1200,0,16,0,0),
+('World',17,38,64,'5554',75,0,250,3800,13500,64,0,0),
+('Finals',18,40,16,'6555',80,0,200,4500,12500,8,0,0),
+('Games',19,42,16,'6655',85,0,0,5500,14500,32,0,0)]
 events=[]; refs=[]
 def add(tier,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1):
     kind,chapter,level,rank,gear,health,fee,travel,prize,pts,draw,qm,qw=tiers[tier]
@@ -95,7 +97,7 @@ def add(tier,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1):
 for tier,(weeks,labels,ref) in enumerate([
  ([1,6,11,16,21,26,31,36,41,46,51],'Lantern Hall|Market Street|Harbor Eight|Dawn Courts|East Block|Summer Steps|Old Town|Bridge Hall|Floodlight Cup|Last Tram|Homecoming','Local club open'),
  ([3,13,23,33,43],'River District|Brickworks Open|Twin Parks|Station Trophy|Crossroads','District championships'),
- ([5,15,25,35,45],'Coastal Shield|Highland Cup|Valley Open|Lake Trophy|Capital Series','Provincial championships'),
+ ([5,15,25,35,45,12,29,40],'Coastal Shield|Highland Cup|Valley Open|Lake Trophy|Capital Series|Orchard Open|Ridge Classic|Harbour Cup','Provincial championships'),
  ([8,20,32,44],'National Spring|Federation Shield|National Masters|National Crown','National championships'),
  ([10,22,34,48],'First Call|Red Shirt Camp|Selection Week|Last Call','National team selection trials'),
  ([2,9,17,24,30,38,42,49],'Lagoon Futures|Pearl Futures|Copper Futures|Mangrove Futures|Delta Futures|Summit Futures|Sunset Futures|Coral Futures','BWF Future Series'),

@@ -149,6 +149,43 @@ class _CareerMenuState extends State<CareerMenu> {
   void initState() {
     super.initState();
     load();
+    SharedPreferencesAsync().getBool('crowd_muted').then((v) {
+      if (v != null && mounted) setState(() => _CareerMatch.crowdMuted = v);
+    });
+  }
+
+  // The chapter 13 planner: what each of the next four weeks offers, which
+  // points drop and what the main activities do to Fitness.
+  Widget _fourWeeks(Season s) {
+    return _box([
+      _caption('NEXT FOUR WEEKS'),
+      for (int w = 0; w < 4; w++)
+        () {
+          final at = s.week + w, day = (s.day + w - 1) % 52 + 1;
+          final open = day < s.day
+              ? <RowData>[]
+              : s.events
+                    .where(
+                      (e) =>
+                          e.numAt('week') == day &&
+                          e.numAt('points') > 0 &&
+                          (s.gate(e) ?? 'Week').startsWith('Week'),
+                    )
+                    .toList();
+          final drop = s.recent
+              .where((r) => r.numAt('week_no') + 52 == at)
+              .fold<int>(0, (a, r) => a + r.numAt('world'));
+          return Text(
+            "W$day   ${open.isEmpty ? 'No open event' : open.take(2).map((e) => e['name']).join('  ·  ')}"
+            "${drop > 0 ? '   ·   −$drop pts drop' : ''}",
+            style: TextStyle(color: w == 0 ? white : _muted),
+          );
+        }(),
+      Text(
+        'Fitness ${s.fitness}   ·   Rest +45   ·   Work +18   ·   Train −8   ·   A match −5, +3 between rounds, +16 after the event',
+        style: const TextStyle(color: _muted, fontSize: 12),
+      ),
+    ]);
   }
 
   @override
@@ -205,6 +242,189 @@ class _CareerMenuState extends State<CareerMenu> {
     );
     if (mounted) await read(s.id);
   });
+  Future<String?> _choose(
+    String title,
+    String body,
+    List<(String, String)> options,
+  ) => showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: navy,
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Not yet'),
+        ),
+        for (final (i, (key, label)) in options.indexed)
+          i == options.length - 1
+              ? FilledButton(
+                  onPressed: () => Navigator.pop(ctx, key),
+                  child: Text(label),
+                )
+              : TextButton(
+                  onPressed: () => Navigator.pop(ctx, key),
+                  child: Text(label),
+                ),
+      ],
+    ),
+  );
+
+  // Chapters 11 and 16 ask for a decision before the draw is made.
+  Future<void> _enter(Season s, RowData r) async {
+    final chapterEvent = r['tier'] == s.goal['tier'];
+    String? prep;
+    if (chapterEvent && s.chapter == 10) {
+      prep = await _choose(
+        'New Strings',
+        'A string snaps in the warm-up hall. The draw locks in an hour. '
+            'Nothing you own is damaged.',
+        [
+          ('locker', 'Change racket first'),
+          ('borrow', 'Borrow one with the same balance'),
+        ],
+      );
+      if (prep == null) return;
+      if (prep == 'locker') {
+        setState(() {
+          tab = 2;
+          category = 'Racket';
+        });
+        return;
+      }
+    }
+    if (chapterEvent && s.chapter == 15) {
+      prep = await _choose(
+        'The Last Train',
+        'The delay leaves time for one thing before the draw.',
+        [
+          ('rest', 'Sleep  ·  Fitness +5'),
+          ('video', 'Watch the top seed on tape'),
+        ],
+      );
+      if (prep == null) return;
+    }
+    await change(() => s.enter(r, prep: prep), home: true);
+  }
+
+  // Offer the planner when the next chapter event is more than two weeks
+  // away. Ranking chapters 23 and 24 are always played week by week.
+  bool _planAhead(Season s) {
+    if (s.event != null || s.chapter >= 22 || s.goal['tier'] == 'ANY') {
+      return false;
+    }
+    final soon = s.events.where(
+      (e) =>
+          e['tier'] == s.goal['tier'] &&
+          e.numAt('week') >= s.day &&
+          e.numAt('week') - s.day <= 2,
+    );
+    return soon.isEmpty;
+  }
+
+  Future<void> planCycle(Season s) async {
+    final next = await s.nextGoal();
+    if (next == null || !mounted) return;
+    final (e, at) = next;
+    final weeks = at - s.week;
+    final year = (at - 1) ~/ 52 + 1;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: navy,
+        title: const Text('Plan next cycle'),
+        content: Text(
+          "Simulate $weeks weeks to ${e['name']} (year $year, week ${e['week']}).\n\n"
+          'Your agent enters the best open tournament each week for ranking points, rests below 50 Fitness and works when nothing is open. '
+          'Matches are simulated from your level and still cost Fitness. They earn no spin tickets. '
+          "Chapter ${s.chapter + 1} events are left for you to play.\n\n"
+          'Stops at that week, when cash drops below \$100, or when you press Stop.'
+          "${e['tier'] == 'Games' ? '\n\nGames places are fixed at week 26 of a Games year from the world ranking: top 16, at most two per nation. You are #${s.p['world_rank']} now.' : ''}",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Start'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    var stop = false;
+    var status = 'Starting';
+    var progress = .0;
+    StateSetter? refresh;
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          refresh = set;
+          return AlertDialog(
+            backgroundColor: navy,
+            title: Text('To ${e['name']}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                LinearProgressIndicator(value: progress, color: lime),
+                Text(status, maxLines: 2),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: stop ? null : () => set(() => stop = true),
+                child: Text(stop ? 'Stopping after this event' : 'Stop'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    var reason = 'Arrived at ${e['name']}';
+    try {
+      while (true) {
+        final cur = await store!.load(s.id);
+        if (cur.chapter != s.chapter) {
+          reason = 'Chapter ${cur.chapter} complete';
+          break;
+        }
+        if (cur.event == null) {
+          if (cur.week >= at) break;
+          if (cur.money < 100) {
+            reason = 'Stopped. Cash is below \$100';
+            break;
+          }
+          if (stop) {
+            reason = 'Stopped in week ${cur.day}';
+            break;
+          }
+        }
+        final line = await cur.autoStep();
+        progress = ((cur.week - s.week) / max(1, weeks)).clamp(.0, 1.0);
+        status = 'Year ${cur.year}  ·  Week ${cur.day}\n$line';
+        refresh?.call(() {});
+      }
+    } catch (err) {
+      reason = err.toString();
+    }
+    if (mounted) Navigator.of(context).pop();
+    await dialog;
+    if (!mounted) return;
+    await read(s.id);
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(reason)));
+    }
+  }
+
   void back() {
     if (busy) return;
     if (current != null) {
@@ -571,52 +791,91 @@ class _CareerMenuState extends State<CareerMenu> {
     };
   }
 
+  static const _rewards = [
+    (Icons.key_rounded, 'Court six key'),
+    (Icons.confirmation_number_outlined, 'Return ticket'),
+    (Icons.assignment_outlined, 'Scout’s notes'),
+    (Icons.mail_outline, 'Trials invitation'),
+    (Icons.checkroom, 'National shirt & passport'),
+    (Icons.flight_takeoff, 'The misspelled sign'),
+    (Icons.event_seat_outlined, 'Volunteer’s tally sheet'),
+    (Icons.back_hand_outlined, 'Spare grip'),
+    (Icons.watch_outlined, 'Qualifier wristband'),
+    (Icons.photo_camera_outlined, 'Team photo'),
+    (Icons.sports_tennis, 'Practice racket'),
+    (Icons.flag_outlined, 'Team bench towel'),
+    (Icons.calendar_view_week, 'Four-week planner'),
+    (Icons.menu_book_outlined, 'Rival’s notebook'),
+    (Icons.leaderboard_outlined, 'Cut-line clipping'),
+    (Icons.train_outlined, 'Late train ticket'),
+    (Icons.shield_outlined, 'World Crest'),
+    (Icons.dry_cleaning_outlined, 'White jacket'),
+    (Icons.lightbulb_outline, 'Floodlight pass'),
+    (Icons.military_tech_outlined, 'Games medal'),
+    (Icons.emoji_events_outlined, 'Crown trophy'),
+    (Icons.crop_portrait, 'Framed draw sheet'),
+    (Icons.directions_bus_outlined, 'Tuesday bus video'),
+    (Icons.vpn_key_outlined, 'The key, handed on'),
+  ];
+
   Widget _keepsakes(Season s) {
-    const rewards = [
-      (Icons.key_rounded, 'Court six key', 'Win a Club tournament'),
-      (
-        Icons.confirmation_number_outlined,
-        'Return ticket',
-        'Reach a District semifinal',
-      ),
-      (Icons.assignment_outlined, 'Scout’s notes', 'Reach a Province final'),
-      (
-        Icons.mail_outline,
-        'Trials invitation',
-        'Reach a National quarter-final',
-      ),
-      (
-        Icons.checkroom,
-        'National shirt & passport',
-        'Reach a Trials semifinal',
-      ),
-    ];
+    RowData? milestone(int id) {
+      for (final r in s.milestones) {
+        if (jsonDecode(r.str('payload_json'))['chapter'] == id) return r;
+      }
+      return null;
+    }
+
     return _box([
-      _caption('THE ROAD TO THE NATIONAL TEAM'),
-      for (final (i, reward) in rewards.indexed)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            i < s.chapter ? reward.$1 : Icons.lock_outline,
-            color: i < s.chapter ? lime : _muted,
+      for (final (i, a) in _acts.indexed) ...[
+        _caption('ACT ${a.numeral}   /   ${a.title.toUpperCase()}'),
+        for (int id = a.first; id <= a.last; id++)
+          () {
+            final reward = _rewards[id - 1];
+            final done = id <= s.chapter;
+            final row = milestone(id);
+            final chapter = s.chapters[id - 1];
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(
+                done ? reward.$1 : Icons.lock_outline,
+                color: done ? lime : _muted,
+              ),
+              title: Text(
+                id == 22 && !done && s.chapter >= 18
+                    ? 'Empty frame'
+                    : reward.$2,
+              ),
+              subtitle: Text(
+                row != null
+                    ? _log(row)
+                    : "Chapter $id   ·   ${chapter['title']}",
+              ),
+              trailing: id == 5 && s.chapter >= 5
+                  ? IconButton(
+                      tooltip: 'Open kit',
+                      icon: const Icon(Icons.arrow_forward),
+                      onPressed: () => setState(() {
+                        tab = 2;
+                        category = 'Kit';
+                      }),
+                    )
+                  : null,
+            );
+          }(),
+        if (i < _acts.length - 1) const SizedBox(height: 6),
+      ],
+      if (s.keepsakes.isNotEmpty) ...[
+        _caption('FOUND ALONG THE WAY'),
+        for (final text in s.keepsakes.values)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: const Icon(Icons.star_outline, color: lime),
+            title: Text(text),
           ),
-          title: Text(reward.$2),
-          subtitle: Text(
-            i < s.milestones.length ? _log(s.milestones[i]) : reward.$3,
-          ),
-          trailing: i == 4 && s.chapter >= 5
-              ? IconButton(
-                  tooltip: 'Open kit',
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: () {
-                    setState(() {
-                      tab = 2;
-                      category = 'Kit';
-                    });
-                  },
-                )
-              : null,
-        ),
+      ],
     ]);
   }
 
@@ -830,9 +1089,29 @@ class _CareerMenuState extends State<CareerMenu> {
     final widgets = <Widget>[];
     int budget = s.cost(event);
     if (s.level < event.numAt('level')) {
-      final missing = (event.numAt('level') - 1) * 200 - s.p.numAt('xp');
+      final missing = Season.xpFor(event.numAt('level')) - s.p.numAt('xp');
       widgets.add(
         Text('Level ${event["level"]} required   ·   $missing XP to go'),
+      );
+    }
+    if (s.gate(event) case final String why when why.startsWith('Reach top')) {
+      final options =
+          s.events
+              .where(
+                (e) =>
+                    e.numAt('week') >= s.day &&
+                    e.numAt('week') < event.numAt('week') &&
+                    e.numAt('points') > 0 &&
+                    (s.gate(e) ?? 'Week').startsWith('Week'),
+              )
+              .toList()
+            ..sort((a, b) => b.numAt('points') - a.numAt('points'));
+      widgets.add(
+        Text(
+          options.isEmpty
+              ? '$why   ·   No open event before the cut. Defend your points next window.'
+              : '$why   ·   Points still in reach: ${options.take(2).map((e) => "${e['name']} W${e['week']}").join('  ·  ')}',
+        ),
       );
     }
     if (s.fitness < event.numAt('fitness')) {
@@ -901,6 +1180,23 @@ class _CareerMenuState extends State<CareerMenu> {
               Text(
                 "${s.rival['nation']}   ·   ${s.rival['style']}   ·   Rating ${s.rival['rating']}   ·   ${s.rival['hand'] == 'L' ? 'Left-handed' : 'Right-handed'}",
               ),
+              if (s.h2h[s.rival['id']] case final RowData h)
+                Text(
+                  "Head to head   ${h['w']}–${h['l']}${h['ai'] != null ? '   ·   They remember your last match' : ''}",
+                  style: const TextStyle(color: _muted),
+                ),
+              if (s.draw['prep'] == 'video' &&
+                  s.rival['style'] == s.goal['opponent'])
+                Text(
+                  "You studied them on tape. Their ${s.rival['style']} pattern holds no surprise.",
+                  style: const TextStyle(color: lime),
+                ),
+              if (s.groupOutlook()
+                  case final List<(String, String)> outlook) ...[
+                _caption('BEFORE THE LAST GROUP MATCH', _muted),
+                for (final (result, verdict) in outlook)
+                  Text('$result   ·   $verdict'),
+              ],
               if (s.draw['lesson'] case final String lesson
                   when lesson.isNotEmpty)
                 Text(switch (lesson) {
@@ -980,6 +1276,12 @@ class _CareerMenuState extends State<CareerMenu> {
               () => run(firstNight),
               primary: false,
             ),
+            if (_planAhead(s))
+              _cta(
+                'Plan next cycle',
+                () => run(() => planCycle(s)),
+                primary: false,
+              ),
             if (!today.any((r) => r['id'] == 'T00-01'))
               _cta(
                 'Rematch Night   ·   Free',
@@ -1039,6 +1341,17 @@ class _CareerMenuState extends State<CareerMenu> {
               ),
             ],
           ]),
+          if (e == null && s.chapter >= 6) _fourWeeks(s),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+            title: const Text('Crowd noise'),
+            subtitle: const Text('Applause and sighs in career matches'),
+            value: !_CareerMatch.crowdMuted,
+            onChanged: (on) {
+              setState(() => _CareerMatch.crowdMuted = !on);
+              SharedPreferencesAsync().setBool('crowd_muted', !on);
+            },
+          ),
           _box([
             _caption('LUCKY SPIN    /    ${s.tickets} TICKETS'),
             Text('${3 - s.matchCount % 3} more matches for a ticket'),
@@ -1081,7 +1394,7 @@ class _CareerMenuState extends State<CareerMenu> {
             "Lv. ${r['level']}   ·   Fitness ${r['fitness']}   ·   Gear R${r['racket']} S${r['shoes']} K${r['kit']} A${r['accessory']}",
           ),
         if (reason == null && s.event == null)
-          _cta("Enter ${r['name']}", () => change(() => s.enter(r), home: true))
+          _cta("Enter ${r['name']}", () => _enter(s, r))
         else
           Text(
             reason ?? 'Already entered this week',

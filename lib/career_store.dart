@@ -33,10 +33,67 @@ class CareerStore {
         await d.rawQuery('PRAGMA busy_timeout=3000');
       },
     );
-    if (await db.getVersion() != 1) {
+    final version = await db.getVersion();
+    if (version < 1 || version > catalogVersion) {
       throw StateError('Unsupported save version');
     }
+    if (version < catalogVersion) await _migrate(db, path, version);
     return CareerStore._(db);
+  }
+
+  static const catalogVersion = 2;
+  static const _catalog = {
+    'item': [
+      'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
+      'endurance', 'recovery', 'shape', 'colors', 'motif', 'detail',
+    ],
+    'event': [
+      'tier', 'name', 'week', 'period', 'offset', 'scope', 'format', 'draw', //
+      'q_ms', 'q_ws', 'chapter', 'level', 'max_rank', 'racket', 'shoes', 'kit',
+      'accessory', 'fitness', 'entry', 'travel', 'prize', 'points',
+      'first_item', 'repeat_item', 'qty', 'venue',
+    ],
+    'chapter': [
+      'title', 'tier', 'target', 'opponent', 'scene', 'win_line', //
+      'loss_line', 'bonus',
+    ],
+  };
+
+  // Back up the played file, then refresh catalog rows from the bundled
+  // seed. Profiles, inventory, ledger, results and journal stay untouched.
+  static Future<void> _migrate(Database db, String path, int from) async {
+    await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+    await databaseFactory.writeDatabaseBytes(
+      '$path.v$from.bak',
+      await databaseFactory.readDatabaseBytes(path),
+    );
+    final seedPath = '$path.seed';
+    final seed = await rootBundle.load('career/catalog.sqlite');
+    await databaseFactory.writeDatabaseBytes(
+      seedPath,
+      seed.buffer.asUint8List(seed.offsetInBytes, seed.lengthInBytes),
+    );
+    await db.execute(
+      "ATTACH DATABASE '${seedPath.replaceAll("'", "''")}' AS seed",
+    );
+    try {
+      await db.transaction((t) async {
+        for (final MapEntry(key: table, value: columns) in _catalog.entries) {
+          for (final c in columns) {
+            await t.execute(
+              'UPDATE $table SET $c=(SELECT s.$c FROM seed.$table s WHERE s.id=$table.id) WHERE id IN (SELECT id FROM seed.$table)',
+            );
+          }
+          await t.execute(
+            'INSERT OR IGNORE INTO $table SELECT * FROM seed.$table',
+          );
+        }
+        await t.execute('PRAGMA user_version=$catalogVersion');
+      });
+    } finally {
+      await db.execute('DETACH DATABASE seed');
+      await databaseFactory.deleteDatabase(seedPath);
+    }
   }
 
   Future<List<RowData>> profiles() =>
@@ -104,7 +161,19 @@ class Season {
   int get week => p.numAt('week_no');
   int get year => (week - 1) ~/ 52 + 1;
   int get day => (week - 1) % 52 + 1;
-  int get level => min(60, 1 + p.numAt('xp') ~/ 200);
+
+  /// Total XP needed to reach [level]. Each level costs 50 XP more than the
+  /// one before, so the cap of 60 is a long-term goal rather than week 40.
+  static int xpFor(int level) => 25 * (level - 1) * (level + 6);
+  int get level {
+    final xp = p.numAt('xp');
+    int l = 1;
+    while (l < 60 && xp >= xpFor(l + 1)) {
+      l++;
+    }
+    return l;
+  }
+
   int get money => p.numAt('dollars');
   int get chapter => p.numAt('completed');
   int get fitness => p.numAt('fitness');
@@ -143,6 +212,12 @@ class Season {
   // Court passes from a missed District goal. Each covers one weekly
   // training session without the Fitness cost.
   int freeCourts = 0;
+  // Head-to-head per opponent id: wins, losses and the AI reads it finished
+  // the last real match with. A rival remembers how you played them.
+  final h2h = <String, RowData>{};
+  // The player's own counted results from the last 52 weeks.
+  List<RowData> recent = [];
+  final keepsakes = <String, String>{};
   Future<void> savePractice(
     String key,
     String marks, {
@@ -240,6 +315,24 @@ class Season {
       practice[data.str('key')] = data.str('marks');
       if (data['passed'] == true) mastered.add(data.str('key'));
     }
+    for (final row in await db.rawQuery(
+      "SELECT token,payload_json FROM journal WHERE owner=? AND token LIKE 'h2h/%'",
+      [id],
+    )) {
+      h2h[row.str('token').substring(4)] =
+          jsonDecode(row.str('payload_json')) as RowData;
+    }
+    for (final row in await db.rawQuery(
+      "SELECT token,payload_json FROM journal WHERE owner=? AND token LIKE 'keepsake/%' ORDER BY rowid",
+      [id],
+    )) {
+      keepsakes[row.str('token').substring(9)] =
+          jsonDecode(row.str('payload_json'))['summary'] as String;
+    }
+    recent = await db.rawQuery(
+      "SELECT week_no,world,event FROM result WHERE owner=? AND athlete='SELF' AND world>0 AND week_no>? ORDER BY week_no",
+      [id, week - 52],
+    );
     for (final row in await db.rawQuery(
       "SELECT kind,payload_json FROM journal WHERE owner=? AND token LIKE ?",
       [id, 'selection/$year/%'],
@@ -571,6 +664,19 @@ class Season {
     if ((chapter == 22 && rank == 1) || (chapter == 23 && streak >= 13)) {
       done = chapter + 1;
       await cash(t, goal.numAt('bonus'), 'Milestone');
+      await t.insert('journal', {
+        'owner': id,
+        'week_no': week,
+        'token': 'milestone/$done',
+        'kind': 'Chapter $done complete',
+        'payload_json': jsonEncode({
+          'summary': done == 23
+              ? 'World #1 at the weekly update  +\$${goal['bonus']}'
+              : '13 weeks at world #1  +\$${goal['bonus']}',
+          'chapter': done,
+          'line': goal['win_line'],
+        }),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     await t.rawUpdate(
       'UPDATE profile SET week_no=week_no+1,xp=xp+?,fitness=min(100,max(0,fitness+?)),completed=? WHERE id=?',
@@ -578,8 +684,16 @@ class Season {
     );
   }
 
-  Future<void> enter(RowData e) => action('Entered', (t) async {
+  /// [prep] is the chapter 16 choice before the draw: 'video' studies the
+  /// chapter rival, 'rest' recovers 5 Fitness.
+  Future<void> enter(RowData e, {String? prep}) => action('Entered', (t) async {
     if (event != null || gate(e) != null) throw StateError('Not eligible');
+    if (prep == 'rest') {
+      await t.rawUpdate(
+        'UPDATE profile SET fitness=min(100,fitness+5) WHERE id=?',
+        [id],
+      );
+    }
     final local = e.numAt('chapter') < 5;
     final random = Random(seed);
     final rivals = await t.rawQuery(
@@ -655,12 +769,18 @@ class Season {
         initial[to] = seeds[i];
       }
     }
-    // The chapter rival is the top seed of a knockout draw. In a group
-    // event they close out the player's own group.
-    if (local && e['tier'] == goal['tier'] && initial.isNotEmpty) {
-      (group ? initial.last : people.last)['style'] = goal['opponent'];
-    }
     final rest = people.skip(initial.length).toList()..shuffle(random);
+    // The chapter rival is the top seed of a knockout draw. In a group
+    // event they close out the player's own group. Catalog rows are
+    // read-only, so the styled rival is a copy in place of the original.
+    if (e['tier'] == goal['tier'] && initial.isNotEmpty) {
+      final star = group ? initial.last : people.last;
+      final styled = {...star, 'style': goal['opponent']};
+      for (final list in [initial, rest]) {
+        final at = list.indexOf(star);
+        if (at >= 0) list[at] = styled;
+      }
+    }
     final groups = <List<RowData>>[];
     if (group) {
       final participants = [self, ...initial, ...rest];
@@ -683,8 +803,25 @@ class Season {
       'long': false,
       'wins': 0,
       'groupGames': 0,
+      'prep': ?prep,
     };
     await cash(t, -cost(e), 'Entry');
+    if (prep != null) {
+      await t.insert('journal', {
+        'owner': id,
+        'week_no': week,
+        'token': 'prep/$week',
+        'kind': 'Before the draw',
+        'payload_json': jsonEncode({
+          'summary': switch (prep) {
+            'video' => 'Watched the tape of the top seed on the late train.',
+            'rest' => 'Slept on the late train. Fitness +5.',
+            _ =>
+              'A string broke in warm-up. Borrowed a racket with the same balance.',
+          },
+        }),
+      });
+    }
     await t.insert('entry', {
       'owner': id,
       'week_no': week,
@@ -826,8 +963,10 @@ class Season {
   Future<void> finish(
     List<(int, int)> scores,
     bool long,
-    List<String> lostPoints,
-  ) => action('Match', (t) async {
+    List<String> lostPoints, {
+    bool simulated = false,
+    List<double>? memory,
+  }) => action(simulated ? 'Simulated match' : 'Match', (t) async {
     final won = scores.where((s) => s.$1 > s.$2).length == 2;
     final xp = won ? 100 : 45;
     final money = won ? 10 : 4;
@@ -839,6 +978,33 @@ class Season {
     final b = jsonDecode(jsonEncode(draw)) as RowData;
     (b['results'] as List).add(summary);
     await cash(t, money, 'Match');
+    final other = rival['id'];
+    if (!simulated && other is String) {
+      final past = h2h[other] ?? {};
+      final w = (past['w'] as int? ?? 0) + (won ? 1 : 0);
+      final l = (past['l'] as int? ?? 0) + (won ? 0 : 1);
+      await t.insert('journal', {
+        'owner': id,
+        'week_no': week,
+        'token': 'h2h/$other',
+        'kind': 'Head to head',
+        'payload_json': jsonEncode({
+          'summary': 'vs ${rival['alias']}  ·  $w–$l',
+          'alias': rival['alias'],
+          'w': w,
+          'l': l,
+          'ai': ?memory,
+        }),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      if (won &&
+          (past['l'] as int? ?? 0) >= 2 &&
+          (past['w'] as int? ?? 0) == 0) {
+        await keep(t, 'revenge/$other', 'Revenge on ${rival['alias']}');
+      }
+      if (won && e['tier'] == 'Series' && rival['style'] == 'Sculptor') {
+        await keep(t, 'tape', 'Tape of the net player ${rival['alias']}');
+      }
+    }
     if (lostPoints.isNotEmpty) {
       await t.insert('journal', {
         'owner': id,
@@ -916,6 +1082,7 @@ class Season {
       if (field.isEmpty) {
         if (b['stage'] == 'Qualifier') {
           b['stage'] = 'Knockout';
+          b['qualifying'] = gameNo + 1;
           field.addAll(bench);
         } else {
           place = 'WIN';
@@ -967,6 +1134,120 @@ class Season {
     ]);
     return '$summary  +\$$money  +$xp XP';
   });
+
+  Future<void> keep(Transaction t, String key, String summary) async {
+    await t.insert('journal', {
+      'owner': id,
+      'week_no': week,
+      'token': 'keepsake/$key',
+      'kind': 'Keepsake',
+      'payload_json': jsonEncode({'summary': summary}),
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  /// Before the last group match, what each result of the player's match
+  /// means for reaching the knockout stage. Null outside that moment.
+  List<(String, String)>? groupOutlook() {
+    if (draw['stage'] != 'Group' || draw['groupGames'] != 2) return null;
+    final pools = draw['groups'] as List?;
+    if (pools == null || pools.isEmpty) return null;
+    final group = pools.first as List;
+    const outcomes = {
+      'Win 2–0': [(15, 10), (15, 10)],
+      'Win 2–1': [(15, 10), (10, 15), (15, 10)],
+      'Lose 1–2': [(10, 15), (15, 10), (10, 15)],
+      'Lose 0–2': [(10, 15), (10, 15)],
+    };
+    final x = group[1] as RowData, y = group[2] as RowData;
+    final lines = <(String, String)>[];
+    for (final MapEntry(key: label, value: mine) in outcomes.entries) {
+      final through = <bool>[];
+      final other = <String, bool>{};
+      for (final MapEntry(key: side, value: theirs) in outcomes.entries) {
+        final copy = jsonDecode(jsonEncode(group)) as List;
+        final sim = _Draw(Random(0), false);
+        sim.record(copy[0], copy[3], mine);
+        sim.record(copy[1], copy[2], theirs);
+        final top = _Draw.standings(copy).take(2).map((m) => m['id']);
+        final ok = top.contains('SELF');
+        through.add(ok);
+        other[side] = ok;
+      }
+      final String verdict;
+      if (through.every((v) => v)) {
+        verdict = 'Through';
+      } else if (through.every((v) => !v)) {
+        verdict = 'Out';
+      } else {
+        final ok = {
+          for (final o in other.entries)
+            if (o.value) o.key,
+        };
+        verdict = ok.length == 2 && ok.every((k) => k.startsWith('Win'))
+            ? 'Through if ${x['alias']} beats ${y['alias']}'
+            : ok.length == 2 && ok.every((k) => k.startsWith('Lose'))
+            ? 'Through if ${y['alias']} beats ${x['alias']}'
+            : 'Depends on set and point difference';
+      }
+      lines.add((label, verdict));
+    }
+    return lines;
+  }
+
+  /// The next event at the current chapter's tier, searching up to eight
+  /// seasons ahead so four-yearly events are found. Returns the row and
+  /// its absolute week number.
+  Future<(RowData, int)?> nextGoal() async {
+    final tier = goal['tier'];
+    if (tier == 'ANY') return null;
+    final rows = await db.rawQuery(
+      "SELECT * FROM event WHERE tier=? AND scope IN ('ALL',?,?) ORDER BY week",
+      [tier, p['zone'], p['division']],
+    );
+    for (int y = year; y < year + 8; y++) {
+      for (final e in rows) {
+        if ((y - e.numAt('offset')) % e.numAt('period') != 0) continue;
+        final at = (y - 1) * 52 + e.numAt('week');
+        if (at >= week) return (e, at);
+      }
+    }
+    return null;
+  }
+
+  /// One step of Plan next cycle. Plays the best open non-chapter event
+  /// with simulated matches, rests when tired and works when nothing is
+  /// open. Chapter events are left for the player.
+  Future<String> autoStep() async {
+    if (event != null) {
+      final sim = _Draw(Random(seed * 31 + gameNo), false);
+      final scores = sim.simulate(self, rival);
+      final won = _Draw.won(scores);
+      await finish(scores, false, const [], simulated: true);
+      return "${event!['name']}  ·  ${won ? 'W' : 'L'} ${rival['alias']}";
+    }
+    final open =
+        events
+            .where(
+              (e) =>
+                  e.numAt('week') == day &&
+                  e['tier'] != goal['tier'] &&
+                  e['id'] != 'T00-01' &&
+                  gate(e) == null,
+            )
+            .toList()
+          ..sort((a, b) {
+            final pts = b.numAt('points') - a.numAt('points');
+            return pts != 0 ? pts : b.numAt('prize') - a.numAt('prize');
+          });
+    if (fitness >= 50 && open.isNotEmpty) {
+      await enter(open.first);
+      return 'Entered ${open.first['name']}';
+    }
+    final name = fitness < 70 ? 'Rest' : 'Work';
+    await activity(name);
+    return name;
+  }
+
   Future<bool> settle(
     Transaction t,
     RowData e,
@@ -1035,7 +1316,17 @@ class Season {
           ? points
           : 0,
     });
-    final msg = "${e['name']}  ·  $place  +\$$amount$reward  +$points pts";
+    var msg = "${e['name']}  ·  $place  +\$$amount$reward  +$points pts";
+    if (points > 0) {
+      final drop = week + 52;
+      msg += '  ·  drops Y${(drop - 1) ~/ 52 + 1} W${(drop - 1) % 52 + 1}';
+    }
+    if (b['qualifying'] case final int q) {
+      final played = (b['results'] as List)
+          .where((line) => !line.toString().startsWith('Team '))
+          .length;
+      msg += '  ·  $played matches, $q in qualifying';
+    }
     final chapterEvent = goal['tier'] == e['tier'];
     var line = chapterEvent ? goal.str(passed ? 'win_line' : 'loss_line') : '';
     if (chapterEvent && !passed) line += await setback(t, e);

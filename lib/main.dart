@@ -121,6 +121,7 @@ class _GameState extends State<Game>
             match.setScores,
             match.longRally,
             match.lostPoints,
+            memory: match.memory,
           );
         }
       } catch (e) {

@@ -6,8 +6,8 @@
 
 ## 1. Kinh tế có lối thoát
 
-- Dùng USD ảo nguyên, không đổi tiền thật. Lv = min(60, 1 + floor(XP/200)). Thắng một trận nhận 100 XP và $10, thua khi hoàn tất nhận 45 XP và $4. Bỏ cuộc không có XP hoặc tiền trận. Nhận ngay khi chốt trận, không trả lại lúc quyết toán giải.
-- Chỉ một kết quả cuối mỗi giải. Nhân prize và points theo hai cột dưới rồi làm tròn gần nhất, .5 làm tròn lên. Kết quả bảng của Finals dùng GROUP nếu bị loại, Trials dùng cùng quy tắc với 0 điểm. Thua vòng đầu KO dùng hàng đúng vòng vừa thua. Chỉ vô địch mới nhận first_item trong lần đầu vô địch mã giải đó, mọi lần vô địch sau nhận repeat_item × qty. Nếu first_item đã sở hữu, đổi thành 25% giá niêm yết. Thua chung kết nhận 1 chai D1. Tính thêm bonus chương đúng một lần.
+- Dùng USD ảo nguyên, không đổi tiền thật. Lv là mức cao nhất (tối đa 60) có XP ≥ 25 × (Lv − 1) × (Lv + 6), mỗi cấp tốn thêm 50 XP so với cấp trước. Thắng một trận nhận 100 XP và $10, thua khi hoàn tất nhận 45 XP và $4. Bỏ cuộc không có XP hoặc tiền trận. Nhận ngay khi chốt trận, không trả lại lúc quyết toán giải.
+- Chỉ một kết quả cuối mỗi giải. Nhân prize và points theo hai cột dưới rồi làm tròn gần nhất, .5 làm tròn lên. Kết quả bảng của Finals dùng GROUP nếu bị loại, Trials dùng cùng quy tắc với điểm của giải. Thua vòng đầu KO dùng hàng đúng vòng vừa thua. Chỉ vô địch mới nhận first_item trong lần đầu vô địch mã giải đó, mọi lần vô địch sau nhận repeat_item × qty. Nếu first_item đã sở hữu, đổi thành 25% giá niêm yết. Thua chung kết nhận 1 chai D1. Tính thêm bonus chương đúng một lần.
 
 | Kết quả | Tiền | Điểm |
 |---|---:|---:|
