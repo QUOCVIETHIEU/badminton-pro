@@ -325,8 +325,17 @@ class MatchControls extends StatelessWidget {
           onRelease: shot == null && direction == null
               ? null
               : (id, cancel) => g.release(id, cancel: cancel),
-          power: shot != null && g.queued == shot ? g.charge : null,
-          risky: g.risky,
+          power: direction != null
+              ? (selected ? g.aimCharge : null)
+              : shot != null && g.queued == shot
+              ? g.charge
+              : null,
+          limit: direction != null
+              ? g.sidelines.limit
+              : shot == Shot.clear
+              ? Match.longClear
+              : null,
+          risky: direction != null ? g.wide : g.risky,
         ),
       );
       Widget stroke(Shot s, _Glyph glyph, double right, double bottom) => key(
@@ -380,7 +389,7 @@ class MatchControls extends StatelessWidget {
               width: min(panelWidth, max(94.0, 125 * hudScale)),
               child: _drinkButton(),
             ),
-          if (g.live)
+          if (g.live || g.phase == Phase.point)
             Positioned(
               top: drinkTop + drinkHeight + 3,
               left: 0,
@@ -399,10 +408,14 @@ class MatchControls extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '${g.hits}   /   ${g.info}',
-                      style: const TextStyle(
+                      g.live ? '${g.hits}   /   ${g.info}' : g.info,
+                      style: TextStyle(
                         fontSize: 11,
-                        color: white,
+                        color: g.live
+                            ? white
+                            : g.serving
+                            ? lime
+                            : const Color(0xffffbb83),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -501,6 +514,7 @@ class _Pad extends StatefulWidget {
     this.onPress,
     this.onRelease,
     this.power,
+    this.limit,
     this.risky = false,
   });
   final _Glyph icon;
@@ -509,7 +523,7 @@ class _Pad extends StatefulWidget {
   final String? caption;
   final ValueChanged<int>? onPress;
   final void Function(int, bool)? onRelease;
-  final double? power;
+  final double? power, limit;
   final bool risky;
   final VoidCallback action;
   final bool selected, hint;
@@ -567,6 +581,7 @@ class _PadState extends State<_Pad> {
                 widget.hint,
                 widget.caption != null,
                 widget.power,
+                widget.limit,
                 widget.risky,
               ),
               child: SizedBox.square(
@@ -603,9 +618,10 @@ class _Disc extends CustomPainter {
     this.hint,
     this.caption,
     this.power,
+    this.limit,
     this.risky,
   );
-  final double? power;
+  final double? power, limit;
   final bool risky;
   final _Glyph icon;
   final bool selected, hint, caption;
@@ -730,8 +746,8 @@ class _Disc extends CustomPainter {
           ..strokeWidth = 7
           ..color = color,
       );
-      if (icon == _Glyph.clear) {
-        final mark = Offset.fromDirection(start + pi * 2 * Match.longClear);
+      if (limit != null) {
+        final mark = Offset.fromDirection(start + pi * 2 * limit!);
         c.drawLine(
           centre + mark * 42,
           centre + mark * 52,
@@ -860,6 +876,7 @@ class _Disc extends CustomPainter {
 
   @override
   bool shouldRepaint(_Disc old) =>
+      old.limit != limit ||
       old.power != power ||
       old.risky != risky ||
       old.icon != icon ||

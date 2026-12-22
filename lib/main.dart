@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -13,7 +14,9 @@ import 'flight.dart';
 import 'equipment.dart';
 part 'mesh_view.dart';
 part 'match.dart';
+part 'court_audio.dart';
 part 'arena.dart';
+part 'crowd.dart';
 part 'match_controls.dart';
 
 void main() async {
@@ -44,8 +47,7 @@ class _GameState extends State<Game>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker ticker;
   late final Match g;
-  final sounds = <String, AudioPlayer>{};
-  bool audio = true;
+  final sounds = CourtAudio();
   final frames = ValueNotifier<int>(0);
   Object? hud;
   int last = 0;
@@ -96,12 +98,8 @@ class _GameState extends State<Game>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(key);
-    g = Match((name) {
-      if (audio) {
-        final player = sounds.putIfAbsent(name, () => AudioPlayer());
-        player.play(AssetSource('$name.wav'));
-      }
-    });
+    g = Match(sounds.play);
+    sounds.warmUp();
     loadBottles();
     ticker = createTicker((t) {
       final now = t.inMicroseconds;
@@ -122,6 +120,7 @@ class _GameState extends State<Game>
         g.a,
         g.b,
         g.aim,
+        g.aimCharge,
         g.canReturn,
         g.smashReady,
         g.queued,
@@ -152,9 +151,8 @@ class _GameState extends State<Game>
     HardwareKeyboard.instance.removeHandler(key);
     ticker.dispose();
     frames.dispose();
-    for (final p in sounds.values) {
-      p.dispose();
-    }
+    g.crowd.dispose();
+    sounds.dispose();
     super.dispose();
   }
 
@@ -255,7 +253,6 @@ class _GameState extends State<Game>
       min(size.height / 520, size.width / 960),
     ).clamp(.6, 1.3);
     final over = g.phase == Phase.over;
-    final between = g.phase == Phase.setBreak;
     Widget scaled(Widget child, Alignment a) => Align(
       alignment: a,
       child: Transform.scale(scale: scale, alignment: a, child: child),
@@ -282,14 +279,12 @@ class _GameState extends State<Game>
                     hudScale: scale,
                     game: g,
                     onDrink: inventoryReady ? drink : null,
-                    audio: audio,
-                    toggleAudio: () => setState(() => audio = !audio),
+                    audio: sounds.enabled,
+                    toggleAudio: () =>
+                        setState(() => sounds.enabled = !sounds.enabled),
                     pause: pause,
                   ),
-                  if (over ||
-                      between ||
-                      (g.phase == Phase.point &&
-                          (g.ball.y > 0 || g.flight!.fault)))
+                  if (g.setFinished)
                     scaled(
                       button(
                         Column(
@@ -298,11 +293,9 @@ class _GameState extends State<Game>
                             label(
                               over
                                   ? (g.setsWon == 2 ? 'You win' : 'You lose')
-                                  : between
-                                  ? (g.a > g.b
+                                  : (g.a > g.b
                                         ? 'You win the set'
-                                        : 'Opponent wins set')
-                                  : g.info,
+                                        : 'Opponent wins set'),
                               21,
                               lime,
                             ),
@@ -316,13 +309,9 @@ class _GameState extends State<Game>
                             label(
                               over
                                   ? 'Play again'
-                                  : between
-                                  ? (g.setNumber == 1
+                                  : (g.setNumber == 1
                                         ? 'Up next • SET 2'
-                                        : 'Up next • FINAL')
-                                  : g.flight!.fault
-                                  ? 'Opponent scores'
-                                  : 'Shuttle landed in',
+                                        : 'Up next • FINAL'),
                               15,
                             ),
                           ],
@@ -331,9 +320,7 @@ class _GameState extends State<Game>
                         width: 228,
                         height: over ? 96 : 72,
                       ),
-                      g.setFinished
-                          ? Alignment.center
-                          : const Alignment(0, -.62),
+                      Alignment.center,
                     ),
                 ],
               ),
@@ -370,7 +357,7 @@ class _GameState extends State<Game>
                         ),
                         label(
                           mobile
-                              ? 'Tap left or right once per shot • Default is center'
+                              ? 'Hold left or right to aim wider • Red means out'
                               : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive',
                           13,
                           lime,
@@ -379,18 +366,41 @@ class _GameState extends State<Game>
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (int i = 0; i < 3; i++)
+                            for (int i = 0; i < difficulties.length; i++)
                               Padding(
                                 padding: const EdgeInsets.all(4),
                                 child: button(
                                   label(
-                                    ['Easy', 'Normal', 'Hard'][i],
+                                    difficulties[i].name,
                                     15,
                                     g.level == i ? navy : white,
                                   ),
                                   () => setState(() => g.level = i),
                                   active: g.level == i,
-                                  width: 94,
+                                  width: 78,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            label('Sidelines', 14),
+                            for (final lines in Sidelines.values)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: button(
+                                  label(
+                                    lines == Sidelines.singles
+                                        ? 'Singles'
+                                        : 'Doubles',
+                                    14,
+                                    g.sidelines == lines ? navy : white,
+                                  ),
+                                  () => setState(() => g.sidelines = lines),
+                                  active: g.sidelines == lines,
+                                  width: 105,
                                 ),
                               ),
                           ],

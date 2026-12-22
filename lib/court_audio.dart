@@ -1,0 +1,150 @@
+part of 'main.dart';
+
+enum CourtClip {
+  tap('soft'),
+  drive('hit'),
+  flick('flick_low'),
+  strongFlick('flick_high'),
+  scoop('scoop_low'),
+  lift('scoop_high'),
+  halfSmash('smash_low'),
+  smash('smash'),
+  shortClear('clear_low'),
+  deepClear('clear_high'),
+  applause('applause'),
+  sigh('sigh'),
+  floor('floor');
+
+  const CourtClip(this.asset);
+  final String asset;
+}
+
+typedef SoundCue = ({CourtClip clip, double volume});
+
+// Use the resolved stroke and actual contact, including disguised drops.
+// Keep sound selection independent of the match's tactical random stream.
+SoundCue strikeSound(
+  Player player,
+  Shot shot,
+  Flight flight,
+  double? power,
+  double pressure,
+  bool block,
+) {
+  final depth = flight.to.y.abs();
+  final speed = flight.velocity(0).length;
+  final force =
+      power ??
+      switch (shot) {
+        Shot.smash => .52 + .48 * ease(24, 52, speed),
+        Shot.clear => .3 + .65 * ease(2, 6.4, depth),
+        Shot.drive => .74,
+        Shot.drop => .32,
+      };
+  final effort =
+      (force * (1 - .42 * player.fatigue) + (block ? .21 * pressure : 0)).clamp(
+        0.0,
+        1.0,
+      );
+  final CourtClip clip;
+  if (player.served) {
+    clip = shot == Shot.clear ? CourtClip.shortClear : CourtClip.tap;
+  } else if (shot == Shot.smash) {
+    clip = effort >= .70 ? CourtClip.smash : CourtClip.halfSmash;
+  } else if (flight.from.z < 1.1) {
+    clip = depth >= 4 || effort >= .60 ? CourtClip.lift : CourtClip.scoop;
+  } else if (player.backhand) {
+    clip = effort >= .58 ? CourtClip.strongFlick : CourtClip.flick;
+  } else {
+    clip = switch (shot) {
+      Shot.clear => depth >= 5.45 ? CourtClip.deepClear : CourtClip.shortClear,
+      Shot.drive => CourtClip.drive,
+      _ => CourtClip.tap,
+    };
+  }
+  final distance = player.dir < 0 ? .86 : 1.0;
+  return (clip: clip, volume: distance * (.68 + .32 * effort));
+}
+
+class CourtAudio {
+  final _pools = <String, Future<AudioPool>>{};
+  final _alternate = <CourtClip>{};
+  bool _disposed = false;
+  bool enabled = true;
+
+  bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<AudioPool> _pool(String name) => _pools.putIfAbsent(
+    name,
+    () => AudioPool.create(
+      source: AssetSource('$name.wav'),
+      maxPlayers: 1,
+      playerMode: _android ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
+      audioContext: _android
+          ? AudioContext(
+              android: const AudioContextAndroid(
+                contentType: AndroidContentType.sonification,
+                usageType: AndroidUsageType.game,
+                audioFocus: AndroidAudioFocus.none,
+              ),
+            )
+          : null,
+    ),
+  );
+
+  Future<void> warmUp() async {
+    // Prepare the primary bank first, then the alternate recordings.
+    for (final suffix in ['', '_b']) {
+      for (final clip in CourtClip.values) {
+        if (_disposed) return;
+        if (clip == CourtClip.floor && suffix.isNotEmpty) continue;
+        final name = clip.asset + suffix;
+        try {
+          await _pool(name);
+        } catch (error) {
+          _pools.remove(name);
+          debugPrint('Cannot prepare $name: $error');
+        }
+      }
+    }
+  }
+
+  Future<void> play(SoundCue cue) async {
+    if (_disposed || !enabled) return;
+    final clip = cue.clip;
+    final second = clip != CourtClip.floor && !_alternate.add(clip);
+    if (second) _alternate.remove(clip);
+    final name = clip.asset + (second ? '_b' : '');
+    try {
+      final pool = await _pool(name);
+      if (_disposed || !enabled) return;
+      final stop = await pool.start(volume: cue.volume);
+      // Android SoundPool has no completion callback.
+      if (_android) {
+        final ms = switch (clip) {
+          CourtClip.applause => 1900,
+          CourtClip.sigh => 1450,
+          _ => 630,
+        };
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        if (!_disposed) await stop();
+      }
+    } catch (error) {
+      debugPrint('Cannot play $name: $error');
+    }
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    for (final pending in _pools.values.toList()) {
+      try {
+        final pool = await pending;
+        await pool.dispose();
+      } catch (error) {
+        debugPrint('Cannot release court audio: $error');
+      }
+    }
+    _pools.clear();
+  }
+}

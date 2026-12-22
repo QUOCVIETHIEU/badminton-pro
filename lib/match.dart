@@ -6,6 +6,61 @@ enum Phase { ready, rally, point, setBreak, over }
 
 enum ShotQuality { clean, normal, poor }
 
+typedef _Difficulty = ({
+  String name,
+  double speed,
+  double reaction,
+  double block,
+  double push,
+  double attack,
+  double pace,
+  double accuracy,
+});
+
+// Reaction and block delays are in seconds. Pace scales smash flight time.
+const difficulties = <_Difficulty>[
+  (
+    name: 'Normal',
+    speed: 5.65,
+    reaction: .14,
+    block: .060,
+    push: 11.0,
+    attack: .53,
+    pace: .89,
+    accuracy: .61,
+  ),
+  (
+    name: 'Hard',
+    speed: 6.70,
+    reaction: .065,
+    block: .055,
+    push: 14.0,
+    attack: .64,
+    pace: .84,
+    accuracy: .70,
+  ),
+  (
+    name: 'Pro',
+    speed: 7.15,
+    reaction: .055,
+    block: .047,
+    push: 16.0,
+    attack: .74,
+    pace: .78,
+    accuracy: .82,
+  ),
+  (
+    name: 'Expert',
+    speed: 7.50,
+    reaction: .045,
+    block: .040,
+    push: 18.0,
+    attack: .84,
+    pace: .72,
+    accuracy: .94,
+  ),
+];
+
 class Player {
   final int dir;
   Player(this.dir);
@@ -14,10 +69,18 @@ class Player {
   double stamina = 100;
   double _strain = 0, _rallyCost = 0, _restBudget = 0;
 
-  double get fatigue => .68 * (1 - stamina / 100) + .32 * _strain;
-  double get pace => 1 - .20 * fatigue;
-  double get push => 1 - .30 * fatigue;
-  double get jump => 1 - .21 * fatigue;
+  // A brief burst adds strain. The remaining reserve dominates late in a set.
+  double get fatigue {
+    final spent = 1 - stamina / 100;
+    return min(
+      1.0,
+      .58 * spent + .45 * (1 - ease(5, 39, stamina)) + .08 * _strain,
+    );
+  }
+
+  double get pace => 1 - .81 * fatigue;
+  double get push => 1 - .84 * fatigue;
+  double get jump => 1 - .72 * fatigue;
 
   void resetFitness() {
     stamina = 100;
@@ -64,7 +127,7 @@ class Player {
       Shot.drop => .025 + .03 * power,
       Shot.drive => .05 + .065 * power,
       Shot.clear => .045 + .065 * power + .05 * ease(3, 12, distance),
-      Shot.smash => .055 + .135 * power * power,
+      Shot.smash => .055 + .34 * power * power,
     };
     _work(arm + jumpLoad + rotation + lunge);
   }
@@ -88,6 +151,7 @@ class Player {
 
   P pos = const P(0, 0), velocity = const P(0, 0), contact = const P(0, 0);
   double step = 0, swing = 1, jumpWeight = 0;
+  double impact = 0;
   bool served = false, backhand = false;
   P strikeOrigin = const P(0, 0);
   Shot stroke = Shot.clear;
@@ -113,11 +177,14 @@ class Player {
 }
 
 class Match {
-  final void Function(String) sound;
+  final void Function(SoundCue) sound;
   Match(this.sound, {Random? random}) : rng = random ?? Random() {
     setup();
   }
   final Random rng;
+  final crowd = _Crowd();
+  double pointAt = double.negativeInfinity;
+  bool lastPointWon = false;
   final me = Player(1), cpu = Player(-1);
   static const initialBottles = 1000;
   int bottles = initialBottles;
@@ -131,6 +198,7 @@ class Match {
   }
 
   int a = 0, b = 0, hits = 0, level = 1;
+  _Difficulty get _skill => difficulties[level];
   final setScores = <(int, int)>[];
   int get setsWon => setScores.where((s) => s.$1 > s.$2).length;
   int get setsLost => setScores.length - setsWon;
@@ -146,7 +214,27 @@ class Match {
   static const _dropTapTime = .040;
   Object? _holding;
   Object? _aimPointer;
-  bool _toggleOnRelease = false;
+  Sidelines sidelines = Sidelines.singles;
+  static const aimWindow = .72;
+  double _aimStart = 0, _aimLocked = .66;
+  double get aimCharge => aim == 0
+      ? 0
+      : _aimPointer == null
+      ? _aimLocked
+      : ((clock - _aimStart) / aimWindow).clamp(0.0, 1.0);
+  bool get wide => aimCharge > sidelines.limit + 1e-9;
+  double get _aimX {
+    final edge = sidelines.halfWidth;
+    if (wide) {
+      return aim *
+          (edge +
+              .06 +
+              .22 * (aimCharge - sidelines.limit) / (1 - sidelines.limit));
+    }
+    // Even a down/up pair between ticks must place the shuttle off centre.
+    return aim * min(edge, .92 + (edge - .92) * aimCharge / sidelines.limit);
+  }
+
   double _start = 0, _window = .5;
   double? _locked;
   double? get charge {
@@ -186,7 +274,6 @@ class Match {
     // Accept a press just ahead of the opponent's contact. Keep its original
     // charge clock but wait for the incoming flight to plan the interception.
     if (!canReturn && !canBuffer) return;
-    _toggleOnRelease = false;
     if (canReturn) {
       play(shot);
     } else {
@@ -200,9 +287,9 @@ class Match {
 
   void release(Object input, {bool cancel = false}) {
     if (input == _aimPointer) {
+      _aimLocked = aimCharge;
       _aimPointer = null;
-      if (_toggleOnRelease || cancel) aim = 0;
-      _toggleOnRelease = false;
+      if (cancel) clearAim();
       return;
     }
     if (_holding != input) return;
@@ -229,7 +316,11 @@ class Match {
   }
 
   Shot bot = Shot.clear;
+  bool _incomingSmash = false;
+  double _flipTime = .04;
   P? _blockStance;
+  static const _playerDelay = .035, _blockWindup = .060;
+  static const _playerBoost = 14.0, _playerSpeed = 7.5;
   P _base = const P(0, 3.32);
   double _blockBoost = 0;
   P ball = const P(0, 0), target = const P(0, 0);
@@ -251,7 +342,7 @@ class Match {
           ? 1.15
           : .94,
     );
-    final error = p == cpu && _blockStance != null
+    final error = _blockStance != null
         ? (_blockStance! - p.pos).length / athleteScale
         : (contact.flat - ideal).length;
     final depth = outgoing.to.y.abs();
@@ -277,10 +368,13 @@ class Match {
       final impact = f.velocity(f.duration);
       // Settle onto the cork and feather rim along the last shot direction.
       final rest = (impact.flat.unit - Body.up * .23).unit;
-      return impact.unit.mix(rest, ease(0, .115, elapsed)).unit;
+      final tilt = ball.z * 3;
+      return impact.unit
+          .mix((rest + Body.up * tilt).unit, ease(0, .13, elapsed))
+          .unit;
     }
     final outgoing = f.heading(elapsed);
-    if (elapsed >= .04) return outgoing;
+    if (elapsed >= _flipTime) return outgoing;
     // Fix the flip plane at launch so a reversal cannot switch sides mid-turn.
     final launch = f.heading(0);
     final arc = initialHeading.cross(launch);
@@ -289,7 +383,7 @@ class Match {
         : initialHeading
               .cross(initialHeading.z.abs() < .9 ? Body.up : const P(1, 0))
               .unit;
-    final t = ease(0, .04, elapsed);
+    final t = ease(0, _flipTime, elapsed);
     final angle = acos(initialHeading.dot(launch).clamp(-1.0, 1.0)) * t;
     return (initialHeading * cos(angle) +
             tangent * sin(angle) +
@@ -329,7 +423,8 @@ class Match {
   double get _smashTime {
     final spot =
         flight!.at(_idealSmash).flat - const P(.31, .36) * athleteScale;
-    final travel = max(0.0, (spot - me.pos).length - .32) / (7.5 * me.pace);
+    final travel =
+        max(0.0, (spot - me.pos).length - .32) / (_playerSpeed * me.pace);
     return max(_idealSmash, elapsed + max(_quickSwing, travel));
   }
 
@@ -342,6 +437,8 @@ class Match {
   double get remaining => contactTime - elapsed;
   int get side => (serving ? a : b).isEven ? 1 : -1;
   void reset() {
+    crowd.nextVenue();
+    pointAt = double.negativeInfinity;
     a = b = 0;
     setScores.clear();
     me.resetFitness();
@@ -356,6 +453,8 @@ class Match {
     hits = 0;
     missed = false;
     flight = null;
+    _incomingSmash = false;
+    _blockStance = null;
     quality = ShotQuality.normal;
     receiver = null;
     _clearInput();
@@ -370,6 +469,7 @@ class Match {
       p.swing = 1;
       p.backhand = false;
       p.jumpWeight = 0;
+      p.impact = 0;
       p.served = false;
     }
     serviceTime = -serveDuration;
@@ -377,23 +477,24 @@ class Match {
     ball = serveBall;
   }
 
-  // A tap chooses one return so mouse users can aim and then click a shot.
+  // Direction and stroke use independent pointers. The most recent
+  // direction stays locked until contact, even if the shot is queued later.
   void selectAim(double direction) {
-    if (!paused) aim = aim == direction ? 0 : direction;
+    if (paused || phase == Phase.point || setFinished) return;
+    clearAim();
+    aim = direction;
   }
 
   void pressAim(double direction, Object input) {
     if (paused || phase == Phase.point || setFinished) return;
-    // Defer a second tap's reset so a simultaneous shot uses the held side,
-    // independent of which finger Flutter reports first.
-    _toggleOnRelease = aim == direction && _holding == null;
     _aimPointer = input;
+    _aimStart = clock;
     aim = direction;
   }
 
   void clearAim() {
     _aimPointer = null;
-    _toggleOnRelease = false;
+    _aimLocked = .66;
     aim = 0;
   }
 
@@ -412,6 +513,18 @@ class Match {
       queued = s;
       planContact(s);
     }
+  }
+
+  // Lean towards open space, occasionally wrong-foot a moving defender.
+  // Read only their current motion, never their queued controls.
+  double _attackX() {
+    final skill = _skill;
+    final predicted = me.pos.x + me.velocity.x * .14;
+    final side = predicted.abs() < .15 || rng.nextDouble() > skill.accuracy
+        ? (rng.nextBool() ? 1 : -1)
+        : (predicted > 0 ? -1 : 1);
+    if (rng.nextDouble() < .12) return (predicted - .18).clamp(-2.25, 2.25);
+    return side * (1.32 + skill.accuracy * .87 + rng.nextDouble() * .32);
   }
 
   void hit(Player p, Shot s, bool serve) {
@@ -442,27 +555,32 @@ class Match {
     p.strikeOrigin = p.pos;
     hits++;
 
-    sound(
-      s == Shot.smash
-          ? 'smash'
-          : s == Shot.drop
-          ? 'soft'
-          : 'hit',
-    );
-    double x = human
-        ? aim * 2.23
+    final attacking = !human && s == Shot.smash;
+    double x = attacking
+        ? _attackX()
+        : human
+        ? _aimX
         : ((rng.nextDouble() < .55
                   ? (me.pos.x > 0 ? -1 : 1)
                   : (rng.nextBool() ? 1 : -1)) *
               (1.1 + rng.nextDouble() * 1.12));
+    if (serve) {
+      // Service must still go to the diagonal box.
+      x =
+          -side *
+          d *
+          (human && aim != 0 ? x.abs() : .55 + rng.nextDouble() * .91);
+    }
     if (human) clearAim();
-    if (serve) x = -side * d * (.55 + rng.nextDouble() * .91);
-    if (late) x *= .65;
+    if (late && !human) x *= .65;
     final double y;
     if (serve) {
-      y = s == Shot.clear ? 6.15 : 2.38;
+      y = s == Shot.clear ? 6.48 : 2.38;
+    } else if (attacking) {
+      // A short lift allows a steeper angle than a baseline clear.
+      y = 3.15 + .29 * ball.y.abs() + rng.nextDouble() * .68;
     } else if (power == null) {
-      y = [late ? 4.75 : 6.18, 1.04, 4.65, 5.55][s.index];
+      y = [late ? 5.15 : 6.53, 1.04, 4.65, 5.55][s.index];
     } else if (net) {
       y = min(.42, ball.y.abs() * .18);
     } else if (fake || touch) {
@@ -471,9 +589,9 @@ class Match {
       y = switch (s) {
         Shot.drop => .62 + 1.62 * power,
         Shot.clear when power > longClear => 6.78 + 2.2 * (power - longClear),
-        Shot.clear when p.backhand =>
-          1.34 + 5.26 * (power - .30) / (longClear - .30),
-        Shot.clear => 3.1 + 3.5 * power / longClear,
+        Shot.clear when p.backhand => 1.34 + 5.33 * ease(.30, longClear, power),
+        Shot.clear =>
+          3.15 + 3.52 * (1 - pow(1 - power / longClear, 1.65)).toDouble(),
         Shot.smash => 2.55 + 2.10 * power,
         Shot.drive => 1.75 + 4.56 * power,
       };
@@ -481,13 +599,21 @@ class Match {
     // Keep input thresholds and intentional faults independent of fatigue.
     final tired = p.fatigue;
     final depthLoss = switch (s) {
-      Shot.clear => .12,
-      Shot.drive => .10,
-      Shot.smash => .06,
-      Shot.drop => .04,
+      Shot.clear => .38,
+      Shot.drive => .32,
+      Shot.smash => .22,
+      Shot.drop => .09,
     };
-    final depth = net || y > 6.7 ? y : y * (1 - depthLoss * tired);
-    final end = P(x, d * depth);
+    final depth = serve || net || y > 6.7
+        ? y
+        : y * (1 - depthLoss * tired * tired);
+    // Some incoming speed survives a block. A soft hand absorbs more
+    // than a drive. Preserve the intended errors and the safe clear limit.
+    final incoming = flight?.velocity(elapsed) ?? const P(0, 0);
+    final pressure = ease(4, 16, incoming.length);
+    final block = _incomingSmash && s != Shot.smash && !net && y <= 6.7;
+    final rebound = block ? pressure * (s == Shot.drop ? .13 : .26) : 0.0;
+    final end = P(x, d * (block ? min(6.65, depth + rebound) : depth));
     final dist = (end - ball.flat).length;
     var time = serve
         ? (s == Shot.clear ? 1.62 : .85)
@@ -508,41 +634,65 @@ class Match {
           clearance = net ? 1.18 + power * 1.55 : 1.59 + .52 * power * power;
           time += .24 * power;
         case Shot.clear:
-          time = .81 + .043 * dist + .41 * power;
+          time = .81 + .043 * dist + .53 * power;
           clearance = 1.74 + .80 * power;
         case Shot.smash:
-          // At full charge use the original smash flight, including its
-          // net clearance. Lower charge adds hang time without a speed boost.
+          // Partial swings still hang longer than a full smash.
           time *= 1 + .72 * (1 - power);
           clearance += .095 * (1 - power);
         case Shot.drive:
           time *= 1.34 - .51 * power;
       }
     }
+    if (attacking) {
+      time *= _skill.pace;
+      clearance = 1.60;
+    }
+    if (s == Shot.smash) time *= 1 - .075 * ease(.58, 1, power ?? 1);
+    if (block) time *= 1 - .065 * pressure;
     time *=
         1 +
         tired *
             switch (s) {
-              Shot.smash => .20,
-              Shot.drive => .12,
-              Shot.drop => .04,
-              Shot.clear => 0.0,
+              Shot.smash => .71,
+              Shot.drive => .40,
+              Shot.drop => .09,
+              Shot.clear => .12,
             };
     if (serve) {
       p._work(s == Shot.clear ? .075 : .03);
     } else {
       p.swingCost(p.stroke, power ?? 1, ball, distance: dist);
     }
-    final f = Flight(
+    var f = Flight(
       ball,
       end,
       time,
-      [.185, .205, .202, .163][s.index],
+      // More drag on a deep clear carries it towards the back early,
+      // then steepens the descent without moving the camera.
+      switch (s) {
+        Shot.clear => .185 + .065 * ease(4.7, 6.6, depth),
+        Shot.smash => .202,
+        Shot.drop => .205,
+        Shot.drive => .163,
+      },
       clearance,
       intoNet: net,
+      sidelines: sidelines,
     );
+    // Choose the attack before launch. Never bend a live trajectory or
+    // inspect the defender's input when deciding where to place it.
+    final defense = attacking ? _playableSmash(f, clearance) : null;
+    if (defense != null) f = defense.flight;
     final u = f.crossing;
+    sound(strikeSound(p, s, f, power, pressure, block));
     quality = _qualityOf(p, s, f, power);
+    p.impact = block ? pressure : 0;
+    _flipTime = (.060 - .00065 * (f.velocity(0) - incoming).length).clamp(
+      .024,
+      .056,
+    );
+    _incomingSmash = s == Shot.smash;
     final timeOfFlight = f.duration;
     initialHeading = flight?.heading(elapsed) ?? const P(0, 0, -1);
     flight = f;
@@ -565,7 +715,7 @@ class Match {
     standingTime = contactTime;
     // A buffered return belongs to this incoming shot only.
     if (human || f.fault) _clearInput();
-    delay = human ? [.23, .14, .065][level] : .035;
+    delay = human ? _skill.reaction : _playerDelay;
     _blockStance = null;
     if (f.fault) {
       info = labels[s.index];
@@ -573,13 +723,21 @@ class Match {
       return;
     }
     if (!human) {
+      if (defense != null) {
+        _blockBoost = _playerBoost;
+        _blockStance = defense.stance;
+        standingTime = defense.time;
+      }
       // Recover behind the expected line of attack using the outgoing lift.
       // The defender cannot see the player's selected aim.
       _base = s == Shot.clear ? P(end.x * .14, 3.08) : const P(0, 3.32);
     } else if (s == Shot.smash) {
       _defendSmash(f);
     } else {
-      bot = hits > 2 && s == Shot.clear && rng.nextDouble() < .48
+      final canAttack = s == Shot.clear && f.at(standingTime).z > 2.1;
+      final chance =
+          _skill.attack + (end.y < 5.1 ? .12 : 0) - cpu.fatigue * .16;
+      bot = canAttack && rng.nextDouble() < chance * (serve ? .48 : 1)
           ? Shot.smash
           : [Shot.clear, Shot.drop, Shot.drive, Shot.clear][rng.nextInt(4)];
     }
@@ -592,10 +750,72 @@ class Match {
         : labels[s.index];
   }
 
+  // Find a low interception with room for a short racket preparation.
+  // Preview the actual split step, including momentum and fatigue, on a
+  // separate player. This search runs only once per opponent smash.
+  ({Flight flight, P stance, double time}) _playableSmash(
+    Flight original,
+    double clearance,
+  ) {
+    var f = original;
+    final runner = Player(me.dir);
+    const maxAttempts = 8;
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
+      final first = max(.345 - .010 * level, f.duration * f.crossing + .02);
+      for (double t = first; t < f.duration; t += .012) {
+        final q = f.at(t);
+        if (q.z > 1.42 || q.y > -.12) continue;
+        if (q.z < .51) break;
+        final dx = (q.x - me.pos.x).clamp(-.39, .39);
+        final stance = P(q.x - dx, q.y - (q.z < .9 ? .83 : .63));
+        runner
+          ..pos = me.pos
+          ..velocity = me.velocity
+          ..stamina = me.stamina
+          .._strain = me._strain;
+        for (double at = 0; at < t; at += .008) {
+          final waiting = at < _playerDelay;
+          runner.run(
+            waiting ? runner.pos : stance,
+            min(.008, t - at),
+            _playerSpeed,
+            acceleration: waiting ? 32 : 32 + _playerBoost,
+          );
+        }
+        final offset = q.flat - runner.pos;
+        if (offset.y > .13 && offset.length < 1.12) {
+          return (flight: f, stance: stance, time: t);
+        }
+      }
+      // Keep the original line whenever possible. Narrow an unreachable
+      // angle before adding more hang time on a badly wrong-footed return.
+      final correction = (attempt * .24).clamp(0.0, 1.0);
+      final safe = P(
+        me.pos.x.clamp(-2.35, 2.35),
+        (me.pos.y - .7).clamp(-6.5, -2.6),
+      );
+      f = Flight(
+        original.from,
+        original.to.mix(safe, correction),
+        original.duration + .045 * (attempt + 1),
+        .202,
+        clearance,
+        sidelines: original.sidelines,
+      );
+    }
+    // Bounded fallback for a defender still moving away from the court.
+    var t = f.duration;
+    while (t > f.duration * f.crossing && f.at(t).z < .8) {
+      t -= .005;
+    }
+    final q = f.at(t);
+    return (flight: f, stance: P(q.x, q.y - .8), time: t);
+  }
+
   void _defendSmash(Flight f) {
     // A split step permits a quicker lateral push than the normal recovery run.
-    delay = [.067, .060, .055][level] + rng.nextDouble() * .059;
-    _blockBoost = [9.0, 11.0, 14.0][level];
+    delay = _skill.block + rng.nextDouble() * .059;
+    _blockBoost = _skill.push;
     final first = max(delay, f.duration * f.crossing + .02);
     final depth = (cpu.pos.y - .38).clamp(1.1, 3.55);
     // Meet the shuttle in front, allowing a deeper, lower block if needed.
@@ -608,7 +828,7 @@ class Match {
       final available = t - delay;
       final travel = min(
         .5 * (32 + _blockBoost) * cpu.push * available * available,
-        available * [4.45, 5.65, 6.7][level] * cpu.pace,
+        available * _skill.speed * cpu.pace,
       );
       final stretch = max(0.0, dx - travel - .65);
       final cost =
@@ -633,8 +853,8 @@ class Match {
         : Shot.clear;
   }
 
-  bool _canBlock() {
-    final offset = cpu.pos - ball.flat;
+  bool _canBlock(Player p) {
+    final offset = (ball.flat - p.pos) * p.dir.toDouble();
     // Once the shuttle has passed the defender there is no second swing.
     return offset.y >= .04 && offset.length <= 1.19 && ball.z >= .39;
   }
@@ -659,6 +879,12 @@ class Match {
     final f = flight!;
     contactTime = standingTime;
     _jumpPower = receiver!.jump;
+    if (receiver == me &&
+        _blockStance != null &&
+        shot != null &&
+        shot != Shot.smash) {
+      contactTime = max(standingTime, elapsed + _blockWindup);
+    }
     if (shot == Shot.smash && receiver == me) {
       if (_lastSmash >= 0 && elapsed + _quickSwing <= _lastSmash) {
         contactTime = min(_lastSmash, _smashTime);
@@ -730,7 +956,7 @@ class Match {
       r.swingCost(requested!, r == me ? charge ?? 1 : 1, ball);
       receiver!.strikeOrigin = receiver!.pos;
     }
-    sound('floor');
+    sound((clip: CourtClip.floor, volume: 1.0));
     elapsed = 0;
     _clearInput();
     // At 14-all play to a two-point lead. At 20-all the next rally decides.
@@ -741,6 +967,12 @@ class Match {
     } else {
       phase = Phase.point;
     }
+    lastPointWon = win;
+    pointAt = clock;
+    sound((
+      clip: win ? CourtClip.applause : CourtClip.sigh,
+      volume: win ? (setFinished ? 1.0 : .79) : (setFinished ? .16 : .11),
+    ));
     info = flight!.net
         ? 'Net'
         : flight!.out
@@ -769,6 +1001,9 @@ class Match {
       me.swing += dt;
       cpu.swing += dt;
       elapsed += dt;
+      if (elapsed - dt <= .75) {
+        ball = flight!.afterLanding(elapsed);
+      }
       if (phase == Phase.point && elapsed >= .75) setup();
       if (phase == Phase.setBreak && elapsed >= 2.5) {
         // The previous set winner retains service at 0–0.
@@ -809,7 +1044,7 @@ class Match {
     final backhand = shot != Shot.smash && target.x * r.dir < -.45;
     for (final p in [cpu, me]) {
       final incoming = r == p;
-      final blocking = incoming && p == cpu && _blockStance != null;
+      final blocking = incoming && _blockStance != null && shot != Shot.smash;
       // Push back to base after a defensive lift, before the opponent
       // chooses a smash direction. Keep the normal follow-through on jumps.
       final recovering =
@@ -863,7 +1098,7 @@ class Match {
             ? p.pos
             : dest,
         dt,
-        p == me ? 7.5 : [4.45, 5.65, 6.7][level],
+        p == me ? _playerSpeed : _skill.speed,
         acceleration: blocking && elapsed >= delay
             ? 32 + _blockBoost
             : recovering
@@ -873,7 +1108,7 @@ class Match {
     }
     if (remaining <= 0 && shot != null && elapsed < f.duration) {
       if (shot == Shot.smash || _blockStance != null) {
-        if (_blockStance != null ? _canBlock() : smashConnects(r)) {
+        if (shot == Shot.smash ? smashConnects(r) : _canBlock(r)) {
           hit(r, shot, false);
           return;
         }

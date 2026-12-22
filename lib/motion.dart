@@ -43,6 +43,7 @@ Motion pose({
   bool serve = false,
   bool backhand = false,
   double? jumpWeight,
+  double impact = 0,
   bool detail = false,
 }) {
   const up = Body.up;
@@ -404,6 +405,12 @@ Motion pose({
       serving,
     );
   }
+  // Give a little at the wrist on a fast block, then release the face.
+  // Zero displacement at contact keeps the string bed on the cork.
+  final recoil = t > 0 && t < .14
+      ? impact * sin(pi * t / .14) * (1 - t / .14)
+      : 0.0;
+  if (recoil > 0) wrist = wrist + const P(0, -.09, -.033) * recoil;
   final arm = wrist - shoulder;
   wrist = shoulder + arm.unit * arm.length.clamp(.145, .583);
   final pole = const P(
@@ -475,6 +482,7 @@ Motion pose({
         .mix(aim.unit.mix(const P(-.34, .74, .6), ease(0, .18, t)), serving)
         .unit;
   }
+  if (recoil > 0) shaft = (shaft + const P(0, -.18, .08) * recoil).unit;
   final tip = wrist + shaft * gripToCenter;
   final normal = const P(.34, 1, .14).mix(
     const P(

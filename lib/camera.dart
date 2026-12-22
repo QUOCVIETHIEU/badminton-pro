@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'flight.dart';
 import 'model.dart';
 
 /// Meter-based centre-line camera. Keep the near baseline in frame as
@@ -21,7 +22,13 @@ class CourtCamera {
     final nearDepth = distance - nearY * d;
     double elevation(double y, double z) =>
         (v * y + d * z) / (distance + d * y - v * z);
-    final upper = max(elevation(5.42, 2.94), elevation(6.7, 2.18));
+    // Include the magnified feathers as well as the cork. The upper flight
+    // boundary projects to a line, so only its two ends need to be fitted.
+    double featherEdge(double y) => elevation(y, Flight.ceiling(y) + .18);
+    final upper = max(
+      max(elevation(5.42, 2.94), elevation(6.7, 2.18)),
+      max(featherEdge(-nearY), featherEdge(7.0)),
+    );
     final span = upper - elevation(-nearY, 0);
     final zoom = min(
       height * (near - top) / span,

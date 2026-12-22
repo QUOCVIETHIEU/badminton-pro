@@ -7,7 +7,12 @@ const white = Color(0xfff5fcff),
 class Arena extends CustomPainter {
   final Match g;
   final Listenable? frames;
-  Arena(this.g, [this.frames]) : super(repaint: frames);
+  final int layout;
+  final _Venue _venue;
+  Arena(this.g, [this.frames])
+    : layout = g.crowd.layout,
+      _venue = g.crowd.venue,
+      super(repaint: frames);
   late Canvas c;
   late double w, h, k;
   late CourtCamera camera;
@@ -53,6 +58,14 @@ class Arena extends CustomPainter {
     camera = CourtCamera(w, h);
     k = camera.focal * 24.8 / CourtCamera.distance;
     if (frames != null) {
+      g.crowd.paint(
+        c,
+        size,
+        camera,
+        g.clock,
+        g.clock - g.pointAt,
+        g.lastPointWon,
+      );
       players();
       return;
     }
@@ -62,7 +75,7 @@ class Arena extends CustomPainter {
 
   void _court() {
     quad(-3.54, -7.3, 3.54, CourtCamera.matEnd + .06, const Color(0x44000b1a));
-    quad(-3.5, -7.24, 3.5, CourtCamera.matEnd, const Color(0xff09826f));
+    quad(-3.5, -7.24, 3.5, CourtCamera.matEnd, _venue.border);
     final court = [
       const P(-3.05, -6.7),
       const P(3.05, -6.7),
@@ -72,10 +85,10 @@ class Arena extends CustomPainter {
     path(
       court,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xff13ad91), Color(0xff0b997f), Color(0xff098972)],
+          colors: _venue.mat,
         ).createShader(Rect.fromPoints(court.last, court[1])),
     );
     for (double y = -7; y < CourtCamera.matEnd; y += .24) {
@@ -139,16 +152,16 @@ class Arena extends CustomPainter {
       }
 
       stripe(.51, .31, const Color(0x55237aa0));
-      stripe(.54, .025, const Color(0xff32b9b0));
+      stripe(.54, .025, _venue.light);
       stripe(.58, .012, const Color(0xff2a818e));
-      stripe(.82, .33, const Color(0xff087981));
+      stripe(.82, .33, _venue.light.withAlpha(94));
       for (int i = 0; i < 8; i++) {
         stripe(.85 + i * .04, .014, const Color(0x44113053));
       }
       line(
         Offset(span * .46, height),
         Offset(span * 1.24, height),
-        const Color(0xff2f98a6),
+        _venue.light,
         height * .025,
       );
       c.restore();
@@ -163,11 +176,11 @@ class Arena extends CustomPainter {
           letterSpacing: height * .025,
           color: const Color(0xffa1bacd),
         ),
-        children: const [
-          TextSpan(text: 'RALLY '),
+        children: [
+          const TextSpan(text: 'RALLY '),
           TextSpan(
             text: 'COURT',
-            style: TextStyle(color: Color(0xff56c6bf)),
+            style: TextStyle(color: _venue.light),
           ),
         ],
       ),
@@ -183,79 +196,52 @@ class Arena extends CustomPainter {
     c.drawRect(
       bounds,
       Paint()
-        ..shader = const RadialGradient(
+        ..shader = RadialGradient(
           radius: .78,
-          colors: [Color(0xff1c5389), Color(0xff0d325e), Color(0xff061328)],
+          colors: [_venue.apron, _venue.apron, const Color(0xff061328)],
         ).createShader(bounds),
     );
-    final random = Random(17);
-    const palette = [
-      0xff386283,
-      0xff193753,
-      0xff537499,
-      0xffa37366,
-      0xff264764,
-      0xff284864,
-      0xff709899,
-      0xff132c4c,
-    ];
-    void seats(
-      double outer,
-      double Function(double) edge,
-      int side,
-      double limit,
-    ) {
-      c.drawColor(const Color(0xff061429), BlendMode.src);
+    void seats(double outer, double Function(double) edge, double limit) {
+      c.drawColor(const Color(0xff07152a), BlendMode.src);
       for (double y = 0; y < limit;) {
-        final step = h * (.028 + .019 * y / h);
+        final step = _Crowd.pitch(y, h);
         line(
           Offset(outer, y),
           Offset(edge(y), y),
           const Color(0xff172f48),
-          step * .22,
+          step * .28,
         );
-        for (
-          double x = edge(y) + side * step * (1 + random.nextDouble());
-          (x - outer) * side < 0;
-          x += side * step * 1.12
-        ) {
-          if (random.nextDouble() < .12) continue;
-          final pos = Offset(x, y - step * random.nextDouble() * .21);
-          final shirt = Color(
-            palette[random.nextInt(palette.length)],
-          ).withAlpha(145);
-          oval(pos, step * .44, step * .33, shirt);
-          oval(
-            pos - Offset(0, step * .43),
-            step * .24,
-            step * .28,
-            const Color(0xff755e57),
-          );
-          oval(
-            pos - Offset(0, step * .56),
-            step * .25,
-            step * .19,
-            const Color(0xff0a1523),
-          );
-        }
         y += step;
       }
-      c.drawRect(
-        bounds,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x78020a18), Color(0x99020c21), Color(0xe5030c1c)],
-          ).createShader(bounds),
-      );
     }
 
+    // Inlaid graphics sit outside the playing surface.
+    final design = _venues.indexOf(_venue);
+    for (final d in [-1.0, 1.0]) {
+      final color = _venue.light.withAlpha(58);
+      quad(3.56 * d, -7.25, 3.59 * d, CourtCamera.matEnd, color);
+      for (int i = -6; i <= 6; i++) {
+        final y = i.toDouble();
+        final lean = switch (design) {
+          0 => .44,
+          1 => i.isEven ? .37 : -.37,
+          2 => -.48,
+          _ => .0,
+        };
+        final width = design == 3 ? .12 : .26;
+        path([
+          project(P(3.71 * d, y)),
+          project(P(4.12 * d, y + lean)),
+          project(P(4.12 * d, y + lean + width)),
+          project(P(3.71 * d, y + width)),
+        ], ink(color.withAlpha(28)));
+      }
+    }
     // Continue the stands behind the banner in the extra camera headroom.
     final far = project(const P(0, CourtCamera.matEnd)).dy;
     c.save();
     c.clipRect(Rect.fromLTWH(0, 0, w, far * .86));
-    seats(w, (_) => 0, 1, far);
+    seats(w, (_) => 0, far);
     c.restore();
     _endBoard();
     for (final side in [-1, 1]) {
@@ -273,7 +259,7 @@ class Arena extends CustomPainter {
           ..lineTo(outer, h)
           ..close(),
       );
-      seats(outer, edge, side, h * 1.05);
+      seats(outer, edge, h * 1.05);
       c.restore();
       line(
         Offset(edge(0), 0),
@@ -284,7 +270,7 @@ class Arena extends CustomPainter {
       line(
         Offset(edge(0), 0),
         Offset(edge(h), h),
-        const Color(0xff457092),
+        _venue.light.withAlpha(145),
         h * .003,
       );
     }
@@ -322,14 +308,14 @@ class Arena extends CustomPainter {
         width * camera.vertical,
         Color.fromARGB((75 + proximity * 98).round(), 0, 26, 34),
       );
-      if (!g.live && g.ball.y > 0) {
+      if (!g.live && g.flight!.to.y > 0) {
         // Project the impact ripple in court coordinates, behind the net.
         final t = ease(0, .42, g.elapsed);
         final radius = .075 + .16 * t;
         final ring = Path();
         for (int i = 0; i <= 32; i++) {
           final a = i * pi / 16;
-          final v = project(floor + P(cos(a), sin(a)) * radius);
+          final v = project(g.flight!.to + P(cos(a), sin(a)) * radius);
           if (i == 0) {
             ring.moveTo(v.dx, v.dy);
           } else {
@@ -346,7 +332,9 @@ class Arena extends CustomPainter {
     }
     void half(Player p) {
       final here = showShuttle && (g.ball.y > 0) == (p == g.cpu);
-      final behind = g.ball.y > p.pos.y;
+      // A high clear can cross the silhouette of a raised racket. Keep the
+      // feathers visible until contact even when the player is underneath.
+      final behind = g.ball.y > p.pos.y && g.ball.z < 1.75 * athleteScale;
       if (here && behind) shuttle();
       athlete(p);
       if (here && !behind) shuttle();
@@ -504,7 +492,7 @@ class Arena extends CustomPainter {
     if (g.live) {
       // Sample the actual flight, with a translucent tapered edge.
       final speed = f.velocity(g.elapsed).length;
-      final span = min(g.elapsed, min(.145, 2.05 / max(1.0, speed)));
+      final span = min(g.elapsed, min(.157, 2.21 / max(1.0, speed)));
       final stroke = Paint()..strokeCap = StrokeCap.round;
       final (edge, core) = switch (g.quality) {
         ShotQuality.clean => (const Color(0xff52ff72), const Color(0xffa2ff68)),
@@ -514,7 +502,7 @@ class Arena extends CustomPainter {
         ),
         ShotQuality.poor => (const Color(0xffff943e), const Color(0xffffb16b)),
       };
-      final width = max(1.6, scale * .033);
+      final width = max(1.72, scale * .0355);
       var from = project(f.at(g.elapsed - span));
       for (int i = 1; i <= 20; i++) {
         final t = i / 20;
@@ -545,19 +533,23 @@ class Arena extends CustomPainter {
     // Keep pale feathers legible over the lettering on the end board.
     final matTop = camera.project(const P(0, CourtCamera.matEnd)).y;
     if (cork.y < matTop) {
-      final contrast = 1 - ease(.8 * matTop, matTop, cork.y);
+      final contrast = 1 - ease(.85 * matTop, matTop, cork.y);
       shadow(
-        Offset(cork.x, cork.y),
-        scale * magnify * .17,
+        project(center - heading * (.036 * magnify)),
+        scale * magnify * .145,
         1,
-        (85 * contrast).round(),
+        (165 * contrast).round(),
       );
     }
     drawBody(c, bird, (p) => project(p + center), eye, bright: true);
   }
 
   @override
-  bool shouldRepaint(Arena old) => old.frames != frames || old.g != g;
+  bool shouldRepaint(Arena old) =>
+      old.frames != frames ||
+      old.g != g ||
+      old.layout != layout ||
+      old._venue != _venue;
   void athlete(Player p) {
     final near = p == g.me, d = p.dir;
 
@@ -580,6 +572,7 @@ class Arena extends CustomPainter {
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
       jumpWeight: p.jumpWeight,
+      impact: preparing || waiting ? 0 : p.impact,
       velocity: p.localOffset(p.velocity),
       step: p.step,
       clock: g.clock,

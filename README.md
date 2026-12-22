@@ -2,7 +2,7 @@
 
 Play best-of-three singles against a computer opponent. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
-In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Easy, Normal or Hard.
+In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and attack high clears more often.
 
 [Eight-second rally](models/rally.mp4) · [Full court](models/game.png) · [Shuttle in flight](models/flight.png) · [Racket and shuttle at different magnifications](models/equipment.png)
 
@@ -10,7 +10,9 @@ In each set, the first player to 15 wins unless the score reaches 14–14. From 
 
 [Serving](models/mobile-serve.png) · [Returning](models/mobile-controls.png) · [Small screen](models/mobile-small.png) · [Desktop](models/desktop-controls.png) · [Deep return](models/mobile-rear.png)
 
-Shots go down the middle by default. Tap or click left or right to aim one return. Select the same direction again to clear it. The aim resets after your shot. Serves always go diagonally. Aim and hold a shot at the same time with two fingers. Releasing the direction keeps the aim for that shot. The smash button sits above Drop and Clear and is 1.5 times their diameter.
+Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. Release either to lock it until contact. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
+
+[Watch three directional clears](models/directional-clears.mp4). A full direction charge takes 720 ms. The white tick marks the line and the ring turns red when the shot will go wide. Singles uses the inner line at 90% (648 ms). Pause and switch Sidelines to Doubles to use the outer line at 95% (684 ms) for subsequent shots. This setting changes only the width of the court for one-on-one play. The smash button sits above Drop and Clear and is 1.5 times their diameter.
 
 | Row | Left button | Right button |
 | --- | --- | --- |
@@ -31,6 +33,8 @@ When **SMASH NOW** appears, press early for a full jump. A later press can trigg
 
 [Compare shot power](models/shot-power.mp4) · [Power ring](models/mobile-power.png)
 
+[Straight and cross-court clears](models/deep-clear.mp4) use a fixed camera. A low pickup close to the tape can rise earlier to keep the whole shuttle in view while preserving the intended landing spot.
+
 [Quick smash](models/quick-smash.mp4) · [High and low feeds](models/smash.mp4) · [Slow-motion jump](models/jump-slow.mp4) · [Slow-motion miss](models/miss-slow.mp4) · [Shuttle trail](models/smash-trail.png)
 
 ## Stamina
@@ -39,7 +43,7 @@ Both players start each match with 100 stamina. The bars beneath the names turn 
 
 Short-term strain builds during intense exchanges. Slowing down after a high clear gives you time to recover. Rest between points relieves strain faster and restores up to 18% of the previous rally's stamina cost, capped at 0.42 points. Between sets both players also recover half their missing stamina. Pausing freezes both systems.
 
-Match fatigue and short-term strain both reduce acceleration, running speed, jump height and shot strength. The visible bar drains more slowly below 55 to keep long games playable. The timing for net faults and overcharged clears stays the same.
+Match fatigue and short-term strain both reduce acceleration, running speed, jump height and shot strength. Below 5 stamina the maximum movement speed drops to about 19% of fresh pace. Smash effort increases quadratically with charge. The visible bar drains more slowly below 55 to keep long games playable. The timing for net faults and overcharged clears stays the same.
 
 Tap the bottle below the score or press E to restore 30 stamina, up to 100. Each drink uses one bottle, even if less than 30 stamina is missing. You cannot drink at full stamina. The initial 1,000 bottles are shared across matches and saved locally on this device.
 
@@ -65,11 +69,33 @@ Your player moves automatically. Choose one shot per incoming shuttle. You can c
 
 ## Court and defense
 
-The net shadow marks the boundary between the two halves. A white ring marks the landing spot on the far side. On your side the shuttle stays on the floor until the next serve, and the scoreboard updates without a popup. The shuttle is rendered at 1.29 times its physical size with up to 1.28 times additional magnification on small screens.
+The net shadow marks the boundary between the two halves. A white ring marks first contact on the far side. Points are decided at first contact, before the cork bounces and slides to rest. The scoreboard updates without a popup. The shuttle is rendered at 1.29 times its physical size with up to 1.28 times additional magnification on small screens.
 
 [Far-side landing](models/landing-far.png) · [Near-side landing](models/landing-near.png) · [Defending three smash directions](models/defense.mp4)
 
+[Slow-motion smash and defense](models/smash-impact.mp4)
+
+The opponent uses your position and movement to pick between a body smash and the open court. A short lift invites a steeper attack. On a block, incoming speed affects the racket recoil, shuttle turnover, return speed and depth.
+
+To defend a smash, press Drop for a soft block or Clear to lift as the opponent strikes. Your player moves into position automatically, but you must choose a shot. The defender needs 60 ms to prepare the racket and must meet the shuttle in front before it falls too low. Before launching a smash, the bot checks for a reachable interception using the defender's position, momentum and stamina. The flight stays fixed after launch.
+
 After a lift or long serve, the opponent recovers toward the line of attack. Reaction time, movement speed and shuttle position determine the interception point. A stretched defender may block short or lift. A balanced defender can counter with a drive.
+
+## Venues and supporters
+
+[Preview the four courts and crowd reactions](models/venues.mp4). A new match picks one of 100 seating layouts and a red court with navy, violet, teal or graphite surrounds. Both remain fixed between sets. The opponent wears gold for contrast.
+
+The crowd uses 100 character designs with five poses each. Supporters applaud a won point or react quietly to a lost point. The game sound toggle covers both reactions.
+
+Applause uses excerpts from [BigSoundBank #3518](https://bigsoundbank.com/applause-from-40-people-2-s3518.html) (CC0). The shorter reaction adapts [awww 01.wav by tim.kahn](https://freesound.org/people/tim.kahn/sounds/336998/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with trimming, pitch changes, filtering and reflections. [Credits](assets/CREDITS.txt) are bundled with the game.
+
+## Court audio
+
+[Listen to eight shots](models/court-sounds.wav). Each pair goes from soft to strong, starting with backhand flicks, then scoops, smashes and finally short and deep clears.
+
+The 20 stroke clips use four real racket contacts recorded by Joseph Sardin for [BigSoundBank #0537](https://bigsoundbank.com/badminton-volant-sur-raquette-s0537.html) (CC0). The sound design adds string resonance, racket air movement and stereo hall reflections with a diffuse tail. To regenerate the bank and preview, install NumPy and SciPy and run `python3 tool/court_audio.py /path/to/0537.wav` with the original [48 kHz WAV](https://bigsoundbank.com/UPLOAD/bwf-en/0537.wav).
+
+`lib/court_audio.dart` preloads the clips and alternates two takes per sound. It selects a sound at contact using the resolved shot, contact height, backhand stance, effort and landing depth.
 
 ## Implementation
 
@@ -78,7 +104,7 @@ After a lift or long serve, the opponent recovers toward the line of attack. Rea
 - `lib/main.dart` handles frame updates, keyboard input and sound. `lib/match_controls.dart` provides shared touch and mouse controls.
 - `lib/equipment.dart` defines grip distance, shuttle release and contact. Both players serve right-handed and aim diagonally across the court.
 
-The current version uses three aiming zones and adjusts trajectories to clear the net. Underpowered drops hit the net and overcharged clears land out. Service faults are not simulated. The clips from `tool/render_match.dart` use scripted shot choices and omit the score overlay. The 60 fps export does not measure performance on a phone.
+The current version uses continuous lateral aim and adjusts trajectories to clear the net. Underpowered drops hit the net and overcharged clears land out. Service faults are not simulated. The clips from `tool/render_match.dart` use scripted shot choices and omit the score overlay. The 60 fps export does not measure performance on a phone.
 
 ## 3D players
 

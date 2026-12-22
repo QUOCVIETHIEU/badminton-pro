@@ -30,8 +30,8 @@ class Body {
   final List<Face> faces = [];
   Body(this.blue, {this.detail = false});
   int get skin => blue ? 0xb97d62 : 0xcb9271;
-  int get kit => blue ? 0x185393 : 0xb3263a;
-  int get accent => blue ? 0x97dfed : 0xffdb98;
+  int get kit => blue ? 0x185393 : 0xffd459;
+  int get accent => blue ? 0x97dfed : 0xfff1be;
   int get hair => blue ? 0x201a21 : 0x382427;
   static const shorts = 0x18202b, snow = 0xf1f6ff;
   static const up = P(0, 0, 1);
@@ -247,7 +247,7 @@ class Body {
       paint: (j, t) => j == 6
           ? accent
           : j < 4
-          ? (blue ? 0x10325a : 0x73172b)
+          ? (blue ? 0x10325a : 0x49304a)
           : kit,
     );
     // Bring the inner sleeve into the shoulder seam as the arm lifts.
@@ -349,13 +349,13 @@ class Body {
         final side = cos(t).abs();
         if (row >= 14) return row >= 15 ? shorts : accent;
         if (row < 1 || side > .956) return shorts;
-        if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x73172b;
+        if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
         final seam = side + .055 * (row - 8);
-        if (seam > .934) return blue ? 0x162c49 : 0x751d2c;
-        if (seam > .853) return blue ? 0x5492b8 : 0xd77571;
-        if (row < 3.5) return blue ? 0x133965 : 0x82172d;
-        if (row < 6) return blue ? 0x16467d : 0x991d31;
-        if (row > 9.4) return blue ? 0x2469a1 : 0xc13643;
+        if (seam > .934) return blue ? 0x162c49 : 0x463154;
+        if (seam > .853) return blue ? 0x5492b8 : 0xfff4cb;
+        if (row < 3.5) return blue ? 0x133965 : 0xbf7624;
+        if (row < 6) return blue ? 0x16467d : 0xe6a536;
+        if (row > 9.4) return blue ? 0x2469a1 : 0xffe38b;
         return kit;
       },
     );
