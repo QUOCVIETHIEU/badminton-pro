@@ -49,6 +49,8 @@ SoundCue strikeSound(
   final CourtClip clip;
   if (player.served) {
     clip = shot == Shot.clear ? CourtClip.shortClear : CourtClip.tap;
+  } else if (player.slice != 0) {
+    clip = CourtClip.flick;
   } else if (shot == Shot.smash) {
     clip = effort >= .70 ? CourtClip.smash : CourtClip.halfSmash;
   } else if (flight.from.z < 1.1) {

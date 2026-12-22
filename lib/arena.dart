@@ -572,6 +572,7 @@ class Arena extends CustomPainter {
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
       jumpWeight: p.jumpWeight,
+      slice: waiting ? 0 : p.slice,
       impact: preparing || waiting ? 0 : p.impact,
       velocity: p.localOffset(p.velocity),
       step: p.step,

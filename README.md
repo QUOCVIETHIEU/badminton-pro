@@ -14,11 +14,11 @@ Shots go down the middle by default. Tap left or right to place one return off c
 
 [Compare both diagonals and a center shot](models/cross-court.mp4). A full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
 
-For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. The separate clear power limit still applies at the baseline. The smash button sits above Drop and Clear and is 1.5 times their diameter.
+For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
 
 | Row | Left button | Right button |
 | --- | --- | --- |
-| Top | Jump smash (centered) | |
+| Top | Trick when available (above Smash on narrow layouts) | Jump smash |
 | Bottom | Drop | Clear |
 
 Hold a shot button or its keyboard key to build power. Release to lock the power shown around the button. If you keep holding, contact locks the power automatically. The ring fills around the selected shot. Clear slows from 80% to 90% so you can release near the baseline. It takes about 0.7 seconds to reach 90%. Red warns of a net or out fault. Serving uses separate Short and Long controls.
@@ -30,6 +30,8 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Smash | Below 32% disguises a drop | Faster, harder smash |
 | Drive (keyboard only) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
+
+[Trick shot and slow-motion replay](models/trick-shot.mp4). Tap **TRICK** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears for reachable, descending overhead feeds with at least 0.4 seconds to prepare and 12 stamina. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 
@@ -60,6 +62,7 @@ Run `flutter pub get`, then `flutter run -d macos --release`. For a connected ph
 | Aim left or right for one shot | ← → |
 | Reset aim to center | ↑ |
 | Clear, drop, smash or drive | A S D F |
+| Trick shot when available | T |
 | Drink energy bottle | E |
 | Pause | Esc |
 

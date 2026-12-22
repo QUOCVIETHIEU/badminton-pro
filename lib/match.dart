@@ -153,6 +153,7 @@ class Player {
   double step = 0, swing = 1, jumpWeight = 0;
   double impact = 0;
   bool served = false, backhand = false;
+  double slice = 0;
   P strikeOrigin = const P(0, 0);
   Shot stroke = Shot.clear;
   P worldOffset(P v) => P(v.x * dir, v.y * dir, v.z) * athleteScale;
@@ -330,6 +331,7 @@ class Match {
   }
 
   void _clearInput() {
+    trickQueued = false;
     queued = null;
     _holding = null;
     _locked = null;
@@ -457,9 +459,44 @@ class Match {
 
   bool get smashReady =>
       canReturn &&
+      !trickQueued &&
       queued != Shot.smash &&
       _lastSmash >= 0 &&
       _smashTime <= _lastSmash;
+
+  bool trickQueued = false;
+  bool get trickReady {
+    if (paused ||
+        !canReturn ||
+        queued != null ||
+        flight!.fault ||
+        _blockStance != null ||
+        me.stamina < 12 ||
+        remaining < .40) {
+      return false;
+    }
+    final q = flight!.at(standingTime);
+    if (q.z < 2.12 || q.y > -1.4 || flight!.velocity(standingTime).z >= 0) {
+      return false;
+    }
+    final stance = q.flat - const P(.31, .36) * athleteScale;
+    final approach = (stance - me.pos).length;
+    return approach <= .35 + _playerSpeed * me.pace * (remaining - .22);
+  }
+
+  void playTrick() {
+    if (!trickReady) return;
+    play(Shot.drop);
+    trickQueued = true;
+  }
+
+  double _sliceSide() => aim != 0
+      ? aim
+      : target.x.abs() > .35
+      ? -target.x.sign
+      : cpu.pos.x > 0
+      ? -1
+      : 1;
 
   double get remaining => contactTime - elapsed;
   int get side => (serving ? a : b).isEven ? 1 : -1;
@@ -495,6 +532,7 @@ class Match {
       p.velocity = const P(0, 0);
       p.swing = 1;
       p.backhand = false;
+      p.slice = 0;
       p.jumpWeight = 0;
       p.impact = 0;
       p.served = false;
@@ -536,7 +574,7 @@ class Match {
     if (phase == Phase.ready) {
       if (serving && (s == Shot.clear || s == Shot.drop)) pendingServe ??= s;
     } else if (canReturn) {
-      if (s == queued) return;
+      if (s == queued && !trickQueued) return;
       _clearInput();
       queued = s;
       planContact(s);
@@ -563,6 +601,7 @@ class Match {
       s = s == Shot.clear ? Shot.clear : Shot.drop;
     }
     // Preserve the chosen swing even when a quick smash becomes a soft drop.
+    final trick = human && !serve && trickQueued && s == Shot.drop;
     var power = human && !serve ? charge : null;
     // Contact can precede finger-up on a late return. A held shot isn't a flick.
     if (power != null && s == Shot.drop && _holding != null) {
@@ -575,6 +614,7 @@ class Match {
         p.backhand &&
         (s == Shot.clear || s == Shot.drive) &&
         power < .30;
+    p.slice = trick ? _sliceSide() : 0;
     p.stroke = s;
     if (fake || touch) s = Shot.drop;
     p.contact = ball;
@@ -599,11 +639,14 @@ class Match {
           d *
           (human && aim != 0 ? x.abs() : .55 + rng.nextDouble() * .91);
     }
+    if (trick && aim == 0) x = p.slice * (sidelines.halfWidth - .46);
     if (human) clearAim();
     if (late && !human) x *= .65;
     final double y;
     if (serve) {
       y = s == Shot.clear ? 6.48 : 2.38;
+    } else if (trick) {
+      y = .94 + .35 * p.fatigue;
     } else if (attacking) {
       // A short lift allows a steeper angle than a baseline clear.
       y = 3.15 + .29 * ball.y.abs() + rng.nextDouble() * .68;
@@ -672,6 +715,11 @@ class Match {
           time *= 1.34 - .51 * power;
       }
     }
+    if (trick) {
+      // The sliced face takes pace off the cork just above the tape.
+      clearance = 1.59;
+      time = .44 + .054 * dist;
+    }
     if (attacking) {
       time *= _skill.pace;
       clearance = 1.60;
@@ -691,6 +739,7 @@ class Match {
       p._work(s == Shot.clear ? .075 : .03);
     } else {
       p.swingCost(p.stroke, power ?? 1, ball, distance: dist);
+      if (trick) p._work(.10 + .16 * p.jumpWeight);
     }
     var f = Flight(
       ball,
@@ -747,6 +796,7 @@ class Match {
     // A buffered return belongs to this incoming shot only.
     if (human || f.fault) _clearInput();
     delay = human ? _skill.reaction : _playerDelay;
+    if (trick) delay += .135 - .02 * level;
     _blockStance = null;
     if (f.fault) {
       info = labels[s.index];
@@ -776,6 +826,8 @@ class Match {
     planContact(requested);
     info = serve
         ? (s == Shot.clear ? 'Long serve' : 'Short serve')
+        : trick
+        ? 'Trick shot'
         : fake
         ? 'Smash feint'
         : labels[s.index];
@@ -1096,7 +1148,8 @@ class Match {
     final overhead = shot == Shot.smash || intercept.z > 1.85;
     // Approach from the inside of the court. Lock the side to the intercept
     // rather than flipping the grip as the player runs past the shuttle.
-    final backhand = shot != Shot.smash && target.x * r.dir < -.45;
+    final slicing = r == me && trickQueued;
+    final backhand = !slicing && shot != Shot.smash && target.x * r.dir < -.45;
     for (final p in [cpu, me]) {
       final incoming = r == p;
       final blocking = incoming && _blockStance != null && shot != Shot.smash;
@@ -1130,6 +1183,7 @@ class Match {
         p.backhand = blocking
             ? (intercept.x - dest.x) * p.dir < -.12
             : backhand;
+        p.slice = slicing ? _sliceSide() : 0;
         p.stroke = shot;
         p.contact = intercept;
         if (shot == Shot.smash) {
@@ -1142,6 +1196,8 @@ class Match {
             );
           }
           p.jumpWeight = min(_jumpPower, p.jumpWeight + dt * 10);
+        } else if (slicing) {
+          p.jumpWeight = .40 * p.jump;
         } else if (remaining > .36) {
           p.jumpWeight = 0;
         }

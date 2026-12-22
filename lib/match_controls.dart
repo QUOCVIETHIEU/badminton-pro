@@ -1,6 +1,6 @@
 part of 'main.dart';
 
-enum _Glyph { left, right, clear, drop, smash, pause, sound, mute }
+enum _Glyph { left, right, clear, drop, smash, trick, pause, sound, mute }
 
 class SetIndicator extends StatelessWidget {
   const SetIndicator({super.key, required this.game, required this.scale});
@@ -278,8 +278,24 @@ class MatchControls extends StatelessWidget {
       final shotBottom = raise - shotPadding;
       final smashSize = d * 1.5;
       final upperRow = d * 1.34;
-      final smashRight = (lowerPitch + d - smashSize) / 2;
+      // Clear and Smash share the same right inset and touch padding.
+      const smashRight = 0.0;
 
+      // Leave the sideline clear when the controls have narrow side gutters.
+      final showTrick = g.trickReady || g.trickQueued;
+      final stackTrick = bounds.maxWidth < 1.97 * bounds.maxHeight;
+      final trickSize = stackTrick
+          ? min(
+              1.06 * d,
+              max(
+                38.0,
+                bounds.maxHeight -
+                    small -
+                    10 -
+                    (shotBottom + upperRow + smashSize + 2 * shotPadding),
+              ),
+            )
+          : 1.06 * d;
       final panelWidth = min(_scoreWidth * hudScale, bounds.maxWidth * .29);
       final panelHeight = (2 * _rowHeight + 1) * panelWidth / _scoreWidth;
       final drinkHeight = max(44.0, 40 * hudScale);
@@ -349,7 +365,7 @@ class MatchControls extends StatelessWidget {
         bottom: bottom + shotBottom,
         hitPadding: shotPadding,
         shot: s,
-        selected: g.queued == s,
+        selected: !g.trickQueued && g.queued == s,
         hint: s == Shot.smash && g.smashReady,
       );
       return Stack(
@@ -450,10 +466,27 @@ class MatchControls extends StatelessWidget {
             if (!serving) stroke(Shot.drop, _Glyph.drop, lowerPitch, 0),
             if (!serving) stroke(Shot.clear, _Glyph.clear, 0, 0),
             stroke(Shot.smash, _Glyph.smash, smashRight, upperRow),
-            if (g.smashReady)
+            if (showTrick)
+              key(
+                _Glyph.trick,
+                'Trick shot',
+                g.playTrick,
+                right: stackTrick
+                    ? (smashSize - trickSize) / 2 + shotPadding - 3
+                    : smashRight + smashSize + 2 * shotPadding + d * .04,
+                bottom: stackTrick
+                    ? shotBottom + upperRow + smashSize + 2 * shotPadding + 2
+                    : shotBottom + upperRow + (smashSize - trickSize) / 2,
+                diameter: trickSize,
+                hitPadding: stackTrick ? 3 : shotPadding,
+                caption: 'TRICK',
+                hint: true,
+                selected: g.trickQueued,
+              ),
+            if (g.smashReady && !(showTrick && stackTrick))
               Positioned(
                 right: 0,
-                width: lowerPitch + d + 2 * shotPadding,
+                width: smashSize + 2 * shotPadding,
                 bottom: raise + upperRow + smashSize + 5,
                 child: IgnorePointer(
                   child: Text(
@@ -696,6 +729,18 @@ class _Disc extends CustomPainter {
       Paint()..color = const Color(0x3e655951),
     );
     c.restore();
+    if (icon == _Glyph.trick) {
+      disk(
+        42,
+        RadialGradient(
+          center: const Alignment(.28, -.5),
+          radius: .86,
+          colors: selected
+              ? const [white, lime]
+              : const [Color(0xfffffff0), Color(0xffffd059)],
+        ),
+      );
+    }
     if ((selected || hint) && power == null) {
       c.drawCircle(
         centre,
@@ -809,32 +854,68 @@ class _Disc extends CustomPainter {
             ..quadraticBezierTo(46, 31, 20, 42)
             ..close(),
         );
-      case _Glyph.smash:
-        c.drawCircle(const Offset(47, 38), 7.5, p..style = PaintingStyle.fill);
+      case _Glyph.trick:
+        // A curling trajectory and a glint at the point of deception.
+        c.drawPath(
+          Path()
+            ..moveTo(18, 59)
+            ..cubicTo(18, 18, 62, 19, 55, 39)
+            ..cubicTo(48, 57, 20, 43, 73, 21),
+          p
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6,
+        );
         fill(
           Path()
-            ..moveTo(35, 47)
-            ..quadraticBezierTo(46, 41, 56, 45)
-            ..lineTo(62, 61)
-            ..lineTo(69, 69)
-            ..lineTo(49, 77)
-            ..lineTo(45, 62)
+            ..moveTo(56, 17)
+            ..lineTo(81, 16)
+            ..lineTo(74, 39)
             ..close(),
         );
-        line(39, 50, 26, 59, 7);
-        line(26, 59, 32, 40, 5);
-        line(54, 48, 67, 41, 7);
-        line(67, 41, 77, 29, 5);
-        line(53, 72, 43, 81, 9);
-        line(62, 69, 73, 75, 8);
-        // Anchor the grip at the original hand and align the shaft to the hoop.
+        fill(
+          Path()
+            ..moveTo(72, 41)
+            ..lineTo(76, 51)
+            ..lineTo(86, 55)
+            ..lineTo(76, 59)
+            ..lineTo(72, 69)
+            ..lineTo(68, 59)
+            ..lineTo(58, 55)
+            ..lineTo(68, 51)
+            ..close(),
+        );
+      case _Glyph.smash:
+        // Compact airborne silhouette with a high elbow and scissor kick.
         c.save();
-        c.translate(32, 40);
-        c.rotate(-.32);
-        line(0, -7, 0, 0, 1.9);
-        line(0, -1.9, 0, 2.2, 3.1);
+        c.translate(50, 50);
+        c.scale(.92);
+        c.translate(-49, -49);
+        c.drawCircle(const Offset(54, 36), 6.25, p..style = PaintingStyle.fill);
+        fill(
+          Path()
+            ..moveTo(40, 40)
+            ..quadraticBezierTo(48, 38, 56, 45)
+            ..lineTo(51, 53)
+            ..lineTo(51, 60)
+            ..lineTo(40, 62)
+            ..quadraticBezierTo(43, 52, 40, 40)
+            ..close(),
+        );
+        line(52, 46, 62, 51, 5.6);
+        line(62, 51, 73, 46, 4.5);
+        line(45, 44, 33, 34, 6);
+        line(33, 34, 43, 25, 4.6);
+        line(44, 59, 35, 71, 8);
+        line(35, 71, 22, 65, 5.8);
+        line(48, 58, 61, 61, 8);
+        line(61, 61, 66, 75, 6);
+        // Put the handle, shaft and oval on one continuous axis.
+        c.translate(43, 25);
+        c.rotate(1.27);
+        line(0, 1, 0, -13, 2);
+        line(0, 2, 0, -3, 3.6);
         c.drawOval(
-          const Rect.fromLTWH(-4.8, -21, 9.6, 14),
+          const Rect.fromLTWH(-4.5, -26, 9, 14),
           p
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.5,

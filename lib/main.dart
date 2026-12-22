@@ -131,6 +131,8 @@ class _GameState extends State<Game>
         g.aimLimit,
         g.canReturn,
         g.smashReady,
+        g.trickReady,
+        g.trickQueued,
         g.queued,
         g.charge,
         g.serving,
@@ -195,6 +197,10 @@ class _GameState extends State<Game>
     ].indexOf(k);
     if (n >= 0) {
       g.press(Shot.values[n], k);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.keyT) {
+      g.playTrick();
       return true;
     }
     if (k == LogicalKeyboardKey.space) {
@@ -366,7 +372,7 @@ class _GameState extends State<Game>
                         label(
                           mobile
                               ? 'Hold left or right to aim wider • Red means out'
-                              : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive',
+                              : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive     T   Trick',
                           13,
                           lime,
                         ),

@@ -43,6 +43,7 @@ Motion pose({
   bool serve = false,
   bool backhand = false,
   double? jumpWeight,
+  double slice = 0,
   double impact = 0,
   bool detail = false,
 }) {
@@ -53,11 +54,16 @@ Motion pose({
   final backswing = serving * (1 - ease(-serveDuration, 0, t));
   final high = contact.z > 1.85 && !serve;
   final smash = high && shot == Shot.smash;
+  final slicing = slice != 0 && high && shot == Shot.drop;
   final reverse = backhand && !serve && shot != Shot.smash;
   final rear = reverse && high;
   final soft = shot == Shot.drop;
   final power = high ? (jumpWeight ?? (smash ? 1.0 : 0.0)) : 0.0;
-  final drive = smash ? power : 0.0;
+  final drive = slicing
+      ? .86
+      : smash
+      ? power
+      : 0.0;
   final engage =
       ease(-.39 - .12 * drive, -.13 - .14 * drive, t) *
       (1 - ease(.15 + .16 * drive, .49 + .10 * drive, t));
@@ -411,6 +417,15 @@ Motion pose({
       ? impact * sin(pi * t / .14) * (1 - t / .14)
       : 0.0;
   if (recoil > 0) wrist = wrist + const P(0, -.09, -.033) * recoil;
+  // Show a smash preparation, hold the elbow high, then brush across
+  // the cork. Both paths meet the ordinary contact solution at t = 0.
+  if (slicing) {
+    final hold = ease(-.28, -.115, t) * (1 - ease(-.095, 0, t));
+    final sweep = ease(0, .125, t) * (1 - ease(.15, .43, t));
+    wrist = wrist
+        .mix(shoulder + const P(.30, -.15, .418), hold)
+        .mix(shoulder + P(-.27 * slice, .41, .12), sweep);
+  }
   final arm = wrist - shoulder;
   wrist = shoulder + arm.unit * arm.length.clamp(.145, .583);
   final pole = const P(
@@ -472,6 +487,10 @@ Motion pose({
         )
         .unit;
   }
+  if (slicing) {
+    final brush = ease(0, .10, t) * (1 - ease(.11, .32, t));
+    shaft = shaft.mix(P(-.8 * slice, .55, .16), brush).unit;
+  }
   if (lift > 0) shaft = shaft.mix((pickup - wrist).unit, lift).unit;
   if (serve) {
     final swing = ease(-serveDuration, 0, t);
@@ -493,7 +512,12 @@ Motion pose({
     serving,
   );
   final openFace = P(0, .52 + .42 * ease(0, .16, t), 1);
-  body.racket(wrist, tip, normal.mix(openFace, lift));
+  final cut = slicing ? ease(-.08, 0, t) * (1 - ease(.06, .25, t)) : 0.0;
+  body.racket(
+    wrist,
+    tip,
+    normal.mix(openFace, lift).mix(P(.84 * slice, .72, .09), cut),
+  );
   if (serve && t < 0) body.heldShuttle(serviceCork(t));
   return Motion(body, wrist, tip, feet);
 }
