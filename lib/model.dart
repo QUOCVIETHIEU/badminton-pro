@@ -24,11 +24,16 @@ typedef Ring = (double, double, double);
 typedef Face = (int, int, int);
 
 class Body {
-  final bool blue, detail;
+  final bool blue, detail, woman, alternate;
   final List<P> points = [], normals = [];
   final List<int> colors = [];
   final List<Face> faces = [];
-  Body(this.blue, {this.detail = false});
+  Body(
+    this.blue, {
+    this.detail = false,
+    this.woman = false,
+    this.alternate = false,
+  });
   int get skin => blue ? 0xb97d62 : 0xcb9271;
   int get kit => blue ? 0x185393 : 0xffd459;
   int get accent => blue ? 0x97dfed : 0xfff1be;
@@ -379,7 +384,7 @@ class Body {
     double headYaw = 0,
   }) {
     oval(pelvis - const P(0, 0, .023), .172, .112, .1, shorts);
-    final scale = blue ? 1.0 : 1.045;
+    final scale = (blue ? 1.0 : 1.045) * (woman ? .93 : 1.0);
     const shape = [
       (0.0, .196, .143),
       (.035, .19, .139),
@@ -431,6 +436,9 @@ class Body {
         if (row >= 14) return row >= 15 ? shorts : accent;
         if (row < 1 || side > .956) return shorts;
         if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
+        if (alternate && row > 6.9 && row < 8.3) {
+          return blue ? 0x4ac4de : 0xf68c43;
+        }
         final seam = side + .055 * (row - 8);
         if (seam > .934) return blue ? 0x162c49 : 0x463154;
         if (seam > .853) return blue ? 0x5492b8 : 0xfff4cb;
@@ -568,7 +576,21 @@ class Body {
     for (final (a, b, c) in head.faces) {
       faces.add((a + offset, b + offset, c + offset));
     }
-    if (blue) {
+    if (woman) {
+      // Tie the hair above the nape, following the same yaw as the face.
+      oval(origin + const P(0, -.064, .057), .092, .099, .093, hair);
+      oval(origin + const P(0, -.147, .11), .053, .045, .054, accent);
+      oval(origin + const P(0, -.17, .126), .064, .066, .065, hair);
+      if (alternate) {
+        bone(
+          origin + const P(0, -.185, .11),
+          origin + const P(0, -.235, -.113),
+          const [(0, .034, .035), (.4, .051, .048), (1, .021, .024)],
+          hair,
+        );
+      }
+    }
+    if (blue && !alternate) {
       surface(detail ? 72 : 16, 5, (j, t) {
         final r = [.997, 1.01, 1.012, 1.01, .997][j];
         return origin +
@@ -605,8 +627,8 @@ class Body {
   }
 }
 
-Body portrait(bool blue) {
-  final body = Body(blue, detail: true);
+Body portrait(bool blue, {bool woman = false}) {
+  final body = Body(blue, detail: true, woman: woman);
   const chest = P(0, 0, 1.42);
   body.torso(const P(0, 0, .9), chest, const P(0, .036, 1.642), 1, 0);
   for (int s in [-1, 1]) {

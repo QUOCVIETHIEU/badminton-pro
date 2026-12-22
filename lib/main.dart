@@ -14,6 +14,7 @@ import 'flight.dart';
 import 'equipment.dart';
 part 'mesh_view.dart';
 part 'match.dart';
+part 'doubles.dart';
 part 'court_audio.dart';
 part 'arena.dart';
 part 'crowd.dart';
@@ -168,6 +169,8 @@ class _GameState extends State<Game>
     super.dispose();
   }
 
+  MatchMode? _selectedMode;
+  bool _asWoman = false;
   Body? preview;
   double rotation = .32;
   bool closeUp = false;
@@ -175,6 +178,8 @@ class _GameState extends State<Game>
     if (preview != null) {
       preview = null;
     } else {
+      _selectedMode = null;
+      _asWoman = g.mixedWoman;
       g.paused = !g.paused;
     }
   });
@@ -269,6 +274,10 @@ class _GameState extends State<Game>
       min(size.height / 520, size.width / 960),
     ).clamp(.6, 1.3);
     final over = g.phase == Phase.over;
+    final selected = _selectedMode ?? g.mode;
+    final changing =
+        selected != g.mode ||
+        (selected == MatchMode.mixed && _asWoman != g.mixedWoman);
     Widget scaled(Widget child, Alignment a) => Align(
       alignment: a,
       child: Transform.scale(scale: scale, alignment: a, child: child),
@@ -360,7 +369,12 @@ class _GameState extends State<Game>
                         const SizedBox(height: 12),
                         button(
                           label('View players in 3D', 15),
-                          () => setState(() => preview = portrait(true)),
+                          () => setState(
+                            () => preview = portrait(
+                              true,
+                              woman: g.isWoman(g.me),
+                            ),
+                          ),
                           width: 300,
                         ),
                         const SizedBox(height: 12),
@@ -399,40 +413,83 @@ class _GameState extends State<Game>
                           ],
                         ),
                         const SizedBox(height: 8),
+                        label(
+                          'Offline • Singles or doubles',
+                          14,
+                          Colors.white70,
+                        ),
+                        const SizedBox(height: 6),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            label('Sidelines', 14),
-                            for (final lines in Sidelines.values)
+                            for (final mode in MatchMode.values)
                               Padding(
-                                padding: const EdgeInsets.only(left: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
                                 child: button(
                                   label(
-                                    lines == Sidelines.singles
-                                        ? 'Singles'
-                                        : 'Doubles',
+                                    mode.title,
                                     14,
-                                    g.sidelines == lines ? navy : white,
+                                    selected == mode ? navy : white,
                                   ),
-                                  () => setState(() => g.sidelines = lines),
-                                  active: g.sidelines == lines,
-                                  width: 105,
+                                  () => setState(() => _selectedMode = mode),
+                                  active: selected == mode,
+                                  width: 99,
+                                  height: 40,
                                 ),
                               ),
                           ],
                         ),
+                        if (selected == MatchMode.mixed)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              label('Play as', 14),
+                              for (final woman in [false, true])
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    top: 6,
+                                  ),
+                                  child: button(
+                                    label(
+                                      woman ? 'Woman' : 'Man',
+                                      14,
+                                      _asWoman == woman ? navy : white,
+                                    ),
+                                    () => setState(() => _asWoman = woman),
+                                    active: _asWoman == woman,
+                                    width: 100,
+                                    height: 36,
+                                  ),
+                                ),
+                            ],
+                          ),
                         const SizedBox(height: 14),
                         button(
-                          label('Resume', 16, navy),
+                          label(
+                            'Resume current match',
+                            16,
+                            changing ? white : navy,
+                          ),
                           pause,
-                          active: true,
+                          active: !changing,
                           width: 300,
                         ),
                         const SizedBox(height: 8),
-                        button(label('Restart match', 15), () {
-                          g.reset();
-                          pause();
-                        }, width: 300),
+                        button(
+                          label('Start new match', 15, changing ? navy : white),
+                          () {
+                            g.startMode(
+                              _selectedMode ?? g.mode,
+                              asWoman: _asWoman,
+                            );
+                            pause();
+                          },
+                          active: changing,
+                          width: 300,
+                        ),
                         const SizedBox(height: 10),
                         label(
                           'Sound effects • http://www.freesfx.co.uk',
@@ -489,12 +546,19 @@ class _GameState extends State<Game>
                                       ),
                                       child: button(
                                         label(
-                                          blue ? 'Minh' : 'Khoa',
+                                          g.isWoman(blue ? g.me : g.cpu)
+                                              ? (blue ? 'Mai' : 'An')
+                                              : (blue ? 'Minh' : 'Khoa'),
                                           15,
                                           preview!.blue == blue ? navy : white,
                                         ),
                                         () => setState(
-                                          () => preview = portrait(blue),
+                                          () => preview = portrait(
+                                            blue,
+                                            woman: g.isWoman(
+                                              blue ? g.me : g.cpu,
+                                            ),
+                                          ),
                                         ),
                                         active: preview!.blue == blue,
                                         width: 112,

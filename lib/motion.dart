@@ -3,6 +3,7 @@ import 'model.dart';
 import 'equipment.dart';
 
 const preparationTime = .54;
+const smashRise = .65;
 
 enum Shot { clear, drop, smash, drive }
 
@@ -96,9 +97,11 @@ Motion pose({
   double beat = 0,
   double wrongStep = 0,
   bool detail = false,
+  bool woman = false,
+  bool alternate = false,
 }) {
   const up = Body.up;
-  final body = Body(blue, detail: detail);
+  final body = Body(blue, detail: detail, woman: woman, alternate: alternate);
   // Widen the bot's backhand swing around contact, keeping both the
   // preparation boundary and the instant the strings meet the cork fixed.
   final t = !blue && backhand && !serve && shot != Shot.smash
@@ -199,25 +202,26 @@ Motion pose({
       engage *
       (1 - (forehandLift ? ease(.055, .305, t) : ease(.015, .25, t)));
   // Ballistic rise with contact just after the apex. Compress on landing.
-  final jump = power * max(0.0, .59 - 4.905 * pow(t + .014, 2));
-  final airborne = jump / .59;
+  final peak = smash ? smashRise : .59;
+  final jump = power * max(0.0, peak - 4.905 * pow(t + .014, 2));
+  final airborne = jump / peak;
   // Plant both feet before takeoff. Fold both heels behind the hips,
   // then bring the racket foot forward only after the strings pass the cork.
   final jumpStance = smash
       ? ease(-preparationTime, -.432, t) * (1 - ease(.41, .61, t))
       : 0.0;
   final tuck = smash
-      ? power * ease(-.347, -.105, t) * (1 - ease(.005, .295, t))
+      ? power * ease(-.36, -.128, t) * (1 - ease(.038, .325, t))
       : 0.0;
-  final switchFeet = smash ? ease(-.025, .235, t) : 0.0;
+  final switchFeet = smash ? ease(-.095, .205, t) : 0.0;
   final arch = smash
-      ? drive * ease(-.35, -.16, t) * (1 - ease(-.12, -.012, t))
+      ? drive * ease(-.36, -.185, t) * (1 - ease(-.105, 0, t))
       : 0.0;
   final squat =
       power *
       .19 *
-      (ease(-preparationTime, -.44, t) * (1 - ease(-.44, -.36, t)) +
-          ease(.333, .414, t) * (1 - ease(.414, .61, t)));
+      (ease(-preparationTime, -.44, t) * (1 - ease(-.44, -.378, t)) +
+          ease(.35, .414, t) * (1 - ease(.414, .61, t)));
   final unwind = ease(-.175, -.008, t);
   // Let the last approach step finish under the stroke preparation.
   // The stroke itself still owns the plant, takeoff and landing.
@@ -304,7 +308,7 @@ Motion pose({
         .067 * lunge +
         .075 * plant -
         .048 * reachStep +
-        .085 * arch +
+        .115 * arch +
         .055 * wrongStep,
     hipZ,
   );
@@ -345,7 +349,8 @@ Motion pose({
       ? .09 * serving - .085 * drawServe + .13 * pushServe
       : -.19 * side * wind + .4 * side * hit + .46 * side * follow;
   final turn =
-      strokeTurn +
+      strokeTurn -
+      .16 * arch +
       .38 * travelYaw +
       .14 * guard -
       .35 * receiving +
@@ -370,7 +375,7 @@ Motion pose({
       .21 * cheer -
       (.42 + .18 * drive) * (high && !rear ? wind : 0) -
       (smash ? .24 : .17) * reachUp -
-      .14 * arch +
+      .22 * arch +
       .32 * lunge +
       .13 * plant -
       .135 * reachStep +
@@ -428,12 +433,15 @@ Motion pose({
     var footYaw = hipYaw - travelYaw;
     if (smash) {
       final stagger = -.115 * (1 - switchFeet) + .20 * switchFeet;
-      final stride = stagger * (1 - .38 * tuck);
+      // Keep the heels tucked under the hips and scissor the knees.
+      // Sweeping both heels far back hides the jump from the end camera.
+      final stride = stagger * (1 - .58 * tuck);
+      final heel = (blue ? .112 : .285) * tuck;
       ankle = ankle.mix(
         P(
           s * (.233 - .052 * tuck),
-          s * stride - .385 * tuck,
-          .066 + jump + (.224 - .024 * s) * tuck + .035 * airborne,
+          s * stride - heel,
+          .066 + jump + (.25 - .022 * s) * tuck + .035 * airborne,
         ),
         jumpStance,
       );
@@ -523,7 +531,7 @@ Motion pose({
     final knee = hinge(
       hip,
       ankle,
-      P(s * (.38 - .16 * waiting), 1, .14).yaw(
+      P(s * (.38 - .16 * waiting - .32 * tuck), 1, .14).yaw(
             (reverse ? footYaw : strokeHip * .55) * (1 - speed) + travelYaw,
           ) +
           run * (.45 * speed),
@@ -540,7 +548,7 @@ Motion pose({
       pitch:
           rollFoot +
           (s == 1 ? -.18 * sin(pi * reachStep) : .13 * reachStep) +
-          .85 * tuck +
+          .64 * tuck +
           (s == 1 ? .135 * receiving : .13 * sin(pi * supportTurn)),
       heading:
           travelHeading +

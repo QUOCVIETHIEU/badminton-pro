@@ -212,7 +212,7 @@ class Arena extends CustomPainter {
   }
 
   void players() {
-    for (final p in [g.cpu, g.me]) {
+    for (final p in g.players) {
       final o = project(p.pos), r = camera.scale(p.pos);
       shadow(o, r * .62 * athleteScale, .26, 93);
     }
@@ -250,14 +250,23 @@ class Arena extends CustomPainter {
         );
       }
     }
-    void half(Player p) {
-      final here = showShuttle && (g.ball.y > 0) == (p == g.cpu);
-      // A high clear can cross the silhouette of a raised racket. Keep the
-      // feathers visible until contact even when the player is underneath.
-      final behind = g.ball.y > p.pos.y && g.ball.z < 1.75 * athleteScale;
-      if (here && behind) shuttle();
-      athlete(p);
-      if (here && !behind) shuttle();
+    void half(Player primary) {
+      final mate = g.doubles ? g._mate(primary) : null;
+      final swap = mate != null && mate.pos.y > primary.pos.y;
+      final first = swap ? mate : primary;
+      final second = swap ? primary : mate;
+      var pending = showShuttle && (g.ball.y > 0) == (primary.dir < 0);
+      void draw(Player p) {
+        if (pending && g.ball.y > p.pos.y && g.ball.z < 1.75 * athleteScale) {
+          shuttle();
+          pending = false;
+        }
+        athlete(p);
+      }
+
+      draw(first);
+      if (second != null) draw(second);
+      if (pending) shuttle();
     }
 
     half(g.cpu);
@@ -452,7 +461,8 @@ class Arena extends CustomPainter {
     final heading = g.heading;
     final center = g.ball + Body.up * max(0.0, .014 * magnify - g.ball.z);
     if (g.live) {
-      final trick = g.receiver == g.cpu && g.me.slice != 0;
+      final trick =
+          g.receiver?.dir == -1 && g._lastHitter == g.me && g.me.slice != 0;
       if (trick && g.elapsed < .255) {
         _sliceFlash(f, g.me.slice, g.elapsed);
       }
@@ -522,19 +532,19 @@ class Arena extends CustomPainter {
       old.layout != layout ||
       old._venue != _venue;
   void athlete(Player p) {
-    final near = p == g.me, d = p.dir;
+    final near = p.dir == 1, d = p.dir;
 
     final preparing =
         g.requested != null && g.receiver == p && g.remaining < preparationTime;
-    final waiting = g.phase == Phase.ready && near == g.serving;
+    final waiting = g.phase == Phase.ready && p == g.server;
     // Only the first flight releases the receiver from the service stance.
-    final receive = g.phase == Phase.ready && !waiting
+    final receive = g.phase == Phase.ready && p == g.serviceReceiver
         ? 1.0
         : g.live && g.hits == 1 && g.receiver == p
         ? 1 - ease(0, .18, g.elapsed)
         : 0.0;
     final afterPoint = g.phase == Phase.point || g.setFinished;
-    final watch = !near && g._leaveAt != null
+    final watch = p == g.receiver && g._leaveAt != null
         ? (afterPoint ? 1 - ease(.12, .43, g.elapsed) : 1.0)
         : 0.0;
     final celebrate = afterPoint && near == g.lastPointWon
@@ -547,6 +557,8 @@ class Arena extends CustomPainter {
     );
     final motion = pose(
       blue: near,
+      woman: g.isWoman(p),
+      alternate: p == g.partner || p == g.rival,
       receive: receive,
       defense: g.live && g.receiver == p && g._blockStance != null
           ? ease(0, .105, g.elapsed)
@@ -569,7 +581,7 @@ class Arena extends CustomPainter {
       time: waiting
           ? g.serviceTime
           : preparing
-          ? -g.remaining
+          ? p.preparationClock(g.remaining)
           : p.swing,
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
@@ -596,6 +608,29 @@ class Arena extends CustomPainter {
     }
     drawBody(c, motion.body, world, P(0, -camera.depth * d, camera.vertical));
     _rallyBar(p, world(motion.head));
+    if (g.doubles && near) {
+      final active = g.phase == Phase.ready
+          ? (g.serving ? g.server : g.serviceReceiver) == p
+          : g.live && g.receiver == p && !g.flight!.fault;
+      final anchor = world(motion.head);
+      if (active || p == g.me) {
+        final color = active ? lime : white;
+        final y = anchor.dy - camera.scale(p.pos) * .25 - 6;
+        final size = (camera.scale(p.pos) * .087).clamp(4.0, 9.0);
+        final marker = Path()
+          ..moveTo(anchor.dx, y)
+          ..lineTo(anchor.dx - size, y - size)
+          ..lineTo(anchor.dx + size, y - size)
+          ..close();
+        c.drawPath(
+          marker,
+          ink(navy)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+        c.drawPath(marker, ink(color));
+      }
+    }
   }
 
   void _rallyBar(Player p, Offset head) {

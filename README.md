@@ -1,10 +1,18 @@
 # Rally Court
 
-Play best-of-three singles against a computer opponent. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
+Play best-of-three offline singles or doubles. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
 In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and place shots closer to the lines.
 
-The opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
+In singles, the opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
+
+## Offline doubles
+
+Open Pause and select **Men’s**, **Women’s** or **Mixed**. For Mixed choose **Man** or **Woman** for your own player. Choose **Start new match** to apply the lineup. **Resume current match** keeps the existing match.
+
+You control one blue player. The other blue player and both yellow players are bots. The lime triangle marks the near-side server or receiver. A white triangle identifies your player when your partner takes the shot. Watch for **YOUR SHOT** or **PARTNER**. Your partner handles their own shots and serves automatically. Your own returns still require a button press.
+
+Service goes diagonally from the right on even scores and the left on odd scores. Only the serving pair swaps courts after winning a rally. Long serves target the shorter doubles service box. All four players have individual energy bars.
 
 ## Match controls
 
@@ -12,7 +20,7 @@ Shots go down the middle by default. Tap left or right to place one return off c
 
 Against a smash, drive or fast drop (under 720 ms to the planned contact), tap either direction to target 8 cm inside that sideline immediately. Holding the direction cannot send this defense wide. Shot power still controls depth. With no direction selected, the return stays central.
 
-For other shots a full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Switch Sidelines to Doubles in Pause for the outer line at 95% (684 ms). This setting changes only the width for one-on-one play.
+For other shots a full direction charge takes 720 ms. From the center or down the line, singles uses the inner line at 90% (648 ms). Doubles uses the outer line at 95% (684 ms).
 
 For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.85 m off center. Beyond that, full direction charge targets the opposite sideline. The white tick and red warning follow the player's stance until contact. On supported phones, a light pulse is requested about 340 ms before the direction limit. Full-range diagonals do not trigger it. The separate clear power limit still applies at the baseline. The smash button aligns with the right edge of Clear and is 1.5 times their diameter.
 

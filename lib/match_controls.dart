@@ -170,7 +170,9 @@ class MatchScoreboard extends StatelessWidget {
         ),
         const SizedBox(width: 9),
         Text(
-          human ? 'YOU' : 'OPPONENT',
+          human
+              ? (game.doubles ? 'YOUR PAIR' : 'YOU')
+              : (game.doubles ? 'RIVALS' : 'OPPONENT'),
           textScaler: TextScaler.noScaling,
           style: const TextStyle(
             color: white,
@@ -209,12 +211,12 @@ class MatchScoreboard extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.only(left: 14),
                     color: const Color(0xff162839),
-                    child: const Text(
-                      'SINGLES',
+                    child: Text(
+                      game.mode.caption,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: _muted,
-                        fontSize: 11,
+                        fontSize: 10,
                         letterSpacing: 1.2,
                         fontWeight: FontWeight.w800,
                       ),
@@ -349,7 +351,16 @@ class MatchControls extends StatelessWidget {
           MatchScoreboard.height * panelWidth / MatchScoreboard.width;
       final drinkHeight = max(44.0, 40 * hudScale);
       final drinkTop = panelHeight + 16 * hudScale;
-      final serving = g.phase == Phase.ready && g.serving;
+      final serving = g.phase == Phase.ready && g.server == g.me;
+      final nearTurn =
+          g.doubles &&
+          g.live &&
+          g.receiver?.dir == 1 &&
+          !g.flight!.fault &&
+          !g.missed;
+      final turn = nearTurn
+          ? (g.receiver == g.me ? 'YOUR SHOT' : 'PARTNER')
+          : g.info;
       Widget key(
         _Glyph icon,
         String name,
@@ -464,10 +475,12 @@ class MatchControls extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      g.live ? '${g.hits}   /   ${g.info}' : g.info,
+                      g.live ? '${g.hits}   /   $turn' : g.info,
                       style: TextStyle(
                         fontSize: 11,
-                        color: g.live
+                        color: nearTurn && g.receiver == g.me
+                            ? lime
+                            : g.live
                             ? white
                             : g.serving
                             ? lime
