@@ -2,7 +2,7 @@
 
 [Mở trang tra cứu offline](index.html) · Tải thư mục về máy rồi mở index.html trong trình duyệt. Trang này chứa cả dữ liệu tham chiếu, không đưa vào bản game phát hành.
 
-**Từ chiếc chìa khóa sân số 6 đến ngôi số một.** Tài liệu sản xuất v1, ưu tiên offline trên iOS, Android và macOS. UI, tên hư cấu và thoại trong game dùng tiếng Anh. Bản này là kịch bản, catalog và hợp đồng triển khai. Game Flutter hiện tại chưa gọi SQLite hay mở màn Career.
+**Từ chiếc chìa khóa sân số 6 đến ngôi số một.** Tài liệu sản xuất v1, ưu tiên offline trên iOS, Android và macOS. UI, tên hư cấu và thoại trong game dùng tiếng Anh. Đây là thiết kế mục tiêu. Bản Flutter đã có Career và SQLite trên macOS, Android và iOS. Xem [tiến độ và giới hạn hiện tại](PROGRESS.md).
 
 | Muốn tra | Mở |
 |---|---|

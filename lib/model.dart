@@ -23,7 +23,12 @@ extension Spatial on P {
 typedef Ring = (double, double, double);
 typedef Face = (int, int, int);
 
+typedef Finish = ({int base, int trim, String shape, int detail});
+typedef Outfit = Map<String, Finish>;
+
 class Body {
+  final Outfit? outfit;
+  final int lookId;
   final bool blue, detail, woman, alternate;
   final List<P> points = [], normals = [];
   final List<int> colors = [];
@@ -33,10 +38,12 @@ class Body {
     this.detail = false,
     this.woman = false,
     this.alternate = false,
+    this.outfit,
+    this.lookId = 0,
   });
   int get skin => blue ? 0xb97d62 : 0xcb9271;
-  int get kit => blue ? 0x185393 : 0xffd459;
-  int get accent => blue ? 0x97dfed : 0xfff1be;
+  int get kit => outfit?['Kit']?.base ?? (blue ? 0x185393 : 0xffd459);
+  int get accent => outfit?['Kit']?.trim ?? (blue ? 0x97dfed : 0xfff1be);
   int get hair => blue ? 0x201a21 : 0x382427;
   static const shorts = 0x18202b, snow = 0xf1f6ff;
   static const up = P(0, 0, 1);
@@ -200,6 +207,7 @@ class Body {
     final normal = up * cos(pitch) + flat * sin(pitch);
     final heel = foot - forward * .076;
     final toe = foot + forward * .199;
+    final shoe = outfit?['Shoes'];
     for (final sole in [true, false]) {
       final z = normal * (sole ? -.042 : -.004);
       bone(
@@ -224,13 +232,28 @@ class Body {
               ],
         sole ? accent : snow,
         paint: (j, t) => sole
-            ? (j == 0 || j == 3 ? 0x465163 : snow)
+            ? (j == 0 || j == 3 ? 0x465163 : shoe?.trim ?? snow)
             : j == 1 || j == 3
-            ? kit
+            ? shoe?.base ?? kit
             : j == 2
-            ? 0xb7c4d1
+            ? shoe?.trim ?? 0xb7c4d1
             : snow,
       );
+    }
+    if (shoe != null) {
+      // Bonded overlays follow the outside wall of each shoe as it pitches.
+      final outer = forward.cross(normal) * side.toDouble();
+      P panel(double u, double z) =>
+          heel.mix(toe, u) + outer * (.054 + .005 * u) + normal * z;
+      final strokes = switch (shoe.shape) {
+        'Dash' => const [(.18, -.015, .72, .014), (.44, -.02, .79, -.004)],
+        'Flex' => const [(.36, .026, .45, -.014), (.53, .018, .61, -.015)],
+        'Pivot' => const [(.25, -.012, .44, .024), (.44, .024, .64, -.014)],
+        _ => const [(.20, .012, .46, -.014), (.46, -.014, .74, .009)],
+      };
+      for (final (a, b, c, e) in strokes) {
+        strip(panel(a, b), panel(c, e), .004 + shoe.detail * .0003, shoe.trim);
+      }
     }
     if (detail) {
       final across = forward.cross(normal);
@@ -288,18 +311,52 @@ class Body {
       (.91, .028, .03),
       (1, .026, .026),
     ], skin);
-    bone(
-      elbow,
-      wrist,
-      const [
-        (.68, .037, .039),
-        (.72, .038, .04),
-        (.88, .034, .035),
-        (.91, .033, .034),
-      ],
-      snow,
-      paint: (j, t) => j == 1 ? kit : snow,
-    );
+    final accessory = outfit?['Accessory'];
+    if (accessory == null || side == 1) {
+      final rings = switch (accessory?.shape) {
+        'Sleeve' => const <Ring>[
+          (.08, .048, .047),
+          (.13, .049, .049),
+          (.32, .046, .046),
+          (.62, .04, .041),
+          (.84, .035, .036),
+          (.89, .034, .035),
+        ],
+        'Tape' => const <Ring>[
+          (.70, .037, .039),
+          (.74, .037, .039),
+          (.79, .036, .037),
+          (.84, .036, .036),
+          (.89, .034, .035),
+          (.94, .033, .034),
+        ],
+        'Band' => const <Ring>[
+          (.76, .037, .038),
+          (.78, .038, .039),
+          (.86, .036, .037),
+          (.88, .034, .035),
+        ],
+        _ => const <Ring>[
+          (.68, .037, .039),
+          (.72, .038, .04),
+          (.88, .034, .035),
+          (.91, .033, .034),
+        ],
+      };
+      bone(
+        elbow,
+        wrist,
+        rings,
+        snow,
+        paint: (j, t) {
+          if (accessory == null) return j == 1 ? kit : snow;
+          final trim = accessory.shape == 'Tape'
+              ? (j + sin(t) * .65).round().isEven
+              : j == 0 || j == rings.length - 1 || (j == 2 && cos(t * 2) > .82);
+          return trim ? accessory.trim : accessory.base;
+        },
+      );
+    }
     if (gripAxis != null) {
       // The grip passes through the palm. Wrap the fingers about the shaft
       // in the plane of the forearm, including during wrist rotation.
@@ -436,6 +493,21 @@ class Body {
         if (row >= 14) return row >= 15 ? shorts : accent;
         if (row < 1 || side > .956) return shorts;
         if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
+        final fabric = outfit?['Kit'];
+        if (fabric != null) {
+          if (fabric.shape == 'National') {
+            final v = row - 3.6 * side;
+            if ((v - 6.4).abs() < .33 || side > .82) return accent;
+            return v < 6.4 ? 0x861628 : kit;
+          }
+          final stripe = switch (fabric.shape) {
+            'Chevron' => row + side * 3,
+            'Panel' => side * 12,
+            'Fade' => row + cos(t) * 3,
+            _ => row - side * 4,
+          };
+          return (stripe - 7).abs() < .32 + fabric.detail * .055 ? accent : kit;
+        }
         if (alternate && row > 6.9 && row < 8.3) {
           return blue ? 0x4ac4de : 0xf68c43;
         }
@@ -485,9 +557,11 @@ class Body {
       }
     }
 
-    letter(const [5, 5, 5, 5, 2], -.064, 10.1, .0115);
-    letter(const [7, 2, 2, 2, 7], -.018, 10.1, .0115);
-    letter(const [7, 4, 6, 4, 7], .028, 10.1, .0115);
+    if (outfit == null) {
+      letter(const [5, 5, 5, 5, 2], -.064, 10.1, .0115);
+      letter(const [7, 2, 2, 2, 7], -.018, 10.1, .0115);
+      letter(const [7, 4, 6, 4, 7], .028, 10.1, .0115);
+    }
     final start = points.length;
     face(head, d);
     {
@@ -505,7 +579,19 @@ class Body {
       }
 
       for (int i = start; i < points.length; i++) {
-        final local = points[i] - head;
+        var local = points[i] - head;
+        if (lookId != 0) {
+          final jaw = ((lookId % 11) - 5) * .022;
+          final crown = (((lookId * 5) % 9) - 4) * .014;
+          final cheek = ((lookId * 3 % 7) - 3) * .011;
+          final mid = (1 - (local.z + .03).abs() / .055).clamp(.0, 1.0);
+          final lower = (-local.z / .09).clamp(.0, 1.0);
+          local = P(
+            local.x * (1 + jaw * lower + cheek * mid),
+            local.y,
+            local.z * (1 + crown),
+          );
+        }
         final anchor = ((-local.z - .123) / .079).clamp(0.0, 1.0);
         points[i] = (head + orient(local)).mix(
           chest + P(local.x, local.y + .03, .017),
@@ -590,7 +676,7 @@ class Body {
         );
       }
     }
-    if (blue && !alternate) {
+    if ((lookId == 0 ? blue : lookId.isOdd) && !alternate) {
       surface(detail ? 72 : 16, 5, (j, t) {
         final r = [.997, 1.01, 1.012, 1.01, .997][j];
         return origin +
@@ -627,8 +713,14 @@ class Body {
   }
 }
 
-Body portrait(bool blue, {bool woman = false}) {
-  final body = Body(blue, detail: true, woman: woman);
+Body portrait(bool blue, {bool woman = false, Outfit? outfit, int lookId = 0}) {
+  final body = Body(
+    blue,
+    detail: true,
+    woman: woman,
+    outfit: outfit,
+    lookId: lookId,
+  );
   const chest = P(0, 0, 1.42);
   body.torso(const P(0, 0, .9), chest, const P(0, .036, 1.642), 1, 0);
   for (int s in [-1, 1]) {

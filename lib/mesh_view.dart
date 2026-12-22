@@ -33,6 +33,7 @@ void drawBody(
   Offset Function(P) project,
   P eye, {
   bool bright = false,
+  bool mirrored = false,
 }) {
   final n = body.points.length;
   final buffers = body.detail ? _studioBuffers : _courtBuffers;
@@ -40,7 +41,7 @@ void drawBody(
   final positions = Float32List.sublistView(buffers.xy, 0, 2 * n);
   final colors = Int32List.sublistView(buffers.shades, 0, n);
   final depth = buffers.distances;
-  final light = (eye + const P(-.63, 0, 1.08)).unit;
+  final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
   for (int i = 0; i < n; i++) {
     final p = body.points[i], normal = body.normals[i];
     final xy = project(p);
@@ -65,8 +66,11 @@ void drawBody(
   for (int i = 0; i < body.faces.length; i++) {
     final (a, b, c) = body.faces[i];
     final x = positions[2 * a], y = positions[2 * a + 1];
-    if ((positions[2 * b] - x) * (positions[2 * c + 1] - y) >=
-        (positions[2 * b + 1] - y) * (positions[2 * c] - x)) {
+    // Reflection reverses projected triangle winding, including the strings.
+    final area =
+        (positions[2 * b] - x) * (positions[2 * c + 1] - y) -
+        (positions[2 * b + 1] - y) * (positions[2 * c] - x);
+    if (mirrored ? area <= 0 : area >= 0) {
       bins[i] = -1;
       continue;
     }
@@ -109,7 +113,8 @@ class Studio extends CustomPainter {
   final Body body;
   final double angle;
   final bool close;
-  Studio(this.body, this.angle, this.close);
+  final bool mirrored;
+  Studio(this.body, this.angle, this.close, {this.mirrored = false});
   @override
   void paint(Canvas c, Size size) {
     final center = size.center(Offset.zero);
@@ -125,15 +130,29 @@ class Studio extends CustomPainter {
           radius: .7,
         ).createShader(Offset.zero & size),
     );
-    final eye = const P(0, 1, .06).yaw(-angle).unit;
-    drawBody(c, body, (p) {
-      final v = p.yaw(angle);
-      return center +
-          Offset(-v.x, (close ? 1.565 : .94) - v.z + v.y * .06) * scale;
-    }, eye);
+    final turn = mirrored ? -angle : angle;
+    final eye = const P(0, 1, .06).yaw(-turn).unit;
+    drawBody(
+      c,
+      body,
+      (p) {
+        final v = p.yaw(turn);
+        return center +
+            Offset(
+                  mirrored ? v.x : -v.x,
+                  (close ? 1.565 : .94) - v.z + v.y * .06,
+                ) *
+                scale;
+      },
+      eye,
+      mirrored: mirrored,
+    );
   }
 
   @override
   bool shouldRepaint(Studio old) =>
-      old.angle != angle || old.body != body || old.close != close;
+      old.mirrored != mirrored ||
+      old.angle != angle ||
+      old.body != body ||
+      old.close != close;
 }

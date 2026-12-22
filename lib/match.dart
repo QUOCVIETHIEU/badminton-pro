@@ -64,6 +64,10 @@ const difficulties = <_Difficulty>[
 class Player {
   final int dir;
   Player(this.dir);
+  // Animation space always has the racket on positive X. Only the lateral
+  // axis changes handedness. Score parity and shot targets stay in court space.
+  bool leftHanded = false;
+  int get lateral => leftHanded ? -dir : dir;
   P cover = const P(0, 0);
   double rallyEnergy = 100;
   double _strain = 0;
@@ -93,13 +97,14 @@ class Player {
     _strain = source._strain;
   }
 
-  double get pace => 1 - .81 * fatigue;
+  double effortScale = 1, speedScale = 1;
+  double get pace => speedScale * (1 - .81 * fatigue);
   double get push => 1 - .84 * fatigue;
   double get jump => 1 - .72 * fatigue;
 
   void _work(double effort, {double explosive = 0}) {
     final load = effort * (1 + .12 * _strain);
-    _spendRally(2 * load + 1.2 * explosive);
+    _spendRally((2 * load + 1.2 * explosive) * effortScale);
     _strain = min(1.0, _strain + effort * .56);
   }
 
@@ -200,8 +205,8 @@ class Player {
   double beat = 0;
   P strikeOrigin = const P(0, 0);
   Shot stroke = Shot.clear;
-  P worldOffset(P v) => P(v.x * dir, v.y * dir, v.z) * athleteScale;
-  P localOffset(P v) => P(v.x * dir, v.y * dir, v.z) * (1 / athleteScale);
+  P worldOffset(P v) => P(v.x * lateral, v.y * dir, v.z) * athleteScale;
+  P localOffset(P v) => P(v.x * lateral, v.y * dir, v.z) * (1 / athleteScale);
 
   // Advance by actual court travel, not requested velocity at the boundary.
   // Start the outside foot first, and lengthen the stride as pace builds.
@@ -254,7 +259,7 @@ class Match {
   Match(this.sound, {Random? random}) : rng = random ?? Random() {
     setup();
   }
-  final Random rng;
+  Random rng;
   final crowd = _Crowd();
   double pointAt = double.negativeInfinity;
   bool lastPointWon = false;
@@ -295,7 +300,8 @@ class Match {
   }
 
   int a = 0, b = 0, hits = 0, level = 1;
-  _Difficulty get _skill => difficulties[level];
+  _Difficulty? _customSkill;
+  _Difficulty get _skill => _customSkill ?? difficulties[level];
   final setScores = <(int, int)>[];
   int get setsWon => setScores.where((s) => s.$1 > s.$2).length;
   int get setsLost => setScores.length - setsWon;
@@ -504,6 +510,7 @@ class Match {
   double _liftRead = 0;
   double _sideRead = 0, _depthRead = 0, _smashRead = .5;
   double _beatRead = 0, _beatDepth = 0;
+  String? get _style => _customSkill?.name;
   double get _tactics => const [.34, .55, .78, 1.0][level];
 
   // Recover towards the repeated finish before the opponent swings.
@@ -615,7 +622,7 @@ class Match {
   // footwork if a cross-court clear is still outside the player's reach.
   double get _smashTime {
     final spot =
-        flight!.at(_idealSmash).flat - const P(.31, .36) * athleteScale;
+        flight!.at(_idealSmash).flat - me.worldOffset(const P(.31, .36));
     final travel =
         max(0.0, (spot - me.pos).length - .32) / (_playerSpeed * me.pace);
     return max(_idealSmash, elapsed + max(_quickSwing, travel));
@@ -661,7 +668,7 @@ class Match {
     }
 
     // Allow time to move around a backhand and plant before the jump.
-    final stance = q.flat - const P(.31, .36) * athleteScale;
+    final stance = q.flat - me.worldOffset(const P(.31, .36));
     final walk = (stance - me.pos).length;
     if (walk > .25 + _playerSpeed * me.pace * (remaining - .32)) return;
     _trickOffered = true;
@@ -812,7 +819,7 @@ class Match {
         ? (rng.nextBool() ? 1 : -1)
         : (exposed > 0 ? -1 : 1);
     if (shot == Shot.smash && rng.nextDouble() < .12) {
-      return (predicted - .18).clamp(-2.25, 2.25);
+      return (predicted - .18 * me.lateral).clamp(-2.25, 2.25);
     }
     final margin = switch (shot) {
       Shot.clear => .22,
@@ -850,7 +857,8 @@ class Match {
               : liftedSmash
               ? .43
               : 1.0);
-      if (rng.nextDouble() < chance) return Shot.smash;
+      final risk = _style == 'Anchor' && hits > 10 ? .8 : 1;
+      if (rng.nextDouble() < chance * risk) return Shot.smash;
     }
     final depth = -(me.pos.y + me.velocity.y * .15);
     final forward = 1 - ease(1.7, 3.6, depth);
@@ -873,23 +881,26 @@ class Match {
       if (depth < 3.0) return q.z >= 1.12 ? Shot.drive : Shot.clear;
     }
     final punishLift = _smashRead * _tactics;
-    final clear =
+    var clear =
         recoveryLift +
         (1 - .75 * punishLift) *
             (.38 + forward * 1.5 + pressure + (stretched ? .9 : 0)) *
             (previous == Shot.clear ? .52 : 1);
-    final drop =
+    var drop =
         (.42 +
             back * (1.8 + _tactics) +
             .48 * punishLift +
             (liftedSmash ? .45 : 0)) *
         (previous == Shot.drop ? .45 : 1);
-    final drive = q.z < 1.12 || stretched
+    var drive = q.z < 1.12 || stretched
         ? .0
         : .28 +
               _tactics * (forward * 1.7 + (previous == Shot.drop ? .8 : .15)) +
               .42 * ease(.5, 3, me.velocity.length) +
               _skill.accuracy * (liftedSmash ? .85 : .30);
+    if (_style == 'Retriever') clear *= 1.35;
+    if (_style == 'Sculptor' && depth > 3.5) drop *= 1.4;
+    if (_style == 'Rush') drive *= 1.35;
     final roll = rng.nextDouble() * (clear + drop + drive);
     return roll < clear
         ? Shot.clear
@@ -1002,6 +1013,14 @@ class Match {
     final pressure = ease(4, 16, incoming.length);
     final block = _incomingSmash && s != Shot.smash && !net && y <= 6.7;
     final rebound = block ? pressure * (s == Shot.drop ? .13 : .26) : 0.0;
+    if (human &&
+        this is _CareerMatch &&
+        late &&
+        !serve &&
+        x.abs() <= sidelines.halfWidth) {
+      final precision = (this as _CareerMatch).season.p.numAt('accuracy');
+      x -= x.sign * min(x.abs(), .12 * tired * (1 - min(.5, .018 * precision)));
+    }
     final end = P(x, d * (block ? min(6.65, depth + rebound) : depth));
     if (human &&
         _incomingSmash &&
@@ -1085,6 +1104,13 @@ class Match {
               Shot.drop => .09,
               Shot.clear => .12,
             };
+    if (human &&
+        this is _CareerMatch &&
+        !serve &&
+        (s == Shot.smash || s == Shot.clear)) {
+      time /=
+          1 + min(.08, .003 * (this as _CareerMatch).season.p.numAt('power'));
+    }
     var f = Flight(
       ball,
       end,
@@ -1241,7 +1267,9 @@ class Match {
         final opening = bot == Shot.drop ? me.pos.y < -3.5 : me.pos.y > -3;
         _botBeat =
             balanced &&
-            rng.nextDouble() < (.10 + .21 * _tactics + (opening ? .14 : 0));
+            rng.nextDouble() <
+                (.10 + .21 * _tactics + (opening ? .14 : 0)) *
+                    (_style == 'Deceiver' ? 1.35 : 1);
       }
     }
     if (canReturn) _findSmashWindow(f);
@@ -1652,7 +1680,8 @@ class Match {
     // Approach from the inside of the court. Lock the side to the intercept
     // rather than flipping the grip as the player runs past the shuttle.
     final slicing = r == me && trickQueued;
-    final backhand = !slicing && shot != Shot.smash && target.x * r.dir < -.45;
+    final backhand =
+        !slicing && shot != Shot.smash && target.x * r.lateral < -.45;
     for (final p in players) {
       final incoming = r == p;
       final blocking = incoming && _blockStance != null && shot != Shot.smash;
@@ -1674,7 +1703,7 @@ class Match {
           : incoming
           ? target -
                 P(
-                      _stanceSide(p, overhead, backhand) * p.dir,
+                      _stanceSide(p, overhead, backhand) * p.lateral,
                       _stanceDepth(p, overhead, intercept.z) * p.dir,
                     ) *
                     athleteScale
@@ -1687,7 +1716,7 @@ class Match {
       if (incoming && shot != null && remaining < preparationTime) {
         p.blockingSmash = blocking;
         p.backhand = blocking
-            ? (intercept.x - dest.x) * p.dir < -.12
+            ? (intercept.x - dest.x) * p.lateral < -.12
             : backhand;
         p.slice = slicing ? _sliceSide() : 0;
         p.stroke = shot;

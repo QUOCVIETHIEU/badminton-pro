@@ -99,9 +99,18 @@ Motion pose({
   bool detail = false,
   bool woman = false,
   bool alternate = false,
+  Outfit? outfit,
+  int lookId = 0,
 }) {
   const up = Body.up;
-  final body = Body(blue, detail: detail, woman: woman, alternate: alternate);
+  final body = Body(
+    blue,
+    detail: detail,
+    woman: woman,
+    alternate: alternate,
+    outfit: outfit,
+    lookId: lookId,
+  );
   // Widen the bot's backhand swing around contact, keeping both the
   // preparation boundary and the instant the strings meet the cork fixed.
   final t = !blue && backhand && !serve && shot != Shot.smash

@@ -1,6 +1,16 @@
 # Rally Court
 
-The offline career design is in [career/README.md](career/README.md). Open [career/index.html](career/index.html) locally to browse the story, equipment, events and rankings. This is a design preview, separate from the playable modes below.
+On macOS, iOS and Android, choose **New Career** to start an offline singles career at #500 with $100. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Continue career** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
+
+### Training
+
+**First Night** opens after profile creation. Skip it or return from Home between tournaments. Each free drill has five feeds. Land three clears in the last 1.5 m, two drops inside the short service line and two overhead smashes in court to earn a single Citrus Boost. Look for the glowing stroke button and the highlighted landing area. On desktop hold A for Clear, tap S for Drop or hold D for Smash.
+
+**Train** on Home uses the same drills with separate progress. Completing five feeds spends one week and 8 Fitness and earns 60 XP. You can pause and resume a partial drill within that week. Completing a different weekly activity ends the opportunity to resume that week's training.
+
+### Quick Match
+
+Choose **Quick Match** for standalone singles and doubles. Web opens Quick Match directly. See [implementation status](career/PROGRESS.md) and [career design](career/README.md). Open [career/index.html](career/index.html) locally to browse the design catalog.
 
 Play best-of-three offline singles or doubles. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 

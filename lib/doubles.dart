@@ -73,7 +73,7 @@ extension _Pairs on Match {
       final stance =
           q.flat -
           p.worldOffset(
-            P(q.x * p.dir < -.45 ? -.39 : .31, q.z > 1.85 ? .36 : .85),
+            P(q.x * p.lateral < -.45 ? -.39 : .31, q.z > 1.85 ? .36 : .85),
           );
       final gap = (stance - p.pos - p.velocity * .085).length;
       final landing = p.stroke == Shot.smash ? max(.0, .42 - p.swing) : .0;

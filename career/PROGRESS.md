@@ -1,0 +1,38 @@
+# Career implementation checkpoint · 2026-12-22
+
+Read README.md and IMPLEMENTATION.md here, then check git status. Preserve Quick Match and use English in game. Native Flutter opens CareerMenu. Web still starts Quick Match.
+
+## Playable slice
+
+- lib/career_store.dart opens a local copy of catalog.sqlite, creates independent singles profiles, and handles season progression, purchases, rewards, ranking and checkpoint transactions. The welcome trigger supplies $100, four pieces of gear and two drinks. Never overwrite a played database with the seed.
+- lib/career_ui.dart contains profile creation, Home, Calendar, Locker, Store, Rankings, Journal and draw views. Choose New Career, enter Lantern Hall and play the quarter-final. Continue career settles the match. During a tournament, use Save & exit to leave a match. Resume via the same profile.
+- lib/career_draw.dart handles seeded draws, simulated results, groups and tie breaks. The season reads 24 chapters, 107 event definitions and 94 items. Weekly NPC points outside the active tournament use an approximate model.
+- lib/main.dart and lib/career_match.dart bridge real matches, AI, gear and persistence. Replay the current rally at 8 ms steps from its seed and inputs. Keep two snapshots and a rally start fallback. Pause locks held inputs. Resume counts down from three. Future simulation changes must version the replay format.
+- Equipment uses procedural color and shape variants. The 12 original look presets share the existing character mesh. Only the fictional seed is bundled.
+
+## Checks and next steps
+
+- Manually checked on macOS with a local Rally Demo save (VN MS, separate from catalog). Started #500 with $100, entered Lantern Hall, saved mid-serve, resumed, settled a loss, bought and equipped Mica Box Force, reopened and verified gear and balance. Work advanced to week 3. Later observed a saved 3–10 match. The demo received an extra $6 QF prize before first Club exit was adjusted to match the design.
+- Latest countdown, corrupt snapshot fallback, outfit rotation, full draw progression and 24 chapters still need hands-on verification. Keep the existing running session undisturbed. Reopen the latest build to use the new countdown.
+- No Android device was attached. ARTEMIS MCP and the local doctor executable were unavailable. Follow AGENTS.md and explore with ARTEMIS before writing tests.
+- Next prioritize left-handed play, a complete winning run through chapters 1–5, save migration with backup and recovery after process termination. Then validate all regions, ranking expiry and qualification through #1 for MS and WS. Improve NPC season simulation, story scenes, gear detail and original portraits. Optional ads remain deferred.
+- Final dart analyze lib tool and git diff --check passed. Debug builds passed for macOS, Android APK and iOS Simulator. Mobile runtime remains unverified.
+
+## First Night and early career preparation
+
+- lib/first_night.dart runs the existing court and input engine with alternating long serves. The feeder leaves the return alone. Score on landing, excluding faults, wrong strokes and smash feints. Home reopens free drills outside competition. Free mode awards one D0 after all three goals are met. Weekly Train uses separate attempts, spending the week after the fifth feed even if the target was missed.
+- lib/career_store.dart reuses journal tokens for the most recent five-feed sequence in each drill and preserves mastery across retries. Free mastery and D0 are committed together. Weekly progress is scoped by week and drill. The fifth landing and the weekly advance share one transaction. No schema migration required. Leaving mid-flight restarts the unfinished feed.
+- lib/career_ui.dart recommends equipment for the upcoming milestone, preferring owned items over the lowest-priced eligible purchase. Includes fees in budget shortfall. No automatic purchases.
+- Manual macOS check in the separate com.rallycourt.firstNightPreview sandbox using Court Six (VN, WS). Opening First Night, smash 3/5, completion mark, clear at 4/5, Back to drills, resume for one feed, unsuccessful result and retry verified. Updated hit/goal labels, practice fatigue reset and inactive-input handling after this check. The preview app was closed. No real career was edited.
+- Still verify all three goals, one-time reward after repeat, weekly training and actual progress through Trials. ARTEMIS unavailable and adb devices -l empty. No new test code authored.
+- Expected no-ad route from catalog, assuming every match won, Rest in spare weeks and no spin. These values are calculations, not played results.
+
+| Week | Event | Target | Preparation | Cash after win | XP |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Lantern Hall | WIN | Starter | $185 | 300 |
+| 3 | River District | SF | Equip R10 | $330 | 700 |
+| 5 | Coastal Shield | F | Equip S10 | $550 | 1100 |
+| 8 | National Spring | QF | Equip K20 | $935 | 1600 |
+| 10 | First Call | SF | Equip A20 and buy R20 for $150 | $1305 | 2100 |
+
+The Trials route assumes three group wins, a semifinal win and a final win. Check qualification on a runner-up finish as well.

@@ -66,6 +66,23 @@ class Arena extends CustomPainter {
         g.clock - g.pointAt,
         g.lastPointWon,
       );
+      if (g case final _Practice training) {
+        if (training.drill != _Drill.smash) {
+          final clear = training.drill == _Drill.clear;
+          final y = clear ? 5.2 : 1.98;
+          quad(-2.59, y, 2.59, clear ? 6.7 : 0, lime.withAlpha(48));
+          line(project(P(-2.59, y)), project(P(2.59, y)), lime, 1.5);
+        }
+        if (g.phase == Phase.point) {
+          final o = project(g.flight!.to.flat);
+          c.drawCircle(o, 7, ink(navy));
+          c.drawCircle(
+            o,
+            5,
+            ink(training.marks.endsWith('1') ? lime : Colors.orangeAccent),
+          );
+        }
+      }
       _officials();
       players();
       return;
@@ -557,6 +574,16 @@ class Arena extends CustomPainter {
     );
     final motion = pose(
       blue: near,
+      lookId: near && g is _Practice
+          ? (g as _Practice).owner.lookId
+          : g is _CareerMatch
+          ? (g as _CareerMatch).look(near)
+          : 0,
+      outfit: near && g is _Practice
+          ? (g as _Practice).outfit
+          : g is _CareerMatch
+          ? (near ? (g as _CareerMatch).outfit : const {})
+          : null,
       woman: g.isWoman(p),
       alternate: p == g.partner || p == g.rival,
       receive: receive,
@@ -586,7 +613,11 @@ class Arena extends CustomPainter {
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
       jumpWeight: p.jumpWeight,
-      slice: waiting ? 0 : p.slice,
+      slice: waiting
+          ? 0
+          : p.leftHanded
+          ? -p.slice
+          : p.slice,
       impact: preparing || waiting ? 0 : p.impact,
       velocity: p.localOffset(p.velocity),
       step: p.step,
@@ -606,7 +637,13 @@ class Arena extends CustomPainter {
         (169 * fade).round(),
       );
     }
-    drawBody(c, motion.body, world, P(0, -camera.depth * d, camera.vertical));
+    drawBody(
+      c,
+      motion.body,
+      world,
+      P(0, -camera.depth * d, camera.vertical),
+      mirrored: p.leftHanded,
+    );
     _rallyBar(p, world(motion.head));
     if (g.doubles && p == g.me) {
       final active = g.phase == Phase.ready

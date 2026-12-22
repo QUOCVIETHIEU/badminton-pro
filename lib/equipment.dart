@@ -88,7 +88,19 @@ extension Equipment on Body {
     final axis = (center - grip).unit;
     final cross = axis.cross(faceNormal);
     final lateral = cross.length > .01 ? cross.unit : axis.cross(Body.up).unit;
-    const length = .128, width = .101;
+    final frame = outfit?['Racket'];
+    const length = .128;
+    final width = switch (frame?.shape) {
+      'Aero' => .095,
+      'Box' => .106,
+      _ => .101,
+    };
+    final curve = switch (frame?.shape) {
+      'Box' => .26,
+      'Isometric' => .19,
+      'Oval' => .02,
+      _ => .10,
+    };
     final throat = center - axis * length;
     bone(
       grip,
@@ -109,7 +121,7 @@ extension Equipment on Body {
     P rim(double a) {
       final x = cos(a), y = sin(a);
       return center +
-          axis * (length * x * (1.10 - .10 * x * x)) +
+          axis * (length * x * (1 + curve - curve * x * x)) +
           lateral * (width * y * (1 + .065 * x));
     }
 
@@ -130,10 +142,10 @@ extension Equipment on Body {
         a - inset,
         b + inset,
         detail ? .005 : .009,
-        patch < 3
-            ? 0xe9f0f6
+        patch < (frame?.detail ?? 3)
+            ? frame?.trim ?? 0xe9f0f6
             : patch >= 6 && patch < 11
-            ? accent
+            ? frame?.base ?? accent
             : 0x17222f,
       );
     }

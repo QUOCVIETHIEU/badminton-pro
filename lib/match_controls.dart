@@ -169,19 +169,27 @@ class MatchScoreboard extends StatelessWidget {
           color: human ? Colors.blueAccent : Colors.redAccent,
         ),
         const SizedBox(width: 9),
-        Text(
-          human
-              ? (game.doubles ? 'YOUR PAIR' : 'YOU')
-              : (game.doubles ? 'RIVALS' : 'OPPONENT'),
-          textScaler: TextScaler.noScaling,
-          style: const TextStyle(
-            color: white,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            letterSpacing: .3,
+        Expanded(
+          child: Text(
+            game is _CareerMatch
+                ? (human
+                          ? (game as _CareerMatch).season.p.str('display_name')
+                          : (game as _CareerMatch).season.rival.str('alias'))
+                      .toUpperCase()
+                : human
+                ? (game.doubles ? 'YOUR PAIR' : 'YOU')
+                : (game.doubles ? 'RIVALS' : 'OPPONENT'),
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              color: white,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .3,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        const Spacer(),
         if (!game.setFinished && human == game.serving)
           Semantics(
             label: 'Serving',
@@ -427,7 +435,9 @@ class MatchControls extends StatelessWidget {
         shot: s,
         caption: g.twoBeatQueued && g.queued == s ? '2×' : null,
         selected: !g.trickQueued && g.queued == s,
-        hint: s == Shot.smash && g.smashReady,
+        hint: g is _Practice
+            ? g.canReturn && g.drill.shot == s
+            : s == Shot.smash && g.smashReady,
       );
       return Stack(
         children: [
@@ -445,10 +455,12 @@ class MatchControls extends StatelessWidget {
             top: 0,
             width: panelWidth,
             child: IgnorePointer(
-              child: FittedBox(child: MatchScoreboard(game: g)),
+              child: FittedBox(
+                child: g is _Practice ? g.panel : MatchScoreboard(game: g),
+              ),
             ),
           ),
-          if (g.phase != Phase.over)
+          if (g.phase != Phase.over && g is! _CareerMatch && g is! _Practice)
             Positioned(
               top: drinkTop,
               left: 0,
@@ -456,7 +468,7 @@ class MatchControls extends StatelessWidget {
               width: min(panelWidth, max(94.0, 125 * hudScale)),
               child: _drinkButton(),
             ),
-          if (g.live || g.phase == Phase.point)
+          if (g is! _Practice && (g.live || g.phase == Phase.point))
             Positioned(
               top: drinkTop + drinkHeight + 3,
               left: 0,
@@ -535,7 +547,9 @@ class MatchControls extends StatelessWidget {
                 caption: 'Trickshot',
                 hint: true,
               ),
-            if (g.smashReady && !(showTrick && stackTrick))
+            if ((g is! _Practice || g.drill == _Drill.smash) &&
+                g.smashReady &&
+                !(showTrick && stackTrick))
               Positioned(
                 right: 0,
                 width: smashSize + 2 * shotPadding,
