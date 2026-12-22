@@ -144,7 +144,15 @@ class Body {
     }
   }
 
-  void leg(P hip, P knee, P foot, int side, int d, {double heading = 0}) {
+  void leg(
+    P hip,
+    P knee,
+    P foot,
+    int side,
+    int d, {
+    double heading = 0,
+    double pitch = 0,
+  }) {
     limb(hip, knee, foot, false, side);
     bone(
       hip,
@@ -182,11 +190,13 @@ class Body {
       snow,
       paint: (j, t) => j == 1 ? kit : snow,
     );
-    final forward = P(side * d * .29, d.toDouble()).unit.yaw(heading);
+    final flat = P(side * d * .29, d.toDouble()).unit.yaw(heading);
+    final forward = flat * cos(pitch) - up * sin(pitch);
+    final normal = up * cos(pitch) + flat * sin(pitch);
     final heel = foot - forward * .076;
     final toe = foot + forward * .199;
     for (final sole in [true, false]) {
-      final z = up * (sole ? -.042 : -.004);
+      final z = normal * (sole ? -.042 : -.004);
       bone(
         heel + z,
         toe + z,
@@ -218,9 +228,9 @@ class Body {
       );
     }
     if (detail) {
-      final across = forward.cross(up);
+      final across = forward.cross(normal);
       for (int i = 0; i < 4; i++) {
-        final at = heel.mix(toe, .36 + i * .066) + up * (.062 - i * .004);
+        final at = heel.mix(toe, .36 + i * .066) + normal * (.062 - i * .004);
         strip(at - across * .029, at + across * .029, .003, shorts);
       }
     }

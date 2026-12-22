@@ -29,6 +29,10 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Drive (keyboard only) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
 
+Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for a tight drop. Double-tap **Clear** (A twice) to show a net shot and flick the shuttle deep. Release the first tap within 190 ms and start the second within 320 ms of the first, before contact. The **2×** badge confirms the move. Power is preset for that shot. You can still aim or change shots.
+
+Both players can use these feints during rallies. The preparation costs a little extra stamina and delays contact by up to 95 ms while the shuttle keeps moving. A low feed shortens the hold. A late second tap leaves less time to fool the defender. A successful disguise draws a step in the wrong direction before recovery.
+
 Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 stamina. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.

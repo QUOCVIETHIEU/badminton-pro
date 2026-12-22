@@ -5,16 +5,33 @@ import 'package:badminton_pro/model.dart';
 import 'package:badminton_pro/motion.dart';
 import 'package:badminton_pro/equipment.dart';
 import 'package:badminton_pro/camera.dart';
+import 'package:badminton_pro/flight.dart';
 
 void main(List<String> args) {
   Body.loadAthletes(
     File('assets/athletes.bin').readAsBytesSync().buffer.asByteData(),
   );
+  // Strike on an exact sample. Use court metres for the flight and
+  // convert back to the athlete's local frame for each camera.
+  const smashPoint = P(.31, .36, 2.91);
+  const incoming = P(0, -3, -5);
+  const originAtStrike = P(0, -4.5);
+  final launch = originAtStrike + smashPoint * athleteScale;
+  const landing = P(.3, 4.65);
+  final smashFlight = Flight(
+    launch,
+    landing,
+    (.245 + (landing - launch.flat).length * .024) * .925,
+    .202,
+    1.63,
+  );
+  final flip = smashFlight.turnoverDuration(incoming * athleteScale);
   final full = args.contains('full');
   final service = args.contains('serve') || full;
   final power = !service && args.contains('power');
   final reverse = !service && args.contains('backhand');
   final video = args.contains('video');
+  final celebrate = video && !service && args.contains('celebrate');
   const w = 1200, h = 800;
   final pixels = Uint8List(w * h * 3);
   final depth = Float64List(w * h);
@@ -80,7 +97,7 @@ void main(List<String> args) {
                   ? max(-serveDuration, frame / 120 - .42)
                   : [-serveDuration, -.093, 0.0, .17][col])
             : video
-            ? frame / 120 - .42
+            ? (frame - 50) / 120
             : [-.19, 0.0, .145, .38][col];
         final angle = service
             ? (high ? pi : 0.0)
@@ -96,7 +113,7 @@ void main(List<String> args) {
             ? Shot.clear
             : Shot.drop;
         final point = switch (shot) {
-          Shot.smash => const P(.31, .36, 2.91),
+          Shot.smash => smashPoint,
           Shot.clear => const P(-.54, .36, 2.34),
           _ => P(backhand ? -.39 : .31, 1.15, .92),
         };
@@ -104,7 +121,9 @@ void main(List<String> args) {
           backhand: backhand,
           blue: high,
           serve: service && (!full || high),
-          time: full && !high ? 1 : time,
+          time: celebrate || (full && !high) ? 1 : time,
+          pointTime: frame / 120,
+          celebration: celebrate ? (high ? 1 : .72) : 0,
           contact: service ? servePoint : point,
           shot: shot,
           detail: !args.contains('court'),
@@ -116,16 +135,25 @@ void main(List<String> args) {
           final velocity = P(0, 4, 3.7 - 9.8 * time);
           body.shuttlecock(cork, velocity.unit * -1);
         }
-        if (!service && video) {
-          final v = time < 0
-              ? (high ? const P(0, -3, -5) : const P(0, -3, -2))
-              : (shot == Shot.smash
-                    ? const P(0, 13, -4.7)
-                    : shot == Shot.clear
-                    ? const P(0, 8, 3)
-                    : const P(0, 3.8, 3.9));
-          final shuttle = point + v * time - Body.up * (4.9 * time * time);
-          body.shuttlecock(shuttle, v.unit * -1);
+        if (!service && video && !celebrate) {
+          if (shot == Shot.smash && time >= 0) {
+            final cork =
+                (smashFlight.at(time) - originAtStrike) * (1 / athleteScale);
+            final heading = smashFlight.launchHeading(
+              time,
+              incoming.unit,
+              flip,
+            );
+            body.shuttlecock(cork, heading * -1);
+          } else {
+            final v = time < 0
+                ? (high ? incoming : const P(0, -3, -2))
+                : (shot == Shot.clear
+                      ? const P(0, 8, 3)
+                      : const P(0, 3.8, 3.9));
+            final shuttle = point + v * time - Body.up * (4.9 * time * time);
+            body.shuttlecock(shuttle, v.unit * -1);
+          }
         }
         final camera = CourtCamera(1600, 1200);
         final origin = P(.88, high ? -2.48 : 2.48);

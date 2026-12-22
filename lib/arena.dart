@@ -618,6 +618,13 @@ class Arena extends CustomPainter {
     final preparing =
         g.requested != null && g.receiver == p && g.remaining < preparationTime;
     final waiting = g.phase == Phase.ready && near == g.serving;
+    final afterPoint = g.phase == Phase.point || g.setFinished;
+    final watch = !near && g._leaveAt != null
+        ? (afterPoint ? 1 - ease(.12, .43, g.elapsed) : 1.0)
+        : 0.0;
+    final celebrate = afterPoint && near == g.lastPointWon
+        ? g._celebration
+        : .0;
     final localContact = p.localOffset(
       waiting
           ? g.ball - p.pos
@@ -625,6 +632,17 @@ class Arena extends CustomPainter {
     );
     final motion = pose(
       blue: near,
+      beat: waiting ? 0 : p.beat,
+      wrongStep: g.live && g.receiver == p && g._biteUntil > 0
+          ? g._misstep *
+                d *
+                ease(0, g._biteUntil, g.elapsed) *
+                (1 - ease(g._biteUntil, g._biteUntil + .19, g.elapsed))
+          : 0,
+      watchYaw: watch * g._watchYaw,
+      watchPitch: watch * g._watchPitch,
+      celebration: celebrate,
+      pointTime: g.elapsed,
       backhand: p.backhand,
       time: waiting
           ? g.serviceTime

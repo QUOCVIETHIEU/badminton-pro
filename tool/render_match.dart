@@ -41,6 +41,88 @@ Future<void> main() async {
     image.dispose();
   }
 
+  if (Platform.environment['TWO_BEAT_VIDEO'] == '1') {
+    // Film both disguises from both ends, using the match camera and AI.
+    final movie = await Process.start('ffmpeg', [
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgba',
+      '-s',
+      '1080x1080',
+      '-r',
+      '30',
+      '-i',
+      '-',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '16',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      'models/two-beat-review.mp4',
+    ]);
+    movie.stderr.listen(stderr.add);
+    for (final human in [true, false]) {
+      for (final shot in [Shot.drop, Shot.clear]) {
+        // Select a rally in which the opponent naturally plays this stroke.
+        for (var seed = 1; seed <= 300; seed++) {
+          g = game.Match((_) {}, random: Random(seed))..level = 3;
+          g.serving = false;
+          g.setup();
+          g.pendingServe = shot == Shot.drop ? Shot.clear : Shot.drop;
+          while (!g.live) {
+            g.tick(1 / 180);
+          }
+          if (human) {
+            for (final id in [1, 2]) {
+              g.press(shot, id);
+              for (var i = 0; i < 13; i++) {
+                g.tick(1 / 180);
+              }
+              g.release(id);
+              for (var i = 0; i < 11; i++) {
+                g.tick(1 / 180);
+              }
+            }
+          } else {
+            g.play(shot);
+            while (g.canReturn) {
+              g.tick(1 / 180);
+            }
+            if (!g.live || g.cpu.beat == 0 || g.bot != shot) continue;
+          }
+          while (g.remaining > .54) {
+            g.tick(1 / 180);
+          }
+          play = game.Arena(g, frames);
+          for (var frame = 0; frame < 108; frame++) {
+            for (var i = 0; i < 3; i++) {
+              g.tick(1 / 180);
+            }
+            final image = await render(crop: true);
+            movie.stdin.add((await image.toByteData())!.buffer.asUint8List());
+            await movie.stdin.flush();
+            image.dispose();
+          }
+          break;
+        }
+      }
+    }
+    await movie.stdin.close();
+    still.dispose();
+    frames.dispose();
+    keepAlive.cancel();
+    exit(await movie.exitCode);
+  }
+
   await save(await render(), 'game');
   final gear = PictureRecorder();
   final c = Canvas(gear);

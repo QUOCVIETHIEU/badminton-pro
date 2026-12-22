@@ -201,6 +201,30 @@ class Flight {
   // The cork leads along the actual tangent, including through the apex.
   P heading(double time) => velocity(time).unit;
 
+  double turnoverDuration(P incoming) =>
+      (.060 - .00065 * (velocity(0) - incoming).length).clamp(.024, .056);
+
+  // The cork accelerates immediately while the skirt turns behind it.
+  P launchHeading(double elapsed, P initialHeading, double flipTime) {
+    final outgoing = heading(elapsed);
+    if (elapsed >= flipTime) return outgoing;
+    // Fix the flip plane at launch so a reversal cannot switch sides mid-turn.
+    final launch = heading(0);
+    final arc = initialHeading.cross(launch);
+    final tangent = arc.length > .001
+        ? arc.unit.cross(initialHeading)
+        : initialHeading
+              .cross(initialHeading.z.abs() < .9 ? Body.up : const P(1, 0))
+              .unit;
+    final u = (elapsed / flipTime).clamp(0.0, 1.0);
+    final t = u * u * (3 - 2 * u);
+    final angle = acos(initialHeading.dot(launch).clamp(-1.0, 1.0)) * t;
+    return (initialHeading * cos(angle) +
+            tangent * sin(angle) +
+            (outgoing - launch) * t)
+        .unit;
+  }
+
   // The cork loses most of its vertical speed on the mat. The second hop
   // is smaller, with a short skid that decays under friction.
   P afterLanding(double seconds) {

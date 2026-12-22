@@ -154,10 +154,26 @@ class Player {
   double impact = 0;
   bool served = false, backhand = false;
   double slice = 0;
+  // Seconds available for the two-beat preparation, retained for follow-through.
+  double beat = 0;
   P strikeOrigin = const P(0, 0);
   Shot stroke = Shot.clear;
   P worldOffset(P v) => P(v.x * dir, v.y * dir, v.z) * athleteScale;
   P localOffset(P v) => P(v.x * dir, v.y * dir, v.z) * (1 / athleteScale);
+
+  // Continue the last stride without charging stamina after the point.
+  void slowDown(double dt) {
+    swing += dt;
+    final speed = velocity.length;
+    if (speed == 0) return;
+    const braking = 19.0;
+    final moving = min(dt, speed / braking);
+    final distance = moving * (speed - .5 * braking * moving);
+    final next = pos + velocity.unit * distance;
+    pos = P(next.x.clamp(-2.8, 2.8), -dir * (-dir * next.y).clamp(.55, 6.6));
+    step += distance * 4.4;
+    velocity = velocity.unit * max(.0, speed - braking * dt);
+  }
 
   void run(P dest, double dt, double speed, {double acceleration = 32}) {
     final start = pos, before = velocity;
@@ -186,6 +202,23 @@ class Match {
   final crowd = _Crowd();
   double pointAt = double.negativeInfinity;
   bool lastPointWon = false;
+  // Cosmetic choices must not change the bot's next tactical decision.
+  final _gestures = Random();
+  double _celebration = 0;
+  double _watchYaw = 0, _watchPitch = 0;
+
+  void _watchOut(double dt) {
+    if (_leaveAt == null) return;
+    final toCork = cpu.localOffset(ball - cpu.pos) - const P(0, 0, 1.58);
+    // Keep looking over the same shoulder as a deep clear passes overhead.
+    final yaw = toCork.y < 0 && toCork.x.abs() < .25
+        ? (_watchYaw < 0 ? -1.0 : 1.0) * 1.68
+        : atan2(-toCork.x, toCork.y).clamp(-1.68, 1.68);
+    final pitch = atan2(toCork.z, toCork.flat.length).clamp(-.62, .72);
+    _watchYaw += (yaw - _watchYaw).clamp(-7 * dt, 7 * dt);
+    _watchPitch += (pitch - _watchPitch).clamp(-5 * dt, 5 * dt);
+  }
+
   final me = Player(1), cpu = Player(-1);
   static const initialBottles = 1000;
   int bottles = initialBottles;
@@ -214,6 +247,13 @@ class Match {
   static const weakDrop = .19, longClear = .90;
   static const _dropTapTime = .040;
   Object? _holding;
+  bool twoBeatQueued = false;
+  bool _botBeat = false;
+  double _nextBotBeat = 0;
+  double _misstep = 0;
+  double _biteUntil = 0;
+  double _lastTap = double.negativeInfinity;
+  static const _doubleTap = .32;
   Object? _aimPointer;
   Sidelines sidelines = Sidelines.singles;
   static const aimWindow = .72;
@@ -266,6 +306,7 @@ class Match {
   double _start = 0, _window = .5;
   double? _locked;
   double? get charge {
+    if (twoBeatQueued) return queued == Shot.drop ? .30 : .78;
     if (_holding == null) return _locked;
     final held = clock - _start;
     // Make a normal tap clear the tape even on a slow incoming shuttle.
@@ -302,15 +343,25 @@ class Match {
     // Accept a press just ahead of the opponent's contact. Keep its original
     // charge clock but wait for the incoming flight to plan the interception.
     if (!canReturn && !canBuffer) return;
+    final doubleTap =
+        (shot == Shot.drop || shot == Shot.clear) &&
+        queued == shot &&
+        _holding == null &&
+        clock - _lastTap <= _doubleTap;
+    if (twoBeatQueued && queued == shot) return;
     if (canReturn) {
       play(shot);
     } else {
+      if (queued != shot) _clearInput();
       queued = shot;
     }
+    twoBeatQueued = doubleTap;
+    _lastTap = double.negativeInfinity;
     _holding = input;
     _locked = null;
     _start = clock;
     _window = canReturn ? (remaining * .85).clamp(.18, .5) : .5;
+    if (doubleTap && canReturn) planContact(shot);
   }
 
   void release(Object input, {bool cancel = false}) {
@@ -321,16 +372,18 @@ class Match {
       return;
     }
     if (_holding != input) return;
+    if (!twoBeatQueued && clock - _start <= .19) _lastTap = _start;
     _locked = charge;
     _holding = null;
     if (cancel) {
-      _locked = null;
-      queued = null;
+      _clearInput();
       if (canReturn) planContact(null);
     }
   }
 
   void _clearInput() {
+    _lastTap = double.negativeInfinity;
+    twoBeatQueued = false;
     trickQueued = false;
     queued = null;
     _holding = null;
@@ -362,6 +415,19 @@ class Match {
   Flight? flight;
   ShotQuality quality = ShotQuality.normal;
 
+  // A delayed low contact needs a closer plant so the strings can still
+  // reach the cork after the pause.
+  double _stanceDepth(Player p, bool high, double height) {
+    if (high) return .36;
+    if (p.beat > 0) return .91;
+    return height < 1.1 ? 1.15 : .94;
+  }
+
+  double _stanceSide(Player p, bool high, bool backhand) {
+    if (!high && p.beat > 0) return backhand ? -.55 : .57;
+    return backhand ? (high ? -.54 : -.39) : .31;
+  }
+
   // Judge the stroke once, before the receiver can intercept the shuttle.
   // A low pickup has a longer natural reach than an overhead strike.
   ShotQuality _qualityOf(Player p, Shot shot, Flight outgoing, double? power) {
@@ -370,12 +436,8 @@ class Match {
     final contact = p.localOffset(outgoing.from - p.pos);
     final high = contact.z > 1.85;
     final ideal = P(
-      p.backhand ? (high ? -.54 : -.39) : .31,
-      high
-          ? .36
-          : outgoing.from.z < 1.1
-          ? 1.15
-          : .94,
+      _stanceSide(p, high, p.backhand),
+      _stanceDepth(p, high, outgoing.from.z),
     );
     final error = _blockStance != null
         ? (_blockStance! - p.pos).length / athleteScale
@@ -408,22 +470,7 @@ class Match {
           .mix((rest + Body.up * tilt).unit, ease(0, .13, elapsed))
           .unit;
     }
-    final outgoing = f.heading(elapsed);
-    if (elapsed >= _flipTime) return outgoing;
-    // Fix the flip plane at launch so a reversal cannot switch sides mid-turn.
-    final launch = f.heading(0);
-    final arc = initialHeading.cross(launch);
-    final tangent = arc.length > .001
-        ? arc.unit.cross(initialHeading)
-        : initialHeading
-              .cross(initialHeading.z.abs() < .9 ? Body.up : const P(1, 0))
-              .unit;
-    final t = ease(0, _flipTime, elapsed);
-    final angle = acos(initialHeading.dot(launch).clamp(-1.0, 1.0)) * t;
-    return (initialHeading * cos(angle) +
-            tangent * sin(angle) +
-            (outgoing - launch) * t)
-        .unit;
+    return f.launchHeading(elapsed, initialHeading, _flipTime);
   }
 
   Player? receiver;
@@ -530,6 +577,8 @@ class Match {
   double get remaining => contactTime - elapsed;
   int get side => (serving ? a : b).isEven ? 1 : -1;
   void reset() {
+    _nextBotBeat = 0;
+    _celebration = 0;
     _liftRead = _sideRead = _depthRead = 0;
     _smashRead = .5;
     _nextTrick = 0;
@@ -544,6 +593,10 @@ class Match {
   }
 
   void setup() {
+    _misstep = _biteUntil = 0;
+    _botBeat = false;
+    _leaveAt = null;
+    _watchYaw = _watchPitch = 0;
     phase = Phase.ready;
     elapsed = 0;
     hits = 0;
@@ -566,6 +619,7 @@ class Match {
       p.swing = 1;
       p.backhand = false;
       p.slice = 0;
+      p.beat = 0;
       p.jumpWeight = 0;
       p.impact = 0;
       p.served = false;
@@ -719,6 +773,10 @@ class Match {
     }
     // Preserve the chosen swing even when a quick smash becomes a soft drop.
     final trick = human && !serve && trickQueued && s == Shot.drop;
+    final twoBeat = !serve && p.beat > 0 && (s == Shot.drop || s == Shot.clear);
+    if (!twoBeat) p.beat = 0;
+    if (!human && twoBeat) _nextBotBeat = clock + 5.5;
+    _botBeat = false;
     var power = human && !serve ? charge : null;
     // Contact can precede finger-up on a late return. A held shot isn't a flick.
     if (power != null && s == Shot.drop && _holding != null) {
@@ -759,6 +817,8 @@ class Match {
     final double y;
     if (serve) {
       y = s == Shot.clear ? 6.48 : 2.38;
+    } else if (twoBeat) {
+      y = s == Shot.drop ? .68 : 6.42;
     } else if (trick) {
       y = .94 + .35 * p.fatigue;
     } else if (attacking) {
@@ -856,13 +916,21 @@ class Match {
       clearance = 1.59;
       time = .44 + .054 * dist;
     }
-    if (!human && !serve && !late) {
+    if (twoBeat) {
+      clearance = s == Shot.drop ? 1.565 : 2.28;
+      time = s == Shot.drop ? .44 + .055 * dist : 1.12 + .044 * dist;
+    }
+    if (!human && !serve && !late && !twoBeat) {
       if (s == Shot.drive) {
         time *= 1 - .27 * _tactics;
       } else if (s == Shot.drop && me.pos.y < -3.6) {
         clearance = 1.585;
         time *= 1 - .18 * _tactics;
       }
+    }
+    // A backhand has a shorter acceleration path than a forehand.
+    if (!human && !serve && p.backhand && s != Shot.smash) {
+      time *= s == Shot.drive ? 1.10 : 1.07;
     }
     if (attacking) {
       time *= _skill.pace;
@@ -883,6 +951,7 @@ class Match {
       p._work(s == Shot.clear ? .075 : .03);
     } else {
       p.swingCost(p.stroke, power ?? 1, ball, distance: dist);
+      if (twoBeat) p._work(.09);
       if (trick) p._work(.10 + .16 * p.jumpWeight);
     }
     var f = Flight(
@@ -909,10 +978,7 @@ class Match {
     sound(strikeSound(p, s, f, power, pressure, block));
     quality = _qualityOf(p, s, f, power);
     p.impact = block ? pressure : 0;
-    _flipTime = (.060 - .00065 * (f.velocity(0) - incoming).length).clamp(
-      .024,
-      .056,
-    );
+    _flipTime = f.turnoverDuration(incoming);
     _incomingSmash = s == Shot.smash;
     final timeOfFlight = f.duration;
     initialHeading = flight?.heading(elapsed) ?? const P(0, 0, -1);
@@ -945,6 +1011,17 @@ class Match {
     if (human || f.fault) _clearInput();
     delay = human ? max(landing, _skill.reaction) : _playerDelay;
     if (trick) delay += .135 - .02 * level;
+    _misstep = _biteUntil = 0;
+    if (twoBeat && !f.fault && p.beat >= .12) {
+      // A clear disguise sends the receiver back. A net disguise draws them in.
+      final bite = human ? .93 - .09 * level : .48 + .08 * level;
+      if (rng.nextDouble() < bite * min(1.0, p.beat / .28)) {
+        _misstep = (s == Shot.drop ? 1 : -1) * p.dir.toDouble();
+        // Commit to the false depth, plant, then push off to recover.
+        _biteUntil = human ? .208 - .012 * level : .118;
+        delay = max(delay, _biteUntil + (human ? .085 : .036));
+      }
+    }
     _blockStance = null;
     _leaveAt = null;
     if (f.fault) {
@@ -985,6 +1062,19 @@ class Match {
       _defendSmash(f);
     } else {
       bot = _chooseReply(s, f, serve, block);
+      if (!serve &&
+          clock >= _nextBotBeat &&
+          cpu.stamina > 14 &&
+          (bot == Shot.clear || bot == Shot.drop) &&
+          standingTime > .49) {
+        final approach = (f.at(standingTime).flat - cpu.pos).length;
+        final balanced =
+            approach < (standingTime - delay - .21) * _skill.speed * cpu.pace;
+        final opening = bot == Shot.drop ? me.pos.y < -3.5 : me.pos.y > -3;
+        _botBeat =
+            balanced &&
+            rng.nextDouble() < (.10 + .21 * _tactics + (opening ? .14 : 0));
+      }
     }
     if (canReturn) _findSmashWindow(f);
     planContact(requested);
@@ -992,6 +1082,8 @@ class Match {
         ? (s == Shot.clear ? 'Long serve' : 'Short serve')
         : trick
         ? 'Trickshot'
+        : twoBeat
+        ? 'Double ${labels[s.index]}'
         : fake
         ? 'Smash feint'
         : labels[s.index];
@@ -1248,6 +1340,20 @@ class Match {
         _jumpPower = min(cpu.jump, ((q.z - 2.10) / .56).clamp(.30, 1.0));
       }
     }
+    // Let the cork descend for the extra beat without pausing the flight.
+    // Shorten the hold on low feeds. A block must keep its intercept.
+    final twoBeat = receiver == me ? twoBeatQueued : _botBeat;
+    if (twoBeat && _blockStance == null) {
+      final floor = f.at(contactTime).z > 1.85 ? 1.89 : .62;
+      final latest = min(f.duration, contactTime + .095);
+      while (contactTime + .005 <= latest &&
+          f.at(contactTime + .005).z >= floor) {
+        contactTime += .005;
+      }
+    }
+    receiver!.beat = twoBeat
+        ? (contactTime - elapsed).clamp(.0, preparationTime)
+        : 0;
     target = f.at(contactTime).flat;
   }
 
@@ -1300,6 +1406,9 @@ class Match {
       phase = Phase.point;
     }
     lastPointWon = win;
+    _celebration = _celebration == 0 && _gestures.nextDouble() < .30
+        ? (_gestures.nextBool() ? 1.0 : .72)
+        : 0;
     pointAt = clock;
     sound((
       clip: win ? CourtClip.applause : CourtClip.sigh,
@@ -1315,7 +1424,6 @@ class Match {
     for (final p in [me, cpu]) {
       p.finishRally();
       p.served = false;
-      p.velocity = const P(0, 0);
     }
   }
 
@@ -1330,11 +1438,12 @@ class Match {
       cpu.rest(dt);
     }
     if (phase == Phase.point || setFinished) {
-      me.swing += dt;
-      cpu.swing += dt;
+      me.slowDown(dt);
+      cpu.slowDown(dt);
       elapsed += dt;
       if (elapsed - dt <= .75) {
         ball = flight!.afterLanding(elapsed);
+        _watchOut(dt);
       }
       if (phase == Phase.point && elapsed >= .75) setup();
       if (phase == Phase.setBreak && elapsed >= 2.5) {
@@ -1368,6 +1477,7 @@ class Match {
     elapsed += dt;
     final f = flight!, r = receiver!;
     ball = f.at(elapsed);
+    _watchOut(dt);
     if (f.net && elapsed >= f.crossing * f.duration) info = 'Net';
     if (canReturn) _offerTrick(f);
     final shot = requested;
@@ -1398,13 +1508,8 @@ class Match {
           : incoming
           ? target -
                 P(
-                      (backhand ? (overhead ? -.54 : -.39) : .31) * p.dir,
-                      (overhead
-                              ? .36
-                              : intercept.z < 1.1
-                              ? 1.15
-                              : .94) *
-                          p.dir,
+                      _stanceSide(p, overhead, backhand) * p.dir,
+                      _stanceDepth(p, overhead, intercept.z) * p.dir,
                     ) *
                     athleteScale
           : p == cpu
@@ -1429,7 +1534,7 @@ class Match {
           p.jumpWeight = min(_jumpPower, p.jumpWeight + dt * 10);
         } else if (slicing) {
           p.jumpWeight = .58 * p.jump;
-        } else if (remaining > .36) {
+        } else if (remaining > .36 || p.beat > 0) {
           p.jumpWeight = 0;
         }
       }
@@ -1444,7 +1549,9 @@ class Match {
           elapsed < delay &&
           elapsed < .14 - .018 * level;
       p.run(
-        fooled
+        incoming && elapsed < _biteUntil
+            ? p.pos + P(0, .46 * _misstep)
+            : fooled
             ? p.pos + P(-me.slice * (.30 - .04 * level), .06)
             : (incoming && (elapsed < delay || missed)) ||
                   (!incoming && p.swing < recoveryDelay)

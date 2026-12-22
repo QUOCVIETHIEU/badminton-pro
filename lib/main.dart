@@ -133,6 +133,7 @@ class _GameState extends State<Game>
         g.smashReady,
         g.trickReady,
         g.trickQueued,
+        g.twoBeatQueued,
         g.queued,
         g.charge,
         g.serving,
