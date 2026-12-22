@@ -36,3 +36,11 @@ Read README.md and IMPLEMENTATION.md here, then check git status. Preserve Quick
 | 10 | First Call | SF | Equip A20 and buy R20 for $150 | $1305 | 2100 |
 
 The Trials route assumes three group wins, a semifinal win and a final win. Check qualification on a runner-up finish as well.
+
+## Handedness and chapters 1–5 · 2026-12-22
+
+- Left-handed play shipped in 3b5693b. Player.lateral mirrors stance, footwork, contact and backhand sides. Court targets, aim input and score parity stay in court space. Studio and Arena mirror the mesh. Profiles without appearance.hand stay right-handed. Opponents use the hand column. Code review only. Left-handed play has not been played by hand.
+- Chapters 1–5 audited against README. Gates, place factors, chapter bonus, first Club exit, the Province corner lesson and Trials pods (2×4, top two to semifinals) match the design.
+- Fixed: the chapter rival's style used to go to a random entrant who might never be met. It now goes to the top seed in knockout draws, or to the last opponent in the player's Trials group. New draws only. Saved brackets keep their styles.
+- Added the missed-goal consequences from README. Chapter 2 grants one Free court journal pass that makes one weekly Train cost no Fitness and is consumed when the fifth feed is saved. Only one pass can be unused at a time. Chapter 4 adds the next National draw and its week to the loss line. Chapter 5 writes a Counter-attack report from the last opponent with the three most recent lost points.
+- flutter analyze lib and git diff --check passed. macOS debug build passed. Still need a played route through chapters 1–5, including a District loss followed by free training and a Trials group exit.

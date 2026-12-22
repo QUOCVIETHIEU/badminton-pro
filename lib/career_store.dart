@@ -140,12 +140,17 @@ class Season {
   final practice = <String, String>{};
   final mastered = <String>{};
   final training = <String, String>{};
+  // Court passes from a missed District goal. Each covers one weekly
+  // training session without the Fitness cost.
+  int freeCourts = 0;
   Future<void> savePractice(
     String key,
     String marks, {
     required bool weekly,
   }) async {
-    if (weekly && fitness < 8) throw StateError('Rest before training');
+    if (weekly && fitness < 8 && freeCourts < 1) {
+      throw StateError('Rest before training');
+    }
     final progress = weekly ? training : practice;
     final target = switch (key) {
       'clear' => 3,
@@ -162,6 +167,7 @@ class Season {
     final passed =
         mastered.contains(key) ||
         (marks.length == 5 && '1'.allMatches(marks).length >= target);
+    final free = weekly && marks.length == 5 && freeCourts > 0;
     await db.transaction((t) async {
       final row = await t.rawQuery('SELECT revision FROM profile WHERE id=?', [
         id,
@@ -183,7 +189,7 @@ class Season {
         await t.rawUpdate('UPDATE profile SET revision=revision+1 WHERE id=?', [
           id,
         ]);
-        await advance(t, 60, -8, chapter);
+        await advance(t, 60, free ? 0 : -8, chapter);
       }
       final award =
           !weekly && passed && !mastered.contains(key) && mastered.length == 2;
@@ -196,8 +202,9 @@ class Season {
           'key': key,
           'marks': marks,
           'passed': passed,
+          if (free) 'free': true,
           'summary': weekly
-              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  +60 XP  −8 Fitness" : ""}'
+              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  +60 XP  ${free ? 'Free court' : '−8 Fitness'}" : ""}'
               : '$key  ·  ${marks.length}/5 played${passed ? "  ·  Mastered" : ""}',
         }),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
@@ -213,6 +220,7 @@ class Season {
       }
     });
     progress[key] = marks;
+    if (free) freeCourts--;
     if (!weekly && passed) mastered.add(key);
   }
 
@@ -245,6 +253,14 @@ class Season {
       [id],
     );
     final totals = {for (final r in counts) r['kind']: r.numAt('n')};
+    freeCourts =
+        Sqflite.firstIntValue(
+          await db.rawQuery(
+            "SELECT (SELECT count(*) FROM journal WHERE owner=? AND kind='Free court') - (SELECT count(*) FROM journal WHERE owner=? AND token LIKE 'training/%' AND payload_json LIKE '%\"free\":true%')",
+            [id, id],
+          ),
+        ) ??
+        0;
     matchCount = totals['Match'] ?? 0;
     tickets = matchCount ~/ 3 - (totals['Lucky spin'] ?? 0);
     goal = (await db.query(
@@ -589,7 +605,6 @@ class Season {
         people.add({
           ...guest,
           'nation': p['nation'],
-          if (i == 0 && e['tier'] == goal['tier']) 'style': goal['opponent'],
           'rating': rating[e.numAt('chapter')] + random.nextInt(6),
         });
       }
@@ -638,6 +653,11 @@ class Season {
         initial[from] = initial[to];
         initial[to] = seeds[i];
       }
+    }
+    // The chapter rival is the top seed of a knockout draw. In a group
+    // event they close out the player's own group.
+    if (local && e['tier'] == goal['tier'] && initial.isNotEmpty) {
+      (group ? initial.last : people.last)['style'] = goal['opponent'];
     }
     final rest = people.skip(initial.length).toList()..shuffle(random);
     final groups = <List<RowData>>[];
@@ -908,7 +928,27 @@ class Season {
         [xp, delta + 3, id],
       );
     } else {
-      await settle(t, e, place, xp, delta, b);
+      final passed = await settle(t, e, place, xp, delta, b);
+      if (!passed && e['tier'] == 'Trials' && goal.numAt('id') == 5) {
+        await t.insert('journal', {
+          'owner': id,
+          'week_no': week,
+          'token': 'report/$week',
+          'kind': 'Counter-attack report  ·  ${rival['alias']}',
+          'payload_json': jsonEncode({
+            'summary': [
+              '${rival['alias']} stays on court with you after the Trials.',
+              if (lostPoints.isEmpty)
+                'Their note: you won the rallies you started. Start more of them.'
+              else ...[
+                'Their note on your last lost points:',
+                ...lostPoints,
+                'Recover to the centre before their reply, then attack the second shot.',
+              ],
+            ].join('\n'),
+          }),
+        });
+      }
     }
     await t.update(
       'entry',
@@ -926,7 +966,7 @@ class Season {
     ]);
     return '$summary  +\$$money  +$xp XP';
   });
-  Future<void> settle(
+  Future<bool> settle(
     Transaction t,
     RowData e,
     String place,
@@ -995,6 +1035,9 @@ class Season {
           : 0,
     });
     final msg = "${e['name']}  ·  $place  +\$$amount$reward  +$points pts";
+    final chapterEvent = goal['tier'] == e['tier'];
+    var line = chapterEvent ? goal.str(passed ? 'win_line' : 'loss_line') : '';
+    if (chapterEvent && !passed) line += await setback(t, e);
     await t.insert('journal', {
       'owner': id,
       'week_no': week,
@@ -1003,11 +1046,40 @@ class Season {
       'payload_json': jsonEncode({
         'summary': msg,
         if (passed) 'chapter': chapter + 1,
-        'line': goal['tier'] == e['tier']
-            ? goal[passed ? 'win_line' : 'loss_line']
-            : '',
+        'line': line,
       }),
     });
     await advance(t, xp, delta + 16, chapter + (passed ? 1 : 0));
+    return passed;
+  }
+
+  // What a missed chapter goal leaves behind. Returns text for the result line.
+  Future<String> setback(Transaction t, RowData e) async {
+    switch (goal.numAt('id')) {
+      case 2:
+        if (freeCourts > 0) return '';
+        await t.insert('journal', {
+          'owner': id,
+          'week_no': week,
+          'token': 'perk/court/$week',
+          'kind': 'Free court',
+          'payload_json': jsonEncode({
+            'summary':
+                'Court six is yours for one training week. No Fitness cost.',
+          }),
+        });
+        return '\nFree court: your next weekly training costs no Fitness.';
+      case 4:
+        final next =
+            events
+                .where((r) => r['tier'] == e['tier'] && r.numAt('week') > day)
+                .firstOrNull ??
+            events.where((r) => r['tier'] == e['tier']).firstOrNull;
+        if (next == null) return '';
+        final later = next.numAt('week') > day;
+        return "\nNext draw: ${next['name']}, week ${next['week']}${later ? '' : ' next year'}.";
+      default:
+        return '';
+    }
   }
 }

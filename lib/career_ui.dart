@@ -774,7 +774,7 @@ class _CareerMenuState extends State<CareerMenu> {
                 _heading(weekly ? 'Weekly training' : 'First Night', 30),
                 Text(
                   weekly
-                      ? "Finish five feeds to spend one week and 8 Fitness for 60 XP. Paused drills expire at the end of this week."
+                      ? "Finish five feeds to spend one week${s.freeCourts > 0 ? ' on your free court' : ' and 8 Fitness'} for 60 XP. Paused drills expire at the end of this week."
                       : s.mastered.length == 3
                       ? 'All drills mastered. Citrus Boost added to your locker.'
                       : 'Master all three for a Citrus Boost. Training costs no weeks or fitness.',
@@ -1011,10 +1011,12 @@ class _CareerMenuState extends State<CareerMenu> {
                     _cta(
                       {
                         'Work': 'Work +\$35',
-                        'Train': 'Train +60 XP',
+                        'Train': s.freeCourts > 0
+                            ? 'Train +60 XP  ·  Free court'
+                            : 'Train +60 XP',
                         'Rest': 'Rest +45',
                       }[a]!,
-                      a == 'Train' && s.fitness < 8
+                      a == 'Train' && s.fitness < 8 && s.freeCourts < 1
                           ? null
                           : a == 'Train'
                           ? () => run(() => firstNight(weekly: true))
