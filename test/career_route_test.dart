@@ -20,10 +20,43 @@ class Route {
   final reached = <int, int>{};
   int matches = 0, trained = 0, worked = 0, rested = 0, planned = 0;
   int outlooks = 0;
-  final bool usePlanner;
+  final bool usePlanner, useSkip;
+  int skipped = 0;
+
+  Future<int> points() async =>
+      (await store.db.rawQuery(
+            "SELECT coalesce(sum(world),0) n FROM result WHERE owner=? AND athlete='SELF'",
+            [id],
+          )).single['n']
+          as int;
+
+  /// Skip & play: jump to the next chapter event when nothing else blocks it.
+  Future<Season> skip(Season s) async {
+    final next = await s.nextGoal();
+    if (next == null || next.$2 - s.week <= 1) return s;
+    if (s.skipWarnings(next.$1).isNotEmpty) return s;
+    final before = await points();
+    final chapter = s.chapter;
+    while (s.week < next.$2) {
+      await s.skipWeek();
+      s = await load();
+      skipped++;
+    }
+    expect(await points(), before, reason: 'Skip must protect points');
+    expect(s.chapter, chapter);
+    expect(s.day, next.$1.numAt('week'));
+    return s;
+  }
+
   final double skill; // Chance of winning each match the player controls.
   int lowCash = 1 << 30;
-  Route(this.store, this.id, {this.usePlanner = false, this.skill = 1});
+  Route(
+    this.store,
+    this.id, {
+    this.usePlanner = false,
+    this.useSkip = false,
+    this.skill = 1,
+  });
 
   /// Uses Plan next cycle the way a player would while waiting for the next
   /// chapter event. The planner must never clear a chapter by itself.
@@ -113,6 +146,10 @@ class Route {
       if (usePlanner && s.chapter >= 5 && s.chapter < 22 && s.event == null) {
         s = await plan(s);
       }
+      if (useSkip && s.chapter >= 5 && s.chapter < 22 && s.event == null) {
+        s = await gear(s, (await s.nextGoal())?.$1 ?? s.goal);
+        s = await skip(s);
+      }
       final goal = target(s);
       if (goal != null) s = await gear(s, goal);
       final today = s.events
@@ -179,7 +216,7 @@ class Route {
     }
     log.add(
       'group outlooks $outlooks  h2h ${s.h2h.length}  milestones ${s.milestones.length}  keepsakes ${s.keepsakes.length}\n'
-      'matches $matches  trained $trained  worked $worked  rested $rested  planner steps $planned  lowest cash $lowCash',
+      'matches $matches  trained $trained  worked $worked  rested $rested  planner steps $planned  skipped weeks $skipped  lowest cash $lowCash',
     );
   }
 }
@@ -194,6 +231,7 @@ void main() {
       .map((c) => c.split(':'));
   final weeks = int.parse(Platform.environment['ROUTE_WEEKS'] ?? '520');
   final planner = Platform.environment['ROUTE_PLANNER'] == '1';
+  final skipping = Platform.environment['ROUTE_SKIP'] == '1';
   final skill = double.parse(Platform.environment['ROUTE_SKILL'] ?? '1');
 
   test('version 1 saves migrate to the current catalog', () async {
@@ -248,7 +286,13 @@ void main() {
           Random(1).nextInt(12),
           leftHanded: false,
         );
-        final route = Route(store, id, usePlanner: planner, skill: skill);
+        final route = Route(
+          store,
+          id,
+          usePlanner: planner,
+          useSkip: skipping,
+          skill: skill,
+        );
         await route.run(weeks);
         // ignore: avoid_print
         print('--- $nation $zone $division\n${route.log.join('\n')}');

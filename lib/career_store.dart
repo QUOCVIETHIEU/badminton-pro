@@ -1214,6 +1214,61 @@ class Season {
     return null;
   }
 
+  /// One protected week on the way to the next chapter event. The tour
+  /// plays on, the player's ranking results move forward with the calendar
+  /// so none expire, and Fitness recovers. No XP, money or points are earned.
+  Future<void> skipWeek() async {
+    if (event != null) throw StateError('Finish the tournament first');
+    await db.transaction((t) async {
+      final n = await t.rawUpdate(
+        'UPDATE profile SET revision=revision+1 WHERE id=? AND revision=?',
+        [id, p['revision']],
+      );
+      if (n != 1) throw StateError('Save changed. Please reopen your profile.');
+      // Two steps avoid primary key clashes while every row moves one week.
+      // Race points only count inside the season they were earned in.
+      await t.rawUpdate(
+        "UPDATE result SET race=CASE WHEN (week_no-1)/52=week_no/52 THEN race ELSE 0 END, week_no=-(week_no+1) WHERE owner=? AND athlete='SELF' AND week_no>0",
+        [id],
+      );
+      await t.rawUpdate(
+        "UPDATE result SET week_no=-week_no WHERE owner=? AND athlete='SELF' AND week_no<0",
+        [id],
+      );
+      await advance(t, 0, 45, chapter);
+    });
+  }
+
+  /// Reasons the chapter event could still refuse entry after a skip.
+  /// Skipping protects ranking points but never raises level or rank.
+  List<String> skipWarnings(RowData e) {
+    final out = <String>[];
+    if (level < e.numAt('level')) {
+      out.add(
+        'Level ${e['level']} needed. You are Lv $level and skipping earns no XP.',
+      );
+    }
+    final rank = p.numAt('world_rank');
+    if (e['tier'] == 'Games') {
+      if (rank > 16) {
+        out.add('Games places go to the top 16 at the cut. You are #$rank.');
+      }
+    } else if (e['tier'] == 'Finals') {
+      out.add(
+        'Finals take the top 8 in the Race of that season. A skip past a new season starts the Race at 0.',
+      );
+    } else if (e.numAt('max_rank') > 0 && rank > e.numAt('max_rank')) {
+      out.add('Top ${e['max_rank']} needed. You are #$rank.');
+    }
+    for (final k in ['racket', 'shoes', 'kit', 'accessory']) {
+      if (p.numAt(k) < e.numAt(k)) {
+        out.add('Equip $k tier ${e[k]}+ before you play.');
+      }
+    }
+    if (money < cost(e)) out.add('Entry and travel cost \$${cost(e)}.');
+    return out;
+  }
+
   /// One step of Plan next cycle. Plays the best open non-chapter event
   /// with simulated matches, rests when tired and works when nothing is
   /// open. Chapter events are left for the player.

@@ -323,6 +323,102 @@ class _CareerMenuState extends State<CareerMenu> {
     return soon.isEmpty;
   }
 
+  // Jump straight to the next chapter event and play it. The weeks between
+  // pass with protected ranking points and full recovery.
+  Future<void> skipTo(Season s) async {
+    final next = await s.nextGoal();
+    if (next == null || !mounted) return;
+    final (e, at) = next;
+    final weeks = at - s.week;
+    final warnings = s.skipWarnings(e);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: navy,
+        title: Text("Skip to ${e['name']}"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Text(
+              "Chapter ${s.chapter + 1}  ·  ${e['tier']}  ·  year ${(at - 1) ~/ 52 + 1}, week ${e['week']}  ·  $weeks weeks away.",
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const Text(
+              'The tour plays on while you are away. Your ranking points are protected and you arrive fully rested. '
+              'You earn no XP, money or points in those weeks. When you arrive you enter the event and go straight to your first match.',
+            ),
+            for (final w in warnings)
+              Text('•  $w', style: const TextStyle(color: Color(0xffffb347))),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'plan'),
+            child: const Text('Play the weeks instead'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'skip'),
+            child: const Text('Skip & play'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'plan') return run(() => planCycle(s));
+    var progress = .0;
+    StateSetter? refresh;
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          refresh = set;
+          return AlertDialog(
+            backgroundColor: navy,
+            title: Text("Travelling to ${e['name']}"),
+            content: LinearProgressIndicator(value: progress, color: lime),
+          );
+        },
+      ),
+    );
+    String? failure;
+    await run(() async {
+      Season cur = s;
+      try {
+        while (cur.week < at) {
+          await cur.skipWeek();
+          cur = await store!.load(s.id);
+          progress = ((cur.week - s.week) / max(1, weeks)).clamp(.0, 1.0);
+          refresh?.call(() {});
+        }
+      } catch (err) {
+        failure = err.toString();
+      }
+      if (mounted) Navigator.of(context).pop();
+      await dialog;
+      if (mounted) await read(s.id);
+    });
+    if (!mounted) return;
+    final here = current;
+    if (here == null || !mounted) return;
+    final reason = failure ?? here.gate(e);
+    if (reason != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Arrived at ${e['name']}   ·   $reason")),
+      );
+      return;
+    }
+    await _enter(here, e);
+    final entered = current;
+    if (mounted && entered?.event != null) play(entered!);
+  }
+
   Future<void> planCycle(Season s) async {
     final next = await s.nextGoal();
     if (next == null || !mounted) return;
@@ -1276,12 +1372,18 @@ class _CareerMenuState extends State<CareerMenu> {
               () => run(firstNight),
               primary: false,
             ),
-            if (_planAhead(s))
+            if (_planAhead(s)) ...[
+              _cta(
+                'Skip to the next chapter event',
+                busy ? null : () => skipTo(s),
+                primary: today.every((row) => s.gate(row) != null),
+              ),
               _cta(
                 'Plan next cycle',
                 () => run(() => planCycle(s)),
                 primary: false,
               ),
+            ],
             if (!today.any((r) => r['id'] == 'T00-01'))
               _cta(
                 'Rematch Night   ·   Free',
