@@ -150,10 +150,10 @@ class _CalendarState extends State<_Calendar> {
                         _T(
                           'Year ${(week - 1) ~/ 52 + 1}   ·   Week ${e['week']}',
                         ),
-                        if (widget.menu._planAhead(s))
+                        if (s.event == null)
                           _cta(
-                            'Skip to the next chapter event',
-                            () => widget.menu.skipTo(s),
+                            'Advance to event',
+                            () => widget.menu.advanceTo(s, e, week),
                             primary: false,
                           ),
                       ]);
@@ -342,6 +342,12 @@ class _Fixture extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        if (!open && s.event == null && missing.isEmpty)
+          _cta(
+            'Advance to event',
+            () => menu.advanceTo(s, e, s.week + wait),
+            primary: false,
           ),
         if (allowed) _cta('Register now', () => menu._enter(s, e)),
         if (active)

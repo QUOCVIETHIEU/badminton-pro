@@ -23,6 +23,8 @@ part 'story_vi.dart';
 part 'match.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
+part 'career_hub.dart';
+part 'pro_shop.dart';
 part 'career_calendar.dart';
 part 'career_road.dart';
 part 'career_match.dart';

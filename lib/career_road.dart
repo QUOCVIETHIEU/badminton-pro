@@ -14,10 +14,10 @@ class _Act {
 }
 
 const _acts = [
-  _Act('I', 'Lights Out', 'One hour before the hall closes', 1, 5),
-  _Act('II', 'Going Alone', 'The first passport stamps', 6, 10),
-  _Act('III', 'The Calendar', 'Every week has a price', 11, 16),
-  _Act('IV', 'The Last Light', 'Four arenas and one key', 17, 24),
+  _Act('I', 'Domestic circuit', 'Club to trials', 1, 5),
+  _Act('II', 'International', 'Futures to continental', 6, 10),
+  _Act('III', 'World tour', 'Lift 300 to 750', 11, 16),
+  _Act('IV', 'World elite', 'World #1', 17, 24),
 ];
 
 // World units. Each act owns a wide island to suit landscape screens. The
@@ -92,7 +92,16 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth >= 820;
-        final map = _map();
+        final map = LayoutBuilder(
+          builder: (_, box) {
+            final width = max(890.0, box.maxWidth);
+            final height = max(300.0, box.maxHeight);
+            return FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(width: width, height: height, child: _map()),
+            );
+          },
+        );
         final detail = picked == null ? null : _detail(picked!);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,7 +243,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     double opacity = 1,
   }) => Positioned(
     left: p.dx,
-    top: p.dy + (center ? 0 : (above ? -12 : 12)),
+    top: p.dy + (center ? 0 : (above ? -22 : 25)),
     child: FractionalTranslation(
       translation: Offset(
         -.5,
@@ -335,10 +344,10 @@ class CareerRoadMapState extends State<CareerRoadMap> {
                   ),
                 ),
                 _T(
-                  '$id  ${row['title']}'.toUpperCase(),
+                  '$id   ${_goals[row['target']]} ',
                   maxLines: 2,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w900,
                     letterSpacing: .3,
                     color: ink,
@@ -381,17 +390,12 @@ class CareerRoadMapState extends State<CareerRoadMap> {
           ),
         ],
       ),
-      _heading(row.str('title'), 24),
+      _heading(tier == 'ANY' ? 'Rankings' : tier, 24),
       _T(
         "${_goals[row['target']] ?? row['target']}${tier == 'ANY' ? '' : '  ·  $tier'}",
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
-      _T(
-        "Bonus  \$${row['bonus']}   ·   Rival style  ${row['opponent']}",
-        style: const TextStyle(color: _muted),
-      ),
-      if (cleared || current)
-        _T(row.str('scene'), style: const TextStyle(height: 1.38)),
+      _T("Bonus  \$${row['bonus']}", style: const TextStyle(color: _muted)),
       if (milestone != null)
         _T(
           "Cleared in week ${milestone['week_no']}",
@@ -417,8 +421,10 @@ class CareerRoadMapState extends State<CareerRoadMap> {
   Widget _stage(RowData e, {required bool playable}) {
     final past = e.numAt('week') < s.day;
     final gate = s.gate(e);
-    final open = playable && gate == null;
-    final note = past
+    final open = playable && gate == null && s.event == null;
+    final note = s.event?['id'] == e['id']
+        ? 'IN COMPETITION'
+        : past
         ? 'Past'
         : open
         ? 'Open now'
@@ -670,7 +676,23 @@ class _RoadPainter extends CustomPainter {
           dim * zoom,
         )!;
       }
+      if (owner >= 0 && shade == 0) {
+        for (final dy in [18.0, 10.0, 4.0]) {
+          canvas.drawPath(
+            path.shift(Offset(0, dy * scale)),
+            Paint()..color = Color.lerp(navy, color, (20 - dy) * .04)!,
+          );
+        }
+      }
       canvas.drawPath(path, Paint()..color = color);
+      if (owner >= 0 && shade == 0) {
+        canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = _aqua.withAlpha(100),
+        );
+      }
     }
     // Route between consecutive chapters.
     for (int id = 1; id < 24; id++) {
@@ -702,20 +724,92 @@ class _RoadPainter extends CustomPainter {
     for (int id = 1; id <= 24; id++) {
       final p = stop(id);
       final cleared = id <= done, current = id == done + 1;
-      final r = max(4.0, (current ? 15 : 10) * scale);
+      // A raised miniature arena at each stop, with a lit court for the next match.
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.scale(scale * (current ? 1.18 : 1.0));
+      final ink = current
+          ? lime
+          : cleared
+          ? _gold
+          : const Color(0xff88acc9);
+      final brush = Paint();
       if (current) {
         canvas.drawCircle(
-          p,
-          r * 2.1,
-          Paint()..color = lime.withValues(alpha: .18),
+          Offset.zero,
+          52,
+          brush
+            ..shader = const RadialGradient(
+              colors: [Color(0xaaacff39), Colors.transparent],
+            ).createShader(const Rect.fromLTWH(-52, -52, 104, 104)),
+        );
+        brush.shader = null;
+      }
+      const pad = [
+        Offset(-34, -1),
+        Offset(-7, -15),
+        Offset(34, 0),
+        Offset(7, 14),
+      ];
+      final base = Path()..addPolygon(pad, true);
+      for (final y in [10.0, 7.0, 4.0, 0.0]) {
+        canvas.drawPath(
+          base.shift(Offset(0, y)),
+          brush
+            ..color = y == 7
+                ? ink
+                : y == 0
+                ? const Color(0xff203956)
+                : navy,
         );
       }
-      canvas.drawCircle(p, r + 2, Paint()..color = navy);
-      canvas.drawCircle(
-        p,
-        r,
-        Paint()..color = cleared || current ? lime : const Color(0xff7d93a8),
+      Offset q(double u, double v) =>
+          pad[0] + (pad[1] - pad[0]) * u + (pad[3] - pad[0]) * v;
+      final court = Path()
+        ..addPolygon([
+          q(.09, .09),
+          q(.91, .09),
+          q(.91, .91),
+          q(.09, .91),
+        ], true);
+      canvas.drawPath(
+        court,
+        brush
+          ..color = current
+              ? const Color(0xff16bfa2)
+              : cleared
+              ? const Color(0xff257aaf)
+              : const Color(0xff354969),
       );
+      brush
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = white;
+      canvas.drawPath(court, brush);
+      canvas.drawLine(q(.5, .09), q(.5, .91), brush);
+      for (final t in [.32, .68]) {
+        canvas.drawLine(q(.09, t), q(.91, t), brush);
+      }
+      final l = q(.05, .5), r = q(.95, .5);
+      const up = Offset(0, 9);
+      canvas.drawPath(
+        Path()
+          ..moveTo(l.dx, l.dy)
+          ..lineTo(l.dx, l.dy - 9)
+          ..lineTo(r.dx, r.dy - 9)
+          ..lineTo(r.dx, r.dy),
+        brush
+          ..color = navy
+          ..strokeWidth = 3,
+      );
+      canvas.drawLine(
+        l - up,
+        r - up,
+        brush
+          ..color = ink
+          ..strokeWidth = 1.6,
+      );
+      canvas.restore();
     }
   }
 

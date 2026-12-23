@@ -16,6 +16,58 @@ class _Stadium extends CustomPainter {
           colors: [Color(0xff061323), Color(0xff0c2950), Color(0xff060c1d)],
         ).createShader(rect),
     );
+    // Tiered seating, arena fascia and pools of light behind the athlete.
+    final rng = Random(41);
+    for (final (index, top) in [.30, .41, .52].indexed) {
+      final y = top * h;
+      final depth = h * .11;
+      canvas.drawRect(
+        Rect.fromLTWH(0, y, w, depth),
+        p
+          ..shader = null
+          ..color = const Color(0xff06152b),
+      );
+      for (int row = 0; row < 5; row++) {
+        final step = 5.0 + index;
+        for (double x = 0; x < w; x += step) {
+          if ((x ~/ step) % 20 < 2) continue;
+          final v = rng.nextInt(10);
+          canvas.drawCircle(
+            Offset(x + row % 2 * 2, y + depth * (row + .6) / 6),
+            step * .29,
+            p
+              ..color = v == 0
+                  ? const Color(0x5a8ddef2)
+                  : v == 1
+                  ? const Color(0x487d7194)
+                  : const Color(0x45254468),
+          );
+        }
+      }
+      final led = Rect.fromLTWH(0, y + .86 * depth, w, .12 * depth);
+      canvas.drawRect(
+        led,
+        p
+          ..shader = LinearGradient(
+            colors: [
+              const Color(0xff076dc0),
+              _aqua.withAlpha(100),
+              const Color(0xff0e3761),
+              _aqua.withAlpha(100),
+              const Color(0xff076dc0),
+            ],
+          ).createShader(led),
+      );
+    }
+    canvas.drawRect(
+      rect,
+      p
+        ..shader = const RadialGradient(
+          center: Alignment(0, .1),
+          radius: .63,
+          colors: [Color(0x991887d2), Colors.transparent],
+        ).createShader(rect),
+    );
     for (final x in [w * .13, w * .86]) {
       canvas.drawRect(
         rect,
@@ -68,7 +120,22 @@ class _Stadium extends CustomPainter {
       final y = h * (.63 + .005 * i * i);
       canvas.drawLine(Offset(0, y), Offset(w, y), p);
     }
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, 46), p..color = navy);
+    final floor = Rect.fromLTWH(0, h * .63, w, h * .37);
+    canvas.drawRect(
+      floor,
+      p
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x382eaccf), Color(0xaa031327)],
+        ).createShader(floor),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, 46),
+      p
+        ..shader = null
+        ..color = navy,
+    );
   }
 
   @override

@@ -202,6 +202,10 @@ class Body {
       snow,
       paint: (j, t) => j == 1 ? kit : snow,
     );
+    shoeMesh(foot, side, d, heading, pitch);
+  }
+
+  void shoeMesh(P foot, int side, int d, double heading, double pitch) {
     final flat = P(side * d * .29, d.toDouble()).unit.yaw(heading);
     final forward = flat * cos(pitch) - up * sin(pitch);
     final normal = up * cos(pitch) + flat * sin(pitch);
@@ -311,52 +315,7 @@ class Body {
       (.91, .028, .03),
       (1, .026, .026),
     ], skin);
-    final accessory = outfit?['Accessory'];
-    if (accessory == null || side == 1) {
-      final rings = switch (accessory?.shape) {
-        'Sleeve' => const <Ring>[
-          (.08, .048, .047),
-          (.13, .049, .049),
-          (.32, .046, .046),
-          (.62, .04, .041),
-          (.84, .035, .036),
-          (.89, .034, .035),
-        ],
-        'Tape' => const <Ring>[
-          (.70, .037, .039),
-          (.74, .037, .039),
-          (.79, .036, .037),
-          (.84, .036, .036),
-          (.89, .034, .035),
-          (.94, .033, .034),
-        ],
-        'Band' => const <Ring>[
-          (.76, .037, .038),
-          (.78, .038, .039),
-          (.86, .036, .037),
-          (.88, .034, .035),
-        ],
-        _ => const <Ring>[
-          (.68, .037, .039),
-          (.72, .038, .04),
-          (.88, .034, .035),
-          (.91, .033, .034),
-        ],
-      };
-      bone(
-        elbow,
-        wrist,
-        rings,
-        snow,
-        paint: (j, t) {
-          if (accessory == null) return j == 1 ? kit : snow;
-          final trim = accessory.shape == 'Tape'
-              ? (j + sin(t) * .65).round().isEven
-              : j == 0 || j == rings.length - 1 || (j == 2 && cos(t * 2) > .82);
-          return trim ? accessory.trim : accessory.base;
-        },
-      );
-    }
+    wristwear(elbow, wrist, side);
     if (gripAxis != null) {
       // The grip passes through the palm. Wrap the fingers about the shaft
       // in the plane of the forearm, including during wrist rotation.
@@ -429,6 +388,55 @@ class Body {
     }
   }
 
+  void wristwear(P elbow, P wrist, int side) {
+    final accessory = outfit?['Accessory'];
+    if (accessory == null || side == 1) {
+      final rings = switch (accessory?.shape) {
+        'Sleeve' => const <Ring>[
+          (.08, .048, .047),
+          (.13, .049, .049),
+          (.32, .046, .046),
+          (.62, .04, .041),
+          (.84, .035, .036),
+          (.89, .034, .035),
+        ],
+        'Tape' => const <Ring>[
+          (.70, .037, .039),
+          (.74, .037, .039),
+          (.79, .036, .037),
+          (.84, .036, .036),
+          (.89, .034, .035),
+          (.94, .033, .034),
+        ],
+        'Band' => const <Ring>[
+          (.76, .037, .038),
+          (.78, .038, .039),
+          (.86, .036, .037),
+          (.88, .034, .035),
+        ],
+        _ => const <Ring>[
+          (.68, .037, .039),
+          (.72, .038, .04),
+          (.88, .034, .035),
+          (.91, .033, .034),
+        ],
+      };
+      bone(
+        elbow,
+        wrist,
+        rings,
+        snow,
+        paint: (j, t) {
+          if (accessory == null) return j == 1 ? kit : snow;
+          final trim = accessory.shape == 'Tape'
+              ? (j + sin(t) * .65).round().isEven
+              : j == 0 || j == rings.length - 1 || (j == 2 && cos(t * 2) > .82);
+          return trim ? accessory.trim : accessory.base;
+        },
+      );
+    }
+  }
+
   void torso(
     P pelvis,
     P chest,
@@ -439,8 +447,11 @@ class Body {
     double roll = 0,
     double look = 0,
     double headYaw = 0,
+    bool shirtOnly = false,
   }) {
-    oval(pelvis - const P(0, 0, .023), .172, .112, .1, shorts);
+    if (!shirtOnly) {
+      oval(pelvis - const P(0, 0, .023), .172, .112, .1, shorts);
+    }
     final scale = (blue ? 1.0 : 1.045) * (woman ? .93 : 1.0);
     const shape = [
       (0.0, .196, .143),
@@ -520,6 +531,7 @@ class Body {
         return kit;
       },
     );
+    if (shirtOnly) return;
     // Small heat-transfer name and country lettering follows the fabric.
     final back =
         points.length -

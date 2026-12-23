@@ -114,7 +114,14 @@ class Studio extends CustomPainter {
   final double angle;
   final bool close;
   final bool mirrored;
-  Studio(this.body, this.angle, this.close, {this.mirrored = false});
+  final bool stage;
+  Studio(
+    this.body,
+    this.angle,
+    this.close, {
+    this.mirrored = false,
+    this.stage = false,
+  });
   @override
   void paint(Canvas c, Size size) {
     final center = size.center(Offset.zero);
@@ -122,36 +129,40 @@ class Studio extends CustomPainter {
       size.width / (close ? .74 : 1.25),
       size.height / (close ? .64 : 2.13),
     );
-    c.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const RadialGradient(
-          colors: [Color(0xff355271), navy],
-          radius: .7,
-        ).createShader(Offset.zero & size),
-    );
+    if (!stage) {
+      c.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0xff355271), navy],
+            radius: .7,
+          ).createShader(Offset.zero & size),
+      );
+    }
     // Backlit podium behind the player, kept out of the on-court renderer.
     final w = size.width, h = size.height;
     c.save();
     c.clipRect(Offset.zero & size);
     final foil = Paint();
-    for (final (i, color) in [
-      const Color(0xff0b4274),
-      const Color(0xff1668ac),
-      _aqua,
-      lime,
-    ].indexed) {
-      final start = w * [.40, .67, .80, .87][i];
-      final width = w * [.26, .12, .025, .014][i];
-      c.drawPath(
-        Path()
-          ..moveTo(start, 0)
-          ..relativeLineTo(width, 0)
-          ..relativeLineTo(-h * .53, h)
-          ..relativeLineTo(-width, 0)
-          ..close(),
-        foil..color = color.withAlpha(close ? 75 : 145),
-      );
+    if (!stage) {
+      for (final (i, color) in [
+        const Color(0xff0b4274),
+        const Color(0xff1668ac),
+        _aqua,
+        lime,
+      ].indexed) {
+        final start = w * [.40, .67, .80, .87][i];
+        final width = w * [.26, .12, .025, .014][i];
+        c.drawPath(
+          Path()
+            ..moveTo(start, 0)
+            ..relativeLineTo(width, 0)
+            ..relativeLineTo(-h * .53, h)
+            ..relativeLineTo(-width, 0)
+            ..close(),
+          foil..color = color.withAlpha(close ? 75 : 145),
+        );
+      }
     }
     if (!close) {
       final base = center + Offset(0, .94 * scale);
@@ -196,6 +207,7 @@ class Studio extends CustomPainter {
 
   @override
   bool shouldRepaint(Studio old) =>
+      old.stage != stage ||
       old.mirrored != mirrored ||
       old.angle != angle ||
       old.body != body ||

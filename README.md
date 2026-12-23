@@ -1,12 +1,14 @@
 # Rally Court
 
-On macOS, iOS and Android, create your player on first launch to start an offline singles career at #500 with $100. Use **Continue** to return to the same player on later launches. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Continue career** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
+On macOS, iOS and Android, create your player on first launch to start an offline singles career at #500 with $100. Use **Continue** to return to the same player on later launches. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Back to competition** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
+
+### Career
+
+**Home** shows your athlete, equipment, fitness and next match. Drag the player to rotate. **Road** contains the 24 milestones, Calendar and tournament results. Open a past event to review its draw. **Store** groups equipment by category. Select a product to preview it or open the locker for owned items.
 
 ### Training
 
-**First Night** opens after profile creation. Skip it or return from Home between tournaments. Each free drill has five feeds. Land three clears in the last 1.5 m, two drops inside the short service line and two overhead smashes in court to earn a single Citrus Boost. Look for the glowing stroke button and the highlighted landing area. On desktop hold A for Clear, tap S for Drop or hold D for Smash.
-
-**Train** on Home uses the same drills with separate progress. Completing five feeds spends one week and 8 Fitness and earns 60 XP. You can pause and resume a partial drill within that week. Completing a different weekly activity ends the opportunity to resume that week's training.
+Choose **Train** between tournaments. Completing five feeds spends one week and 8 Fitness and earns 60 XP. You can pause and resume a partial drill within that week. Completing a different weekly activity ends the opportunity to resume that week's training.
 
 ### Quick Match
 

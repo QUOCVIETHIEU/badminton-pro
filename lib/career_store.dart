@@ -195,7 +195,7 @@ class Season {
     return wear ? 'National shirt on' : 'Club colours restored';
   });
   bool get woman => p['division'] == 'WS';
-  late List<RowData> items, events, logs, table, chapters;
+  late List<RowData> items, events, table, chapters;
   late RowData goal;
   RowData? event;
   RowData draw = {};
@@ -341,11 +341,6 @@ class Season {
         jsonDecode(row.str('payload_json'))['athletes'],
       );
     }
-    final counts = await db.rawQuery(
-      "SELECT kind,count(*) n FROM journal WHERE owner=? AND kind IN ('Match','Lucky spin') GROUP BY kind",
-      [id],
-    );
-    final totals = {for (final r in counts) r['kind']: r.numAt('n')};
     freeCourts =
         Sqflite.firstIntValue(
           await db.rawQuery(
@@ -354,8 +349,6 @@ class Season {
           ),
         ) ??
         0;
-    matchCount = totals['Match'] ?? 0;
-    tickets = matchCount ~/ 3 - (totals['Lucky spin'] ?? 0);
     chapters = await db.query('chapter', orderBy: 'id');
     goal = (await db.query(
       'chapter',
@@ -372,10 +365,6 @@ class Season {
     );
     milestones = await db.rawQuery(
       "SELECT * FROM journal WHERE owner=? AND kind LIKE 'Chapter % complete' ORDER BY rowid",
-      [id],
-    );
-    logs = await db.rawQuery(
-      'SELECT * FROM journal WHERE owner=? ORDER BY rowid DESC LIMIT 80',
       [id],
     );
     table = await db.rawQuery(
@@ -554,42 +543,6 @@ class Season {
         }
         return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
       });
-  int tickets = 0, matchCount = 0;
-  int wheelIndex = 0;
-  Future<void> spin() => action('Lucky spin', (t) async {
-    if (tickets < 1) throw StateError('No tickets');
-    final rand = Random.secure();
-    final n = rand.nextInt(10000);
-    wheelIndex = const [
-      3500,
-      6000,
-      7800,
-      9000,
-      9800,
-      9980,
-      10000,
-    ].indexWhere((limit) => n < limit);
-    if (n < 3500 || (n >= 6000 && n < 7800)) {
-      final amount = n < 3500 ? 15 : 40;
-      await cash(t, amount, 'Lucky spin');
-      return '+\$$amount';
-    }
-    final pool = items.where((i) {
-      if (n < 9000) return i['id'] == (n < 6000 ? 'D0' : 'D2');
-      if (i['category'] == 'Drink') return false;
-      final tier = i.numAt('tier');
-      return n < 9800 ? tier == 1 || tier == 2 : tier == (n < 9980 ? 3 : 4);
-    }).toList();
-    final prize = pool[rand.nextInt(pool.length)];
-    if (prize['category'] != 'Drink' && prize.numAt('owned') > 0) {
-      final refund = (prize.numAt('price') * .25).round();
-      await cash(t, refund, 'Lucky spin');
-      return "${prize['name']}   ·   Duplicate +\$$refund";
-    }
-    await give(t, prize.str('id'), 1);
-    return prize.str('name');
-  });
-
   Future<void> activity(String name) => action(name, (t) async {
     if (event != null) throw StateError('Finish the tournament first');
     final (delta, xp, amount) = switch (name) {
@@ -731,7 +684,6 @@ class Season {
               ? 'World #1 at the weekly update  +\$${goal['bonus']}'
               : '13 weeks at world #1  +\$${goal['bonus']}',
           'chapter': done,
-          'line': goal['win_line'],
         }),
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
@@ -866,22 +818,6 @@ class Season {
       'prep': ?prep,
     };
     await cash(t, -cost(e), 'Entry');
-    if (prep != null) {
-      await t.insert('journal', {
-        'owner': id,
-        'week_no': week,
-        'token': 'prep/$week',
-        'kind': 'Before the draw',
-        'payload_json': jsonEncode({
-          'summary': switch (prep) {
-            'video' => 'Watched the tape of the top seed on the late train.',
-            'rest' => 'Slept on the late train. Fitness +5.',
-            _ =>
-              'A string broke in warm-up. Borrowed a racket with the same balance.',
-          },
-        }),
-      });
-    }
     await t.insert('entry', {
       'owner': id,
       'week_no': week,
@@ -893,7 +829,7 @@ class Season {
     return e.str('name');
   });
   Future<List<RowData>> archives() => db.rawQuery(
-    "SELECT x.week_no,e.name,e.draw,e.format,e.tier,x.state FROM entry x JOIN event e ON x.event=e.id WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
+    "SELECT x.week_no,e.name,e.draw,e.format,e.tier,x.state,x.result,j.payload_json FROM entry x JOIN event e ON x.event=e.id LEFT JOIN journal j ON j.owner=x.owner AND j.token='settle/'||x.week_no WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
     [id],
   );
   Future<RowData> archivedDraw(int forWeek) async {
@@ -1071,14 +1007,6 @@ class Season {
           'ai': ?memory,
         }),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-      if (won &&
-          (past['l'] as int? ?? 0) >= 2 &&
-          (past['w'] as int? ?? 0) == 0) {
-        await keep(t, 'revenge/$other', 'Revenge on ${rival['alias']}');
-      }
-      if (won && e['tier'] == 'Series' && rival['style'] == 'Sculptor') {
-        await keep(t, 'tape', 'Tape of the net player ${rival['alias']}');
-      }
     }
     if (lostPoints.isNotEmpty) {
       await t.insert('journal', {
@@ -1288,16 +1216,6 @@ class Season {
     await advance(t, 0, 16, chapter);
     return "${e['name']}  ·  Withdrew${amount > 0 ? '  +\$$amount' : ''}${points > 0 ? '  +$points pts' : ''}";
   });
-
-  Future<void> keep(Transaction t, String key, String summary) async {
-    await t.insert('journal', {
-      'owner': id,
-      'week_no': week,
-      'token': 'keepsake/$key',
-      'kind': 'Keepsake',
-      'payload_json': jsonEncode({'summary': summary}),
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-  }
 
   /// Before the last group match, what each result of the player's match
   /// means for reaching the knockout stage. Null outside that moment.
@@ -1536,9 +1454,6 @@ class Season {
           .length;
       msg += '  ·  $played matches, $q in qualifying';
     }
-    final chapterEvent = goal['tier'] == e['tier'];
-    var line = chapterEvent ? goal.str(passed ? 'win_line' : 'loss_line') : '';
-    if (chapterEvent && !passed) line += await setback(t, e);
     await t.insert('journal', {
       'owner': id,
       'week_no': week,
@@ -1547,40 +1462,12 @@ class Season {
       'payload_json': jsonEncode({
         'summary': msg,
         if (passed) 'chapter': chapter + 1,
-        'line': line,
+        'prize': amount,
+        'points': points,
+        'reward': reward,
       }),
     });
     await advance(t, xp, delta + 16, chapter + (passed ? 1 : 0));
     return passed;
-  }
-
-  // What a missed chapter goal leaves behind. Returns text for the result line.
-  Future<String> setback(Transaction t, RowData e) async {
-    switch (goal.numAt('id')) {
-      case 2:
-        if (freeCourts > 0) return '';
-        await t.insert('journal', {
-          'owner': id,
-          'week_no': week,
-          'token': 'perk/court/$week',
-          'kind': 'Free court',
-          'payload_json': jsonEncode({
-            'summary':
-                'Court six is yours for one training week. No Fitness cost.',
-          }),
-        });
-        return '\nFree court: your next weekly training costs no Fitness.';
-      case 4:
-        final next =
-            events
-                .where((r) => r['tier'] == e['tier'] && r.numAt('week') > day)
-                .firstOrNull ??
-            events.where((r) => r['tier'] == e['tier']).firstOrNull;
-        if (next == null) return '';
-        final later = next.numAt('week') > day;
-        return "\nNext draw: ${next['name']}, week ${next['week']}${later ? '' : ' next year'}.";
-      default:
-        return '';
-    }
   }
 }

@@ -163,7 +163,7 @@ Full schedule|Toàn bộ lịch
 Finish your current event before entering another.|Hãy hoàn thành giải đang đấu trước khi đăng ký giải khác.
 No event is available to enter this week. Check the full schedule for requirements.|Tuần này chưa có giải nào bạn có thể đăng ký. Xem toàn bộ lịch để chuẩn bị cho giải tiếp theo.
 This week|Tuần này
-Completed chapters|Chương đã hoàn thành
+Completed chapters|Mốc đã hoàn thành
 World ranking|Hạng thế giới
 Invitation|Suất mời
 Season race|Xếp hạng mùa giải
@@ -190,7 +190,36 @@ Eligibility is checked again when registration opens.|Điều kiện sẽ đư�
 Locker|Tủ đồ
 Store|Cửa hàng
 Rankings|Xếp hạng
-Journal|Nhật ký
+Journal|Thành tích
+Tour map|Bản đồ
+Domestic circuit|Trong nước
+Club to trials|Từ câu lạc bộ tới tuyển chọn
+International|Quốc tế
+Futures to continental|Từ giải trẻ tới châu lục
+World tour|Vòng đấu thế giới
+World elite|Đỉnh cao
+World #1|Số 1 thế giới
+Rest one week (+45)|Nghỉ một tuần (+45)
+Rest before competing|Hãy nghỉ để hồi thể lực
+Play this week|Thi đấu tuần này
+On court|Trang bị thi đấu
+Browse gear|Xem cửa hàng
+None|Chưa có
+Starter gear|Trang bị cơ bản
+Advance to event|Tới tuần thi đấu
+Skip|Bỏ qua
+weeks without competing. No XP or prize money. Check eligibility on arrival.|tuần không thi đấu. Bạn sẽ không nhận kinh nghiệm hay tiền thưởng. Điều kiện dự giải sẽ được kiểm tra lại khi đến tuần thi đấu.
+All milestones complete|Đã vượt qua mọi cột mốc
+Next milestone|Mục tiêu tiếp theo
+Milestone cleared|Đã vượt mốc
+Could not load results|Chưa tải được kết quả
+Runner-up|Á quân
+Semifinal|Bán kết
+Quarterfinal|Tứ kết
+Bronze medal|Huy chương đồng
+Withdrawn|Rút lui
+Use|Dùng
+Titles|Danh hiệu
 Road|Hành trình
 Quick Match|Đấu nhanh
 Choose one player to keep using for your career.|Hãy chọn một tuyển thủ để gắn bó trong suốt sự nghiệp.
@@ -434,9 +463,9 @@ Crown trophy|Cúp vương miện
 Framed draw sheet|Sơ đồ lồng khung
 Tuesday bus video|Video xe buýt thứ Ba
 The key, handed on|Trao lại chìa khóa
-Act|Hồi
+Act|Chặng
 Empty frame|Khung trống
-Chapter|Chương
+Chapter|Mốc
 Open kit|Mở trang phục
 Found along the way|Kỷ vật hành trình
 Lucky spin|Vòng quay may mắn
@@ -491,7 +520,7 @@ Continue match|Tiếp tục trận
 Top two advance|Hai vị trí đầu đi tiếp
 Withdraw from|Rút khỏi
 You leave before your first match. The fee is not refunded and nothing is paid.|Bạn rút trước trận đầu, không được hoàn phí hay nhận thưởng.
-The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.|Không hoàn phí. Bạn được thưởng theo vòng đã xong, tối đa bằng vòng 32 và không thể hoàn thành chương.
+The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.|Không hoàn phí. Bạn được thưởng theo vòng đã xong, tối đa bằng vòng 32 và không thể hoàn thành mốc.
 Withdraw|Rút lui
 wins to the title|trận thắng nữa để vô địch
 Endless Tour|Hành trình vô tận
@@ -553,7 +582,7 @@ Cleared in week|Hoàn thành ở tuần
 Tournaments this year|Giải trong năm
 No event at this tier in your region this year.|Năm nay khu vực của bạn không có giải ở cấp này.
 Open calendar|Mở lịch
-Finish chapter 22, then top the ranking at a weekly update.|Hoàn thành chương 22 và dẫn đầu khi cập nhật bảng xếp hạng tuần.
+Finish chapter 22, then top the ranking at a weekly update.|Vượt qua mốc 22 và dẫn đầu khi cập nhật bảng xếp hạng tuần.
 Hold world #1 for 13 straight weekly updates.|Giữ hạng nhất thế giới 13 tuần liên tiếp.
 Played|Đã đấu
 Open now|Đang mở
@@ -583,7 +612,7 @@ Practice progress changed|Tiến độ tập đã thay đổi
 Training|Tập luyện
 Practice reward|Thưởng tập luyện
 Match|Trận đấu
-Complete chapter|Hoàn thành chương
+Complete chapter|Vượt qua mốc
 Reach level|Đạt cấp
 Missed qualifying cut|Không đủ điều kiện dự giải
 racket|vợt
