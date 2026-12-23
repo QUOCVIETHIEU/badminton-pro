@@ -75,48 +75,64 @@ extension _Hub on _CareerMenuState {
       final title = key == 'Kit' && s.teamKit
           ? 'National shirt'
           : item?.str('name') ?? (key == 'Accessory' ? 'None' : 'Starter gear');
+      final shape = _cut.copyWith(
+        side: const BorderSide(color: Color(0x774ea8df)),
+      );
       return Expanded(
         child: Material(
-          color: const Color(0xb907192e),
-          shape: _cut.copyWith(
-            side: const BorderSide(color: Color(0x444ba6c8)),
-          ),
+          shape: shape,
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => go(3, gear: key),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(5, 4, 5, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: finish == null
-                        ? FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Icon(_gearIcons[key], color: _muted),
-                          )
-                        : RepaintBoundary(
-                            child: CustomPaint(
-                              painter: _ProductMesh(key, finish, _aqua),
+          color: Colors.transparent,
+          child: Ink(
+            decoration: ShapeDecoration(
+              shape: shape,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xf2123352), Color(0xf709172b)],
+              ),
+            ),
+            child: InkWell(
+              onTap: () => go(3, gear: key),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(7, 4, 7, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // What slot this is, so the tile reads without the art.
+                    Expanded(
+                      flex: 1,
+                      child: _fit(_caption(key.toUpperCase(), _aqua)),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: finish == null
+                          ? FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Icon(_gearIcons[key], color: _muted),
+                            )
+                          : RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _ProductMesh(key, finish, _aqua),
+                              ),
                             ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _T(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _ice,
                           ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _T(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _ice,
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -147,38 +163,46 @@ extension _Hub on _CareerMenuState {
               ),
             ),
           ),
+          // Rank and stamina sit on a solid card so they never blend into
+          // the arena behind them.
           Expanded(
-            flex: 15,
-            child: Tooltip(
-              message: _tr(
-                rank == 1
-                    ? 'World No. 1. Best 10 results in the last 52 weeks.'
-                    : 'Points needed to pass the player ranked one place above you. Best 10 results in the last 52 weeks.',
-              ),
-              child: InkWell(
-                onTap: () => go(4),
-                child: _rankMeter(
-                  rank,
-                  rank == 1 ? mine : max(1, above - mine + 1),
-                  above == 0 ? 0 : (mine / above).clamp(0, 1).toDouble(),
+            flex: 34,
+            child: _hubPanel([
+              Expanded(
+                flex: 1,
+                child: Tooltip(
+                  message: _tr(
+                    rank == 1
+                        ? 'World No. 1. Best 10 results in the last 52 weeks.'
+                        : 'Points needed to pass the player ranked one place above you. Best 10 results in the last 52 weeks.',
+                  ),
+                  child: InkWell(
+                    onTap: () => go(4),
+                    child: _rankMeter(
+                      rank,
+                      rank == 1 ? mine : max(1, above - mine + 1),
+                      above == 0 ? 0 : (mine / above).clamp(0, 1).toDouble(),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            flex: 15,
-            child: Tooltip(
-              message: _tr(
-                'Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.',
+              Expanded(
+                flex: 1,
+                child: Tooltip(
+                  message: _tr(
+                    'Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.',
+                  ),
+                  child: InkWell(
+                    onTap: () => run(weeklyTraining),
+                    child: _staminaMeter(s.stamina),
+                  ),
+                ),
               ),
-              child: InkWell(
-                onTap: () => run(weeklyTraining),
-                child: _staminaMeter(s.stamina),
-              ),
-            ),
+            ]),
           ),
+          const SizedBox(height: 6),
           Expanded(
-            flex: 19,
+            flex: 24,
             child: Row(
               spacing: 6,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,34 +211,11 @@ extension _Hub on _CareerMenuState {
           ),
           const SizedBox(height: 5),
           Expanded(
-            flex: 19,
+            flex: 24,
             child: Row(
               spacing: 6,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [kit('Shoes'), kit('Accessory')],
-            ),
-          ),
-          Expanded(
-            flex: 13,
-            child: Row(
-              spacing: 5,
-              children: [
-                Expanded(child: _hubButton('Locker', () => go(2))),
-                Tooltip(
-                  message: _tr('Crowd noise'),
-                  child: IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    icon: Icon(
-                      _CareerMatch.crowdMuted
-                          ? Icons.volume_off
-                          : Icons.volume_up,
-                      size: 19,
-                    ),
-                    onPressed: toggleCrowd,
-                  ),
-                ),
-              ],
             ),
           ),
         ],

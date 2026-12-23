@@ -34,6 +34,21 @@ class _Languages extends StatelessWidget {
   }
 }
 
+/// Marks a subtree as English only. The match screen is never translated,
+/// whatever language the menus use.
+class _English extends InheritedWidget {
+  const _English({required super.child});
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_English>() != null;
+  @override
+  bool updateShouldNotify(_English oldWidget) => false;
+}
+
+/// Wraps [child] in [_English] when [from] is inside the match screen, so
+/// a dialog opened from a match stays English too.
+Widget _sameLanguage(BuildContext from, Widget child) =>
+    _English.of(from) ? _English(child: child) : child;
+
 class _T extends StatelessWidget {
   const _T(
     this.data, {
@@ -54,14 +69,17 @@ class _T extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
+    final english = _English.of(context);
     return Text(
-      _tr(data),
+      english ? data : _tr(data),
       style: style,
       maxLines: maxLines,
       overflow: overflow,
       textAlign: textAlign,
       textScaler: textScaler,
-      semanticsLabel: semanticsLabel == null ? null : _tr(semanticsLabel!),
+      semanticsLabel: semanticsLabel == null || english
+          ? semanticsLabel
+          : _tr(semanticsLabel!),
     );
   }
 }

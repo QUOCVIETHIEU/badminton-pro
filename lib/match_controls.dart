@@ -43,9 +43,8 @@ class SetIndicator extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(top: 6 * scale),
             child: Semantics(
-              label: _tr(
-                '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
-              ),
+              label:
+                  '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
               excludeSemantics: true,
               child: SizedBox(
                 width: 152 * scale,
@@ -185,11 +184,9 @@ class MatchScoreboard extends StatelessWidget {
                               )
                             : (game as _CareerMatch).season.rival.str('alias'))
                         .toUpperCase()
-                  : _tr(
-                      human
-                          ? (game.doubles ? 'YOUR PAIR' : 'YOU')
-                          : (game.doubles ? 'RIVALS' : 'OPPONENT'),
-                    ),
+                  : human
+                  ? (game.doubles ? 'YOUR PAIR' : 'YOU')
+                  : (game.doubles ? 'RIVALS' : 'OPPONENT'),
               textScaler: TextScaler.noScaling,
               style: const TextStyle(
                 color: white,
@@ -203,7 +200,7 @@ class MatchScoreboard extends StatelessWidget {
           ),
           if (!game.setFinished && human == game.serving)
             Semantics(
-              label: _tr('Serving'),
+              label: ('Serving'),
               child: Icon(Icons.circle, size: 8, color: lime),
             ),
           const SizedBox(width: 9),
@@ -285,9 +282,7 @@ class MatchControls extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: _tr(
-        'Drink to restore 30 rally energy, ${game.bottles} bottles left',
-      ),
+      label: 'Drink to restore 30 rally energy, ${game.bottles} bottles left',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onDrink : null,
@@ -683,7 +678,7 @@ class _PadState extends State<_Pad> {
     final power = widget.power;
     return Semantics(
       button: true,
-      label: _tr(widget.name),
+      label: widget.name,
       selected: widget.selected,
       onTap: widget.action,
       child: Listener(

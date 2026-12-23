@@ -165,7 +165,7 @@ class _GameState extends State<Game>
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: _T('Unable to save: $e')));
+          ).showSnackBar(SnackBar(content: Text('Unable to save: $e')));
         }
         return;
       }
@@ -187,7 +187,7 @@ class _GameState extends State<Game>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const _T('Cannot load energy bottles.'),
+            content: const Text('Cannot load energy bottles.'),
             action: SnackBarAction(label: 'Retry', onPressed: loadBottles),
           ),
         );
@@ -209,7 +209,7 @@ class _GameState extends State<Game>
       debugPrint('Unable to save energy bottles: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: _T('Bottle count could not be saved.')),
+          const SnackBar(content: Text('Bottle count could not be saved.')),
         );
       }
     } finally {
@@ -447,8 +447,11 @@ class _GameState extends State<Game>
       ),
     ),
   );
+  // The match screen is English only, whatever the menus use.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _English(child: _buildMatch(context));
+
+  Widget _buildMatch(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final mobile = switch (Theme.of(context).platform) {
       TargetPlatform.android || TargetPlatform.iOS => true,

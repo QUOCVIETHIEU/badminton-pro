@@ -73,151 +73,155 @@ Future<void> _profile(
   double angle = left ? .28 : -.28;
   return showDialog<void>(
     context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: navy,
-      insetPadding: const EdgeInsets.all(10),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 765, maxHeight: 480),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  StatefulBuilder(
-                    builder: (_, set) => GestureDetector(
-                      onHorizontalDragUpdate: (d) =>
-                          set(() => angle += d.delta.dx * .016),
-                      child: CustomPaint(
-                        painter: Studio(body, angle, false, mirrored: left),
+    builder: (ctx) => _sameLanguage(
+      context,
+      Dialog(
+        backgroundColor: navy,
+        insetPadding: const EdgeInsets.all(10),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 765, maxHeight: 480),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    StatefulBuilder(
+                      builder: (_, set) => GestureDetector(
+                        onHorizontalDragUpdate: (d) =>
+                            set(() => angle += d.delta.dx * .016),
+                        child: CustomPaint(
+                          painter: Studio(body, angle, false, mirrored: left),
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: 14,
-                    top: 12,
-                    child: _caption(
-                      s.woman ? 'WS   /   PROFILE' : 'MS   /   PROFILE',
+                    Positioned(
+                      left: 14,
+                      top: 12,
+                      child: _caption(
+                        s.woman ? 'WS   /   PROFILE' : 'MS   /   PROFILE',
+                      ),
                     ),
-                  ),
-                  const Positioned(
-                    bottom: 8,
-                    left: 10,
-                    child: Icon(Icons.threesixty, color: _muted),
-                  ),
-                ],
+                    const Positioned(
+                      bottom: 8,
+                      left: 10,
+                      child: Icon(Icons.threesixty, color: _muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              flex: 7,
-              child: Column(
-                children: [
-                  ColoredBox(
-                    color: _ice,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            "${_flag(r.str('nation'))}  ${r['alias'] ?? r['name']}",
-                            style: const TextStyle(
-                              color: navy,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 20,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        CloseButton(color: navy),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(10),
-                      children: [
-                        if (skill != null) ...[
-                          _caption('MATCH PLAN'),
-                          _T(switch (skill.name) {
-                            'Counter' =>
-                              'Vary your smash direction and cover the block.',
-                            'Rush' =>
-                              'Serve deep and take away the early drive.',
-                            'Striker' =>
-                              'Keep lifts deep. Block the smash across court.',
-                            'Sculptor' =>
-                              'Avoid tight net exchanges. Push to both rear corners.',
-                            'Deceiver' =>
-                              'Wait for contact before committing to a side.',
-                            'Retriever' =>
-                              'Move them diagonally before attacking.',
-                            'Anchor' => 'Draw them forward with a short drop.',
-                            _ => 'Change pace and probe the backhand corner.',
-                          }),
-                          const SizedBox(height: 8),
-                        ],
-                        for (final bar in [
-                          ('Rating', r.numAt('rating'), _aqua),
-                          (
-                            live != null ? 'Rally energy' : 'Opening energy',
-                            energy,
-                            lime,
-                          ),
-                        ]) ...[
-                          Row(
-                            children: [
-                              Expanded(child: _caption(bar.$1, bar.$3)),
-                              Text('${bar.$2} / 100'),
-                            ],
-                          ),
-                          LinearProgressIndicator(
-                            value: bar.$2 / 100,
-                            color: bar.$3,
-                            backgroundColor: _panel,
-                            minHeight: 5,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        for (final (i, e) in stats.entries.indexed)
-                          if (e.key != 'Rating' &&
-                              e.key != 'Rally energy' &&
-                              e.key != 'Opening energy')
-                            Container(
-                              color: i.isEven ? _panel : navy,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+              Expanded(
+                flex: 7,
+                child: Column(
+                  children: [
+                    ColoredBox(
+                      color: _ice,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              "${_flag(r.str('nation'))}  ${r['alias'] ?? r['name']}",
+                              style: const TextStyle(
+                                color: navy,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 20,
                               ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _T(
-                                      e.key,
-                                      style: const TextStyle(color: _muted),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _T(
-                                      e.value,
-                                      textAlign: TextAlign.end,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          CloseButton(color: navy),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(10),
+                        children: [
+                          if (skill != null) ...[
+                            _caption('MATCH PLAN'),
+                            _T(switch (skill.name) {
+                              'Counter' =>
+                                'Vary your smash direction and cover the block.',
+                              'Rush' =>
+                                'Serve deep and take away the early drive.',
+                              'Striker' =>
+                                'Keep lifts deep. Block the smash across court.',
+                              'Sculptor' =>
+                                'Avoid tight net exchanges. Push to both rear corners.',
+                              'Deceiver' =>
+                                'Wait for contact before committing to a side.',
+                              'Retriever' =>
+                                'Move them diagonally before attacking.',
+                              'Anchor' =>
+                                'Draw them forward with a short drop.',
+                              _ => 'Change pace and probe the backhand corner.',
+                            }),
+                            const SizedBox(height: 8),
+                          ],
+                          for (final bar in [
+                            ('Rating', r.numAt('rating'), _aqua),
+                            (
+                              live != null ? 'Rally energy' : 'Opening energy',
+                              energy,
+                              lime,
+                            ),
+                          ]) ...[
+                            Row(
+                              children: [
+                                Expanded(child: _caption(bar.$1, bar.$3)),
+                                Text('${bar.$2} / 100'),
+                              ],
+                            ),
+                            LinearProgressIndicator(
+                              value: bar.$2 / 100,
+                              color: bar.$3,
+                              backgroundColor: _panel,
+                              minHeight: 5,
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          for (final (i, e) in stats.entries.indexed)
+                            if (e.key != 'Rating' &&
+                                e.key != 'Rally energy' &&
+                                e.key != 'Opening energy')
+                              Container(
+                                color: i.isEven ? _panel : navy,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _T(
+                                        e.key,
+                                        style: const TextStyle(color: _muted),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    Expanded(
+                                      child: _T(
+                                        e.value,
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
