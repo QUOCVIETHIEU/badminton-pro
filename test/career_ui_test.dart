@@ -21,13 +21,15 @@ void main() {
     () async => Body.loadAthletes(await rootBundle.load('assets/athletes.bin')),
   );
 
+  // Calendar and Journal sit under Road; Locker opens from the Calendar.
   const pages = [
+    'Road',
     'Calendar',
     'Locker',
     'Store',
     'Rankings',
-    'Journal',
     'Road',
+    'Journal',
     'Home',
   ];
 
@@ -66,9 +68,10 @@ void main() {
         MaterialApp(theme: ThemeData.dark(), home: const CareerMenu()),
       );
       await settle();
-      await press(find.textContaining('Continue'));
-      await settle();
+      // A saved career opens straight into the hub, with Quick Match there.
+      expect(find.textContaining('Continue'), findsNothing);
       expect(find.text('Smoke'), findsWidgets);
+      expect(find.byIcon(Icons.bolt), findsOneWidget);
       for (final title in pages) {
         await press(find.widgetWithText(TextButton, title));
         await settle();
@@ -80,7 +83,7 @@ void main() {
           }
         }
       }
-      expect(find.textContaining('CHAPTER 1'), findsOneWidget);
+      expect(find.textContaining('CHAPTER 1'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -136,7 +139,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Begin career'));
     await settle();
-    expect(find.textContaining('CHAPTER 1'), findsOneWidget);
+    expect(find.textContaining('CHAPTER 1'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),

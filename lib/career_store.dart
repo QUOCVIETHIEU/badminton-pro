@@ -41,7 +41,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 4;
+  static const catalogVersion = 6;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -191,18 +191,26 @@ class Season {
   int get year => (week - 1) ~/ 52 + 1;
   int get day => (week - 1) % 52 + 1;
 
-  /// Resilience, 0 to 100, from weekly training. It slows how fast energy
-  /// drains in a rally and never fades.
-  int get resilience => p.numAt('resilience');
+  /// Stamina points earned by weekly training, 0 to [trainingCap]. Stored
+  /// in the profile's resilience column; they never fade.
+  int get resilience => min(trainingCap, p.numAt('resilience'));
+  static const trainingCap = 26;
 
-  /// Stamina out of 100: the least energy every rally starts with. Kit
-  /// raises it from 80 to at most 97.
-  int get stamina => min(97, 80 + 3 * stat('endurance') ~/ 2);
+  /// The one stamina stat, out of 100: 50 to start, up to +24 from the kit
+  /// (2 per kit point) and up to +26 from training. In a match it raises
+  /// the energy every rally starts with and slows how fast it drains.
+  int staminaWith(int trained) =>
+      min(100, 50 + 2 * stat('endurance') + min(trainingCap, trained));
+  int get stamina => staminaWith(resilience);
 
-  /// Resilience a completed training week adds: 5 at the start, falling to
-  /// 1 near the cap. A free court doubles it.
-  static int trainingGain(int resilience, {bool free = false}) =>
-      min(100 - resilience, (1 + (100 - resilience) ~/ 25) * (free ? 2 : 1));
+  /// Stamina after one more training week.
+  int staminaAfterTraining({bool free = false}) =>
+      staminaWith(resilience + trainingGain(resilience, free: free));
+
+  /// Stamina a completed training week adds: 1, or 2 on a free court,
+  /// until training has given [trainingCap].
+  static int trainingGain(int trained, {bool free = false}) =>
+      max(0, min(trainingCap - trained, free ? 2 : 1));
 
   /// Equipped gear: racket power and accuracy, shoe speed, kit stamina.
   int stat(String key) => p.numAt(key);
@@ -275,6 +283,9 @@ class Season {
   bool get woman => p['division'] == 'WS';
   late List<RowData> items, events, table, chapters;
   late RowData goal;
+  // The one event this chapter is won at. It is always open: time runs in
+  // the background and the player never waits for a week.
+  RowData? goalEvent;
   RowData? event;
   RowData draw = {};
   int get gameNo => (draw['results'] as List)
@@ -358,7 +369,7 @@ class Season {
           'passed': passed,
           if (free) 'free': true,
           'summary': weekly
-              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  Resilience +${trainingGain(resilience, free: free)}${free ? '  Free court' : ''}" : ""}'
+              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  Stamina +${trainingGain(resilience, free: free)}${free ? '  Free court' : ''}" : ""}'
               : '$key  ·  ${marks.length}/5 played${passed ? "  ·  Mastered" : ""}',
         }),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
@@ -434,6 +445,21 @@ class Season {
       where: 'id=?',
       whereArgs: [min(24, chapter + 1)],
     )).single;
+    goalEvent = null;
+    if (chapter < 24) {
+      // Chapters that share a tier take its events in catalog order.
+      final pool = await db.rawQuery(
+        "SELECT * FROM event WHERE tier=? AND scope IN ('ALL',?,?) ORDER BY id",
+        [goal['tier'], p['zone'], p['division']],
+      );
+      final nth = chapters
+          .where(
+            (c) =>
+                c.numAt('id') < goal.numAt('id') && c['tier'] == goal['tier'],
+          )
+          .length;
+      if (pool.isNotEmpty) goalEvent = pool[nth % pool.length];
+    }
     items = await db.rawQuery(
       'SELECT i.*,coalesce(v.qty,0) owned,v.equipped FROM item i LEFT JOIN inventory v ON i.id=v.item AND v.owner=? ORDER BY tier,price',
       [id],
@@ -477,22 +503,7 @@ class Season {
         );
       }
     }
-    final special = e['tier'] == 'Games' || e['tier'] == 'Finals';
-    if (special && invites.containsKey(e['tier'])) {
-      final invited = invites[e['tier']]!.contains('SELF');
-      yield (
-        key: 'invite',
-        value: '',
-        failure: invited ? null : 'Missed qualifying cut',
-      );
-    } else if (e.numAt('max_rank') > 0) {
-      final rank = p.numAt('world_rank'), limit = e.numAt('max_rank');
-      yield (
-        key: 'rank',
-        value: '#$rank / Top $limit',
-        failure: rank > limit ? "Reach top $limit" : null,
-      );
-    }
+    // No ranking gate: entry follows the chapters, gear and money only.
     for (final k in ['racket', 'shoes', 'kit']) {
       final need = e.numAt(k), have = p.numAt(k);
       if (need > 0) {
@@ -511,19 +522,12 @@ class Season {
         failure: money < fee ? 'Need \$$fee' : null,
       );
     }
-    if (!invites.containsKey('Finals') && e['tier'] == 'Finals') {
-      final race = table.toList()
-        ..sort((a, b) => b.numAt('race').compareTo(a.numAt('race')));
-      final place = race.indexWhere((r) => r['athlete'] == 'SELF') + 1;
-      yield (
-        key: 'race',
-        value: '#$place / Top 8',
-        failure: place > 0 && place <= 8 ? null : 'Top 8 in Race needed',
-      );
-    }
   }
 
-  bool registrationOpen(RowData e) => e['week'] == day || e['id'] == 'T00-01';
+  bool registrationOpen(RowData e) =>
+      e['week'] == day ||
+      e['id'] == 'T00-01' ||
+      (goalEvent != null && e['id'] == goalEvent!['id']);
 
   String? gate(RowData e) {
     for (final check in requirements(e)) {
@@ -740,24 +744,8 @@ class Season {
       'UPDATE profile SET world_rank=?,best_rank=min(best_rank,?),streak=? WHERE id=?',
       [rank, rank, streak, id],
     );
-    if ((chapter == 22 && rank == 1) || (chapter == 23 && streak >= 13)) {
-      done = chapter + 1;
-      await cash(t, goal.numAt('bonus'), 'Milestone');
-      await t.insert('journal', {
-        'owner': id,
-        'week_no': week,
-        'token': 'milestone/$done',
-        'kind': 'Chapter $done complete',
-        'payload_json': jsonEncode({
-          'summary': done == 23
-              ? 'World #1 at the weekly update  +\$${goal['bonus']}'
-              : '13 weeks at world #1  +\$${goal['bonus']}',
-          'chapter': done,
-        }),
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    }
     await t.rawUpdate(
-      'UPDATE profile SET week_no=week_no+1,resilience=min(100,resilience+?),completed=? WHERE id=?',
+      'UPDATE profile SET week_no=week_no+1,resilience=min(26,resilience+?),completed=? WHERE id=?',
       [resilience, done, id],
     );
   }
@@ -922,7 +910,7 @@ class Season {
             .toList()
           ..sort();
     final base = near.isEmpty ? 40 : near[near.length ~/ 2];
-    return min(98, base + resilience ~/ 20);
+    return min(98, base + resilience ~/ 5);
   }
 
   RowData get self => {
@@ -1241,46 +1229,12 @@ class Season {
     return '$summary  +\$$money';
   });
 
-  /// Leave the current tournament between matches. The fee is not refunded.
-  /// The last completed round is paid, never more than the R32 share, and a
-  /// chapter goal cannot be met by withdrawing.
+  /// Leave the current tournament between matches. Nothing is paid and the
+  /// fee is not refunded. The event stays open: enter again to replay it
+  /// from the first round.
   Future<void> withdraw() => action('Withdrew', (t) async {
     final e = event;
     if (e == null) throw StateError('No tournament to leave');
-    if (e['tier'] == 'Nations') {
-      throw StateError('The team needs you until the tie is over');
-    }
-    final played = gameNo > 0 && e['tier'] != 'Club';
-    final reached = draw['stage'] == 'Qualifier'
-        ? 'QUAL'
-        : draw['stage'] == 'Group'
-        ? 'GROUP'
-        : switch (fieldSize) {
-            2 => 'F',
-            4 => 'SF',
-            8 => 'QF',
-            _ => 'R$fieldSize',
-          };
-    const share = {'QUAL': 1, 'R64': 2};
-    final pct = !played ? 0 : share[reached] ?? 4;
-    final amount = (e.numAt('prize') * pct / 100).round();
-    final points = !played
-        ? 0
-        : pointsFor(e, share.containsKey(reached) ? reached : 'R32');
-    if (amount > 0) await cash(t, amount, 'Prize');
-    if (points > 0) {
-      await t.insert('result', {
-        'owner': id,
-        'athlete': 'SELF',
-        'week_no': week,
-        'event': e['id'],
-        'place': 'WD',
-        'world': points,
-        'race': e.str('tier').startsWith('Lift') || e['tier'] == 'Crown'
-            ? points
-            : 0,
-      });
-    }
     await t.update(
       'entry',
       {'state': 'withdrawn', 'result': 'WD'},
@@ -1292,7 +1246,7 @@ class Season {
       week,
     ]);
     await advance(t, chapter);
-    return "${e['name']}  ·  Withdrew${amount > 0 ? '  +\$$amount' : ''}${points > 0 ? '  +$points pts' : ''}";
+    return "${e['name']}  ·  Withdrew";
   });
 
   /// Before the last group match, what each result of the player's match
@@ -1347,22 +1301,8 @@ class Season {
   /// The next event at the current chapter's tier, searching up to eight
   /// seasons ahead so four-yearly events are found. Returns the row and
   /// its absolute week number.
-  Future<(RowData, int)?> nextGoal() async {
-    final tier = goal['tier'];
-    if (tier == 'ANY') return null;
-    final rows = await db.rawQuery(
-      "SELECT * FROM event WHERE tier=? AND scope IN ('ALL',?,?) ORDER BY week",
-      [tier, p['zone'], p['division']],
-    );
-    for (int y = year; y < year + 8; y++) {
-      for (final e in rows) {
-        if ((y - e.numAt('offset')) % e.numAt('period') != 0) continue;
-        final at = (y - 1) * 52 + e.numAt('week');
-        if (at >= week) return (e, at);
-      }
-    }
-    return null;
-  }
+  Future<(RowData, int)?> nextGoal() async =>
+      goalEvent == null ? null : (goalEvent!, week);
 
   /// One protected week on the way to the next chapter event. The tour
   /// plays on, the player's ranking results move forward with the calendar
@@ -1460,21 +1400,20 @@ class Season {
       'F': (55, 85),
       'WIN': (100, 100),
     };
+    // Only the champion is paid. Any other finish pays nothing and the
+    // event can be entered again from the first round.
+    final won = place == 'WIN';
     final (pct, _) = factors[place]!;
     final passed =
-        chapter < 24 &&
-        goal['tier'] == e['tier'] &&
-        (goal['target'] == 'MEDAL'
-            ? ['BRONZE', 'F', 'WIN'].contains(place)
-            : pct >= factors[goal['target']]!.$1);
-    final firstExit = e['tier'] == 'Club' && place == 'QF';
-    final amount =
-        (firstExit ? 0 : (e.numAt('prize') * pct / 100).round()) +
-        (passed ? goal.numAt('bonus') : 0);
-    final points = pointsFor(e, place);
+        won && chapter < 24 && goalEvent != null && goalEvent!['id'] == e['id'];
+    final amount = won
+        ? (e.numAt('prize') * pct / 100).round() +
+              (passed ? goal.numAt('bonus') : 0)
+        : 0;
+    final points = won ? pointsFor(e, place) : 0;
     await cash(t, amount, 'Prize');
     String reward = '';
-    if (place == 'WIN' || place == 'F') {
+    if (won) {
       final first =
           Sqflite.firstIntValue(
             await t.rawQuery(
@@ -1483,11 +1422,9 @@ class Season {
             ),
           ) ==
           0;
-      final code = place == 'F'
-          ? 'D1'
-          : e.str(first ? 'first_item' : 'repeat_item');
+      final code = e.str(first ? 'first_item' : 'repeat_item');
       final item = items.firstWhere((i) => i['id'] == code);
-      final qty = first || place == 'F' ? 1 : e.numAt('qty');
+      final qty = first ? 1 : e.numAt('qty');
       if (item['category'] != 'Drink' && item.numAt('owned') > 0) {
         final refund = (item.numAt('price') * .25).round();
         await cash(t, refund, 'Duplicate');

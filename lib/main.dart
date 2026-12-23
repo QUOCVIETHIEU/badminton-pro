@@ -648,7 +648,7 @@ class _GameState extends State<Game>
                                   practice.done &&
                                   !practice.saving &&
                                   practice.failure == null
-                              ? 'Resilience +${Season.trainingGain(practice.owner.resilience)}'
+                              ? 'Stamina +${Season.trainingGain(practice.owner.resilience)}'
                               : practice.drill.tip,
                         ),
                         if (practice.saving)

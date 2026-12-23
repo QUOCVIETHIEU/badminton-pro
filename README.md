@@ -57,7 +57,7 @@ Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for
 
 Both players can use these feints during rallies. The preparation costs a little extra stamina and delays contact by up to 95 ms while the shuttle keeps moving. A low feed shortens the hold. A late second tap leaves less time to fool the defender. A successful disguise draws a step in the wrong direction before recovery.
 
-Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. On reachable high feeds with at least 12 points of rally energy, the button appears for at least 0.8 seconds unless you choose a shot first. Input stays open for another 0.1 seconds after it disappears. After an offer, even if skipped, there is an 18-second cooldown. A check mark confirms the tap until contact. Aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
+Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 points of rally energy. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 
@@ -71,7 +71,7 @@ Both players start at 100%. Each completed point lowers the next rally’s start
 
 After match point the players meet at the net, thank the umpire and salute the crowd. The result strip lets you return to competition in Career or start a rematch in Quick Match. The result is final before the ceremony begins.
 
-A full reserve lasts about 200 combined hits at reference effort. Each contact costs every athlete 0.20 points. See the [rally energy formulas and examples](career/RALLY_ENERGY.md). Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
+A full reserve lasts about 200 combined hits at reference effort. Each hit costs both players half a unit. Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
 
 At similar reach, a soft block uses less arm effort than a drive or a deep clear. A jump smash adds takeoff and landing costs, and its explosive swing cost grows with the square of power. A disguised drop still costs preparation and any jump. The model also accounts for flight distance, backhand rotation and low pickups. These are relative gameplay weights.
 

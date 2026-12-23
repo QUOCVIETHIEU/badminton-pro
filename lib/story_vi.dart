@@ -146,17 +146,15 @@ const _story = {
   "Leave it empty. We have another season.":
       "Cứ để trống. Ta còn mùa giải sau.",
   "Tuesday Morning": "Sáng thứ Ba",
-  "An old result expires overnight. You refresh the ranking from a seat on the first bus.":
-      "Một kết quả cũ hết hạn trong đêm. Trên chuyến xe buýt đầu ngày, bạn tải lại bảng xếp hạng.",
-  "World number one. The hall still opens at six.":
-      "Số một thế giới. Nhà thi đấu vẫn mở lúc sáu giờ.",
-  "Check which result drops next week before you enter.":
-      "Trước khi đăng ký, xem tuần tới điểm nào sẽ hết hạn.",
+  "Eight players, one trophy. Last season the group was enough. Not this time.":
+      "Tám tay vợt, một chiếc cúp. Mùa trước qua vòng bảng là đủ. Lần này thì không.",
+  "Season champion. The hall still opens at six.":
+      "Nhà vô địch mùa giải. Nhà thi đấu vẫn mở lúc sáu giờ.",
   "The Key": "Chìa khóa",
   "The caretaker retires. A child asks how many trophies it takes to keep the key.":
       "Bác trông sân nghỉ hưu. Một đứa trẻ hỏi cần bao nhiêu chiếc cúp mới được giữ chìa khóa.",
-  "Hand over the key. Keep playing if you want to.":
-      "Trao lại chìa khóa. Cứ tiếp tục chơi nếu cháu muốn.",
-  "The streak restarts. The work stays with you.":
-      "Chuỗi tuần đứng đầu bắt đầu lại. Công sức của bạn vẫn còn.",
+  "Gold. Hand over the key. Keep playing if you want to.":
+      "Huy chương vàng. Trao lại chìa khóa. Cứ tiếp tục chơi nếu cháu muốn.",
+  "The Games come round again. The work stays with you.":
+      "Đại hội rồi sẽ lại đến. Công sức của bạn vẫn còn.",
 };

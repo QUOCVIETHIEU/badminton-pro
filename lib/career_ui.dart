@@ -128,7 +128,15 @@ class _CareerMenuState extends State<CareerMenu> {
     super.dispose();
   }
 
-  Future<void> load() => run(_loadProfiles);
+  /// Opens straight into the career hub when there is one save. A new
+  /// player sees the creator; a legacy install with several saves chooses
+  /// one first.
+  Future<void> load() => run(_openCareer);
+
+  Future<void> _openCareer() async {
+    await _loadProfiles();
+    if (!creating && slots.length == 1) await read(slots.single.str('id'));
+  }
 
   Future<void> _loadProfiles() async {
     store ??= await CareerStore.open();
@@ -291,7 +299,8 @@ class _CareerMenuState extends State<CareerMenu> {
       go(0);
       return;
     }
-    if (current != null) {
+    // Only a legacy install with several saves has a chooser to return to.
+    if (current != null && slots.length > 1) {
       setState(() {
         current = null;
         tab = 0;
@@ -304,7 +313,7 @@ class _CareerMenuState extends State<CareerMenu> {
   Widget build(BuildContext context) {
     final s = current;
     return PopScope(
-      canPop: false,
+      canPop: s != null && tab == 0 && slots.length <= 1,
       onPopInvokedWithResult: (pop, _) {
         if (!pop) back();
       },
@@ -328,7 +337,7 @@ class _CareerMenuState extends State<CareerMenu> {
                           padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
                           child: Row(
                             children: [
-                              if (s != null)
+                              if (s != null && (tab != 0 || slots.length > 1))
                                 IconButton(
                                   onPressed: back,
                                   icon: const Icon(Icons.arrow_back_rounded),
@@ -355,6 +364,18 @@ class _CareerMenuState extends State<CareerMenu> {
                                 Expanded(child: _navigation()),
                                 const SizedBox(width: 8),
                                 _caption('\$${s.money}'),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: _tr('Quick Match'),
+                                  color: _aqua,
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const Game(),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.bolt),
+                                ),
                               ],
                               const _Languages(),
                             ],
@@ -374,7 +395,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                 if (current != null) {
                                   await read(current!.id);
                                 } else {
-                                  await _loadProfiles();
+                                  await _openCareer();
                                 }
                               }),
                               child: const _T('Retry'),
@@ -404,6 +425,8 @@ class _CareerMenuState extends State<CareerMenu> {
   Widget _start() => LayoutBuilder(
     builder: (context, c) {
       final portrait = c.maxWidth < 470 && c.maxHeight > c.maxWidth;
+      // While the single save opens, show only the progress bar.
+      if (!creating && slots.length <= 1) return const SizedBox.shrink();
       final form = creating ? _creationForm() : _resumeForm();
       final title = name.text.trim().isEmpty
           ? _tr('New player')
@@ -1028,9 +1051,7 @@ class _CareerMenuState extends State<CareerMenu> {
   Future<void> _withdraw(Season s, RowData e) async {
     final ok = await _choose(
       'Withdraw from ${e['name']}?',
-      s.gameNo == 0
-          ? 'You leave before your first match. The fee is not refunded and nothing is paid.'
-          : 'The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.',
+      'Nothing is paid and the fee is not refunded. The event stays open: enter again any time and play it from the first round.',
       [('leave', 'Withdraw')],
     );
     if (ok == 'leave') {
@@ -1059,11 +1080,11 @@ class _CareerMenuState extends State<CareerMenu> {
             width: 450,
             child: _box([
               _caption(
-                'WEEK ${s.day}    /    RESILIENCE +${Season.trainingGain(s.resilience, free: s.freeCourts > 0)}',
+                'STAMINA ${s.stamina} → ${s.staminaAfterTraining(free: s.freeCourts > 0)}',
               ),
               _heading('Weekly training', 24),
               _T(
-                "Finish five feeds to spend one week${s.freeCourts > 0 ? ' on your free court, which doubles the gain' : ''}. Resilience makes your energy drain more slowly in every rally, and it never fades. Paused drills expire at the end of this week.",
+                "Finish five feeds to spend one week${s.freeCourts > 0 ? ' on your free court, which doubles the gain' : ''}. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.",
               ),
               for (final drill in _Drill.values) ...[
                 _cta(

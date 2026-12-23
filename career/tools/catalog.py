@@ -108,39 +108,57 @@ def add(tier,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1):
     events.append([eid,kind,name,week,period,offset,zone,fmt,draw,qm,qw,chapter,0,rank,*gear[:3],0,0,fee,travel,
                    round(prize*(1+.04*(num%4))),pts,item,'D'+str(min(5,tier//3)),1+int(tier>=10),['Timber','Pacific','Orchid','Ember'][num%4]])
     refs.append([eid,ref])
-for tier,(weeks,labels,ref) in enumerate([
- ([1,6,11,16,21,26,31,36,41,46,51],'Lantern Hall|Market Street|Harbor Eight|Dawn Courts|East Block|Summer Steps|Old Town|Bridge Hall|Floodlight Cup|Last Tram|Homecoming','Local club open'),
- ([3,13,23,33,43],'River District|Brickworks Open|Twin Parks|Station Trophy|Crossroads','District championships'),
- ([5,15,25,35,45,12,29,40],'Coastal Shield|Highland Cup|Valley Open|Lake Trophy|Capital Series|Orchard Open|Ridge Classic|Harbour Cup','Provincial championships'),
- ([8,20,32,44],'National Spring|Federation Shield|National Masters|National Crown','National championships'),
- ([10,22,34,48],'First Call|Red Shirt Camp|Selection Week|Last Call','National team selection trials'),
- ([2,9,17,24,30,38,42,49],'Lagoon Futures|Pearl Futures|Copper Futures|Mangrove Futures|Delta Futures|Summit Futures|Sunset Futures|Coral Futures','BWF Future Series'),
- ([4,12,18,27,37,47],'Amber Series|Nordic Series|Island Series|Equator Series|Coast Series|Frontier Series','BWF International Series'),
- ([7,14,21,29,39,46],'Bamboo Challenge|Violet Challenge|Quarry Challenge|Horizon Challenge|Cedar Challenge|Monsoon Challenge','BWF International Challenge')]):
-    for week,label in zip(weeks,labels.split('|'),strict=True):
-        add(tier,week,label,ref,fmt='PODS' if tier==4 else 'KO')
+# Event names say what the event is: a club night by month, a province by
+# region, a world region on the international tour, a continent, the world.
+# Every name has a Vietnamese form for the in-game lexicon (event_names.txt).
+VI={}
+def named(en,vi):
+    VI[en]=vi
+    return en
+MONTHS='January February March April May June July August September October November December'.split()
+REGIONS=[('Southeast Asia','Đông Nam Á'),('East Asia','Đông Á'),('South Asia','Nam Á'),('Northern Europe','Bắc Âu'),
+ ('Western Europe','Tây Âu'),('Africa','châu Phi'),('North America','Bắc Mỹ'),('Oceania','châu Đại Dương'),
+ ('Central Asia','Trung Á'),('Southern Europe','Nam Âu'),('Latin America','Mỹ Latinh'),('West Asia','Tây Á'),('Eastern Europe','Đông Âu')]
+for week in [1,6,11,16,21,26,31,36,41,46,51]:
+    month=(week-1)*12//52+1
+    add(0,week,named(f'{MONTHS[month-1]} Club Cup',f'Cúp CLB tháng {month}'),'Local club open')
+for leg,week in enumerate([3,13,23,33,43],1):
+    add(1,week,named(f'District Cup Leg {leg}',f'Cúp Quận/Huyện chặng {leg}'),'District championships')
+for week,(en,vi) in zip([5,15,25,35,45,12,29,40],[('North Province Open','Giải Tỉnh miền Bắc'),('South Province Open','Giải Tỉnh miền Nam'),
+        ('Central Province Open','Giải Tỉnh miền Trung'),('Coastal Province Open','Giải Tỉnh Duyên hải'),('Highland Province Open','Giải Tỉnh Tây Nguyên'),
+        ('Delta Province Open','Giải Tỉnh Đồng bằng'),('Capital City Open','Giải Thủ đô'),('Mountain Province Open','Giải Tỉnh Miền núi')],strict=True):
+    add(2,week,named(en,vi),'Provincial championships')
+for week,(en,vi) in zip([8,20,32,44],[('National Spring Championships','Giải Quốc gia mùa Xuân'),('National Cup','Cúp Quốc gia'),
+        ('National Autumn Championships','Giải Quốc gia mùa Thu'),('National Championships','Giải Vô địch Quốc gia')],strict=True):
+    add(3,week,named(en,vi),'National championships')
+for n,week in enumerate([10,22,34,48],1):
+    add(4,week,named(f'National Team Trials Round {n}',f'Tuyển chọn Đội tuyển Quốc gia đợt {n}'),'National team selection trials',fmt='PODS')
+def regional(tier,weeks,en,vi,ref,start):
+    for n,week in enumerate(weeks):
+        r_en,r_vi=REGIONS[(start+n)%len(REGIONS)]
+        add(tier,week,named(en.format(r_en),vi.format(r_vi)),ref)
+regional(5,[2,9,17,24,30,38,42,49],'{} Futures','Giải Triển vọng {}','BWF Future Series',0)
+regional(6,[4,12,18,27,37,47],'{} International','Giải Quốc tế {}','BWF International Series',2)
+regional(7,[7,14,21,29,39,46],'{} Challenge','Giải Thử thách {}','BWF International Challenge',4)
 # The weeks are the game's recurring schedule, never live dates.
-for tier,listing in {
-8:'6 Port Lantern/Vietnam Open|11 Pine City/Baoji China Masters|16 River Stone/Ruichang China Masters|23 Silk Road/Indonesia Masters Super 100|30 Pearl Strait/Malaysia Super 100|35 Red Fort/Odisha Masters|41 Twin Harbor/Kaohsiung Masters|47 Blue River/Guwahati Masters',
-9:'3 Golden Gate/Thailand Masters|7 Silver Bay/German Open|12 Lake Clock/Swiss Open|15 Dawn Gate/Orleans Masters|19 Windmill/Spain Masters|24 Northern Lights/Canada Open|27 Atlantic Star/US Open|34 Moonbridge/Taipei Open|39 Jade Harbor/Macau Open|43 Cloud Gate/Hylo Open|48 Three Rivers/Syed Modi International',
-10:'4 Island Roar/Indonesia Masters|10 Sapphire Coast/Thailand Open|18 Harbour Rise/Malaysia Masters|25 Southern Cross/Australian Open|32 Granite Peak/Korea Open|37 Twin Sails/Hong Kong Open|42 Arctic Sky/Arctic Open|46 Maple Dome/Kumamoto Masters',
-11:'2 Capital Seven/India Open|13 Lion Port/Singapore Open|28 Rising Tide/Japan Open|36 Southern Gate/China Masters|40 North Crown/Denmark Open|44 Glass Dome/French Open',
-12:'1 Emerald Arch/Malaysia Open|9 Cathedral Open/All England Open|22 Volcano Arena/Indonesia Open|38 Jade Summit/China Open'
-}.items():
-    for record in listing.split('|'):
-        wk,tail=record.split(' ',1)
-        label,reference=tail.split('/')
-        add(tier,int(wk),label,reference)
-for zone,name,ref in [('AS','Eastern Arc','Badminton Asia Championships'),('EU','Old Continent','European Championships'),('AF','Savanna','African Championships'),('PA','Two Oceans','Pan Am Championships'),('OC','Reef','Oceania Championships')]:
-    add(13,14,name+' Championships',ref,zone)
-    add(13,33,name+' Games',dict(AS='Asian Games',EU='European Games',AF='African Games',PA='Pan American Games',OC='Pacific Games')[zone],zone,period=4,offset=2)
-    add(14,8,name+' Team Cup',ref.replace('Championships','Team Championships'),zone,'TEAM')
-add(14,20,'Unity Trophy','Sudirman Cup',fmt='MIXED_TEAM',period=2)
-add(14,20,'Founders Shield','Thomas Cup','MS','TEAM',2,2)
-add(14,20,'Pioneers Shield','Uber Cup','WS','TEAM',2,2)
-add(15,31,'World Crest','BWF World Championships')
-add(16,50,'Eight Lights','BWF World Tour Finals',fmt='PODS')
-add(17,29,'Four Horizons','Olympic Games badminton',fmt='GROUP32',period=4,offset=4)
+regional(8,[6,11,16,23,30,35,41,47],'{} Tour 100','Tour 100 {}','BWF Super 100',1)
+regional(9,[3,7,12,15,19,24,27,34,39,43,48],'{} Tour 300','Tour 300 {}','BWF Super 300',0)
+regional(10,[4,10,18,25,32,37,42,46],'{} Tour 500','Tour 500 {}','BWF Super 500',3)
+regional(11,[2,13,28,36,40,44],'{} Tour 750','Tour 750 {}','BWF Super 750',5)
+regional(12,[1,9,22,38],'{} Tour 1000','Tour 1000 {}','BWF Super 1000',0)
+for zone,en,vi,ref in [('AS','Asia','châu Á','Badminton Asia Championships'),('EU','Europe','châu Âu','European Championships'),
+        ('AF','Africa','châu Phi','African Championships'),('PA','Americas','châu Mỹ','Pan Am Championships'),('OC','Oceania','châu Đại Dương','Oceania Championships')]:
+    add(13,14,named(en+' Championships','Giải Vô địch '+vi),ref,zone)
+    add(13,33,named(en+' Games','Đại hội Thể thao '+vi),dict(AS='Asian Games',EU='European Games',AF='African Games',PA='Pan American Games',OC='Pacific Games')[zone],zone,period=4,offset=2)
+    add(14,8,named(en+' Team Championships','Giải Đồng đội '+vi),ref.replace('Championships','Team Championships'),zone,'TEAM')
+add(14,20,named('World Mixed Team Cup','Cúp Đồng đội Hỗn hợp Thế giới'),'Sudirman Cup',fmt='MIXED_TEAM',period=2)
+add(14,20,named("World Men's Team Cup",'Cúp Đồng đội Nam Thế giới'),'Thomas Cup','MS','TEAM',2,2)
+add(14,20,named("World Women's Team Cup",'Cúp Đồng đội Nữ Thế giới'),'Uber Cup','WS','TEAM',2,2)
+add(15,31,named('World Championships','Giải Vô địch Thế giới'),'BWF World Championships')
+add(16,50,named('World Tour Finals','Chung kết Tour Thế giới'),'BWF World Tour Finals',fmt='PODS')
+add(17,29,named('World Games','Đại hội Thể thao Thế giới'),'Olympic Games badminton',fmt='GROUP32',period=4,offset=4)
+assert len(set(e[2] for e in events))==len(events), 'event names must be unique'
+(ROOT/'tools/event_names.txt').write_text(''.join(f'{en}|{vi}\n' for en,vi in VI.items()),encoding='utf-8')
 write(DATA/'events.csv','id tier name week period offset scope format draw q_ms q_ws chapter level max_rank racket shoes kit accessory fitness entry travel prize points first_item repeat_item qty venue',events)
 write(ROOT/'reference/events.csv','id inspiration',refs)
 print(len(events),'events,',len(items),'items,',len(cast),'characters')

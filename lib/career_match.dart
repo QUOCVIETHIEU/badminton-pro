@@ -208,12 +208,7 @@ class _CareerMatch extends Match {
           ? stored.toDouble()
           : max(60.0, 100.0 - 3 * played);
       for (final player in players) {
-        player.legacyRally = state['rallyModel'] != 2;
-        player.startRally(
-          player == me
-              ? energy
-              : (state['botOpening'] as num?)?.toDouble() ?? energy,
-        );
+        player.startRally(energy);
       }
     }
     startPoint();
@@ -267,8 +262,6 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
-      'rallyModel': me.legacyRally ? 1 : 2,
-      'botOpening': cpu.rallyEnergy,
       'openingEnergy': me.rallyEnergy,
       'boost': _boost,
       'boostSet': _boostSet,
@@ -387,23 +380,23 @@ class _CareerMatch extends Match {
   @override
   void setup() {
     super.setup();
-    // Training resilience slows the drain; shoes add foot speed.
-    me.effortScale = 1 - .0035 * season.resilience;
+    // Stamina above the base 50 slows the drain; shoes add foot speed.
+    me.effortScale = 1 - .007 * (season.stamina - 50);
     me.speedScale = 1 + .007 * season.stat('speed');
   }
 
   List<(String, int)> _drinks = [];
   int _boost = 0, _boostSet = -1;
 
-  /// The kit's stamina raises the floor and slows the slide of opening
-  /// energy across a match. A drink adds half its value to every rally
+  /// Stamina raises the floor and slows the slide of opening energy across
+  /// a match: at 50 it is the base game, at 100 the floor is 97. A drink adds half its value to every rally
   /// start for the rest of the set.
   @override
   double openingEnergy(Player p, int played) {
     if (p != me) return super.openingEnergy(p, played);
-    final stamina = season.stat('endurance');
-    final floor = season.stamina.toDouble();
-    final slide = played * (1 - .05 * stamina).clamp(.3, 1.0);
+    final extra = season.stamina - 50;
+    final floor = 80 + .34 * extra;
+    final slide = played * (1 - .014 * extra).clamp(.3, 1.0);
     final boost = _boostSet == setScores.length ? _boost / 2 : 0;
     return min(100.0, max(floor, 100.0 - slide) + boost);
   }

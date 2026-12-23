@@ -1,0 +1,110 @@
+January Club Cup|Cúp CLB tháng 1
+February Club Cup|Cúp CLB tháng 2
+March Club Cup|Cúp CLB tháng 3
+April Club Cup|Cúp CLB tháng 4
+May Club Cup|Cúp CLB tháng 5
+June Club Cup|Cúp CLB tháng 6
+July Club Cup|Cúp CLB tháng 7
+September Club Cup|Cúp CLB tháng 9
+October Club Cup|Cúp CLB tháng 10
+November Club Cup|Cúp CLB tháng 11
+December Club Cup|Cúp CLB tháng 12
+District Cup Leg 1|Cúp Quận/Huyện chặng 1
+District Cup Leg 2|Cúp Quận/Huyện chặng 2
+District Cup Leg 3|Cúp Quận/Huyện chặng 3
+District Cup Leg 4|Cúp Quận/Huyện chặng 4
+District Cup Leg 5|Cúp Quận/Huyện chặng 5
+North Province Open|Giải Tỉnh miền Bắc
+South Province Open|Giải Tỉnh miền Nam
+Central Province Open|Giải Tỉnh miền Trung
+Coastal Province Open|Giải Tỉnh Duyên hải
+Highland Province Open|Giải Tỉnh Tây Nguyên
+Delta Province Open|Giải Tỉnh Đồng bằng
+Capital City Open|Giải Thủ đô
+Mountain Province Open|Giải Tỉnh Miền núi
+National Spring Championships|Giải Quốc gia mùa Xuân
+National Cup|Cúp Quốc gia
+National Autumn Championships|Giải Quốc gia mùa Thu
+National Championships|Giải Vô địch Quốc gia
+National Team Trials Round 1|Tuyển chọn Đội tuyển Quốc gia đợt 1
+National Team Trials Round 2|Tuyển chọn Đội tuyển Quốc gia đợt 2
+National Team Trials Round 3|Tuyển chọn Đội tuyển Quốc gia đợt 3
+National Team Trials Round 4|Tuyển chọn Đội tuyển Quốc gia đợt 4
+Southeast Asia Futures|Giải Triển vọng Đông Nam Á
+East Asia Futures|Giải Triển vọng Đông Á
+South Asia Futures|Giải Triển vọng Nam Á
+Northern Europe Futures|Giải Triển vọng Bắc Âu
+Western Europe Futures|Giải Triển vọng Tây Âu
+Africa Futures|Giải Triển vọng châu Phi
+North America Futures|Giải Triển vọng Bắc Mỹ
+Oceania Futures|Giải Triển vọng châu Đại Dương
+South Asia International|Giải Quốc tế Nam Á
+Northern Europe International|Giải Quốc tế Bắc Âu
+Western Europe International|Giải Quốc tế Tây Âu
+Africa International|Giải Quốc tế châu Phi
+North America International|Giải Quốc tế Bắc Mỹ
+Oceania International|Giải Quốc tế châu Đại Dương
+Western Europe Challenge|Giải Thử thách Tây Âu
+Africa Challenge|Giải Thử thách châu Phi
+North America Challenge|Giải Thử thách Bắc Mỹ
+Oceania Challenge|Giải Thử thách châu Đại Dương
+Central Asia Challenge|Giải Thử thách Trung Á
+Southern Europe Challenge|Giải Thử thách Nam Âu
+East Asia Tour 100|Tour 100 Đông Á
+South Asia Tour 100|Tour 100 Nam Á
+Northern Europe Tour 100|Tour 100 Bắc Âu
+Western Europe Tour 100|Tour 100 Tây Âu
+Africa Tour 100|Tour 100 châu Phi
+North America Tour 100|Tour 100 Bắc Mỹ
+Oceania Tour 100|Tour 100 châu Đại Dương
+Central Asia Tour 100|Tour 100 Trung Á
+Southeast Asia Tour 300|Tour 300 Đông Nam Á
+East Asia Tour 300|Tour 300 Đông Á
+South Asia Tour 300|Tour 300 Nam Á
+Northern Europe Tour 300|Tour 300 Bắc Âu
+Western Europe Tour 300|Tour 300 Tây Âu
+Africa Tour 300|Tour 300 châu Phi
+North America Tour 300|Tour 300 Bắc Mỹ
+Oceania Tour 300|Tour 300 châu Đại Dương
+Central Asia Tour 300|Tour 300 Trung Á
+Southern Europe Tour 300|Tour 300 Nam Âu
+Latin America Tour 300|Tour 300 Mỹ Latinh
+Northern Europe Tour 500|Tour 500 Bắc Âu
+Western Europe Tour 500|Tour 500 Tây Âu
+Africa Tour 500|Tour 500 châu Phi
+North America Tour 500|Tour 500 Bắc Mỹ
+Oceania Tour 500|Tour 500 châu Đại Dương
+Central Asia Tour 500|Tour 500 Trung Á
+Southern Europe Tour 500|Tour 500 Nam Âu
+Latin America Tour 500|Tour 500 Mỹ Latinh
+Africa Tour 750|Tour 750 châu Phi
+North America Tour 750|Tour 750 Bắc Mỹ
+Oceania Tour 750|Tour 750 châu Đại Dương
+Central Asia Tour 750|Tour 750 Trung Á
+Southern Europe Tour 750|Tour 750 Nam Âu
+Latin America Tour 750|Tour 750 Mỹ Latinh
+Southeast Asia Tour 1000|Tour 1000 Đông Nam Á
+East Asia Tour 1000|Tour 1000 Đông Á
+South Asia Tour 1000|Tour 1000 Nam Á
+Northern Europe Tour 1000|Tour 1000 Bắc Âu
+Asia Championships|Giải Vô địch châu Á
+Asia Games|Đại hội Thể thao châu Á
+Asia Team Championships|Giải Đồng đội châu Á
+Europe Championships|Giải Vô địch châu Âu
+Europe Games|Đại hội Thể thao châu Âu
+Europe Team Championships|Giải Đồng đội châu Âu
+Africa Championships|Giải Vô địch châu Phi
+Africa Games|Đại hội Thể thao châu Phi
+Africa Team Championships|Giải Đồng đội châu Phi
+Americas Championships|Giải Vô địch châu Mỹ
+Americas Games|Đại hội Thể thao châu Mỹ
+Americas Team Championships|Giải Đồng đội châu Mỹ
+Oceania Championships|Giải Vô địch châu Đại Dương
+Oceania Games|Đại hội Thể thao châu Đại Dương
+Oceania Team Championships|Giải Đồng đội châu Đại Dương
+World Mixed Team Cup|Cúp Đồng đội Hỗn hợp Thế giới
+World Men's Team Cup|Cúp Đồng đội Nam Thế giới
+World Women's Team Cup|Cúp Đồng đội Nữ Thế giới
+World Championships|Giải Vô địch Thế giới
+World Tour Finals|Chung kết Tour Thế giới
+World Games|Đại hội Thể thao Thế giới

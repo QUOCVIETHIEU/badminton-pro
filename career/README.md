@@ -21,53 +21,53 @@ Máy quay lướt qua năm dãy đèn đã tắt. Người trông sân mở lạ
 
 1. **New Career** → chọn tên, quốc gia, đơn nam hoặc đơn nữ, tay thuận, diện mạo. Xác nhận bảng khu vực trước khi bắt đầu. Quốc gia đổi cờ, đội tuyển, lịch khu vực và đối thủ nội địa. Không cộng chỉ số theo giới hoặc quốc tịch. Mỗi hồ sơ có một nội dung đơn, bảng 500 riêng. Quick Match đơn/đôi vẫn độc lập.
 2. **First Night** → ba bài tự chọn, mỗi bài 5 quả. Đưa 3 quả phông vào 1,5 m cuối sân, đánh 2 quả bỏ nhỏ qua lưới, đập đúng 2 quả trên cao. Hiện dấu rơi sau khi chạm sân, cho thử lại miễn phí hoặc Skip. Hoàn thành cả ba nhận D0 một lần. Không trừ tuần.
-3. **Home** → tên và hạng #500, $100, Dẻo dai 0/100, tuần 1. Một nút chính **Enter Lantern Hall**. Thẻ giải lớn **Emerald Arch** bên dưới có ổ khóa, bấm để xem mục tiêu dài hạn. Mọi điều kiện thiếu có nút đến nguồn khắc phục rẻ nhất. Đừng ép mở cửa hàng trước trận.
+3. **Home** → tên và hạng #500, $100, Dẻo dai 0/100, tuần 1. Thẻ mục tiêu ghi **Vô địch Cúp CLB tháng 1** và nút **Đăng ký ngay**. Thẻ giải lớn **Southeast Asia Tour 1000** bên dưới có ổ khóa, bấm để xem mục tiêu dài hạn. Mọi điều kiện thiếu có nút đến nguồn khắc phục rẻ nhất. Đừng ép mở cửa hàng trước trận.
 4. Thắng 3 trận đầu nhận $40, R10, $15 tiền chương và $30 tiền trận. Tổng $185 khi bỏ qua tutorial. Trang bị R10, tuần 2 tập hoặc nghỉ, tuần 3 đủ điều kiện District. Nếu thua ngay, có $104. Chọn Rematch Night để thử một giải CLB mới tuần tới. Không quay lại nhánh cũ để sửa kết quả.
 5. Màn **Home** về sau ưu tiên **Continue Match**, **Next Round**, **Claim Result**, **Next Milestone** theo đúng thứ tự. Các tab còn lại **Calendar / Rankings / Locker / Store / Journal**. Không mở lời thoại trong rally. Chuyển cảnh 1–3 giây, bỏ qua được, xem lại từ Journal.
 
 ## Kịch bản chiến dịch
 
-Mỗi chương có một điều kiện cần đạt ở đúng hạng giải trong chapters.csv. Cột chapter ở events là **số chương đã hoàn thành**, không phải chương đang chơi. Có thể chọn bất kỳ giải cùng hạng phù hợp khu vực. Hoàn thành tối đa một chương tại lúc quyết toán một giải, vẫn được đánh hết giải dù đã đạt mục tiêu. QF, SF, F tính theo vòng đã vào, WIN phải vô địch. MEDAL gồm vàng/bạc/đồng. Vô địch sớm không bỏ qua chương khác. Chương đã qua giữ vĩnh viễn dù tụt hạng.
+**Lộ trình bậc thang (23/12/2026).** Mỗi chương gắn với một giải cố định (giải đầu tiên cùng hạng theo thứ tự catalog; các chương trùng hạng lấy lần lượt). Mục tiêu của mọi chương là **vô địch** giải đó. Giải của chương luôn mở, không phải chờ tuần; thời gian chạy ngầm. Thua (kể cả về nhì) hoặc rút lui: không nhận tiền thưởng, điểm hay vật phẩm, không hoàn lệ phí, đăng ký lại để đánh từ vòng đầu. Không còn điều kiện thứ hạng để vào giải. Chương 23 là Chung kết Tour Thế giới, chương 24 là Đại hội Thể thao Thế giới. Bảng dưới giữ phần cốt truyện; cột cửa ải cũ (bán kết, chung kết…) nay đều là vô địch. Cột chapter ở events là **số chương đã hoàn thành**. Chương đã qua giữ vĩnh viễn.
 
 ### Hồi I · Một giờ trước khi tắt đèn
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
 |---|---|---|
 | 1 | Club · vô địch | Đối thủ chỉ trả cầu giữa. Học đẩy sâu rồi bỏ nhỏ. Cầm chìa khóa sau trận, mỗi lần quay về sân nhà thấy thêm một kỷ vật. |
-| 2 | District · bán kết | Bạn đánh đôi đưa vé xe khứ hồi. Chọn tập giao ngắn hay phông chéo. Đối thủ ép giao cầu. Thua vẫn giữ vé và có sân tập miễn phí. |
-| 3 | Province · chung kết | Tuyển trạch viên đánh dấu góc trái tay. Đối thủ lặp đường cầu đó đến khi bạn đổi hướng. Mở hồ sơ phân tích ba cú mất điểm gần nhất. |
-| 4 | National · tứ kết | Đơn xin đặc cách bị từ chối. Qua hai vòng chính bằng thực lực, nhận thư mời tập trung. Nếu trượt, thư ghi rõ kỳ thi tiếp theo. |
-| 5 | Trials · bán kết | Bạn cùng phòng tranh suất cuối. Hai người có thể cùng đi tiếp. Khi vào bán kết, mở áo đội và hộ chiếu. Nếu bị loại, tập cùng người thắng để nhận báo cáo về nhịp phản công. |
+| 2 | District · vô địch | Bạn đánh đôi đưa vé xe khứ hồi. Chọn tập giao ngắn hay phông chéo. Đối thủ ép giao cầu. Thua vẫn giữ vé và có sân tập miễn phí. |
+| 3 | Province · vô địch | Tuyển trạch viên đánh dấu góc trái tay. Đối thủ lặp đường cầu đó đến khi bạn đổi hướng. Mở hồ sơ phân tích ba cú mất điểm gần nhất. |
+| 4 | National · vô địch | Đơn xin đặc cách bị từ chối. Qua hai vòng chính bằng thực lực, nhận thư mời tập trung. Nếu trượt, thư ghi rõ kỳ thi tiếp theo. |
+| 5 | Trials · vô địch | Bạn cùng phòng tranh suất cuối. Hai người có thể cùng đi tiếp. Khi vào bán kết, mở áo đội và hộ chiếu. Nếu bị loại, tập cùng người thắng để nhận báo cáo về nhịp phản công. |
 
 ### Hồi II · Đi một mình
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
 |---|---|---|
-| 6 | Future · tứ kết | Lần đầu trả chi phí quốc tế. HLV chỉ đi cùng bằng tin nhắn. Sau giải, hiển thị điểm mới và tuần điểm ấy hết hạn. |
-| 7 | Series · chung kết | Khán đài trống. Không gợi ý chiến thuật sau mỗi set nếu chọn Solo. Hạ được tay vợt chặn lưới sẽ mở băng ghi hình. |
+| 6 | Future · vô địch | Lần đầu trả chi phí quốc tế. HLV chỉ đi cùng bằng tin nhắn. Sau giải, hiển thị điểm mới và tuần điểm ấy hết hạn. |
+| 7 | Series · vô địch | Khán đài trống. Không gợi ý chiến thuật sau mỗi set nếu chọn Solo. Hạ được tay vợt chặn lưới sẽ mở băng ghi hình. |
 | 8 | Challenge · vô địch | Trở lại nhà thi đấu nơi mình từng nhặt cầu. Đối thủ chuyên smash. Tập đỡ chéo trước giải hoặc giữ thể lực để đánh ba set. |
-| 9 | Lift100 · tứ kết | Người xếp thấp phải đánh vòng loại. Vào vòng chính vẫn giữ mệt tích lũy. Cuối tuần cho xem số trận chơi nhiều hơn hạt giống. |
-| 10 | Continental · bán kết | Tranh huy chương khu vực theo quốc gia đã chọn. Cổ động viên đồng hương xuất hiện. Mở ảnh đội tuyển trong Journal. |
+| 9 | Lift100 · vô địch | Người xếp thấp phải đánh vòng loại. Vào vòng chính vẫn giữ mệt tích lũy. Cuối tuần cho xem số trận chơi nhiều hơn hạt giống. |
+| 10 | Continental · vô địch | Tranh huy chương khu vực theo quốc gia đã chọn. Cổ động viên đồng hương xuất hiện. Mở ảnh đội tuyển trong Journal. |
 
 ### Hồi III · Cái giá của lịch thi đấu
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
 |---|---|---|
-| 11 | Lift300 · tứ kết | Đứt dây trong đoạn phim khởi động. Chọn mượn vợt giống chỉ số hiện tại hoặc tự đổi vợt hợp lệ trước khi khóa đội hình. Không phá món đồ đã mua. |
-| 12 | Nations · bán kết | Đồng đội cũ trở lại. Đánh một trận đơn mỗi cuộc đối đầu, xem mô phỏng các trận còn lại. Thắng cá nhân nhưng đội bị loại vẫn nhận tiền trận. |
-| 13 | Lift500 · bán kết | Có ba chuyến đi gần nhau. Lập lịch 4 tuần, hiện riêng thể lực dự kiến và điểm sắp rơi. Nếu lỡ giải thì luyện lại ở hạng dưới. |
+| 11 | Lift300 · vô địch | Đứt dây trong đoạn phim khởi động. Chọn mượn vợt giống chỉ số hiện tại hoặc tự đổi vợt hợp lệ trước khi khóa đội hình. Không phá món đồ đã mua. |
+| 12 | Nations · vô địch | Đồng đội cũ trở lại. Đánh một trận đơn mỗi cuộc đối đầu, xem mô phỏng các trận còn lại. Thắng cá nhân nhưng đội bị loại vẫn nhận tiền trận. |
+| 13 | Lift500 · vô địch | Có ba chuyến đi gần nhau. Lập lịch 4 tuần, hiện riêng thể lực dự kiến và điểm sắp rơi. Nếu lỡ giải thì luyện lại ở hạng dưới. |
 | 14 | Lift500 · vô địch | Kình địch nhớ hướng đánh quyết định. Đánh hai nhịp và đổi góc để phá thói quen. Tặng đoạn phim cùng bạn cũ xem lại băng. |
-| 15 | Lift750 · tứ kết | Top 32, không vòng loại. Cảnh nhìn tên mình sát đường cắt. Nếu tụt hạng trước hạn chốt, lịch tự đề xuất hai giải còn kịp giành điểm. |
-| 16 | Lift750 · chung kết | Chuyến tàu muộn chỉ đủ một buổi khởi động. Chọn xem video đối thủ hoặc nhận một chai Citrus Boost, ghi lựa chọn trước khi bốc thăm. |
+| 15 | Lift750 · vô địch | Top 32, không vòng loại. Cảnh nhìn tên mình sát đường cắt. Nếu tụt hạng trước hạn chốt, lịch tự đề xuất hai giải còn kịp giành điểm. |
+| 16 | Lift750 · vô địch | Chuyến tàu muộn chỉ đủ một buổi khởi động. Chọn xem video đối thủ hoặc nhận một chai Citrus Boost, ghi lựa chọn trước khi bốc thăm. |
 
 ### Hồi IV · Ngọn đèn cuối cùng
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
 |---|---|---|
-| 17 | Crown · bán kết | Nhà thi đấu ồn đến mức không nghe tiếng HLV. Đối thủ phản tạt giỏi. Cho tắt tiếng khán giả trong Settings. Mở World Crest. |
-| 18 | World · chung kết | Sáu vòng loại trực tiếp để lên ngôi. HLV đầu tiên ngồi tầng trên. Thua chung kết vẫn hoàn tất chương và để khung ảnh trống. |
-| 19 | Finals · bán kết | Top 8 cuộc đua năm. Có thể thua trận đầu rồi đi tiếp. Hiện hiệu số set, điểm và điều kiện đi tiếp trước trận cuối bảng. |
-| 20 | Games · huy chương | Kỳ hội bốn năm. Thua bán kết còn trận tranh đồng. Trượt huy chương mở hành trình bảo vệ suất. Cho mô phỏng tới kỳ tới với dự báo trước, không bắt chơi hàng trăm tuần chờ. |
+| 17 | Crown · vô địch | Nhà thi đấu ồn đến mức không nghe tiếng HLV. Đối thủ phản tạt giỏi. Cho tắt tiếng khán giả trong Settings. Mở World Championships. |
+| 18 | World · vô địch | Sáu vòng loại trực tiếp để lên ngôi. HLV đầu tiên ngồi tầng trên. Thua chung kết vẫn hoàn tất chương và để khung ảnh trống. |
+| 19 | Finals · vô địch | Top 8 cuộc đua năm. Có thể thua trận đầu rồi đi tiếp. Hiện hiệu số set, điểm và điều kiện đi tiếp trước trận cuối bảng. |
+| 20 | Games · vô địch | Kỳ hội bốn năm. Thua bán kết còn trận tranh đồng. Trượt huy chương mở hành trình bảo vệ suất. Cho mô phỏng tới kỳ tới với dự báo trước, không bắt chơi hàng trăm tuần chờ. |
 | 21 | Crown · vô địch | Gặp lại người từng đọc được hướng đánh. Một danh hiệu bất kỳ trong bốn sân lớn là đủ. Khán đài treo vé xe chương 2. |
 | 22 | World · vô địch | Quay về giải áo trắng. Khi chiến thắng, lồng chính tờ nhánh đấu vào khung ảnh. Không mặc định có ngôi số một. |
-| 23 | Hạng 1 | Sau khi hoàn tất chương 22, đứng đầu tại một lần chốt tuần mới. Nếu đã đứng nhất, bảo vệ qua lần chốt kế tiếp. Mở đoạn phim xe buýt và bảng xếp hạng sáng thứ Ba. |
-| 24 | 13 tuần số 1 | Tuần đạt chương 23 tính là tuần 1. Mất ngôi chỉ đặt lại chuỗi. Trao chìa khóa cho một em nhỏ, mở Endless Tour, giữ kho đồ và bảng thành tích. |
+| 23 | Finals · vô địch | Tám tay vợt, một chiếc cúp. Mùa trước qua vòng bảng là đủ, lần này phải vô địch Chung kết Tour Thế giới. |
+| 24 | Games · vô địch | Bác trông sân nghỉ hưu. Giành huy chương vàng Đại hội Thể thao Thế giới rồi trao chìa khóa cho một em nhỏ. Sau đó là Endless Tour. |
 
 **Đối thủ xuyên suốt.** Dùng ID cố định, không tra theo hạng hiện tại. MS393/WS393 chuyên tấn công, MS030/WS030 kiểm soát nhịp và MS001/WS001 phản công. Gặp ở sân tập nếu không cùng nhánh. Không chỉnh bốc thăm để viết lại lịch sử. Sau hai lần đối đầu, lưu H2H, tỉ lệ hướng smash và nhịp bỏ nhỏ. Báo thù sau hai thất bại mở kỷ vật, không thêm chỉ số. Bạn cùng phòng là nhân vật địa phương riêng, cùng quốc gia với người chơi.
 
@@ -92,9 +92,8 @@ Mỗi năm có 52 tuần, một hoạt động chính mỗi tuần. Giải chạ
 **Chỉ số người chơi.** Trận đấu không chạy theo thời gian thực giữa các tuần nên không có thể lực tuần hay nghỉ ngơi: vào trận nào cũng đủ thể lực như nhau. Game chỉ có các chỉ số sau:
 - **Giày → Tốc độ (Speed).** Mỗi điểm +0,7% tốc độ chạy.
 - **Vợt → Sức mạnh (Power) và Độ chính xác (Accuracy).** Quả cầu bay nhanh hơn và rơi đúng điểm hơn.
-- **Quần áo → Thể lực (Stamina).** Năng lượng đầu mỗi pha cao hơn: sàn min(97, 80+1,5×Stamina) thay cho 80, và tụt chậm hơn theo số pha đã đánh. Home hiện Thể lực N / 100 bằng chính mức sàn này (80 với đồ khởi đầu, tối đa 97), tách riêng với Độ dẻo dai.
+- **Thể lực (Stamina) 0–100: một chỉ số duy nhất** = 50 + 2 × điểm quần áo (tối đa +24) + điểm tập luyện (tối đa +26). Mỗi tuần tập xong +1 (sân miễn phí +2), cộng dồn, không bao giờ giảm. Trong trận, phần trên 50 vừa nâng năng lượng đầu mỗi pha (sàn 80 + 0,34 × phần dư, tối đa 97) vừa làm năng lượng tụt chậm hơn (tiêu hao × (1 − 0,007 × phần dư), tối đa giảm 35%). Gom Thể lực và Độ dẻo dai cũ làm một ngày 23/12/2026.
 - **Nước tăng lực → thể lực tạm thời** trong trận đó. Uống giữa trận: cộng recovery vào năng lượng pha hiện tại và nửa số đó vào năng lượng đầu pha đến hết set. Mỗi chai dùng một lần.
-- **Tập luyện → Độ dẻo dai (Resilience) 0–100.** Năng lượng trong pha cầu tụt chậm hơn: mỗi điểm giảm 0,35% mức tiêu hao, tối đa 35%. Cộng dồn vĩnh viễn, không bao giờ giảm. Một tuần tập được 1+(100−dẻo dai)/25 (5 lúc đầu, 1 khi gần 100), sân miễn phí nhân đôi.
 - Phụ kiện chỉ để trang trí. Sức mạnh khi mô phỏng lấy theo rating của các tay vợt quanh thứ hạng hiện tại, cộng dẻo dai/20.
 
 Cân bằng ngày 22/12/2026 dựa trên route test: tiền thưởng từ Future trở lên giảm để đồ cấp 5–7 còn ý nghĩa, Province có 8 giải mỗi năm, Province/National/Trials cho điểm xếp hạng để rời hạng #500 sớm hơn, cổng hạng Lift500/Lift750/Crown/World nới ra.

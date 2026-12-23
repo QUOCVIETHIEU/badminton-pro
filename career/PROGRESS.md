@@ -101,3 +101,26 @@ The Trials route assumes three group wins, a semifinal win and a final win. Chec
 - Drinks are used inside the match from the Drink button: the bottle with the highest recovery goes first, adds its recovery to rally energy and half of it to opening energy for the rest of the set, is removed from the locker at once and is recorded in the replay. The chapter 16 rest choice now gives a Citrus Boost.
 - Home: two separate meters, Stamina (orange, N / 100 = the least energy each rally starts with, 80 with starter kit up to 97; tap opens the Locker) and Resilience (lime, N / 100), and one Start training card that shows Resilience now → after the drill. The Store shows each item's stat line. The broadcast card shows Speed, Power, Accuracy, Stamina and Resilience.
 - Tests: Resilience gain, cap and free-court bonus; migration of a save without Form/Resilience. The route bot trains in weeks without a tour event and reaches chapter 24 at week 253 (one run in four missed a Games cycle and took 461). ROUTE_SKIP=1: week 253, 298 matches.
+
+## Event names say what the event is · 2026-12-23
+
+- Catalog version 5 renames all 110 events; ids, weeks, prizes and gates are unchanged, and older saves pick up the names on open.
+- Ladder: January–December Club Cup (Cúp CLB tháng N), District Cup Leg 1–5, North/South/Central/Coastal/Highland/Delta/Mountain Province Open and Capital City Open (Giải Tỉnh miền Bắc…), National Spring/Autumn Championships, National Cup, National Championships, National Team Trials Round 1–4, then world regions on the international tour (Southeast Asia Futures, Northern Europe International, Africa Challenge, East Asia Tour 100…Tour 1000), Asia/Europe/Africa/Americas/Oceania Championships, Games and Team Championships, World Mixed/Men's/Women's Team Cup, World Championships, World Tour Finals and World Games.
+- career/tools/catalog.py writes every English name with its Vietnamese form to tools/event_names.txt; those lines go in the lib/strings.dart lexicon.
+- Home: the milestone card reads NEXT MILESTONE, then one heading such as Win the January Club Cup (Vô địch Cúp CLB tháng 1), with the verb in lime. No year or week. Event facts are three labelled tiles: Event level, Entry fee, Prize. An open event shows Open now above Register now.
+
+## Ladder: win the chapter event to move on · 2026-12-23
+
+- Each chapter is won at one fixed event (Season.goalEvent): the chapter's tier, its events taken in catalog order when chapters share a tier. Every chapter target is now WIN; chapter 23 is the World Tour Finals and chapter 24 the World Games (catalog version 6, story lines for 23–24 rewritten).
+- The chapter event is always open. Time still runs in the background (each event or activity is one week, the tour and rankings move on) but the player never waits for a week, and Home shows no year, week or opening countdown.
+- Only the champion is paid. Any other finish or a withdrawal pays no prize, no ranking points and no item; the fee is not refunded. The event stays open: enter again and it starts from the first round. Withdrawing is allowed at every event, team ties included.
+- No ranking gates: entry follows chapters, gear and money. World ranking is shown, not required.
+- Home: when gear or money is missing, the main button fixes it (Buy a racket / shoes / kit opens the Store; Work at the club +$35). The result dialog says how to replay after a loss. Side events stay in the Calendar.
+- Route bot: perfect play reaches chapter 24 in 25 entries (week 26). At 80% match wins: 78 entries for VN MS, 69 for DK WS; cash never ran out.
+
+## One Stamina stat · 2026-12-23
+
+- Stamina and Resilience are one stat again: Stamina 0–100 = 50 + 2 × kit endurance (up to +24) + training (up to +26, Season.trainingCap). A finished training week adds 1, or 2 on a free court; it never fades. The profile's resilience column now stores those training points.
+- In a match the part above 50 raises the rally opening floor (80 + 0.34 × extra, 97 at 100) and scales effort by 1 − 0.007 × extra (0.65 at 100), the same limits the two stats had before.
+- Home shows one Stamina meter; the training card reads Stamina 50 → 51. The Store shows a kit as Stamina +2 per kit point. The broadcast card lists Speed, Power, Accuracy and Stamina.
+

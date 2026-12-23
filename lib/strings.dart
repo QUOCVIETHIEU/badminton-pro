@@ -436,7 +436,6 @@ Four-week planner|Lịch bốn tuần
 Rival’s notebook|Sổ tay đối thủ
 Cut-line clipping|Mẩu báo chốt suất
 Late train ticket|Vé tàu muộn
-World Crest|Huy hiệu thế giới
 White jacket|Áo khoác trắng
 Floodlight pass|Thẻ vào sân đêm
 Games medal|Huy chương đại hội
@@ -471,6 +470,9 @@ Master all three for a Citrus Boost. Training costs no weeks or fitness.|Hoàn t
 Skip training|Bỏ qua tập luyện
 Resilience|Độ dẻo dai
 Start training|Vào tập luyện
+Event level|Cấp giải
+Entry fee|Lệ phí
+FREE COURT ×2|SÂN MIỄN PHÍ ×2
 Finish the drill|Hoàn thành bài tập
 Resilience at maximum|Độ dẻo dai đã tối đa
 Stamina|Thể lực
@@ -584,6 +586,16 @@ Finish chapter 22, then top the ranking at a weekly update.|Vượt qua mốc 22
 Hold world #1 for 13 straight weekly updates.|Giữ hạng nhất thế giới 13 tuần liên tiếp.
 Played|Đã đấu
 Open now|Đang mở
+Training at maximum|Tập luyện đã tối đa
+Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.|Thể lực: năng lượng đầu mỗi pha cầu và tốc độ tụt trong pha. Tăng bằng quần áo tốt hơn và tập luyện hằng tuần.
+. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.|. Mỗi tuần tập cộng Thể lực và không bao giờ giảm. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
+Work at the club  +$35|Làm thêm ở CLB  +$35
+Buy a racket|Mua vợt
+Buy shoes|Mua giày
+Buy a kit|Mua quần áo
+Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.
+More events in the Calendar|Xem thêm giải trong Lịch đấu
+Nothing is paid and the fee is not refunded. The event stays open: enter again any time and play it from the first round.|Không nhận thưởng và không hoàn lệ phí. Giải vẫn mở: đăng ký lại bất cứ lúc nào và đánh lại từ vòng đầu.
 RALLY COURT|RALLY COURT
 Current form|Phong độ
 Attack|Tấn công
@@ -657,7 +669,7 @@ Recover to the centre before their reply, then attack the second shot.|Trở v�
 Withdrew|Đã rút
 No tournament to leave|Không có giải để rút
 The team needs you until the tie is over|Đội cần bạn tới khi kết thúc lượt đấu
-Prize|Giải thưởng
+Prize|Tiền thưởng
 Keepsake|Kỷ vật
 Lose|Thua
 Win|Thắng
@@ -723,114 +735,115 @@ Drink to restore 30 rally energy|Uống để hồi 30 năng lượng
 bottles left|bình còn lại
 MS|Đơn nam
 WS|Đơn nữ
-Lantern Hall|Nhà thi đấu Đèn Lồng
-Market Street|Phố Chợ
-Harbor Eight|Bến Tám
-Dawn Courts|Sân Bình Minh
-East Block|Khu Đông
-Summer Steps|Bậc Thềm Mùa Hạ
-Old Town|Phố Cổ
-Bridge Hall|Nhà thi đấu Cầu
-Floodlight Cup|Cúp Đèn Đêm
-Last Tram|Chuyến Xe Điện Cuối
-Homecoming|Ngày Trở Về
-River District|Quận Ven Sông
-Brickworks Open|Lò Gạch mở rộng
-Twin Parks|Công Viên Đôi
-Station Trophy|Cúp Nhà Ga
-Crossroads|Ngã Tư
-Coastal Shield|Khiên Duyên Hải
-Highland Cup|Cúp Cao Nguyên
-Valley Open|Thung Lũng mở rộng
-Lake Trophy|Cúp Hồ
-Capital Series|Chuỗi giải Thủ Đô
-Orchard Open|Vườn Cây mở rộng
-Ridge Classic|Giải Đỉnh Núi
-Harbour Cup|Cúp Bến Cảng
-National Spring|Mùa Xuân Quốc Gia
-Federation Shield|Khiên Liên Đoàn
-National Masters|Cao Thủ Quốc Gia
-National Crown|Vương Miện Quốc Gia
-First Call|Đợt Gọi Đầu
-Red Shirt Camp|Trại Áo Đỏ
-Selection Week|Tuần Tuyển Chọn
-Last Call|Đợt Gọi Cuối
-Lagoon Futures|Triển vọng Đầm Phá
-Pearl Futures|Triển vọng Ngọc Trai
-Copper Futures|Triển vọng Đồng Đỏ
-Mangrove Futures|Triển vọng Rừng Ngập Mặn
-Delta Futures|Triển vọng Châu Thổ
-Summit Futures|Triển vọng Đỉnh Cao
-Sunset Futures|Triển vọng Hoàng Hôn
-Coral Futures|Triển vọng San Hô
-Amber Series|Chuỗi giải Hổ Phách
-Nordic Series|Chuỗi giải Bắc Âu
-Island Series|Chuỗi giải Hải Đảo
-Equator Series|Chuỗi giải Xích Đạo
-Coast Series|Chuỗi giải Ven Biển
-Frontier Series|Chuỗi giải Biên Giới
-Bamboo Challenge|Thử thách Tre Xanh
-Violet Challenge|Thử thách Hoa Tím
-Quarry Challenge|Thử thách Mỏ Đá
-Horizon Challenge|Thử thách Chân Trời
-Cedar Challenge|Thử thách Tuyết Tùng
-Monsoon Challenge|Thử thách Gió Mùa
-Port Lantern|Cảng Đèn Lồng
-Pine City|Thành Phố Thông
-River Stone|Đá Sông
-Silk Road|Con Đường Tơ Lụa
-Pearl Strait|Eo Biển Ngọc Trai
-Red Fort|Pháo Đài Đỏ
-Twin Harbor|Cảng Đôi
-Blue River|Sông Xanh
-Golden Gate|Cổng Vàng
-Silver Bay|Vịnh Bạc
-Lake Clock|Đồng Hồ Ven Hồ
-Dawn Gate|Cổng Bình Minh
-Windmill|Cối Xay Gió
-Northern Lights|Cực Quang
-Atlantic Star|Sao Đại Tây Dương
-Moonbridge|Cầu Trăng
-Jade Harbor|Cảng Ngọc
-Cloud Gate|Cổng Mây
-Three Rivers|Ba Dòng Sông
-Island Roar|Tiếng Gầm Đảo Xa
-Sapphire Coast|Bờ Biển Lam Ngọc
-Harbour Rise|Bến Cảng Vươn Cao
-Southern Cross|Nam Thập Tự
-Granite Peak|Đỉnh Đá Hoa Cương
-Twin Sails|Cánh Buồm Đôi
-Arctic Sky|Trời Bắc Cực
-Maple Dome|Nhà thi đấu Lá Phong
-Capital Seven|Thủ Đô Bảy
-Lion Port|Cảng Sư Tử
-Rising Tide|Thủy Triều Lên
-Southern Gate|Cổng Nam
-North Crown|Vương Miện Phương Bắc
-Glass Dome|Vòm Kính
-Emerald Arch|Vòm Ngọc Lục Bảo
-Cathedral Open|Thánh Đường mở rộng
-Volcano Arena|Đấu Trường Núi Lửa
-Jade Summit|Đỉnh Ngọc
-Eastern Arc Championships|Vô địch Vòng Cung Đông
-Eastern Arc Games|Đại hội Vòng Cung Đông
-Eastern Arc Team Cup|Cúp đồng đội Vòng Cung Đông
-Old Continent Championships|Vô địch Lục Địa Cũ
-Old Continent Games|Đại hội Lục Địa Cũ
-Old Continent Team Cup|Cúp đồng đội Lục Địa Cũ
-Savanna Championships|Vô địch Thảo Nguyên
-Savanna Games|Đại hội Thảo Nguyên
-Savanna Team Cup|Cúp đồng đội Thảo Nguyên
-Two Oceans Championships|Vô địch Hai Đại Dương
-Two Oceans Games|Đại hội Hai Đại Dương
-Two Oceans Team Cup|Cúp đồng đội Hai Đại Dương
-Reef Championships|Vô địch Rạn San Hô
-Reef Games|Đại hội Rạn San Hô
-Reef Team Cup|Cúp đồng đội Rạn San Hô
-Unity Trophy|Cúp Đoàn Kết
-Founders Shield|Khiên Sáng Lập
-Pioneers Shield|Khiên Tiên Phong
-World Crest|Huy hiệu thế giới
 Eight Lights|Tám ngọn đèn
-Four Horizons|Bốn Chân Trời
+January Club Cup|Cúp CLB tháng 1
+February Club Cup|Cúp CLB tháng 2
+March Club Cup|Cúp CLB tháng 3
+April Club Cup|Cúp CLB tháng 4
+May Club Cup|Cúp CLB tháng 5
+June Club Cup|Cúp CLB tháng 6
+July Club Cup|Cúp CLB tháng 7
+September Club Cup|Cúp CLB tháng 9
+October Club Cup|Cúp CLB tháng 10
+November Club Cup|Cúp CLB tháng 11
+December Club Cup|Cúp CLB tháng 12
+District Cup Leg 1|Cúp Quận/Huyện chặng 1
+District Cup Leg 2|Cúp Quận/Huyện chặng 2
+District Cup Leg 3|Cúp Quận/Huyện chặng 3
+District Cup Leg 4|Cúp Quận/Huyện chặng 4
+District Cup Leg 5|Cúp Quận/Huyện chặng 5
+North Province Open|Giải Tỉnh miền Bắc
+South Province Open|Giải Tỉnh miền Nam
+Central Province Open|Giải Tỉnh miền Trung
+Coastal Province Open|Giải Tỉnh Duyên hải
+Highland Province Open|Giải Tỉnh Tây Nguyên
+Delta Province Open|Giải Tỉnh Đồng bằng
+Capital City Open|Giải Thủ đô
+Mountain Province Open|Giải Tỉnh Miền núi
+National Spring Championships|Giải Quốc gia mùa Xuân
+National Cup|Cúp Quốc gia
+National Autumn Championships|Giải Quốc gia mùa Thu
+National Championships|Giải Vô địch Quốc gia
+National Team Trials Round 1|Tuyển chọn Đội tuyển Quốc gia đợt 1
+National Team Trials Round 2|Tuyển chọn Đội tuyển Quốc gia đợt 2
+National Team Trials Round 3|Tuyển chọn Đội tuyển Quốc gia đợt 3
+National Team Trials Round 4|Tuyển chọn Đội tuyển Quốc gia đợt 4
+Southeast Asia Futures|Giải Triển vọng Đông Nam Á
+East Asia Futures|Giải Triển vọng Đông Á
+South Asia Futures|Giải Triển vọng Nam Á
+Northern Europe Futures|Giải Triển vọng Bắc Âu
+Western Europe Futures|Giải Triển vọng Tây Âu
+Africa Futures|Giải Triển vọng châu Phi
+North America Futures|Giải Triển vọng Bắc Mỹ
+Oceania Futures|Giải Triển vọng châu Đại Dương
+South Asia International|Giải Quốc tế Nam Á
+Northern Europe International|Giải Quốc tế Bắc Âu
+Western Europe International|Giải Quốc tế Tây Âu
+Africa International|Giải Quốc tế châu Phi
+North America International|Giải Quốc tế Bắc Mỹ
+Oceania International|Giải Quốc tế châu Đại Dương
+Western Europe Challenge|Giải Thử thách Tây Âu
+Africa Challenge|Giải Thử thách châu Phi
+North America Challenge|Giải Thử thách Bắc Mỹ
+Oceania Challenge|Giải Thử thách châu Đại Dương
+Central Asia Challenge|Giải Thử thách Trung Á
+Southern Europe Challenge|Giải Thử thách Nam Âu
+East Asia Tour 100|Tour 100 Đông Á
+South Asia Tour 100|Tour 100 Nam Á
+Northern Europe Tour 100|Tour 100 Bắc Âu
+Western Europe Tour 100|Tour 100 Tây Âu
+Africa Tour 100|Tour 100 châu Phi
+North America Tour 100|Tour 100 Bắc Mỹ
+Oceania Tour 100|Tour 100 châu Đại Dương
+Central Asia Tour 100|Tour 100 Trung Á
+Southeast Asia Tour 300|Tour 300 Đông Nam Á
+East Asia Tour 300|Tour 300 Đông Á
+South Asia Tour 300|Tour 300 Nam Á
+Northern Europe Tour 300|Tour 300 Bắc Âu
+Western Europe Tour 300|Tour 300 Tây Âu
+Africa Tour 300|Tour 300 châu Phi
+North America Tour 300|Tour 300 Bắc Mỹ
+Oceania Tour 300|Tour 300 châu Đại Dương
+Central Asia Tour 300|Tour 300 Trung Á
+Southern Europe Tour 300|Tour 300 Nam Âu
+Latin America Tour 300|Tour 300 Mỹ Latinh
+Northern Europe Tour 500|Tour 500 Bắc Âu
+Western Europe Tour 500|Tour 500 Tây Âu
+Africa Tour 500|Tour 500 châu Phi
+North America Tour 500|Tour 500 Bắc Mỹ
+Oceania Tour 500|Tour 500 châu Đại Dương
+Central Asia Tour 500|Tour 500 Trung Á
+Southern Europe Tour 500|Tour 500 Nam Âu
+Latin America Tour 500|Tour 500 Mỹ Latinh
+Africa Tour 750|Tour 750 châu Phi
+North America Tour 750|Tour 750 Bắc Mỹ
+Oceania Tour 750|Tour 750 châu Đại Dương
+Central Asia Tour 750|Tour 750 Trung Á
+Southern Europe Tour 750|Tour 750 Nam Âu
+Latin America Tour 750|Tour 750 Mỹ Latinh
+Southeast Asia Tour 1000|Tour 1000 Đông Nam Á
+East Asia Tour 1000|Tour 1000 Đông Á
+South Asia Tour 1000|Tour 1000 Nam Á
+Northern Europe Tour 1000|Tour 1000 Bắc Âu
+Asia Championships|Giải Vô địch châu Á
+Asia Games|Đại hội Thể thao châu Á
+Asia Team Championships|Giải Đồng đội châu Á
+Europe Championships|Giải Vô địch châu Âu
+Europe Games|Đại hội Thể thao châu Âu
+Europe Team Championships|Giải Đồng đội châu Âu
+Africa Championships|Giải Vô địch châu Phi
+Africa Games|Đại hội Thể thao châu Phi
+Africa Team Championships|Giải Đồng đội châu Phi
+Americas Championships|Giải Vô địch châu Mỹ
+Americas Games|Đại hội Thể thao châu Mỹ
+Americas Team Championships|Giải Đồng đội châu Mỹ
+Oceania Championships|Giải Vô địch châu Đại Dương
+Oceania Games|Đại hội Thể thao châu Đại Dương
+Oceania Team Championships|Giải Đồng đội châu Đại Dương
+World Mixed Team Cup|Cúp Đồng đội Hỗn hợp Thế giới
+World Men's Team Cup|Cúp Đồng đội Nam Thế giới
+World Women's Team Cup|Cúp Đồng đội Nữ Thế giới
+World Championships|Giải Vô địch Thế giới
+World Tour Finals|Chung kết Tour Thế giới
+World Games|Đại hội Thể thao Thế giới
 ''';

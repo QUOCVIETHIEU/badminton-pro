@@ -299,7 +299,7 @@ class _ProductMesh extends CustomPainter {
 String _itemStats(RowData item) => switch (item['category']) {
   'Racket' => "Power +${item['power']}   Accuracy +${item['accuracy']}",
   'Shoes' => "Speed +${item['speed']}",
-  'Kit' => "Stamina +${item['endurance']}",
+  'Kit' => "Stamina +${2 * (item['endurance'] as int)}",
   'Drink' => "Match energy +${item['recovery']}  ·  owned ${item['owned']}",
   _ => 'Style only',
 };

@@ -169,23 +169,11 @@ extension _Hub on _CareerMenuState {
             flex: 15,
             child: Tooltip(
               message: _tr(
-                'Stamina: the least energy every rally starts with. Better kit raises it.',
-              ),
-              child: InkWell(
-                onTap: () => go(2, gear: 'Kit'),
-                child: _staminaMeter(s.stamina),
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 15,
-            child: Tooltip(
-              message: _tr(
-                'Resilience: how slowly your energy drains in a rally. Train each week to raise it.',
+                'Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.',
               ),
               child: InkWell(
                 onTap: () => run(weeklyTraining),
-                child: _resilienceMeter(s.resilience),
+                child: _staminaMeter(s.stamina),
               ),
             ),
           ),
@@ -241,21 +229,18 @@ extension _Hub on _CareerMenuState {
             .where((e) => s.registrationOpen(e) && s.gate(e) == null)
             .toList()
           ..sort((a, b) => b.numAt('points').compareTo(a.numAt('points')));
-    final target = s.events
-        .where((e) => e['tier'] == s.goal['tier'] && e.numAt('week') >= s.day)
-        .firstOrNull;
+    // The chapter event is always open; there is no week to wait for.
+    final target = s.goalEvent;
     final e = target ?? choices.firstOrNull;
-    final wait = e == null ? 0 : e.numAt('week') - s.day;
     final missing = e == null
         ? null
         : s.requirements(e).where((r) => r.failure != null).firstOrNull;
-    final canWithdraw =
-        active != null && saved == null && active['tier'] != 'Nations';
+    final canWithdraw = active != null && saved == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          flex: 70,
+          flex: active != null ? 70 : 62,
           child: _hubPanel([
             Expanded(
               flex: 9,
@@ -270,15 +255,6 @@ extension _Hub on _CareerMenuState {
                             ? 'NEXT MILESTONE'
                             : 'PLAY THIS WEEK',
                         _aqua,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: _fit(
-                      _T(
-                        'Year ${s.year}  /  Week ${s.day}',
-                        style: const TextStyle(color: _muted, fontSize: 12),
                       ),
                     ),
                   ),
@@ -352,24 +328,40 @@ extension _Hub on _CareerMenuState {
               ),
             ] else ...[
               if (e != null) ...[
-                _slot(14, _heading(e.str('name'), 30)),
+                // The milestone reads as one sentence: Win the X.
                 _slot(
-                  9,
-                  _T(
-                    "${e['tier']}   ·   ${s.cost(e) == 0 ? 'Free' : 'Fee \$${s.cost(e)}'}   ·   Winner \$${e['prize']}",
+                  14,
+                  target != null
+                      ? _goalHeading(s.goal.str('target'), e.str('name'))
+                      : _heading(e.str('name'), 30),
+                ),
+                Expanded(
+                  flex: 16,
+                  child: Row(
+                    spacing: 6,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _eventFact(
+                        Icons.stadium_rounded,
+                        'Event level',
+                        _T(e.str('tier')),
+                      ),
+                      _eventFact(
+                        Icons.confirmation_number_rounded,
+                        'Entry fee',
+                        s.cost(e) == 0
+                            ? const _T('Free')
+                            : Text('\$${s.cost(e)}'),
+                      ),
+                      _eventFact(
+                        Icons.emoji_events_rounded,
+                        'Prize',
+                        Text('\$${e['prize']}'),
+                      ),
+                    ],
                   ),
                 ),
-                _slot(
-                  8,
-                  _caption(
-                    wait > 0
-                        ? wait == 1
-                              ? 'OPENS NEXT WEEK'
-                              : 'OPENS IN $wait WEEKS'
-                        : 'REGISTRATION OPEN',
-                    wait > 0 ? _aqua : lime,
-                  ),
-                ),
+                const SizedBox(height: 6),
                 if (missing != null)
                   Expanded(
                     flex: 12,
@@ -384,46 +376,58 @@ extension _Hub on _CareerMenuState {
                     ),
                   ),
                 Expanded(
-                  flex: 17,
-                  child: missing == null
-                      ? wait > 0
-                            ? _hubButton(
-                                'Advance to event',
-                                () => advanceTo(s, e, s.week + wait),
-                                primary: true,
-                              )
-                            : _hubButton(
-                                'Register now',
-                                () => _enter(s, e),
-                                primary: true,
-                              )
-                      : choices.isNotEmpty
-                      ? _hubButton(
-                          "Enter ${choices.first['name']}",
-                          () => _enter(s, choices.first),
-                          primary: true,
-                        )
-                      : _hubButton(
-                          _prepLabel(missing.key),
-                          () => prepareFor(missing.key),
-                        ),
+                  flex: 24,
+                  child: Padding(
+                    padding: EdgeInsets.zero,
+                    child: missing == null
+                        ? _hubButton(
+                            'Register now',
+                            () => _enter(s, e),
+                            primary: true,
+                            kicker: 'Open now',
+                          )
+                        // Missing gear or money: the button fixes it.
+                        : missing.key == 'fee'
+                        ? _hubButton(
+                            r'Work at the club  +$35',
+                            () => change(() => s.activity('Work')),
+                            primary: true,
+                          )
+                        : _hubButton(
+                            switch (missing.key) {
+                              'racket' => 'Buy a racket',
+                              'shoes' => 'Buy shoes',
+                              'kit' => 'Buy a kit',
+                              final key => _prepLabel(key),
+                            },
+                            () => prepareFor(missing.key),
+                            primary: true,
+                          ),
+                  ),
                 ),
               ] else
-                _slot(25, const _T('Rest before competing')),
-              Expanded(
-                flex: 18,
-                child: _trainButton(
-                  s.resilience,
-                  s.freeCourts > 0,
-                  () => run(weeklyTraining),
-                ),
-              ),
+                _slot(25, const _T('More events in the Calendar')),
             ],
           ], tint: const Color(0xff113f62)),
         ),
+        // Training is its own card, apart from the competition panel.
+        if (active == null) ...[
+          const SizedBox(height: 5),
+          Expanded(
+            flex: 27,
+            child: _trainButton(
+              s.stamina,
+              s.staminaAfterTraining(free: s.freeCourts > 0),
+              s.resilience >= Season.trainingCap,
+              s.freeCourts > 0,
+              () => run(weeklyTraining),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
         const SizedBox(height: 5),
         Expanded(
-          flex: 19,
+          flex: 13,
           child: InkWell(
             onTap: () => go(6),
             child: Column(
@@ -443,7 +447,9 @@ extension _Hub on _CareerMenuState {
                   _T(
                     s.chapter == 24
                         ? 'All milestones complete'
-                        : "${s.goal['tier'] == 'ANY' ? 'Rankings' : s.goal['tier']}   ·   ${_goals[s.goal['target']]}${s.chapter == 23 ? '   ${s.p['streak']}/13' : ''}",
+                        : s.goal['tier'] == 'ANY'
+                        ? "${_goals[s.goal['target']]}${s.chapter == 23 ? '   ${s.p['streak']}/13' : ''}"
+                        : "${_goals[s.goal['target']]}   ·   Event level: ${s.goal['tier']}",
                   ),
                 ),
                 Expanded(
@@ -466,16 +472,6 @@ extension _Hub on _CareerMenuState {
                 ),
               ],
             ),
-          ),
-        ),
-        Expanded(
-          flex: 15,
-          child: Row(
-            spacing: 5,
-            children: [
-              Expanded(child: _hubButton('Calendar', () => go(1))),
-              Expanded(child: _hubButton('Journal', () => go(5))),
-            ],
           ),
         ),
       ],
@@ -503,7 +499,13 @@ extension _Hub on _CareerMenuState {
               ),
               if (row['payload_json'] != null) _T(_payout(row)),
               if (now.chapter > old.chapter)
-                _caption('MILESTONE CLEARED  ·  ${now.chapter}/24'),
+                _caption('MILESTONE CLEARED  ·  ${now.chapter}/24')
+              else if (row['result'] != 'WIN')
+                // Only the title counts: say how to try again.
+                const _T(
+                  'Only the champion is paid. Enter again to replay the event from the first round.',
+                  style: TextStyle(color: _muted),
+                ),
               _cta('Continue', () => Navigator.pop(ctx)),
             ]),
           ),
@@ -519,6 +521,78 @@ String _payout(RowData e, {bool showPrize = false}) {
   final prize = showPrize ? "+\$${data['prize']}  ·  " : '';
   return "$prize+${data['points']} pts ${data['reward'] ?? ''}";
 }
+
+/// What the chapter asks of an event, said before its name.
+const _goalVerbs = {
+  'WIN': ('Win the', 'Vô địch'),
+  'F': ('Reach the final of the', 'Vào chung kết'),
+  'SF': ('Reach the semi-final of the', 'Vào bán kết'),
+  'QF': ('Reach the quarter-final of the', 'Vào tứ kết'),
+  'MEDAL': ('Win a medal at the', 'Giành huy chương'),
+};
+
+/// The milestone as a heading: Win the North Province Open. The verb is
+/// muted and the event name carries the weight.
+Widget _goalHeading(String target, String name) {
+  final verb = _goalVerbs[target];
+  const style = TextStyle(
+    fontSize: 30,
+    fontStyle: FontStyle.italic,
+    fontWeight: FontWeight.w900,
+    height: 1.12,
+    letterSpacing: -.6,
+  );
+  return Text.rich(
+    TextSpan(
+      children: [
+        if (verb != null)
+          TextSpan(
+            text: '${_vi ? verb.$2 : verb.$1} ',
+            style: style.copyWith(color: lime),
+          ),
+        TextSpan(text: _tr(name)),
+      ],
+    ),
+    style: style,
+    maxLines: 1,
+  );
+}
+
+/// One labelled fact about an event: a small label over its value.
+Widget _eventFact(IconData icon, String label, Widget value) => Expanded(
+  child: Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(0x33193d5c),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: const Color(0x334ea8df)),
+    ),
+    child: _fit(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12, color: _aqua),
+              const SizedBox(width: 3),
+              _T(label, style: const TextStyle(fontSize: 11, color: _muted)),
+            ],
+          ),
+          DefaultTextStyle.merge(
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: _ice,
+            ),
+            child: value,
+          ),
+        ],
+      ),
+    ),
+  ),
+);
 
 Widget _fit(Widget child) => FittedBox(
   fit: BoxFit.scaleDown,
@@ -560,136 +634,236 @@ Widget _hubPanel(List<Widget> children, {Color tint = _panel}) => Container(
   ),
 );
 
-/// A weekly activity: what you do, and what it gives, on two lines.
-/// Enters weekly training. Says what finishing the drill pays: Resilience
+/// Enters weekly training. Says what finishing the drill pays: Stamina
 /// now and after the week, doubled on a free court.
-Widget _trainButton(int resilience, bool freeCourt, VoidCallback? action) {
-  final after = resilience + Season.trainingGain(resilience, free: freeCourt);
-  final maxed = resilience >= 100;
-  const number = TextStyle(fontSize: 19, fontWeight: FontWeight.w900);
+Widget _trainButton(
+  int stamina,
+  int after,
+  bool maxed,
+  bool freeCourt,
+  VoidCallback? action,
+) {
+  const number = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w900,
+    fontStyle: FontStyle.italic,
+    height: 1,
+  );
   Widget fit(Widget child, Alignment alignment) =>
       FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
-  return TextButton(
-    style: TextButton.styleFrom(
-      shape: _cut,
-      minimumSize: Size.zero,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: const EdgeInsets.fromLTRB(7, 3, 8, 3),
-      foregroundColor: _ice,
-      backgroundColor: const Color(0x7a12324f),
-      side: BorderSide(color: lime.withValues(alpha: .45)),
-    ),
-    onPressed: action,
-    child: Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: lime.withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: lime.withValues(alpha: .5)),
-          ),
-          child: const Icon(
-            Icons.fitness_center_rounded,
-            size: 20,
-            color: lime,
-          ),
+  final shape = _cut.copyWith(
+    side: BorderSide(color: lime.withValues(alpha: .7), width: 1.3),
+  );
+  return Material(
+    shape: shape,
+    clipBehavior: Clip.antiAlias,
+    color: Colors.transparent,
+    child: Ink(
+      decoration: ShapeDecoration(
+        shape: shape,
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            lime.withValues(alpha: .26),
+            const Color(0xe0102b45),
+            const Color(0xf209172b),
+          ],
+          stops: const [0, .45, 1],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 5,
-          child: fit(
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _T(
-                  'Start training',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-                _T(
-                  maxed ? 'Resilience at maximum' : 'Finish the drill',
-                  style: const TextStyle(fontSize: 12, color: _muted),
-                ),
-              ],
-            ),
-            Alignment.centerLeft,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 4,
-          child: fit(
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.shield_rounded, size: 13, color: lime),
-                    SizedBox(width: 3),
-                    _T(
-                      'Resilience',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: lime,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (maxed)
-                      Text('100', style: number.copyWith(color: lime))
-                    else ...[
-                      Text(
-                        '$resilience',
-                        style: number.copyWith(color: _muted),
-                      ),
-                      const Icon(
-                        Icons.arrow_right_alt_rounded,
-                        size: 20,
-                        color: _muted,
-                      ),
-                      Text('$after', style: number.copyWith(color: lime)),
-                      if (freeCourt)
-                        const Text(
-                          ' ×2',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: _gold,
+      ),
+      child: InkWell(
+        onTap: action,
+        customBorder: shape,
+        splashColor: lime.withValues(alpha: .2),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
+              child: Column(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Row(
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [lime, lime.withValues(alpha: .6)],
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: lime.withValues(alpha: .35),
+                                  blurRadius: 12,
+                                ),
+                              ],
+                            ),
+                            child: const FittedBox(
+                              child: Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.fitness_center_rounded,
+                                  color: navy,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                    ],
-                  ],
-                ),
-              ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: fit(
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _caption('TRAINING', lime),
+                                    if (freeCourt) ...[
+                                      const SizedBox(width: 8),
+                                      _caption('FREE COURT ×2', _gold),
+                                    ],
+                                  ],
+                                ),
+                                const _T(
+                                  'Start training',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Alignment.centerLeft,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: lime,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: lime.withValues(alpha: .5),
+                                  blurRadius: 14,
+                                ),
+                              ],
+                            ),
+                            child: const FittedBox(
+                              child: Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: navy,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Container(height: 1, color: lime.withValues(alpha: .25)),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    flex: 2,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: fit(
+                            _T(
+                              maxed
+                                  ? 'Training at maximum'
+                                  : 'Finish the drill',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: _muted,
+                              ),
+                            ),
+                            Alignment.centerLeft,
+                          ),
+                        ),
+                        fit(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.bolt_rounded,
+                                size: 16,
+                                color: lime,
+                              ),
+                              const SizedBox(width: 4),
+                              const _T(
+                                'Stamina',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: lime,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              if (maxed)
+                                Text(
+                                  '$stamina',
+                                  style: number.copyWith(color: lime),
+                                )
+                              else ...[
+                                Text(
+                                  '$stamina',
+                                  style: number.copyWith(color: _muted),
+                                ),
+                                const Icon(
+                                  Icons.arrow_right_alt_rounded,
+                                  size: 22,
+                                  color: _muted,
+                                ),
+                                Text(
+                                  '$after',
+                                  style: number.copyWith(
+                                    color: lime,
+                                    shadows: [
+                                      Shadow(
+                                        color: lime.withValues(alpha: .6),
+                                        blurRadius: 10,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          Alignment.centerRight,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            Alignment.centerRight,
-          ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Container(
-          width: 28,
-          height: 28,
-          decoration: const BoxDecoration(color: lime, shape: BoxShape.circle),
-          child: const Icon(Icons.play_arrow_rounded, size: 21, color: navy),
-        ),
-      ],
+      ),
     ),
   );
 }
 
-Widget _hubButton(String title, VoidCallback? action, {bool primary = false}) {
+Widget _hubButton(
+  String title,
+  VoidCallback? action, {
+  bool primary = false,
+  String? kicker,
+}) {
   final icon = switch (title) {
     'Journal' => Icons.emoji_events_outlined,
     'Locker' => Icons.checkroom,
@@ -720,18 +894,58 @@ Widget _hubButton(String title, VoidCallback? action, {bool primary = false}) {
               Icon(icon, size: 15, color: _aqua),
               const SizedBox(width: 6),
             ],
-            _T(
-              title,
-              style: TextStyle(
-                fontWeight: primary ? FontWeight.w900 : FontWeight.w600,
-                fontSize: primary ? 18 : 13,
-                fontStyle: primary ? FontStyle.italic : FontStyle.normal,
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // A small status line above the label, e.g. Open now.
+                if (kicker != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xff1f9d55),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _T(
+                        kicker,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .5,
+                          color: Color(0xb3061a2e),
+                        ),
+                      ),
+                    ],
+                  ),
+                // The arrow sits on the label's line, not centred on both.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _T(
+                      title,
+                      style: TextStyle(
+                        fontWeight: primary ? FontWeight.w900 : FontWeight.w600,
+                        fontSize: primary ? 21 : 13,
+                        fontStyle: primary
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                        height: kicker != null ? 1.1 : null,
+                      ),
+                    ),
+                    if (primary) ...[
+                      const SizedBox(width: 12),
+                      const Icon(Icons.double_arrow_rounded, size: 23),
+                    ],
+                  ],
+                ),
+              ],
             ),
-            if (primary) ...[
-              const SizedBox(width: 12),
-              const Icon(Icons.double_arrow_rounded, size: 20),
-            ],
           ],
         ),
       ),
@@ -799,10 +1013,6 @@ Widget _meterLine(Widget left, Widget right, double progress, Color color) =>
 /// Stamina from kit, out of 100.
 Widget _staminaMeter(int stamina) =>
     _statMeter(Icons.bolt_rounded, 'Stamina', stamina, const Color(0xffffa94d));
-
-/// Resilience from training, out of 100.
-Widget _resilienceMeter(int resilience) =>
-    _statMeter(Icons.shield_rounded, 'Resilience', resilience, lime);
 
 Widget _statMeter(IconData icon, String label, int value, Color color) =>
     _meterLine(

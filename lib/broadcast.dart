@@ -60,7 +60,6 @@ Future<void> _profile(
       'Power': "+${s.stat('power')}",
       'Accuracy': "+${s.stat('accuracy')}",
       'Stamina': '${s.stamina} / 100',
-      'Resilience': '${s.resilience} / 100',
     },
     if (skill != null) ...{
       'Style': skill.name,

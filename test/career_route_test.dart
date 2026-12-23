@@ -18,7 +18,7 @@ class Route {
   final String id;
   final log = <String>[];
   final reached = <int, int>{};
-  int matches = 0, trained = 0, worked = 0, planned = 0;
+  int matches = 0, trained = 0, worked = 0, attempts = 0, planned = 0;
   int outlooks = 0;
   final bool usePlanner, useSkip;
   int skipped = 0;
@@ -150,42 +150,27 @@ class Route {
         s = await gear(s, (await s.nextGoal())?.$1 ?? s.goal);
         s = await skip(s);
       }
-      final goal = target(s);
-      if (goal != null) s = await gear(s, goal);
-      final today = s.events
-          .where(
-            (e) =>
-                (e.numAt('week') == s.day || e['id'] == 'T00-01') &&
-                s.gate(e) == null,
-          )
-          .toList();
-      // Chapter events first, then the richest ranking points.
-      today.sort((a, b) {
-        final ga = a['tier'] == s.goal['tier'] ? 1 : 0;
-        final gb = b['tier'] == s.goal['tier'] ? 1 : 0;
-        if (ga != gb) return gb - ga;
-        return b.numAt('points') - a.numAt('points');
-      });
-      final pick = today.firstOrNull;
-      if (pick != null && (pick['id'] != 'T00-01' || s.chapter < 3)) {
-        final chapterEvent = pick['tier'] == s.goal['tier'];
+      // The chapter event is always open. Win it to move on; any other
+      // finish or a withdrawal means entering it again from the start.
+      final goal = s.goalEvent!;
+      s = await gear(s, goal);
+      final why = s.gate(goal);
+      if (why == null) {
         await s.enter(
-          pick,
-          prep: chapterEvent && s.chapter == 10
+          goal,
+          prep: s.chapter == 10
               ? 'borrow'
-              : chapterEvent && s.chapter == 15
+              : s.chapter == 15
               ? 'rest'
               : null,
         );
+        attempts++;
         s = await play(await load());
+      } else if (why.startsWith('Need') || why.startsWith('Equip')) {
+        await s.activity('Work');
+        worked++;
       } else {
-        final why = goal == null ? null : s.gate(goal);
-        if (why != null && why.startsWith('Need')) {
-          await s.activity('Work');
-          worked++;
-        } else {
-          s = await train(s);
-        }
+        fail('Chapter ${s.chapter + 1} event ${goal['name']} blocked: $why');
       }
       s = await load();
       if (s.week > 20) lowCash = min(lowCash, s.money);
@@ -198,7 +183,7 @@ class Route {
       }
     }
     if (s.chapter < 24) {
-      final goal = target(s);
+      final goal = s.goalEvent;
       log.add(
         'STALLED at chapter ${s.chapter + 1} ${s.goal['tier']} ${s.goal['target']} '
         'week ${s.week}  Res ${s.resilience}  #${s.p['world_rank']}  \$${s.money}  '
@@ -208,7 +193,7 @@ class Route {
     }
     log.add(
       'group outlooks $outlooks  h2h ${s.h2h.length}  milestones ${s.milestones.length}  keepsakes ${s.keepsakes.length}\n'
-      'matches $matches  trained $trained  worked $worked  planner steps $planned  skipped weeks $skipped  lowest cash $lowCash',
+      'attempts $attempts  matches $matches  trained $trained  worked $worked  planner steps $planned  skipped weeks $skipped  lowest cash $lowCash',
     );
   }
 }
@@ -267,7 +252,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('training builds resilience that never fades', () async {
+  test('training builds stamina that never fades', () async {
     final dir = await Directory.systemTemp.createTemp('resilience');
     await databaseFactory.setDatabasesPath(dir.path);
     final store = await CareerStore.open();
@@ -287,14 +272,16 @@ void main() {
         s = await store.load(id);
       }
     }
-    // 0 → 5 → 9 → 13: the gain shrinks as resilience grows.
-    expect(s.resilience, 13);
+    // One stamina point per training week, on top of 50 and the kit.
+    expect(s.resilience, 3);
+    expect(s.stamina, 50 + 2 * s.stat('endurance') + 3);
     await s.activity('Work');
     s = await store.load(id);
-    expect(s.resilience, 13);
-    expect(Season.trainingGain(99), 1);
-    expect(Season.trainingGain(100), 0);
-    expect(Season.trainingGain(0, free: true), 10);
+    expect(s.resilience, 3);
+    expect(Season.trainingGain(25), 1);
+    expect(Season.trainingGain(Season.trainingCap), 0);
+    expect(Season.trainingGain(0, free: true), 2);
+    expect(Season.trainingGain(25, free: true), 1);
     await store.db.close();
     await dir.delete(recursive: true);
   });
@@ -310,7 +297,7 @@ void main() {
     expect(Season.pointsFor({'tier': 'National', 'points': 500}, 'F'), 425);
   });
 
-  test('withdrawing leaves the event without meeting the chapter', () async {
+  test('withdrawing pays nothing and the event can be replayed', () async {
     final dir = await Directory.systemTemp.createTemp('withdraw');
     await databaseFactory.setDatabasesPath(dir.path);
     final store = await CareerStore.open();
@@ -323,45 +310,49 @@ void main() {
       leftHanded: false,
     );
     var s = await store.load(id);
-    RowData? open() => s.events
-        .where((r) => r['id'] != 'T00-01' && r['tier'] != 'Nations')
-        .where((r) => s.gate(r) == null)
-        .firstOrNull;
-    for (var i = 0; i < 30 && open() == null; i++) {
-      await s.activity('Work');
-      s = await store.load(id);
-    }
-    final e = open();
-    expect(e, isNotNull, reason: 'no open event in 30 weeks');
-    await s.enter(e!);
+    final e = s.goalEvent!;
+    expect(s.gate(e), isNull, reason: 'the chapter event is always open');
+    await s.enter(e);
     s = await store.load(id);
     final money = s.money;
-    final chapter = s.chapter;
     final week = s.week;
     await s.finish(const [(15, 9), (15, 12)], false, const []);
     s = await store.load(id);
     expect(s.event, isNotNull, reason: 'one win should keep the player in');
-    {
-      final paid = s.money - money;
-      await s.withdraw();
-      s = await store.load(id);
-      expect(s.event, isNull);
-      expect(s.chapter, chapter);
-      expect(s.week, week + 1);
-      // A first-round win at Club pays nothing, elsewhere at most R32.
-      final gain = s.money - money - paid;
-      expect(
-        gain,
-        e['tier'] == 'Club'
-            ? 0
-            : lessThanOrEqualTo((e.numAt('prize') * .04).round()),
-      );
-      final row = (await store.db.rawQuery(
-        'SELECT state,result FROM entry WHERE owner=? AND week_no=?',
+    final paid = s.money - money;
+    await s.withdraw();
+    s = await store.load(id);
+    expect(s.event, isNull);
+    expect(s.chapter, 0);
+    expect(s.week, week + 1);
+    expect(s.money - money, paid, reason: 'withdrawing pays no prize');
+    expect(
+      (await store.db.rawQuery(
+        'SELECT state FROM entry WHERE owner=? AND week_no=?',
         [id, week],
-      )).single;
-      expect(row['state'], 'withdrawn');
+      )).single['state'],
+      'withdrawn',
+    );
+    // Enter again: the same event, from the first round.
+    expect(s.goalEvent!['id'], e['id']);
+    expect(s.gate(e), isNull);
+    await s.enter(e);
+    s = await store.load(id);
+    expect(s.gameNo, 0);
+    // Losing pays nothing and leaves the chapter where it was.
+    final before = s.money;
+    while (s.event != null) {
+      await s.finish(const [(12, 15), (13, 15)], false, const []);
+      s = await store.load(id);
     }
+    final prize = (await store.db.rawQuery(
+      "SELECT coalesce(sum(amount),0) n FROM ledger WHERE owner=? AND reason='Prize'",
+      [id],
+    )).single['n'];
+    expect(prize, 0);
+    expect(s.chapter, 0);
+    expect(s.money, greaterThanOrEqualTo(before));
+    expect(s.goalEvent!['id'], e['id']);
     await store.db.close();
     await dir.delete(recursive: true);
   });
