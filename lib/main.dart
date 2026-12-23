@@ -510,6 +510,11 @@ class _GameState extends State<Game>
               RepaintBoundary(
                 child: CustomPaint(painter: Arena(g, frames), willChange: true),
               ),
+              if (practice == null)
+                Transform.scale(
+                  scale: scale,
+                  child: PointBanner(game: g, frames: frames),
+                ),
             ],
             SafeArea(
               child: Padding(

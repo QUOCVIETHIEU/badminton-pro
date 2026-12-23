@@ -282,6 +282,9 @@ class Match {
   final crowd = _Crowd();
   double pointAt = double.negativeInfinity;
   bool lastPointWon = false;
+
+  /// Why the last rally ended: 'Net', 'Out' or '' for a clean winner.
+  String pointReason = '';
   _Ruling? _ruling;
   final _officialPictures = _OfficialPictures();
   // Cosmetic choices must not change the bot's next tactical decision.
@@ -1786,6 +1789,11 @@ class Match {
       clip: win ? CourtClip.applause : CourtClip.sigh,
       volume: win ? (setFinished ? 1.0 : .79) : (setFinished ? .16 : .11),
     ));
+    pointReason = decision.net
+        ? 'Net'
+        : decision.out
+        ? 'Out'
+        : '';
     info = decision.net
         ? 'Net'
         : decision.out

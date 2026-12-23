@@ -139,6 +139,162 @@ class SetIndicator extends StatelessWidget {
   }
 }
 
+/// A short frosted note over the court after each rally: who took the
+/// point, why, the score, and a game or match point warning.
+class PointBanner extends StatelessWidget {
+  const PointBanner({super.key, required this.game, required this.frames});
+  final Match game;
+  final Listenable frames;
+
+  static const _show = 1.85, _fadeIn = .18, _fadeOut = .35;
+  static bool _gamePoint(int x, int y) =>
+      (x + 1 >= 15 && x + 1 - y >= 2) || x + 1 == 21;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: frames,
+    builder: (context, _) {
+      final g = game;
+      final t = g.clock - g.pointAt;
+      if (g.live || g.setFinished || t < 0 || t > _show) {
+        return const SizedBox.shrink();
+      }
+      final shown = min(
+        (t / _fadeIn).clamp(0.0, 1.0),
+        ((_show - t) / _fadeOut).clamp(0.0, 1.0),
+      );
+      final ease = Curves.easeOutCubic.transform(shown);
+      return IgnorePointer(
+        child: Align(
+          alignment: const Alignment(0, -.3),
+          child: Opacity(
+            opacity: ease,
+            child: Transform.translate(
+              offset: Offset(0, 8 * (1 - ease)),
+              child: Transform.scale(scale: .94 + .06 * ease, child: _card(g)),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _card(Match g) {
+    final won = g.lastPointWon;
+    final team = won ? Colors.blueAccent : Colors.redAccent;
+    final headline = won
+        ? 'YOU SCORE'
+        : g.doubles && g is! _CareerMatch
+        ? 'RIVALS SCORE'
+        : '${MatchScoreboard._label(g, false)} SCORES';
+    final reason = g.pointReason.isNotEmpty
+        ? g.pointReason
+        : won
+        ? 'Winner'
+        : 'Landed in';
+    final mine = _gamePoint(g.a, g.b), theirs = _gamePoint(g.b, g.a);
+    final match = mine && g.setsWon == 1 || theirs && g.setsLost == 1;
+    final alert = mine || theirs
+        ? (match ? 'MATCH POINT' : 'GAME POINT')
+        : null;
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.only(right: 9),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(7),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xbf163050), Color(0xcc081627)],
+        ),
+        border: Border.all(color: const Color(0x554ea8df)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 3,
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: team,
+              borderRadius: const BorderRadius.horizontal(
+                right: Radius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            headline,
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              color: white,
+              fontSize: 9.5,
+              letterSpacing: .7,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 10,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: const Color(0x334ea8df),
+          ),
+          Text(
+            reason.toUpperCase(),
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              color: Color(0xff7fc4ee),
+              fontSize: 8,
+              letterSpacing: .7,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '${g.a}–${g.b}',
+            textScaler: TextScaler.noScaling,
+            style: const TextStyle(
+              color: lime,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              fontFeatures: [ui.FontFeature.tabularFigures()],
+            ),
+          ),
+          if (alert != null) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              decoration: BoxDecoration(
+                color: lime,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Text(
+                alert,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 7,
+                  letterSpacing: .5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class MatchScoreboard extends StatelessWidget {
   const MatchScoreboard({super.key, required this.game, this.onProfile});
   final ValueChanged<bool>? onProfile;
