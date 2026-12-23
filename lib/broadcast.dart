@@ -56,10 +56,11 @@ Future<void> _profile(
     'Rating': "${r['rating']} / 100",
     live == null ? 'Opening energy' : 'Rally energy': '$energy%',
     if (mine) ...{
-      'Fitness': '${s.fitness}%',
-      'Power': "+${s.p['power']}",
-      'Aim': "+${s.p['accuracy']}",
-      'Energy': "+${s.p['endurance']}",
+      'Speed': "+${s.stat('speed')}",
+      'Power': "+${s.stat('power')}",
+      'Accuracy': "+${s.stat('accuracy')}",
+      'Stamina': '${s.stamina} / 100',
+      'Resilience': '${s.resilience} / 100',
     },
     if (skill != null) ...{
       'Style': skill.name,
@@ -162,12 +163,8 @@ Future<void> _profile(
                         for (final bar in [
                           ('Rating', r.numAt('rating'), _aqua),
                           (
-                            live != null
-                                ? 'Rally energy'
-                                : mine
-                                ? 'Fitness'
-                                : 'Opening energy',
-                            live == null && mine ? s.fitness : energy,
+                            live != null ? 'Rally energy' : 'Opening energy',
+                            energy,
                             lime,
                           ),
                         ]) ...[
@@ -188,8 +185,7 @@ Future<void> _profile(
                         for (final (i, e) in stats.entries.indexed)
                           if (e.key != 'Rating' &&
                               e.key != 'Rally energy' &&
-                              e.key != 'Fitness' &&
-                              (mine || e.key != 'Opening energy'))
+                              e.key != 'Opening energy')
                             Container(
                               color: i.isEven ? _panel : navy,
                               padding: const EdgeInsets.symmetric(

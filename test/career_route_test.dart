@@ -18,7 +18,7 @@ class Route {
   final String id;
   final log = <String>[];
   final reached = <int, int>{};
-  int matches = 0, trained = 0, worked = 0, rested = 0, planned = 0;
+  int matches = 0, trained = 0, worked = 0, planned = 0;
   int outlooks = 0;
   final bool usePlanner, useSkip;
   int skipped = 0;
@@ -167,7 +167,7 @@ class Route {
         return b.numAt('points') - a.numAt('points');
       });
       final pick = today.firstOrNull;
-      if (pick != null && s.fitness >= 45) {
+      if (pick != null && (pick['id'] != 'T00-01' || s.chapter < 3)) {
         final chapterEvent = pick['tier'] == s.goal['tier'];
         await s.enter(
           pick,
@@ -180,19 +180,11 @@ class Route {
         s = await play(await load());
       } else {
         final why = goal == null ? null : s.gate(goal);
-        if (s.fitness < 50) {
-          await s.activity('Rest');
-          rested++;
-        } else if (why != null && why.startsWith('Reach level')) {
-          s = await train(s);
-        } else if (why != null && why.startsWith('Need')) {
+        if (why != null && why.startsWith('Need')) {
           await s.activity('Work');
           worked++;
-        } else if (s.fitness >= 60) {
-          s = await train(s);
         } else {
-          await s.activity('Rest');
-          rested++;
+          s = await train(s);
         }
       }
       s = await load();
@@ -201,7 +193,7 @@ class Route {
         reached[s.chapter] = s.week;
         log.add(
           'Ch ${s.chapter.toString().padLeft(2)}  week ${s.week.toString().padLeft(3)}  '
-          'Lv ${s.level.toString().padLeft(2)}  #${s.p['world_rank']}  \$${s.money}',
+          'Res ${s.resilience.toString().padLeft(3)}  #${s.p['world_rank']}  \$${s.money}',
         );
       }
     }
@@ -209,14 +201,14 @@ class Route {
       final goal = target(s);
       log.add(
         'STALLED at chapter ${s.chapter + 1} ${s.goal['tier']} ${s.goal['target']} '
-        'week ${s.week}  Lv ${s.level}  #${s.p['world_rank']}  \$${s.money}  '
-        'fit ${s.fitness}  gear ${s.p['racket']}/${s.p['shoes']}/${s.p['kit']}/${s.p['accessory']}  '
+        'week ${s.week}  Res ${s.resilience}  #${s.p['world_rank']}  \$${s.money}  '
+        'gear ${s.p['racket']}/${s.p['shoes']}/${s.p['kit']}/${s.p['accessory']}  '
         'gate: ${goal == null ? 'no event' : s.gate(goal)} (${goal?['name']} W${goal?['week']})',
       );
     }
     log.add(
       'group outlooks $outlooks  h2h ${s.h2h.length}  milestones ${s.milestones.length}  keepsakes ${s.keepsakes.length}\n'
-      'matches $matches  trained $trained  worked $worked  rested $rested  planner steps $planned  skipped weeks $skipped  lowest cash $lowCash',
+      'matches $matches  trained $trained  worked $worked  planner steps $planned  skipped weeks $skipped  lowest cash $lowCash',
     );
   }
 }
@@ -251,6 +243,9 @@ void main() {
     )).single['prize'];
     // Recreate a version 1 save with the old catalog prize.
     await store.db.execute("UPDATE event SET prize=8800 WHERE id='T12-01'");
+    // Version 1 and 2 saves predate the Form and Resilience columns.
+    await store.db.execute('ALTER TABLE profile DROP COLUMN form');
+    await store.db.execute('ALTER TABLE profile DROP COLUMN resilience');
     await store.db.execute('PRAGMA user_version=1');
     await store.db.close();
     store = await CareerStore.open();
@@ -263,12 +258,56 @@ void main() {
     );
     final s = await store.load(id);
     expect(s.money, 100);
+    expect(s.resilience, 0);
     expect(
       await databaseExists('${dir.path}/rally-career.sqlite.v1.bak'),
       isTrue,
     );
     await store.db.close();
     await dir.delete(recursive: true);
+  });
+
+  test('training builds resilience that never fades', () async {
+    final dir = await Directory.systemTemp.createTemp('resilience');
+    await databaseFactory.setDatabasesPath(dir.path);
+    final store = await CareerStore.open();
+    final id = await store.create(
+      'Trainer',
+      'VN',
+      'AS',
+      'MS',
+      0,
+      leftHanded: false,
+    );
+    var s = await store.load(id);
+    expect(s.p.numAt('speed'), 0);
+    for (var i = 0; i < 3; i++) {
+      for (int n = 1; n <= 5; n++) {
+        await s.savePractice('clear', '1' * n, weekly: true);
+        s = await store.load(id);
+      }
+    }
+    // 0 → 5 → 9 → 13: the gain shrinks as resilience grows.
+    expect(s.resilience, 13);
+    await s.activity('Work');
+    s = await store.load(id);
+    expect(s.resilience, 13);
+    expect(Season.trainingGain(99), 1);
+    expect(Season.trainingGain(100), 0);
+    expect(Season.trainingGain(0, free: true), 10);
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('tour events pay BWF ranking points', () {
+    RowData e(String tier) => {'tier': tier, 'points': 0};
+    expect(Season.pointsFor(e('Crown'), 'WIN'), 12000);
+    expect(Season.pointsFor(e('Lift500'), 'QF'), 5040);
+    expect(Season.pointsFor(e('Future'), 'R32'), 350);
+    expect(Season.pointsFor(e('Games'), 'BRONZE'), 11500);
+    expect(Season.pointsFor(e('Games'), 'SF'), 10500);
+    expect(Season.pointsFor(e('World'), 'R64'), 1450);
+    expect(Season.pointsFor({'tier': 'National', 'points': 500}, 'F'), 425);
   });
 
   test('withdrawing leaves the event without meeting the chapter', () async {
@@ -289,7 +328,7 @@ void main() {
         .where((r) => s.gate(r) == null)
         .firstOrNull;
     for (var i = 0; i < 30 && open() == null; i++) {
-      await s.activity('Rest');
+      await s.activity('Work');
       s = await store.load(id);
     }
     final e = open();

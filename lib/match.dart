@@ -71,8 +71,9 @@ class Player {
   P cover = const P(0, 0);
   double rallyEnergy = 100;
   double _strain = 0;
-  // A reference exchange costs one unit per athlete per shuttle contact.
-  // Half is shared, half comes from a typical .25 workload per player.
+  // Preserve the model used by an existing input replay until the next serve.
+  bool legacyRally = false;
+  // Units are twice a percentage point. See career/RALLY_ENERGY.md.
   static const _energyPerHit = 100 / 200;
   void _spendRally(double units) {
     rallyEnergy = max(.0, rallyEnergy - units * _energyPerHit);
@@ -95,6 +96,13 @@ class Player {
     velocity = source.velocity;
     rallyEnergy = source.rallyEnergy;
     _strain = source._strain;
+    legacyRally = source.legacyRally;
+    if (!legacyRally) {
+      leftHanded = source.leftHanded;
+      step = source.step;
+      speedScale = source.speedScale;
+      effortScale = source.effortScale;
+    }
   }
 
   double effortScale = 1, speedScale = 1;
@@ -116,6 +124,7 @@ class Player {
     P shuttle, {
     Flight? outgoing,
     bool block = false,
+    double pressure = 0,
     bool feint = false,
     bool disguise = false,
     bool trick = false,
@@ -163,8 +172,14 @@ class Player {
         : feint
         ? .045
         : .0;
+    // Charge for the actual angle, not for holding an arrow or for drift.
+    final side = outgoing == null || legacyRally
+        ? .0
+        : ease(.35, 4.5, (outgoing.to.x - shuttle.x).abs());
+    final redirect = side * (.018 + .022 * effort);
+    final absorption = block && !legacyRally ? .045 * pressure : .0;
     _work(
-      swing + jumpLoad + rotation + lunge + preparation,
+      swing + jumpLoad + rotation + lunge + preparation + redirect + absorption,
       explosive:
           jumpLoad + lunge + (shot == Shot.smash ? .34 * acceleration : 0),
     );
@@ -178,7 +193,8 @@ class Player {
     final change = current - initial;
     final steering = max(0.0, (velocity - before).length - change.abs());
     final sprint = ease(1.5, 6.5, speed);
-    final travel = distance * (.011 + .014 * sprint);
+    final travel =
+        distance * (legacyRally ? .011 + .014 * sprint : .013 + .023 * sprint);
     final burst =
         speed *
         (change.abs() * (change > 0 ? .00125 : .0008) + .00145 * steering);
@@ -192,7 +208,9 @@ class Player {
   double windup = preparationTime;
   // Compress a late takeoff without skipping the crouch or moving contact.
   double preparationClock(double remaining) {
-    if (stroke != Shot.smash || windup >= preparationTime || remaining <= 0) {
+    if ((stroke != Shot.smash && slice == 0) ||
+        windup >= preparationTime ||
+        remaining <= 0) {
       return -remaining;
     }
     return -remaining * preparationTime / windup;
@@ -293,6 +311,10 @@ class Match {
       (phase == Phase.ready || live) &&
       bottles > 0 &&
       me.rallyEnergy < 100;
+
+  /// Energy each player starts a rally with after [played] points.
+  double openingEnergy(Player p, int played) => max(80.0, 100.0 - played);
+
   bool drink() {
     if (!canDrink) return false;
     bottles--;
@@ -506,6 +528,7 @@ class Match {
 
   Shot bot = Shot.clear;
   bool _incomingSmash = false;
+  bool _botLift = false;
   // Learn only from completed defensive returns. Keep the read across
   // rallies and forget it when the player starts a new match.
   double _liftRead = 0;
@@ -640,38 +663,69 @@ class Match {
   bool _trickOffered = false;
   double _nextTrick = 0;
 
-  // Reserve a short input grace period after the last visible frame.
+  // A late choice on the backhand side needs an extra step around the cork.
+  double _trickLead = .20;
+  static const _trickGrace = .10, _trickWindow = .80;
+  bool _trickEvaluated = false;
+
   bool get _acceptTrick =>
       _trickOffered &&
       !paused &&
       canReturn &&
       queued == null &&
-      remaining >= .38;
-  bool get trickReady => _acceptTrick && remaining >= .48;
+      remaining >= _trickLead;
+  bool get trickReady => _acceptTrick && remaining >= _trickLead + _trickGrace;
 
   void _offerTrick(Flight f) {
     if (_trickOffered ||
+        _trickEvaluated ||
         clock < _nextTrick ||
         queued != null ||
         me.rallyEnergy < 12 ||
-        remaining < .88 ||
-        remaining > 1.08 ||
         _blockStance != null ||
         f.fault) {
       return;
     }
     final q = f.at(standingTime);
+    final reverse = q.x * me.lateral < -.45;
+    final lead = reverse ? .28 : .20;
+    if (me.legacyRally) {
+      if (remaining < .88 || remaining > 1.08) return;
+    } else {
+      // Evaluate once per flight and skip offers too short to react to.
+      _trickEvaluated = true;
+      if (remaining < lead + _trickGrace + _trickWindow) return;
+    }
     if (q.z < 2.12 ||
         q.y > -1.4 ||
         q.x.abs() > 2.05 ||
         f.velocity(standingTime).z >= 0) {
       return;
     }
-
-    // Allow time to move around a backhand and plant before the jump.
     final stance = q.flat - me.worldOffset(const P(.31, .36));
-    final walk = (stance - me.pos).length;
-    if (walk > .25 + _playerSpeed * me.pace * (remaining - .32)) return;
+    if (me.legacyRally) {
+      final walk = (stance - me.pos).length;
+      if (walk > .25 + _playerSpeed * me.pace * (remaining - .32)) return;
+      _trickLead = .38;
+    } else {
+      // Simulate a tap at the end of the grace period, including momentum,
+      // fatigue and any wrong first step. Leave the live player's energy alone.
+      final normal =
+          q.flat - me.worldOffset(P(_stanceSide(me, true, reverse), .36));
+      final runner = Player(me.dir)..prepareForecast(me);
+      for (double t = elapsed; t < standingTime; t += .008) {
+        final dest = t < _biteUntil
+            ? runner.pos + P(0, .46 * _misstep)
+            : t < delay
+            ? runner.pos
+            : standingTime - t > lead
+            ? normal
+            : stance;
+        runner.run(dest, min(.008, standingTime - t), _playerSpeed);
+      }
+      if ((runner.pos - stance).length > .23) return;
+      _trickLead = lead;
+    }
     _trickOffered = true;
     _nextTrick = clock + 18;
   }
@@ -682,6 +736,9 @@ class Match {
     trickQueued = true;
     queued = Shot.drop;
     planContact(Shot.drop);
+    me.windup = me.legacyRally
+        ? preparationTime
+        : min(preparationTime, remaining);
     info = 'Trickshot';
   }
 
@@ -724,8 +781,10 @@ class Match {
     hits = 0;
     missed = false;
     _trickOffered = false;
+    _trickEvaluated = false;
     flight = null;
     _incomingSmash = false;
+    _botLift = false;
     _blockStance = null;
     quality = ShotQuality.normal;
     receiver = null;
@@ -736,9 +795,9 @@ class Match {
     // Count points once, including past sets. Rebuilding the ready state
     // never charges either player for an additional rally.
     final played = setScores.fold<int>(a + b, (n, set) => n + set.$1 + set.$2);
-    final startEnergy = max(80.0, 100.0 - played);
     for (final p in players) {
-      p.startRally(startEnergy);
+      p.legacyRally = false;
+      p.startRally(openingEnergy(p, played));
       p.pos = doubles
           ? _pairStart(p)
           : P(
@@ -845,6 +904,7 @@ class Match {
     final pressure = cpu.fatigue;
     final shortLift = incoming == Shot.clear && f.to.y < 5.1;
     if (incoming == Shot.clear &&
+        (cpu.legacyRally || !(liftedSmash && f.to.x.abs() > 1.75)) &&
         q.z > 2.1 &&
         cpu.rallyEnergy > 12 &&
         !(liftedSmash && deep)) {
@@ -1020,7 +1080,7 @@ class Match {
         late &&
         !serve &&
         x.abs() <= sidelines.halfWidth) {
-      final precision = (this as _CareerMatch).season.p.numAt('accuracy');
+      final precision = (this as _CareerMatch).season.stat('accuracy');
       x -= x.sign * min(x.abs(), .12 * tired * (1 - min(.5, .018 * precision)));
     }
     final end = P(x, d * (block ? min(6.65, depth + rebound) : depth));
@@ -1110,8 +1170,7 @@ class Match {
         this is _CareerMatch &&
         !serve &&
         (s == Shot.smash || s == Shot.clear)) {
-      time /=
-          1 + min(.08, .003 * (this as _CareerMatch).season.p.numAt('power'));
+      time /= 1 + min(.08, .003 * (this as _CareerMatch).season.stat('power'));
     }
     var f = Flight(
       ball,
@@ -1128,7 +1187,7 @@ class Match {
     final defense = attacking && !doubles ? _playableSmash(f, clearance) : null;
     if (defense != null) f = defense.flight;
     for (final athlete in players) {
-      athlete._spendRally(.5);
+      athlete._spendRally(athlete.legacyRally ? .5 : .40);
     }
     if (serve) {
       p._work(s == Shot.clear ? .075 : .03);
@@ -1139,6 +1198,7 @@ class Match {
         ball,
         outgoing: f,
         block: block,
+        pressure: pressure,
         feint: fake,
         disguise: twoBeat,
         trick: trick,
@@ -1150,11 +1210,13 @@ class Match {
     p.impact = block ? pressure : 0;
     _flipTime = f.turnoverDuration(incoming);
     _incomingSmash = s == Shot.smash;
+    _botLift = s == Shot.clear && !p.legacyRally;
     final timeOfFlight = f.duration;
     initialHeading = serve
         ? p.worldOffset(serveTail).unit * -1
         : flight?.heading(elapsed) ?? const P(0, 0, -1);
     _trickOffered = false;
+    _trickEvaluated = false;
     flight = f;
     elapsed = 0;
     missed = false;
@@ -1466,6 +1528,34 @@ class Match {
       return false;
     }
     final stance = q.flat - defender.worldOffset(const P(.31, .36));
+    if (!defender.legacyRally) {
+      // Takeoff begins 378 ms before impact. Never count airborne steps
+      // toward the approach or attack a shuttle still rising at the tape.
+      if (flight!.velocity(at).z >= 0 ||
+          q.y.abs() < 1.0 ||
+          stance.x.abs() > 2.8 ||
+          stance.y.abs() > 6.6 ||
+          _biteUntil > 0 ||
+          (_lastHitter?.slice ?? 0) != 0) {
+        return false;
+      }
+      final plant = _forecastPlant(defender, stance, at - .378);
+      if ((plant.pos - stance).length > .15 ||
+          plant.velocity.length > 1.55 ||
+          q.z > (2.23 + smashRise * plant.jump) * athleteScale) {
+        return false;
+      }
+      final runner = _forecastPlant(defender, stance, at);
+      return _stringGap(
+            runner,
+            q,
+            Shot.smash,
+            _jumpAt(defender, q.z),
+            false,
+            clock + at,
+          ) <
+          .065;
+    }
     final runner = Player(defender.dir)..prepareForecast(defender);
     for (double t = 0; t < at; t += .008) {
       runner.run(
@@ -1476,6 +1566,90 @@ class Match {
       if (at - t <= .30 && (runner.pos - stance).length > .62) return false;
     }
     return (runner.pos - stance).length < .19 && runner.velocity.length < 1.1;
+  }
+
+  Player _forecastPlant(Player p, P dest, double at) {
+    final runner = Player(p.dir)..prepareForecast(p);
+    for (double t = elapsed; t < at; t += .008) {
+      final dt = min(.008, at - t);
+      final time = t + dt;
+      final fooled =
+          _lastHitter == me &&
+          me.slice != 0 &&
+          time < delay &&
+          time < .14 - .018 * level;
+      final goal = time < _biteUntil
+          ? runner.pos + P(0, .46 * _misstep)
+          : fooled
+          ? runner.pos + P(-me.slice * (.30 - .04 * level), .06)
+          : time < delay
+          ? runner.pos
+          : dest;
+      runner.run(goal, dt, _skill.speed);
+    }
+    return runner;
+  }
+
+  // Use a later point on the same descending flight when a high contact
+  // is out of reach. The player must still cover the ground to the pickup.
+  double _standingLift(Flight f, Player p, double first) {
+    var best = first, smallestGap = double.infinity;
+    for (final height in [2.03, 1.64, 1.22, .82, .54]) {
+      while (first + .005 < f.duration && f.at(first).z > height) {
+        first += .005;
+      }
+      final q = f.at(first);
+      if (q.z < .45) break;
+      final high = q.z > 1.85;
+      final reverse = q.x * p.lateral < -.45;
+      final dest =
+          q.flat -
+          p.worldOffset(
+            P(_stanceSide(p, high, reverse), _stanceDepth(p, high, q.z)),
+          );
+      final runner = _forecastPlant(p, dest, first);
+      final gap = _stringGap(
+        runner,
+        q,
+        bot,
+        0,
+        reverse,
+        clock + first - elapsed,
+      );
+      if (gap < smallestGap) {
+        smallestGap = gap;
+        best = first;
+      }
+      if (gap < .065 && (runner.pos - dest).length < (high ? .19 : .32)) {
+        return first;
+      }
+    }
+    return best;
+  }
+
+  double _stringGap(
+    Player p,
+    P q,
+    Shot stroke,
+    double jump,
+    bool reverse,
+    double at,
+  ) {
+    final motion = pose(
+      blue: p.dir == 1,
+      woman: isWoman(receiver!),
+      alternate: receiver == partner || receiver == rival,
+      time: 0,
+      contact: p.localOffset(q - p.pos),
+      shot: stroke,
+      jumpWeight: jump,
+      backhand: reverse,
+      velocity: p.localOffset(p.velocity),
+      step: p.step,
+      beat: p.beat,
+      clock: at,
+    );
+    return (p.pos + p.worldOffset(motion.tip) - q).length;
   }
 
   // Contacts and reach use court metres and local metres respectively.
@@ -1520,14 +1694,21 @@ class Match {
         max(_wideContactTime(f), f.duration * f.crossing + .04),
         elapsed + preparationTime,
       );
-      final ceiling = (2.25 + smashRise * defender.jump) * athleteScale;
+      final ceiling =
+          ((defender.legacyRally ? 2.25 : 2.20) + smashRise * defender.jump) *
+          athleteScale;
       while (contactTime - .005 >= earliest) {
         final earlier = f.at(contactTime - .005);
         if (earlier.z > ceiling || earlier.z <= f.at(contactTime).z) break;
         contactTime -= .005;
       }
       final q = f.at(contactTime);
-      if (!_canJumpAt(q, contactTime)) {
+      final repeatWide =
+          !defender.legacyRally &&
+          defender.stroke == Shot.smash &&
+          f.to.x.abs() > 1.75 &&
+          _botLift;
+      if (repeatWide || !_canJumpAt(q, contactTime)) {
         contactTime = standingTime;
         bot = (_lastHitter ?? me).pos.y.abs() > 3.45 && defender.fatigue < .6
             ? Shot.drop
@@ -1535,6 +1716,14 @@ class Match {
       } else {
         _jumpPower = _jumpAt(defender, q.z);
       }
+    }
+    if (_botLift &&
+        !f.fault &&
+        defender != me &&
+        bot != Shot.smash &&
+        _blockStance == null) {
+      contactTime = _standingLift(f, defender, standingTime);
+      if (f.at(contactTime).z < 1.85) _botBeat = false;
     }
     if (shot == Shot.smash) {
       defender.windup = (contactTime - elapsed).clamp(
@@ -1781,7 +1970,9 @@ class Match {
       if (slicing) {
         // Resolve the swing once at the planned overhead contact, even on
         // a miss. Never leave a queued pose frozen as the shuttle drops.
-        if ((r.pos - ball.flat).length < 1.05 && ball.z > 1.85) {
+        final cork = r.legacyRally ? ball : intercept;
+        if ((r.pos - cork.flat).length < 1.05 && cork.z > 1.85) {
+          ball = cork;
           hit(r, shot, false);
           return;
         }
@@ -1794,8 +1985,19 @@ class Match {
         _clearInput();
         return;
       }
-      if (shot == Shot.smash || _blockStance != null) {
-        if (shot == Shot.smash ? smashConnects(r) : _canBlock(r)) {
+      final liftReturn = _botLift && r != me && _blockStance == null;
+      if (shot == Shot.smash || _blockStance != null || liftReturn) {
+        // Resolve one instant, even when a simulation step straddles contact.
+        final exact =
+            r != me && !r.legacyRally && (liftReturn || shot == Shot.smash);
+        final cork = exact ? intercept : ball;
+        final connected = exact
+            ? _stringGap(r, cork, shot, r.jumpWeight, r.backhand, clock) < .095
+            : shot == Shot.smash
+            ? smashConnects(r)
+            : _canBlock(r);
+        if (connected) {
+          ball = cork;
           hit(r, shot, false);
           return;
         }

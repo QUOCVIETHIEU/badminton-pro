@@ -30,8 +30,8 @@ extension _Hub on _CareerMenuState {
       final tour = _tour(s);
       final left = Row(
         children: [
-          Expanded(flex: 28, child: player),
-          Expanded(flex: portrait ? 26 : 35, child: stage),
+          Expanded(flex: portrait ? 28 : 32, child: player),
+          Expanded(flex: portrait ? 26 : 31, child: stage),
         ],
       );
       return Center(
@@ -60,9 +60,14 @@ extension _Hub on _CareerMenuState {
   );
 
   Widget _player(Season s) {
-    final level = s.level;
-    final start = Season.xpFor(level), end = Season.xpFor(level + 1);
-    final earned = s.p.numAt('xp') - start;
+    final rank = s.p.numAt('world_rank');
+    int pointsAt(int r) =>
+        s.table
+            .where((row) => row.numAt('rank') == r)
+            .firstOrNull
+            ?.numAt('points') ??
+        0;
+    final mine = pointsAt(rank), above = rank > 1 ? pointsAt(rank - 1) : mine;
     final outfit = _outfit(s);
     Widget kit(String key) {
       final finish = outfit[key];
@@ -126,13 +131,10 @@ extension _Hub on _CareerMenuState {
         children: [
           _slot(
             7,
-            _caption(
-              'WORLD #${s.p['world_rank']}   /   ${s.woman ? "WOMEN" : "MEN"}',
-              _aqua,
-            ),
+            _caption(s.woman ? "WOMEN'S SINGLES" : "MEN'S SINGLES", _aqua),
           ),
           Expanded(
-            flex: 14,
+            flex: 13,
             child: InkWell(
               onTap: () => _profile(context, s, s.self),
               child: Row(
@@ -146,32 +148,49 @@ extension _Hub on _CareerMenuState {
             ),
           ),
           Expanded(
-            flex: 12,
-            child: _meter(
-              'Level $level',
-              level == 60 ? 'MAX' : '$earned/${end - start} XP',
-              level == 60 ? 1 : earned / (end - start),
-              _aqua,
-            ),
-          ),
-          Expanded(
-            flex: 13,
+            flex: 15,
             child: Tooltip(
-              message: _tr('Recovery'),
+              message: _tr(
+                rank == 1
+                    ? 'World No. 1. Best 10 results in the last 52 weeks.'
+                    : 'Points needed to pass the player ranked one place above you. Best 10 results in the last 52 weeks.',
+              ),
               child: InkWell(
-                onTap: () => go(3, gear: 'Drink'),
-                child: _meter(
-                  'Fitness',
-                  '${s.fitness}%  +',
-                  s.fitness / 100,
-                  s.fitness >= 40 ? lime : _gold,
+                onTap: () => go(4),
+                child: _rankMeter(
+                  rank,
+                  rank == 1 ? mine : max(1, above - mine + 1),
+                  above == 0 ? 0 : (mine / above).clamp(0, 1).toDouble(),
                 ),
               ),
             ),
           ),
-          const Spacer(flex: 2),
           Expanded(
-            flex: 23,
+            flex: 15,
+            child: Tooltip(
+              message: _tr(
+                'Stamina: the least energy every rally starts with. Better kit raises it.',
+              ),
+              child: InkWell(
+                onTap: () => go(2, gear: 'Kit'),
+                child: _staminaMeter(s.stamina),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 15,
+            child: Tooltip(
+              message: _tr(
+                'Resilience: how slowly your energy drains in a rally. Train each week to raise it.',
+              ),
+              child: InkWell(
+                onTap: () => run(weeklyTraining),
+                child: _resilienceMeter(s.resilience),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 19,
             child: Row(
               spacing: 6,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,7 +199,7 @@ extension _Hub on _CareerMenuState {
           ),
           const SizedBox(height: 5),
           Expanded(
-            flex: 23,
+            flex: 19,
             child: Row(
               spacing: 6,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,7 +207,7 @@ extension _Hub on _CareerMenuState {
             ),
           ),
           Expanded(
-            flex: 15,
+            flex: 13,
             child: Row(
               spacing: 5,
               children: [
@@ -392,25 +411,11 @@ extension _Hub on _CareerMenuState {
               ] else
                 _slot(25, const _T('Rest before competing')),
               Expanded(
-                flex: 14,
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    Expanded(
-                      child: _hubButton(
-                        'Rest  +45',
-                        () => change(() => s.activity('Rest')),
-                      ),
-                    ),
-                    Expanded(
-                      child: _hubButton(
-                        'Train +60 XP',
-                        s.fitness < 8 && s.freeCourts == 0
-                            ? null
-                            : () => run(weeklyTraining),
-                      ),
-                    ),
-                  ],
+                flex: 18,
+                child: _trainButton(
+                  s.resilience,
+                  s.freeCourts > 0,
+                  () => run(weeklyTraining),
                 ),
               ),
             ],
@@ -494,7 +499,7 @@ extension _Hub on _CareerMenuState {
               _heading(row.str('name')),
               _caption(_place(row['result']).toUpperCase(), _gold),
               _T(
-                "+${now.p.numAt('xp') - old.p.numAt('xp')} XP   ·   +\$${now.money - old.money}   ·   World #${now.p['world_rank']}",
+                "+\$${now.money - old.money}   ·   World #${old.p['world_rank']} → #${now.p['world_rank']}",
               ),
               if (row['payload_json'] != null) _T(_payout(row)),
               if (now.chapter > old.chapter)
@@ -555,6 +560,135 @@ Widget _hubPanel(List<Widget> children, {Color tint = _panel}) => Container(
   ),
 );
 
+/// A weekly activity: what you do, and what it gives, on two lines.
+/// Enters weekly training. Says what finishing the drill pays: Resilience
+/// now and after the week, doubled on a free court.
+Widget _trainButton(int resilience, bool freeCourt, VoidCallback? action) {
+  final after = resilience + Season.trainingGain(resilience, free: freeCourt);
+  final maxed = resilience >= 100;
+  const number = TextStyle(fontSize: 19, fontWeight: FontWeight.w900);
+  Widget fit(Widget child, Alignment alignment) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
+  return TextButton(
+    style: TextButton.styleFrom(
+      shape: _cut,
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.fromLTRB(7, 3, 8, 3),
+      foregroundColor: _ice,
+      backgroundColor: const Color(0x7a12324f),
+      side: BorderSide(color: lime.withValues(alpha: .45)),
+    ),
+    onPressed: action,
+    child: Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: lime.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: lime.withValues(alpha: .5)),
+          ),
+          child: const Icon(
+            Icons.fitness_center_rounded,
+            size: 20,
+            color: lime,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 5,
+          child: fit(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _T(
+                  'Start training',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+                _T(
+                  maxed ? 'Resilience at maximum' : 'Finish the drill',
+                  style: const TextStyle(fontSize: 12, color: _muted),
+                ),
+              ],
+            ),
+            Alignment.centerLeft,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 4,
+          child: fit(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shield_rounded, size: 13, color: lime),
+                    SizedBox(width: 3),
+                    _T(
+                      'Resilience',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: lime,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (maxed)
+                      Text('100', style: number.copyWith(color: lime))
+                    else ...[
+                      Text(
+                        '$resilience',
+                        style: number.copyWith(color: _muted),
+                      ),
+                      const Icon(
+                        Icons.arrow_right_alt_rounded,
+                        size: 20,
+                        color: _muted,
+                      ),
+                      Text('$after', style: number.copyWith(color: lime)),
+                      if (freeCourt)
+                        const Text(
+                          ' ×2',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: _gold,
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+            Alignment.centerRight,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(color: lime, shape: BoxShape.circle),
+          child: const Icon(Icons.play_arrow_rounded, size: 21, color: navy),
+        ),
+      ],
+    ),
+  );
+}
+
 Widget _hubButton(String title, VoidCallback? action, {bool primary = false}) {
   final icon = switch (title) {
     'Journal' => Icons.emoji_events_outlined,
@@ -605,49 +739,168 @@ Widget _hubButton(String title, VoidCallback? action, {bool primary = false}) {
   );
 }
 
-Widget _meter(String label, String value, double progress, Color color) =>
+String _grouped(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+/// World rank on the left, points needed to climb one place on the right.
+/// At No. 1 the right side shows the player's total instead.
+/// A hub meter: a label on the left, a value on the right and a bar below.
+/// The line scales as one, so on a wide panel both halves keep full size at
+/// the edges and on a narrow one they shrink together.
+Widget _meterLine(Widget left, Widget right, double progress, Color color) =>
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          flex: 4,
-          child: Row(
-            children: [
-              Expanded(
-                child: _fit(
-                  _T(
-                    label,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                      fontSize: 13,
+          flex: 6,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              // A short line shrinks for height too; widen it by the same
+              // factor so the value still reaches the right edge.
+              const height = 34.0;
+              final k = min(1.0, c.maxHeight / height);
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  height: height,
+                  child: IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: c.maxWidth / k),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          left,
+                          Padding(
+                            padding: const EdgeInsets.only(left: 12),
+                            child: right,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ),
-        Expanded(
-          child: LinearProgressIndicator(
-            borderRadius: BorderRadius.circular(6),
-            value: progress.clamp(0, 1),
-            color: color,
-            backgroundColor: const Color(0xff324e64),
-          ),
+        const SizedBox(height: 3),
+        LinearProgressIndicator(
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(6),
+          value: progress.clamp(0, 1),
+          color: color,
+          backgroundColor: const Color(0xff324e64),
         ),
         const Spacer(),
       ],
     );
+
+/// Stamina from kit, out of 100.
+Widget _staminaMeter(int stamina) =>
+    _statMeter(Icons.bolt_rounded, 'Stamina', stamina, const Color(0xffffa94d));
+
+/// Resilience from training, out of 100.
+Widget _resilienceMeter(int resilience) =>
+    _statMeter(Icons.shield_rounded, 'Resilience', resilience, lime);
+
+Widget _statMeter(IconData icon, String label, int value, Color color) =>
+    _meterLine(
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 5),
+          _T(
+            label,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            '$value',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+              color: color,
+            ),
+          ),
+          const Text(
+            ' / 100',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: _muted,
+            ),
+          ),
+        ],
+      ),
+      value / 100,
+      color,
+    );
+
+Widget _rankMeter(int rank, int points, double progress) {
+  final top = rank == 1;
+  final accent = top ? _gold : _aqua;
+  final left = Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Text(
+        '#$rank',
+        style: const TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+        ),
+      ),
+      const SizedBox(width: 7),
+      _T(
+        'WORLD',
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .6,
+          color: _muted,
+        ),
+      ),
+    ],
+  );
+  final right = Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Icon(
+        top ? Icons.emoji_events_rounded : Icons.arrow_upward_rounded,
+        size: 20,
+        color: accent,
+      ),
+      const SizedBox(width: 3),
+      Text(
+        _grouped(points),
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w900,
+          color: accent,
+        ),
+      ),
+      const SizedBox(width: 5),
+      _T(
+        top ? 'pts' : 'pts to #${rank - 1}',
+        style: const TextStyle(fontSize: 15, color: _muted),
+      ),
+    ],
+  );
+  return _meterLine(left, right, progress, accent);
+}
 
 class _Turntable extends StatefulWidget {
   final Body model;

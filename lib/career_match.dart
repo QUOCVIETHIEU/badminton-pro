@@ -151,7 +151,13 @@ class _CareerMatch extends Match {
       'Ember' => 0,
       _ => 1,
     };
-    bottles = 0;
+    // Drinks come from the career inventory, the strongest first.
+    _drinks = [
+      for (final i in season.items.where((i) => i['category'] == 'Drink'))
+        for (var n = 0; n < i.numAt('owned'); n++)
+          (i.str('id'), i.numAt('recovery')),
+    ]..sort((x, y) => y.$2 - x.$2);
+    bottles = _drinks.length;
     crowd.fill = _fill[season.event!['tier']] ?? 1;
     if (saved == null) {
       final past = season.h2h[season.rival['id']]?['ai'];
@@ -167,6 +173,8 @@ class _CareerMatch extends Match {
     }
     if (saved != null) {
       final state = saved['base'] as RowData;
+      _boost = (state['boost'] as num?)?.toInt() ?? 0;
+      _boostSet = (state['boostSet'] as num?)?.toInt() ?? -1;
       if (state['lost'] case final List history) {
         lostPoints.addAll(history.whereType<String>().take(3));
       }
@@ -200,7 +208,12 @@ class _CareerMatch extends Match {
           ? stored.toDouble()
           : max(60.0, 100.0 - 3 * played);
       for (final player in players) {
-        player.startRally(energy);
+        player.legacyRally = state['rallyModel'] != 2;
+        player.startRally(
+          player == me
+              ? energy
+              : (state['botOpening'] as num?)?.toDouble() ?? energy,
+        );
       }
     }
     startPoint();
@@ -225,6 +238,8 @@ class _CareerMatch extends Match {
             play(Shot.values[cmd[3]]);
           case 'side':
             selectAim(cmd[3]);
+          case 'drink':
+            _applyDrink((cmd[3] as num).toInt());
         }
       }
       while (frame < saved['frame']) {
@@ -252,7 +267,11 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
+      'rallyModel': me.legacyRally ? 1 : 2,
+      'botOpening': cpu.rallyEnergy,
       'openingEnergy': me.rallyEnergy,
+      'boost': _boost,
+      'boostSet': _boostSet,
       'a': a,
       'b': b,
       'serve': serving,
@@ -368,8 +387,43 @@ class _CareerMatch extends Match {
   @override
   void setup() {
     super.setup();
-    me.effortScale = 1 - min(.15, .005 * season.p.numAt('endurance'));
-    me.speedScale = 1 - .06 * (1 - season.fitness / 40).clamp(.0, 1.0);
+    // Training resilience slows the drain; shoes add foot speed.
+    me.effortScale = 1 - .0035 * season.resilience;
+    me.speedScale = 1 + .007 * season.stat('speed');
+  }
+
+  List<(String, int)> _drinks = [];
+  int _boost = 0, _boostSet = -1;
+
+  /// The kit's stamina raises the floor and slows the slide of opening
+  /// energy across a match. A drink adds half its value to every rally
+  /// start for the rest of the set.
+  @override
+  double openingEnergy(Player p, int played) {
+    if (p != me) return super.openingEnergy(p, played);
+    final stamina = season.stat('endurance');
+    final floor = season.stamina.toDouble();
+    final slide = played * (1 - .05 * stamina).clamp(.3, 1.0);
+    final boost = _boostSet == setScores.length ? _boost / 2 : 0;
+    return min(100.0, max(floor, 100.0 - slide) + boost);
+  }
+
+  void _applyDrink(int recovery) {
+    me.rallyEnergy = min(100.0, me.rallyEnergy + recovery);
+    if (_boostSet != setScores.length) _boost = 0;
+    _boost = max(_boost, recovery);
+    _boostSet = setScores.length;
+  }
+
+  @override
+  bool drink() {
+    if (!canDrink || _drinks.isEmpty) return false;
+    final (item, recovery) = _drinks.removeAt(0);
+    bottles = _drinks.length;
+    logInput('drink', null, recovery);
+    _applyDrink(recovery);
+    season.consumeDrink(item);
+    return true;
   }
 }
 

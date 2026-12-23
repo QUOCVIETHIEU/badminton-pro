@@ -358,7 +358,7 @@ class MatchControls extends StatelessWidget {
       const smashRight = 0.0;
 
       // Leave the sideline clear when the controls have narrow side gutters.
-      final showTrick = g.trickReady;
+      final showTrick = g.trickReady || g.trickQueued;
       final stackedBottom =
           shotBottom + upperRow + smashSize + 2 * shotPadding + 2;
       final roomAbove = bounds.maxHeight - small - stackedBottom - 8;
@@ -576,7 +576,8 @@ class MatchControls extends StatelessWidget {
                 diameter: trickSize,
                 hitPadding: stackTrick ? 3 : shotPadding,
                 caption: 'Trickshot',
-                hint: true,
+                selected: g.trickQueued,
+                hint: !g.trickQueued,
               ),
             if ((g is! _Practice || g.drill == _Drill.smash) &&
                 g.smashReady &&
@@ -958,6 +959,20 @@ class _Disc extends CustomPainter {
             ..close(),
         );
       case _Glyph.trick:
+        if (selected) {
+          c.drawPath(
+            Path()
+              ..moveTo(29, 39)
+              ..lineTo(44, 52)
+              ..lineTo(71, 23),
+            p
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = 8,
+          );
+          break;
+        }
         // A curling trajectory and a glint at the point of deception.
         c.drawPath(
           Path()

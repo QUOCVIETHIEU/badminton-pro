@@ -98,7 +98,6 @@ extension _Shop on _CareerMenuState {
     final locked =
         (!drink && (s.event != null || wearing)) ||
         (buy && s.money < item.numAt('price'));
-    final use = drink && owned;
     final finish = _outfit(s, preview: item)[category]!;
     return _box([
       _caption(
@@ -139,9 +138,7 @@ extension _Shop on _CareerMenuState {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: _T(
-          drink
-              ? "Fitness +${item['recovery']}"
-              : "Power +${item['power']}   Accuracy +${item['accuracy']}   Energy +${item['endurance']}",
+          _itemStats(item),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
@@ -158,16 +155,6 @@ extension _Shop on _CareerMenuState {
               locked ? null : () => change(() => s.purchase(item)),
             ),
           ),
-          if (use)
-            Expanded(
-              child: _cta(
-                'Use',
-                saved != null || s.fitness >= 100
-                    ? null
-                    : () => change(() => s.purchase(item, use: true)),
-                primary: false,
-              ),
-            ),
         ],
       ),
     ], color: Color.lerp(_panel, accent, .12)!);
@@ -306,3 +293,13 @@ class _ProductMesh extends CustomPainter {
   bool shouldRepaint(_ProductMesh old) =>
       old.category != category || old.finish != finish || old.accent != accent;
 }
+
+/// What an item does, by category: rackets give power and accuracy, shoes
+/// speed, kits stamina and drinks energy during a match.
+String _itemStats(RowData item) => switch (item['category']) {
+  'Racket' => "Power +${item['power']}   Accuracy +${item['accuracy']}",
+  'Shoes' => "Speed +${item['speed']}",
+  'Kit' => "Stamina +${item['endurance']}",
+  'Drink' => "Match energy +${item['recovery']}  ·  owned ${item['owned']}",
+  _ => 'Style only',
+};

@@ -87,4 +87,59 @@ void main() {
       });
     });
   }
+
+  testWidgets('creating a player opens the career home', (tester) async {
+    tester.view.physicalSize = const Size(740, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    WidgetController.hitTestWarningShouldBeFatal = true;
+    final dir = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('career_new'),
+    );
+    await tester.runAsync(() => databaseFactory.setDatabasesPath(dir!.path));
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(theme: ThemeData.dark(), home: const CareerMenu()),
+    );
+    await settle();
+    expect(find.text('Enter a name to begin'), findsOneWidget);
+    await tester.tap(find.text('Women'));
+    await tester.tap(find.text('Left'));
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await tester.pump();
+    expect(find.text('02  /  12'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nationPicker')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Choose nation'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(TextField),
+      ),
+      'ICE',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Iceland'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Choose nation'), findsNothing);
+    expect(find.text('Iceland'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('playerName')), 'Lan');
+    tester.testTextInput.hide();
+    await tester.pump();
+    await tester.tap(find.text('Begin career'));
+    await settle();
+    expect(find.textContaining('CHAPTER 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+  });
 }

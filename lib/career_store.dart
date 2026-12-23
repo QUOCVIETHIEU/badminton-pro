@@ -41,11 +41,11 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 2;
+  static const catalogVersion = 4;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
-      'endurance', 'recovery', 'shape', 'colors', 'motif', 'detail',
+      'endurance', 'recovery', 'shape', 'colors', 'motif', 'detail', 'speed',
     ],
     'event': [
       'tier', 'name', 'week', 'period', 'offset', 'scope', 'format', 'draw', //
@@ -78,6 +78,35 @@ class CareerStore {
     );
     try {
       await db.transaction((t) async {
+        Future<bool> has(String table, String column) async =>
+            (await t.rawQuery(
+              'PRAGMA table_info($table)',
+            )).any((c) => c['name'] == column);
+        // Version 3 replaced level and XP with the BWF ranking. Version 4
+        // gives each item category one job, adds shoe speed and replaces
+        // weekly Fitness and Form with Resilience from training.
+        if (!await has('profile', 'form')) {
+          await t.execute(
+            'ALTER TABLE profile ADD COLUMN form INTEGER NOT NULL DEFAULT 0 CHECK(form BETWEEN 0 AND 5)',
+          );
+        }
+        if (!await has('profile', 'resilience')) {
+          await t.execute(
+            'ALTER TABLE profile ADD COLUMN resilience INTEGER NOT NULL DEFAULT 0 CHECK(resilience BETWEEN 0 AND 100)',
+          );
+        }
+        if (!await has('item', 'speed')) {
+          await t.execute(
+            'ALTER TABLE item ADD COLUMN speed INTEGER NOT NULL DEFAULT 0',
+          );
+          await t.execute('DROP VIEW IF EXISTS loadout');
+          await t.execute(
+            "CREATE VIEW loadout AS SELECT owner,sum(power) power,sum(accuracy) accuracy,sum(endurance) endurance,sum(speed) speed,"
+            "max(CASE WHEN equipped='Racket' THEN tier END) racket,max(CASE WHEN equipped='Shoes' THEN tier END) shoes,"
+            "max(CASE WHEN equipped='Kit' THEN tier END) kit,max(CASE WHEN equipped='Accessory' THEN tier END) accessory "
+            'FROM inventory JOIN item ON item.id=inventory.item WHERE equipped IS NOT NULL GROUP BY owner',
+          );
+        }
         for (final MapEntry(key: table, value: columns) in _catalog.entries) {
           for (final c in columns) {
             await t.execute(
@@ -162,21 +191,70 @@ class Season {
   int get year => (week - 1) ~/ 52 + 1;
   int get day => (week - 1) % 52 + 1;
 
-  /// Total XP needed to reach [level]. Each level costs 50 XP more than the
-  /// one before, so the cap of 60 is a long-term goal rather than week 40.
-  static int xpFor(int level) => 25 * (level - 1) * (level + 6);
-  int get level {
-    final xp = p.numAt('xp');
-    int l = 1;
-    while (l < 60 && xp >= xpFor(l + 1)) {
-      l++;
+  /// Resilience, 0 to 100, from weekly training. It slows how fast energy
+  /// drains in a rally and never fades.
+  int get resilience => p.numAt('resilience');
+
+  /// Stamina out of 100: the least energy every rally starts with. Kit
+  /// raises it from 80 to at most 97.
+  int get stamina => min(97, 80 + 3 * stat('endurance') ~/ 2);
+
+  /// Resilience a completed training week adds: 5 at the start, falling to
+  /// 1 near the cap. A free court doubles it.
+  static int trainingGain(int resilience, {bool free = false}) =>
+      min(100 - resilience, (1 + (100 - resilience) ~/ 25) * (free ? 2 : 1));
+
+  /// Equipped gear: racket power and accuracy, shoe speed, kit stamina.
+  int stat(String key) => p.numAt(key);
+
+  /// BWF World Ranking points (2024 to 2026 table) by finishing position:
+  /// winner, runner-up, semi-final, quarter-final, round of 16, round of 32,
+  /// round of 64 and the round before it, used here for qualifying.
+  static const bwf = {
+    'World': [14500, 12500, 10500, 8200, 6000, 3700, 1450, 750],
+    'Games': [14500, 12500, 10500, 8200, 6000, 3700, 1450, 750],
+    'Finals': [14000, 12000, 10000, 7800, 5700, 3500, 1400, 720],
+    'Crown': [12000, 10200, 8400, 6600, 4800, 3000, 1200, 600],
+    'Lift750': [11000, 9350, 7700, 6050, 4320, 2660, 1060, 520],
+    'Lift500': [9200, 7800, 6420, 5040, 3600, 2220, 880, 430],
+    'Lift300': [7000, 5950, 4900, 3850, 2750, 1670, 660, 320],
+    'Continental': [7000, 5950, 4900, 3850, 2750, 1670, 660, 320],
+    'Lift100': [5500, 4680, 3850, 3030, 2110, 1290, 510, 240],
+    'Challenge': [4000, 3400, 2800, 2200, 1520, 920, 360, 170],
+    'Series': [2500, 2130, 1750, 1370, 920, 550, 210, 100],
+    'Future': [1700, 1420, 1170, 920, 600, 350, 130, 60],
+  };
+
+  /// Ranking points for finishing [e] at [place]. Tour events follow the
+  /// BWF table; home events use a share of their catalog points.
+  static int pointsFor(RowData e, String place) {
+    final table = bwf[e['tier']];
+    if (table == null) {
+      const share = {
+        'QUAL': 5, 'R64': 10, 'R32': 25, 'R16': 40, 'GROUP': 20, 'QF': 55, //
+        'SF': 70, 'BRONZE': 75, 'F': 85, 'WIN': 100,
+      };
+      return (e.numAt('points') * share[place]! / 100).round();
     }
-    return l;
+    return switch (place) {
+      'WIN' => table[0],
+      'F' => table[1],
+      // Olympic bronze 11,500; fourth place keeps the semi-final 10,500.
+      'BRONZE' => e['tier'] == 'Games' ? 11500 : table[2],
+      'SF' => table[2],
+      'QF' => table[3],
+      // Finals group exits finish third or fourth in the group. Games
+      // group exits finish 17th to 32nd.
+      'GROUP' => e['tier'] == 'Finals' ? 7700 : table[5],
+      'R16' => table[4],
+      'R32' => table[5],
+      'R64' => table[6],
+      _ => table[7],
+    };
   }
 
   int get money => p.numAt('dollars');
   int get chapter => p.numAt('completed');
-  int get fitness => p.numAt('fitness');
   int get seed => p.numAt('seed') + week * 131;
   late final RowData appearance = jsonDecode(p.str('appearance')) as RowData;
   late final int lookId = appearance['look'] ?? 0;
@@ -209,8 +287,8 @@ class Season {
   final practice = <String, String>{};
   final mastered = <String>{};
   final training = <String, String>{};
-  // Court passes from a missed District goal. Each covers one weekly
-  // training session without the Fitness cost.
+  // Court passes from a missed District goal. Each doubles the Resilience
+  // one weekly training session adds.
   int freeCourts = 0;
   // Head-to-head per opponent id: wins, losses and the AI reads it finished
   // the last real match with. A rival remembers how you played them.
@@ -223,9 +301,6 @@ class Season {
     String marks, {
     required bool weekly,
   }) async {
-    if (weekly && fitness < 8 && freeCourts < 1) {
-      throw StateError('Rest before training');
-    }
     final progress = weekly ? training : practice;
     final target = switch (key) {
       'clear' => 3,
@@ -264,7 +339,11 @@ class Season {
         await t.rawUpdate('UPDATE profile SET revision=revision+1 WHERE id=?', [
           id,
         ]);
-        await advance(t, 60, free ? 0 : -8, chapter);
+        await advance(
+          t,
+          chapter,
+          resilience: trainingGain(resilience, free: free),
+        );
       }
       final award =
           !weekly && passed && !mastered.contains(key) && mastered.length == 2;
@@ -279,7 +358,7 @@ class Season {
           'passed': passed,
           if (free) 'free': true,
           'summary': weekly
-              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  +60 XP  ${free ? 'Free court' : '−8 Fitness'}" : ""}'
+              ? '$key  ·  ${marks.length}/5 played${marks.length == 5 ? "  ·  Resilience +${trainingGain(resilience, free: free)}${free ? '  Free court' : ''}" : ""}'
               : '$key  ·  ${marks.length}/5 played${passed ? "  ·  Mastered" : ""}',
         }),
       }, conflictAlgorithm: ConflictAlgorithm.replace);
@@ -388,7 +467,6 @@ class Season {
   ) sync* {
     for (final (key, have, message) in [
       ('chapter', chapter, "Complete chapter ${e['chapter']}"),
-      ('level', level, "Reach level ${e['level']}"),
     ]) {
       final need = e.numAt(key);
       if (need > 0) {
@@ -415,7 +493,7 @@ class Season {
         failure: rank > limit ? "Reach top $limit" : null,
       );
     }
-    for (final k in ['racket', 'shoes', 'kit', 'accessory']) {
+    for (final k in ['racket', 'shoes', 'kit']) {
       final need = e.numAt(k), have = p.numAt(k);
       if (need > 0) {
         yield (
@@ -425,14 +503,7 @@ class Season {
         );
       }
     }
-    final minimum = e.numAt('fitness'), fee = cost(e);
-    if (minimum > 0) {
-      yield (
-        key: 'fitness',
-        value: '$fitness / $minimum',
-        failure: fitness < minimum ? "Fitness $minimum needed" : null,
-      );
-    }
+    final fee = cost(e);
     if (fee > 0) {
       yield (
         key: 'fee',
@@ -508,54 +579,51 @@ class Season {
     );
   }
 
-  Future<void> purchase(RowData i, {bool use = false}) =>
-      action(i.str('category'), (t) async {
-        final drink = i['category'] == 'Drink';
-        if (event != null && !drink) {
-          throw StateError('Equipment locked during competition');
-        }
-        if (use) {
-          if (!drink || fitness == 100 || i['owned'] == 0) {
-            throw StateError('Cannot use this item');
-          }
-          await give(t, i.str('id'), -1);
-          await t.rawUpdate(
-            'UPDATE profile SET fitness=min(100,fitness+?) WHERE id=?',
-            [i['recovery'], id],
-          );
-          return "Used ${i['name']}";
-        }
-        final buy = drink || i['owned'] == 0;
-        if (buy) {
-          if (money < i.numAt('price')) throw StateError('Insufficient funds');
-          await cash(t, -i.numAt('price'), 'Purchase');
-          await give(t, i.str('id'), 1);
-        }
-        if (!drink) {
-          await t.rawUpdate(
-            'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
-            [id, i['category']],
-          );
-          await t.rawUpdate(
-            'UPDATE inventory SET equipped=? WHERE owner=? AND item=?',
-            [i['category'], id, i['id']],
-          );
-        }
-        return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
-      });
+  Future<void> purchase(RowData i) => action(i.str('category'), (t) async {
+    final drink = i['category'] == 'Drink';
+    if (event != null && !drink) {
+      throw StateError('Equipment locked during competition');
+    }
+    final buy = drink || i['owned'] == 0;
+    if (buy) {
+      if (money < i.numAt('price')) throw StateError('Insufficient funds');
+      await cash(t, -i.numAt('price'), 'Purchase');
+      await give(t, i.str('id'), 1);
+    }
+    if (!drink) {
+      await t.rawUpdate(
+        'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
+        [id, i['category']],
+      );
+      await t.rawUpdate(
+        'UPDATE inventory SET equipped=? WHERE owner=? AND item=?',
+        [i['category'], id, i['id']],
+      );
+    }
+    return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
+  });
+
+  /// A week working at the club for \$35. The planner uses it for weeks
+  /// without an open event.
   Future<void> activity(String name) => action(name, (t) async {
     if (event != null) throw StateError('Finish the tournament first');
-    final (delta, xp, amount) = switch (name) {
-      'Work' => (18, 0, 35),
-      'Rest' => (45, 0, 0),
-      _ => throw StateError('Unknown activity'),
-    };
-    if (fitness + delta < 0) throw StateError('Rest before training');
-    if (amount > 0) await cash(t, amount, name);
-    await advance(t, xp, delta, chapter);
-    return "${xp > 0 ? '+$xp XP  ' : ''}${amount > 0 ? '+\$$amount  ' : ''}Fitness ${min(100, fitness + delta)}";
+    if (name != 'Work') throw StateError('Unknown activity');
+    await cash(t, 35, name);
+    await advance(t, chapter);
+    return '+\$35';
   });
-  Future<void> advance(Transaction t, int xp, int delta, int done) async {
+
+  /// Drink one bottle during a match. Returns false when none is left.
+  Future<bool> consumeDrink(String item) async {
+    final changed = await db.rawUpdate(
+      'UPDATE inventory SET qty=qty-1 WHERE owner=? AND item=? AND qty>0',
+      [id, item],
+    );
+    return changed == 1;
+  }
+
+  /// Move to the next week. [resilience] is what a training week adds.
+  Future<void> advance(Transaction t, int done, {int resilience = 0}) async {
     final rng = Random(seed);
     final batch = t.batch();
     final seasonStart = week - day + 1;
@@ -600,8 +668,10 @@ class Season {
       [id, week - 51, week],
     );
     final top = <String, List<int>>{}, tour = <String, int>{};
+    final played = <String, int>{};
     for (final row in results) {
       final key = row.str('athlete');
+      played[key] = (played[key] ?? 0) + 1;
       final list = top.putIfAbsent(key, () => []);
       if (list.length < 10) list.add(row.numAt('world'));
       if (row.numAt('week_no') >= seasonStart) {
@@ -624,10 +694,9 @@ class Season {
     ranked.sort((a, b) {
       final diff = b.numAt('total') - a.numAt('total');
       if (diff != 0) return diff;
-      final x = top[a['athlete']] ?? [], y = top[b['athlete']] ?? [];
-      for (int i = 0; i < min(x.length, y.length); i++) {
-        if (x[i] != y[i]) return y[i] - x[i];
-      }
+      // BWF: on equal points, more tournaments played ranks higher.
+      final more = (played[b['athlete']] ?? 0) - (played[a['athlete']] ?? 0);
+      if (more != 0) return more;
       return a.numAt('rank') - b.numAt('rank');
     });
     if (day == 48 || (day == 26 && year % 4 == 0)) {
@@ -688,21 +757,16 @@ class Season {
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     await t.rawUpdate(
-      'UPDATE profile SET week_no=week_no+1,xp=xp+?,fitness=min(100,max(0,fitness+?)),completed=? WHERE id=?',
-      [xp, delta, done, id],
+      'UPDATE profile SET week_no=week_no+1,resilience=min(100,resilience+?),completed=? WHERE id=?',
+      [resilience, done, id],
     );
   }
 
   /// [prep] is the chapter 16 choice before the draw: 'video' studies the
-  /// chapter rival, 'rest' recovers 5 Fitness.
+  /// chapter rival, 'rest' sleeps on the train and packs a Citrus Boost.
   Future<void> enter(RowData e, {String? prep}) => action('Entered', (t) async {
     if (event != null || gate(e) != null) throw StateError('Not eligible');
-    if (prep == 'rest') {
-      await t.rawUpdate(
-        'UPDATE profile SET fitness=min(100,fitness+5) WHERE id=?',
-        [id],
-      );
-    }
+    if (prep == 'rest') await give(t, 'D0', 1);
     final local = e.numAt('chapter') < 5;
     final random = Random(seed);
     final rivals = await t.rawQuery(
@@ -843,12 +907,30 @@ class Season {
   }
 
   static List<RowData> standings(List members) => _Draw.standings(members);
+
+  /// Simulated strength: the typical rating of athletes ranked around the
+  /// player, plus one point per 20 Resilience.
+  int get rating {
+    final rank = p.numAt('world_rank');
+    final near =
+        table
+            .where(
+              (r) =>
+                  r['athlete'] != 'SELF' && (r.numAt('rank') - rank).abs() <= 6,
+            )
+            .map((r) => r.numAt('rating'))
+            .toList()
+          ..sort();
+    final base = near.isEmpty ? 40 : near[near.length ~/ 2];
+    return min(98, base + resilience ~/ 20);
+  }
+
   RowData get self => {
     'id': 'SELF',
     'alias': p['display_name'],
     'hand': leftHanded ? 'L' : 'R',
     'nation': p['nation'],
-    'rating': min(98, 40 + level),
+    'rating': rating,
   };
   List<List<RowData>> get groups => [
     for (final group in draw['groups'] ?? []) _Draw.standings(group),
@@ -979,9 +1061,7 @@ class Season {
     List<double>? memory,
   }) => action(simulated ? 'Simulated match' : 'Match', (t) async {
     final won = scores.where((s) => s.$1 > s.$2).length == 2;
-    final xp = won ? 100 : 45;
     final money = won ? 10 : 4;
-    final delta = -5 - (scores.length == 3 ? 2 : 0) - (long ? 2 : 0);
     final e = event!;
     final summary =
         "${won ? 'W' : 'L'}  ${rival['alias']}  ${scores.map((s) => '${s.$1}–${s.$2}').join('   ')}";
@@ -1121,12 +1201,8 @@ class Season {
     }
     if (place == null) {
       b['next'] = field.first;
-      await t.rawUpdate(
-        'UPDATE profile SET xp=xp+?,fitness=max(0,fitness+?) WHERE id=?',
-        [xp, delta + 3, id],
-      );
     } else {
-      final passed = await settle(t, e, place, xp, delta, b);
+      final passed = await settle(t, e, place, b);
       if (!passed && e['tier'] == 'Trials' && goal.numAt('id') == 5) {
         await t.insert('journal', {
           'owner': id,
@@ -1162,7 +1238,7 @@ class Season {
       id,
       week,
     ]);
-    return '$summary  +\$$money  +$xp XP';
+    return '$summary  +\$$money';
   });
 
   /// Leave the current tournament between matches. The fee is not refunded.
@@ -1185,10 +1261,12 @@ class Season {
             8 => 'QF',
             _ => 'R$fieldSize',
           };
-    const share = {'QUAL': (1, 5), 'R64': (2, 10)};
-    final (pct, pts) = !played ? (0, 0) : share[reached] ?? (4, 25);
+    const share = {'QUAL': 1, 'R64': 2};
+    final pct = !played ? 0 : share[reached] ?? 4;
     final amount = (e.numAt('prize') * pct / 100).round();
-    final points = (e.numAt('points') * pts / 100).round();
+    final points = !played
+        ? 0
+        : pointsFor(e, share.containsKey(reached) ? reached : 'R32');
     if (amount > 0) await cash(t, amount, 'Prize');
     if (points > 0) {
       await t.insert('result', {
@@ -1213,7 +1291,7 @@ class Season {
       id,
       week,
     ]);
-    await advance(t, 0, 16, chapter);
+    await advance(t, chapter);
     return "${e['name']}  ·  Withdrew${amount > 0 ? '  +\$$amount' : ''}${points > 0 ? '  +$points pts' : ''}";
   });
 
@@ -1288,7 +1366,7 @@ class Season {
 
   /// One protected week on the way to the next chapter event. The tour
   /// plays on, the player's ranking results move forward with the calendar
-  /// so none expire, and Fitness recovers. No XP, money or points are earned.
+  /// so none expire. No money or points are earned.
   Future<void> skipWeek() async {
     if (event != null) throw StateError('Finish the tournament first');
     await db.transaction((t) async {
@@ -1307,19 +1385,14 @@ class Season {
         "UPDATE result SET week_no=-week_no WHERE owner=? AND athlete='SELF' AND week_no<0",
         [id],
       );
-      await advance(t, 0, 45, chapter);
+      await advance(t, chapter);
     });
   }
 
   /// Reasons the chapter event could still refuse entry after a skip.
-  /// Skipping protects ranking points but never raises level or rank.
+  /// Skipping protects ranking points but never raises rank.
   List<String> skipWarnings(RowData e) {
     final out = <String>[];
-    if (level < e.numAt('level')) {
-      out.add(
-        'Level ${e['level']} needed. You are Lv $level and skipping earns no XP.',
-      );
-    }
     final rank = p.numAt('world_rank');
     if (e['tier'] == 'Games') {
       if (rank > 16) {
@@ -1366,23 +1439,15 @@ class Season {
             final pts = b.numAt('points') - a.numAt('points');
             return pts != 0 ? pts : b.numAt('prize') - a.numAt('prize');
           });
-    if (fitness >= 50 && open.isNotEmpty) {
+    if (open.isNotEmpty) {
       await enter(open.first);
       return 'Entered ${open.first['name']}';
     }
-    final name = fitness < 70 ? 'Rest' : 'Work';
-    await activity(name);
-    return name;
+    await activity('Work');
+    return 'Work';
   }
 
-  Future<bool> settle(
-    Transaction t,
-    RowData e,
-    String place,
-    int xp,
-    int delta,
-    RowData b,
-  ) async {
+  Future<bool> settle(Transaction t, RowData e, String place, RowData b) async {
     const factors = {
       'QUAL': (1, 5),
       'R64': (2, 10),
@@ -1395,7 +1460,7 @@ class Season {
       'F': (55, 85),
       'WIN': (100, 100),
     };
-    final (pct, pts) = factors[place]!;
+    final (pct, _) = factors[place]!;
     final passed =
         chapter < 24 &&
         goal['tier'] == e['tier'] &&
@@ -1406,7 +1471,7 @@ class Season {
     final amount =
         (firstExit ? 0 : (e.numAt('prize') * pct / 100).round()) +
         (passed ? goal.numAt('bonus') : 0);
-    final points = (e.numAt('points') * pts / 100).round();
+    final points = pointsFor(e, place);
     await cash(t, amount, 'Prize');
     String reward = '';
     if (place == 'WIN' || place == 'F') {
@@ -1467,7 +1532,7 @@ class Season {
         'reward': reward,
       }),
     });
-    await advance(t, xp, delta + 16, chapter + (passed ? 1 : 0));
+    await advance(t, chapter + (passed ? 1 : 0));
     return passed;
   }
 }

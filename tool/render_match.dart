@@ -47,6 +47,72 @@ Future<void> main() async {
     image.dispose();
   }
 
+  if (Platform.environment['TRICK_REVIEW'] == '1') {
+    // Render the same high feed with early and late slice preparations.
+    for (final (scene, left, lead) in const [
+      ('early', false, .75),
+      ('late', false, .23),
+      ('mirror', true, .37),
+    ]) {
+      g = game.Match((_) {}, random: Random(23))..level = 3;
+      play = game.Arena(g, frames);
+      g.me.leftHanded = left;
+      g.serving = false;
+      g.setup();
+      g.hit(g.cpu, Shot.clear, true);
+      double? first, last;
+      var selected = false;
+      for (var i = 0; i < 480 && g.live && g.hits == 1; i++) {
+        g.tick(1 / 180);
+        if (g.trickReady) {
+          first ??= g.remaining;
+          last = g.remaining;
+        }
+        if (!selected && g.remaining <= lead) {
+          selected = true;
+          if (left || scene == 'late') g.pressAim(-1, 2);
+          g.playTrick();
+        }
+        if (g.hits == 1 && g.remaining > .08 && g.remaining <= .08 + 1 / 180) {
+          await save(await render(), 'trick-$scene-windup');
+        }
+      }
+      stdout.writeln(
+        '$scene offer $first to $last, ${g.info}, hits ${g.hits}, slice ${g.me.slice}, target ${g.flight!.to.x}',
+      );
+      await save(await render(), 'trick-$scene-contact');
+    }
+    keepAlive.cancel();
+    exit(0);
+  }
+  if (Platform.environment['LIFT_REVIEW'] == '1') {
+    for (final (scene, shot, side, hold) in const [
+      ('centre', Shot.smash, 0.0, 11),
+      ('left', Shot.smash, -1.0, 36),
+      ('right', Shot.smash, 1.0, 36),
+      ('attack', Shot.clear, 0.0, 24),
+    ]) {
+      g = game.Match((_) {}, random: Random(23))..level = 3;
+      g.setup();
+      play = game.Arena(g, frames);
+      g.cpu.pos = const P(0, 3.8);
+      g.me.pos = const P(0, -3.5);
+      g.ball = const P(-.3, 3.45, 2.64);
+      g.hit(g.cpu, shot, false);
+      if (side != 0) g.pressAim(side, 2);
+      g.press(Shot.clear, 1);
+      for (var frame = 0; frame < 720 && g.live && g.hits < 3; frame++) {
+        if (frame == hold) g.release(1);
+        g.tick(1 / 180);
+        if (g.hits == 2 && g.remaining > 0 && g.remaining <= 1 / 180) {
+          await save(await render(), 'lift-$scene-before');
+        }
+      }
+      await save(await render(), 'lift-$scene-after');
+    }
+    keepAlive.cancel();
+    exit(0);
+  }
   final closing = Platform.environment['CEREMONY_VIDEO'];
   if (closing != null && !['singles', 'doubles'].contains(closing)) {
     throw ArgumentError('Choose singles or doubles');

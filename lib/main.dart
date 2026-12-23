@@ -23,6 +23,7 @@ part 'story_vi.dart';
 part 'match.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
+part 'countries.dart';
 part 'career_hub.dart';
 part 'pro_shop.dart';
 part 'career_calendar.dart';
@@ -195,6 +196,11 @@ class _GameState extends State<Game>
   }
 
   Future<void> drink() async {
+    // Career drinks come from the career inventory and save themselves.
+    if (widget.season != null) {
+      if (g.drink()) setState(() {});
+      return;
+    }
     if (!inventoryReady || !g.drink()) return;
     setState(() => inventoryReady = false);
     try {
@@ -511,7 +517,9 @@ class _GameState extends State<Game>
                       MatchControls(
                         hudScale: scale,
                         game: g,
-                        onDrink: inventoryReady ? drink : null,
+                        onDrink: inventoryReady || widget.season != null
+                            ? drink
+                            : null,
                         audio: sounds.enabled,
                         toggleAudio: () =>
                             setState(() => sounds.enabled = !sounds.enabled),
@@ -640,7 +648,7 @@ class _GameState extends State<Game>
                                   practice.done &&
                                   !practice.saving &&
                                   practice.failure == null
-                              ? '+60 XP   ·   −8 Fitness'
+                              ? 'Resilience +${Season.trainingGain(practice.owner.resilience)}'
                               : practice.drill.tip,
                         ),
                         if (practice.saving)

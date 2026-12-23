@@ -40,7 +40,10 @@ for div in ['MS','WS']:
             rng.randrange(2**31),rng.randint(1,12),rng.randint(1,8),rng.randint(1,6),rng.randint(1,9)])
 write(DATA/'opponents.csv','id division slot alias nation start_points rating style hand height_cm face_seed jaw eyes brows hair',cast)
 
-# item id, category, name, tier, finish, power, precision, stamina, colors and silhouette
+# item id, category, name, tier, finish, power, accuracy, stamina, recovery,
+# shape, colors, motif, detail and speed. Each category has one job: rackets
+# give power (shuttle speed) and accuracy, shoes give speed, kits give stamina
+# and drinks restore energy during a match. Accessories are cosmetic.
 items=[]
 series=['Yard','Mica','Kite','Gale','Fjord','Comet','Vesper','Solstice']
 rarities='Starter Common Uncommon Rare Epic Elite Legendary Mythic'.split()
@@ -52,17 +55,25 @@ for c,(group,shapes,weights,base) in enumerate([
  ('Accessory',['Band','Wrap','Sleeve','Tape'],(1,2,1),40)]):
     for tier in range(8):
         for v in range(1 if tier==0 else 3):
-            stats=[tier*x//2 for x in weights]
-            if tier: stats[v]+=1+tier//3
+            base=tier*3//2
+            power=accuracy=stamina=speed=0
+            if group=='Racket':
+                power=base+(1+tier//3 if v==0 else tier//4 if v==2 else 0)
+                accuracy=base+(1+tier//3 if v==1 else tier//4 if v==2 else 0)
+            elif group=='Shoes':
+                speed=base+(v if tier else 0)
+            elif group=='Kit':
+                stamina=base+(v if tier else 0)
+            stats=[power,accuracy,stamina]
             key='RSKA'[c]+str(tier)+str(v)
             shape=shapes[(tier+v)%4]
             price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
-                tier,rarities[tier],price,*stats,0,shape,palettes[tier],['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1])
+                tier,rarities[tier],price,*stats,0,shape,palettes[tier],['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1,speed])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
-    items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1])
-write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail',items)
-# Tier, unlock chapter (completed), level, rank ceiling, min R/S/K/A, fitness,
+    items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
+write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)
+# Tier, unlock chapter (completed), unused level, rank ceiling, min R/S/K/A, fitness,
 # fee, travel, champion dollars, champion points, draw, qualifier field MS/WS.
 # Late prizes and tier 4+ prices were rebalanced on 2026-12-22 against a
 # full route simulation (test/career_route_test.dart).
@@ -77,13 +88,13 @@ tiers=[
 ('Challenge',7,13,260,'3222',55,40,55,700,4000,32,0,0),
 ('Lift100',8,16,160,'3322',55,55,80,900,5500,32,16,8),
 ('Lift300',10,20,95,'3332',60,85,120,1150,7000,32,16,8),
-('Lift500',12,25,80,'4433',65,120,150,1500,8500,32,16,8),
-('Lift750',14,30,48,'4443',70,160,210,2000,10000,32,0,0),
+('Lift500',12,25,80,'4433',65,120,150,1500,9200,32,16,8),
+('Lift750',14,30,48,'4443',70,160,210,2000,11000,32,0,0),
 ('Crown',16,35,40,'5544',75,220,300,2800,12000,32,0,0),
 ('Continental',9,18,120,'3322',60,30,70,1000,7000,32,0,0),
 ('Nations',11,21,85,'3332',60,0,0,1200,0,16,0,0),
-('World',17,38,64,'5554',75,0,250,3800,13500,64,0,0),
-('Finals',18,40,16,'6555',80,0,200,4500,12500,8,0,0),
+('World',17,38,64,'5554',75,0,250,3800,14500,64,0,0),
+('Finals',18,40,16,'6555',80,0,200,4500,14000,8,0,0),
 ('Games',19,42,16,'6655',85,0,0,5500,14500,32,0,0)]
 events=[]; refs=[]
 def add(tier,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1):
@@ -91,7 +102,10 @@ def add(tier,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1):
     num=sum(e[1]==kind for e in events)
     eid=f'T{tier:02}-{num+1:02}'
     item=('RSKA'[(num+tier)%4]+str(min(7,tier//2+1))+str(num%3))
-    events.append([eid,kind,name,week,period,offset,zone,fmt,draw,qm,qw,chapter,level,rank,*gear,health,fee,travel,
+    # Entry follows the world ranking, as on the BWF tour. The level,
+    # accessory and fitness columns are kept for older saves and are 0:
+    # accessories are cosmetic and there is no weekly fitness.
+    events.append([eid,kind,name,week,period,offset,zone,fmt,draw,qm,qw,chapter,0,rank,*gear[:3],0,0,fee,travel,
                    round(prize*(1+.04*(num%4))),pts,item,'D'+str(min(5,tier//3)),1+int(tier>=10),['Timber','Pacific','Orchid','Ember'][num%4]])
     refs.append([eid,ref])
 for tier,(weeks,labels,ref) in enumerate([

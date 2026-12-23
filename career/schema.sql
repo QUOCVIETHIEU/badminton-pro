@@ -1,6 +1,6 @@
 PRAGMA foreign_keys=ON;
 BEGIN IMMEDIATE;
-CREATE TABLE item(id TEXT PRIMARY KEY,category TEXT NOT NULL,name TEXT NOT NULL,tier INTEGER,rarity TEXT,price INTEGER CHECK(price>=0),power INTEGER,accuracy INTEGER,endurance INTEGER,recovery INTEGER,shape TEXT,colors TEXT,motif TEXT,detail INTEGER);
+CREATE TABLE item(id TEXT PRIMARY KEY,category TEXT NOT NULL,name TEXT NOT NULL,tier INTEGER,rarity TEXT,price INTEGER CHECK(price>=0),power INTEGER,accuracy INTEGER,endurance INTEGER,recovery INTEGER,shape TEXT,colors TEXT,motif TEXT,detail INTEGER,speed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE opponent(id TEXT PRIMARY KEY,division TEXT,slot INTEGER,alias TEXT,nation TEXT,start_points INTEGER,rating INTEGER,style TEXT,hand TEXT,height_cm INTEGER,face_seed INTEGER,jaw INTEGER,eyes INTEGER,brows INTEGER,hair INTEGER,UNIQUE(division,slot));
 CREATE TABLE chapter(id INTEGER PRIMARY KEY,title TEXT,tier TEXT,target TEXT,opponent TEXT,scene TEXT,win_line TEXT,loss_line TEXT,bonus INTEGER);
 CREATE TABLE event(id TEXT PRIMARY KEY,tier TEXT,name TEXT,week INTEGER CHECK(week BETWEEN 1 AND 52),period INTEGER,offset INTEGER,scope TEXT,format TEXT,draw INTEGER,q_ms INTEGER,q_ws INTEGER,chapter INTEGER,level INTEGER,max_rank INTEGER,racket INTEGER,shoes INTEGER,kit INTEGER,accessory INTEGER,fitness INTEGER,entry INTEGER,travel INTEGER,prize INTEGER,points INTEGER,first_item TEXT REFERENCES item,repeat_item TEXT REFERENCES item,qty INTEGER,venue TEXT);
@@ -10,7 +10,9 @@ CREATE TABLE profile(
  week_no INTEGER NOT NULL DEFAULT 1 CHECK(week_no>=1),completed INTEGER NOT NULL DEFAULT 0 CHECK(completed BETWEEN 0 AND 24),
  xp INTEGER NOT NULL DEFAULT 0 CHECK(xp>=0),fitness INTEGER NOT NULL DEFAULT 100 CHECK(fitness BETWEEN 0 AND 100),
  world_rank INTEGER NOT NULL DEFAULT 500 CHECK(world_rank>0),best_rank INTEGER NOT NULL DEFAULT 500,streak INTEGER NOT NULL DEFAULT 0,
- seed INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,screen TEXT NOT NULL DEFAULT 'Home',content_version INTEGER NOT NULL DEFAULT 1);
+ seed INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,screen TEXT NOT NULL DEFAULT 'Home',content_version INTEGER NOT NULL DEFAULT 1,
+ form INTEGER NOT NULL DEFAULT 0 CHECK(form BETWEEN 0 AND 5),
+ resilience INTEGER NOT NULL DEFAULT 0 CHECK(resilience BETWEEN 0 AND 100));
 CREATE TABLE ledger(
  owner TEXT REFERENCES profile ON DELETE CASCADE,token TEXT NOT NULL,week_no INTEGER NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,
  PRIMARY KEY(owner,token));
@@ -51,7 +53,7 @@ CREATE TABLE standing(
 CREATE TABLE journal(
  owner TEXT REFERENCES profile ON DELETE CASCADE,token TEXT,week_no INTEGER NOT NULL,kind TEXT NOT NULL,payload_json TEXT NOT NULL,
  PRIMARY KEY(owner,token));
-CREATE VIEW loadout AS SELECT owner,sum(power) power,sum(accuracy) accuracy,sum(endurance) endurance,
+CREATE VIEW loadout AS SELECT owner,sum(power) power,sum(accuracy) accuracy,sum(endurance) endurance,sum(speed) speed,
  max(CASE WHEN equipped='Racket' THEN tier END) racket,max(CASE WHEN equipped='Shoes' THEN tier END) shoes,
  max(CASE WHEN equipped='Kit' THEN tier END) kit,max(CASE WHEN equipped='Accessory' THEN tier END) accessory
  FROM inventory JOIN item ON item.id=inventory.item WHERE equipped IS NOT NULL GROUP BY owner;
@@ -67,5 +69,5 @@ CREATE VIEW calendar AS SELECT p.id AS owner,e.id AS event,e.name,e.tier,p.week_
  FROM profile p JOIN loadout l ON l.owner=p.id JOIN balance b ON b.owner=p.id JOIN event e
  ON (p.week_no-1)%52+1=e.week AND (CAST((p.week_no-1)/52 AS INTEGER)+1-e.offset)%e.period=0
  AND e.scope IN ('ALL',p.zone,p.division);
-PRAGMA user_version=2;
+PRAGMA user_version=4;
 COMMIT;

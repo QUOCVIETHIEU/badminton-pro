@@ -66,47 +66,6 @@ class _T extends StatelessWidget {
   }
 }
 
-String _country(String code) {
-  const names = [
-    'Vietnam|Việt Nam',
-    'Malaysia|Malaysia',
-    'Japan|Nhật Bản',
-    'China|Trung Quốc',
-    'South Korea|Hàn Quốc',
-    'Taiwan|Đài Loan',
-    'Indonesia|Indonesia',
-    'Thailand|Thái Lan',
-    'India|Ấn Độ',
-    'Singapore|Singapore',
-    'Philippines|Philippines',
-    'Hong Kong|Hồng Kông',
-    'Denmark|Đan Mạch',
-    'France|Pháp',
-    'Germany|Đức',
-    'United Kingdom|Anh',
-    'Spain|Tây Ban Nha',
-    'Netherlands|Hà Lan',
-    'Sweden|Thụy Điển',
-    'Finland|Phần Lan',
-    'Italy|Ý',
-    'Poland|Ba Lan',
-    'USA|Mỹ',
-    'Canada|Canada',
-    'Brazil|Brazil',
-    'Mexico|Mexico',
-    'Peru|Peru',
-    'Australia|Úc',
-    'New Zealand|New Zealand',
-    'Fiji|Fiji',
-    'Nigeria|Nigeria',
-    'South Africa|Nam Phi',
-    'Egypt|Ai Cập',
-    'Kenya|Kenya',
-  ];
-  final i = _countries.keys.toList().indexOf(code);
-  return i < 0 ? code : names[i].split('|')[_vi ? 1 : 0];
-}
-
 final _translations = <String, String>{
   ..._story,
   for (final row in _lexicon.trim().split('\n'))
@@ -208,7 +167,7 @@ None|Chưa có
 Starter gear|Trang bị cơ bản
 Advance to event|Tới tuần thi đấu
 Skip|Bỏ qua
-weeks without competing. No XP or prize money. Check eligibility on arrival.|tuần không thi đấu. Bạn sẽ không nhận kinh nghiệm hay tiền thưởng. Điều kiện dự giải sẽ được kiểm tra lại khi đến tuần thi đấu.
+weeks without competing. No prize money or points, and Form drops a star each week. Check eligibility on arrival.|tuần không thi đấu. Bạn không nhận tiền thưởng hay điểm, và Phong độ giảm một sao mỗi tuần. Điều kiện dự giải sẽ được kiểm tra lại khi đến tuần thi đấu.
 All milestones complete|Đã vượt qua mọi cột mốc
 Next milestone|Mục tiêu tiếp theo
 Milestone cleared|Đã vượt mốc
@@ -233,6 +192,28 @@ Right-handed|Tay phải
 Left-handed|Tay trái
 Look|Diện mạo
 Begin career|Bắt đầu sự nghiệp
+Choose nation|Chọn quốc gia
+Search country|Tìm quốc gia
+No country found|Không tìm thấy quốc gia
+Asia|Châu Á
+Europe|Châu Âu
+Americas|Châu Mỹ
+Oceania|Châu Đại Dương
+Africa|Châu Phi
+Create player|Tạo tuyển thủ
+New player|Tuyển thủ mới
+Nation|Quốc gia
+Division|Nội dung
+Racket hand|Tay cầm vợt
+Right|Phải
+Left|Trái
+World rank|Hạng thế giới
+Purse|Tiền
+Milestones|Cột mốc
+Enter a name to begin|Nhập tên để bắt đầu
+Drag to rotate|Kéo để xoay
+Full body|Toàn thân
+Close-up|Cận cảnh
 Start at world no. 500 with $100 and a borrowed racket. Earn a national shirt and fight for the top spot.|Khởi đầu ở hạng 500 thế giới với 100 đô và một cây vợt mượn. Giành suất lên tuyển và chinh phục ngôi số một.
 Continue|Tiếp tục
 Retry|Thử lại
@@ -405,7 +386,7 @@ Watch the top seed on tape|Xem băng hạt giống số một
 Skip to|Tua tới
 weeks away|tuần nữa
 The tour plays on while you are away. Your ranking points are protected and you arrive fully rested.|Các giải vẫn diễn ra. Điểm xếp hạng được bảo lưu, bạn sẽ hồi đầy thể lực.
-You earn no XP, money or points in those weeks. When you arrive you enter the event and go straight to your first match.|Bạn không nhận XP, tiền hay điểm trong các tuần đã tua. Khi đến nơi, bạn sẽ vào thẳng trận đầu tiên.
+You earn no money or points in those weeks. When you arrive you enter the event and go straight to your first match.|Bạn không nhận tiền hay điểm trong các tuần đã tua. Khi đến nơi, bạn sẽ vào thẳng trận đầu tiên.
 Cancel|Hủy
 Play the weeks instead|Chơi từng tuần
 Skip & play|Tua và đấu
@@ -483,17 +464,34 @@ Free training|Tập tự do
 Weekly training|Tập hằng tuần
 First Night|Đêm đầu tiên
 Finish five feeds to spend one week|Hoàn tất 5 lượt cầu trong một tuần
-for 60 XP. Paused drills expire at the end of this week.|để nhận 60 XP. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
+ on your free court, which doubles the gain| trên sân miễn phí, nhận gấp đôi
+. Resilience makes your energy drain more slowly in every rally, and it never fades. Paused drills expire at the end of this week.|. Độ dẻo dai giúp thể lực tụt chậm hơn trong mỗi pha cầu và không bao giờ giảm. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
 All drills mastered. Citrus Boost added to your locker.|Đã hoàn thành mọi bài tập. Citrus Boost đã vào tủ đồ.
-Master all three for a Citrus Boost. Training costs no weeks or fitness.|Hoàn thành cả ba bài để nhận Citrus Boost. Tập tự do không tốn tuần hay thể lực.
+Master all three for a Citrus Boost. Training costs no weeks or fitness.|Hoàn thành cả ba bài để nhận Citrus Boost. Tập tự do không tốn tuần.
 Skip training|Bỏ qua tập luyện
-Level|Cấp
+Resilience|Độ dẻo dai
+Start training|Vào tập luyện
+Finish the drill|Hoàn thành bài tập
+Resilience at maximum|Độ dẻo dai đã tối đa
+Stamina|Thể lực
+Stamina: the least energy every rally starts with. Better kit raises it.|Thể lực: năng lượng tối thiểu khi bắt đầu mỗi pha cầu. Quần áo càng xịn càng cao.
+Match energy|Thể lực trận
+Style only|Chỉ trang trí
+MEN'S SINGLES|ĐƠN NAM
+WOMEN'S SINGLES|ĐƠN NỮ
+Rally energy|Thể lực trong pha cầu
+Resilience: how slowly your energy drains in a rally. Train each week to raise it.|Độ dẻo dai: thể lực tụt chậm hay nhanh trong pha cầu. Tập mỗi tuần để tăng.
+Train this week|Tập tuần này
+free court|sân miễn phí
+WORLD|THẾ GIỚI
+pts to|điểm lên
+World No. 1. Best 10 results in the last 52 weeks.|Số 1 thế giới. Tính 10 kết quả tốt nhất trong 52 tuần.
+Points needed to pass the player ranked one place above you. Best 10 results in the last 52 weeks.|Số điểm cần để vượt người xếp ngay trên bạn. Tính 10 kết quả tốt nhất trong 52 tuần.
 required|cần có
-XP to go|XP còn thiếu
+Best 10 results in the last 52 weeks|10 kết quả tốt nhất trong 52 tuần gần nhất
 Reach top|Vào tốp
 No open event before the cut. Defend your points next window.|Không còn giải trước hạn chốt. Hãy bảo vệ điểm ở đợt sau.
 Points still in reach|Điểm còn có thể giành
-Rest or use a drink|Nghỉ hoặc uống nước tăng lực
 Equip|Trang bị
 Buy & equip|Mua và trang bị
 Gear and entry|Trang bị và phí dự giải
@@ -668,7 +666,6 @@ Through if|Đi tiếp nếu
 beats|thắng
 Depends on set and point difference|Tùy hiệu số ván và điểm
 You are Lv|Bạn đang ở cấp
-and skipping earns no XP.|và tua tuần không nhận XP.
 Games places go to the top 16 at the cut. You are|Suất đại hội dành cho tốp 16 khi chốt danh sách. Hạng của bạn
 Finals take the top 8 in the Race of that season. A skip past a new season starts the Race at 0.|Tám tay vợt đứng đầu đua điểm dự chung kết mùa. Tua sang mùa mới sẽ đưa điểm đua về 0.
 Games places are fixed at week 26 of a Games year from the world ranking: top 16, at most two per nation. You are|Đại hội chốt suất tuần 26 trong năm tổ chức, lấy tốp 16 thế giới và tối đa hai người mỗi nước. Hạng của bạn

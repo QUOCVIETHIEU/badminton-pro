@@ -222,9 +222,7 @@ class _Fixture extends StatelessWidget {
   final RowData event;
   final bool focus;
   static const labels = {
-    'level': 'Level',
     'chapter': 'Completed chapters',
-    'fitness': 'Fitness',
     'rank': 'World ranking',
     'invite': 'Invitation',
     'race': 'Season race',

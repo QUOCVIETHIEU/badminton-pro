@@ -21,8 +21,8 @@ Máy quay lướt qua năm dãy đèn đã tắt. Người trông sân mở lạ
 
 1. **New Career** → chọn tên, quốc gia, đơn nam hoặc đơn nữ, tay thuận, diện mạo. Xác nhận bảng khu vực trước khi bắt đầu. Quốc gia đổi cờ, đội tuyển, lịch khu vực và đối thủ nội địa. Không cộng chỉ số theo giới hoặc quốc tịch. Mỗi hồ sơ có một nội dung đơn, bảng 500 riêng. Quick Match đơn/đôi vẫn độc lập.
 2. **First Night** → ba bài tự chọn, mỗi bài 5 quả. Đưa 3 quả phông vào 1,5 m cuối sân, đánh 2 quả bỏ nhỏ qua lưới, đập đúng 2 quả trên cao. Hiện dấu rơi sau khi chạm sân, cho thử lại miễn phí hoặc Skip. Hoàn thành cả ba nhận D0 một lần. Không trừ tuần.
-3. **Home** → tên và hạng #500, $100, Lv.1, Fitness 100, tuần 1. Một nút chính **Enter Lantern Hall**. Thẻ giải lớn **Emerald Arch** bên dưới có ổ khóa, bấm để xem mục tiêu dài hạn. Mọi điều kiện thiếu có nút đến nguồn khắc phục rẻ nhất. Đừng ép mở cửa hàng trước trận.
-4. Thắng 3 trận đầu nhận $40, R10, $15 tiền chương, $30 tiền trận và 300 XP. Tổng $185 và Lv.2 khi bỏ qua tutorial. Trang bị R10, tuần 2 tập hoặc nghỉ, tuần 3 đủ điều kiện District. Nếu thua ngay, có $104 và 45 XP. Chọn Rematch Night để thử một giải CLB mới tuần tới. Không quay lại nhánh cũ để sửa kết quả.
+3. **Home** → tên và hạng #500, $100, Dẻo dai 0/100, tuần 1. Một nút chính **Enter Lantern Hall**. Thẻ giải lớn **Emerald Arch** bên dưới có ổ khóa, bấm để xem mục tiêu dài hạn. Mọi điều kiện thiếu có nút đến nguồn khắc phục rẻ nhất. Đừng ép mở cửa hàng trước trận.
+4. Thắng 3 trận đầu nhận $40, R10, $15 tiền chương và $30 tiền trận. Tổng $185 khi bỏ qua tutorial. Trang bị R10, tuần 2 tập hoặc nghỉ, tuần 3 đủ điều kiện District. Nếu thua ngay, có $104. Chọn Rematch Night để thử một giải CLB mới tuần tới. Không quay lại nhánh cũ để sửa kết quả.
 5. Màn **Home** về sau ưu tiên **Continue Match**, **Next Round**, **Claim Result**, **Next Milestone** theo đúng thứ tự. Các tab còn lại **Calendar / Rankings / Locker / Store / Journal**. Không mở lời thoại trong rally. Chuyển cảnh 1–3 giây, bỏ qua được, xem lại từ Journal.
 
 ## Kịch bản chiến dịch
@@ -51,11 +51,11 @@ Mỗi chương có một điều kiện cần đạt ở đúng hạng giải tr
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
 |---|---|---|
 | 11 | Lift300 · tứ kết | Đứt dây trong đoạn phim khởi động. Chọn mượn vợt giống chỉ số hiện tại hoặc tự đổi vợt hợp lệ trước khi khóa đội hình. Không phá món đồ đã mua. |
-| 12 | Nations · bán kết | Đồng đội cũ trở lại. Đánh một trận đơn mỗi cuộc đối đầu, xem mô phỏng các trận còn lại. Thắng cá nhân nhưng đội bị loại vẫn nhận XP và tiền trận. |
+| 12 | Nations · bán kết | Đồng đội cũ trở lại. Đánh một trận đơn mỗi cuộc đối đầu, xem mô phỏng các trận còn lại. Thắng cá nhân nhưng đội bị loại vẫn nhận tiền trận. |
 | 13 | Lift500 · bán kết | Có ba chuyến đi gần nhau. Lập lịch 4 tuần, hiện riêng thể lực dự kiến và điểm sắp rơi. Nếu lỡ giải thì luyện lại ở hạng dưới. |
 | 14 | Lift500 · vô địch | Kình địch nhớ hướng đánh quyết định. Đánh hai nhịp và đổi góc để phá thói quen. Tặng đoạn phim cùng bạn cũ xem lại băng. |
 | 15 | Lift750 · tứ kết | Top 32, không vòng loại. Cảnh nhìn tên mình sát đường cắt. Nếu tụt hạng trước hạn chốt, lịch tự đề xuất hai giải còn kịp giành điểm. |
-| 16 | Lift750 · chung kết | Chuyến tàu muộn chỉ đủ một buổi khởi động. Chọn xem video đối thủ hoặc hồi 5 Fitness, ghi lựa chọn trước khi bốc thăm. |
+| 16 | Lift750 · chung kết | Chuyến tàu muộn chỉ đủ một buổi khởi động. Chọn xem video đối thủ hoặc nhận một chai Citrus Boost, ghi lựa chọn trước khi bốc thăm. |
 
 ### Hồi IV · Ngọn đèn cuối cùng
 | Chương | Cửa ải | Biến cố, cách chơi và hậu quả |
@@ -75,17 +75,27 @@ Mỗi chương có một điều kiện cần đạt ở đúng hạng giải tr
 
 Mỗi năm có 52 tuần, một hoạt động chính mỗi tuần. Giải chạy khi (năm − offset) chia hết cho period. ALL mở toàn cầu, AS châu Á, EU châu Âu, AF châu Phi, PA châu Mỹ, OC châu Đại Dương. MS/WS dùng cho cúp đội nam/nữ. Lịch là lịch game. Đổi quốc gia sau khi tạo hồ sơ cần tạo sự nghiệp khác. Dùng liên đoàn thể thao đã chọn để phân khu vực, cho phép chọn quốc gia ngoài 12 nhóm tên mẫu. Tạo đối thủ địa phương bổ sung nếu thiếu người.
 
-Đọc từng dòng [events.csv](data/events.csv) để áp dụng **đồng thời** Lv, số chương, hạng tối đa (0 là tự do), cấp tối thiểu của từng món R/S/K/A, thể lực, phí và đi lại. Ví dụ T12-01 yêu cầu xong 16 chương, Lv.35, top 40, đồ 5/5/4/4, Fitness 75, $520. Tiền dưới đây là mức vô địch cơ sở, có biến thể theo sân. Tất cả là tiền ảo.
+Đọc từng dòng [events.csv](data/events.csv) để áp dụng **đồng thời** số chương, hạng tối đa (0 là tự do), cấp tối thiểu của vợt, giày, quần áo, phí và đi lại. Phụ kiện chỉ để trang trí, không có chỉ số và không bị giải nào yêu cầu. Không còn Lv/XP: như BWF, quyền dự giải đi theo thứ hạng thế giới. Cột level trong catalog giữ lại cho save cũ và luôn là 0. Ví dụ T12-01 yêu cầu xong 16 chương, top 40, vợt/giày/quần áo 5/5/4, $520. Tiền dưới đây là mức vô địch cơ sở, có biến thể theo sân. Tất cả là tiền ảo.
 
-| Hạng | Lv | Hạng tối đa | $ cơ sở | Điểm nhất |
-|---|---:|---:|---:|---:|
-|Club / District / Province|1 / 2 / 3|–|40 / 85 / 160|0 / 0 / 150|
-|National / Trials|5 / 6|–|300 / 390|500 / 400|
-|Future / Series / Challenge|8 / 10 / 13|– / 400 / 260|450 / 560 / 700|1.700 / 2.500 / 4.000|
-|Lift100 / 300 / 500|16 / 20 / 25|160 / 95 / 80|900 / 1.150 / 1.500|5.500 / 7.000 / 8.500|
-|Lift750 / Crown|30 / 35|48 / 40|2.000 / 2.800|10.000 / 12.000|
-|Continental / Nations|18 / 21|120 / 85|1.000 / 1.200|7.000 / 0|
-|World / Finals / Games|38 / 40 / 42|64 / 16 / 16|3.800 / 4.500 / 5.500|13.500 / 12.500 / 14.500|
+| Hạng | Tương ứng BWF | Hạng tối đa | $ cơ sở | Điểm nhất |
+|---|---|---:|---:|---:|
+|Club / District / Province|–|–|40 / 85 / 160|0 / 0 / 150|
+|National / Trials|–|–|300 / 390|500 / 400|
+|Future / Series / Challenge|Future Series / International Series / International Challenge|– / 400 / 260|450 / 560 / 700|1.700 / 2.500 / 4.000|
+|Lift100 / 300 / 500|Super 100 / 300 / 500|160 / 95 / 80|900 / 1.150 / 1.500|5.500 / 7.000 / 9.200|
+|Lift750 / Crown|Super 750 / Super 1000|48 / 40|2.000 / 2.800|11.000 / 12.000|
+|Continental / Nations|giải châu lục (game tự đặt) / đồng đội|120 / 85|1.000 / 1.200|7.000 / 0|
+|World / Finals / Games|World Championships / World Tour Finals / Olympic|64 / 16 / 16|3.800 / 4.500 / 5.500|14.500 / 14.000 / 14.500|
+
+**Điểm xếp hạng theo BWF (bảng 2024–2026).** Giải tour dùng đúng bảng điểm BWF theo vòng (Season.bwf). Ví dụ Super 500: vô địch 9.200, á quân 7.800, bán kết 6.420, tứ kết 5.040, R16 3.600, R32 2.220, R64 880, vòng loại 430. Olympic: đồng 11.500, hạng tư 10.500. Finals bị loại ở bảng nhận 7.700 (BWF chưa công bố mức 2024–2026 nên game tự ước). Continental dùng bảng Super 300 vì BWF không nêu điểm chung cho các giải châu lục. Province/National/Trials là giải nội bộ của game, chia theo tỉ lệ 100/85/70/55/40/25%. Hạng tính tổng 10 kết quả tốt nhất trong 52 tuần. Bằng điểm thì người đánh nhiều giải hơn xếp trên, tiếp theo hạng tuần trước.
+
+**Chỉ số người chơi.** Trận đấu không chạy theo thời gian thực giữa các tuần nên không có thể lực tuần hay nghỉ ngơi: vào trận nào cũng đủ thể lực như nhau. Game chỉ có các chỉ số sau:
+- **Giày → Tốc độ (Speed).** Mỗi điểm +0,7% tốc độ chạy.
+- **Vợt → Sức mạnh (Power) và Độ chính xác (Accuracy).** Quả cầu bay nhanh hơn và rơi đúng điểm hơn.
+- **Quần áo → Thể lực (Stamina).** Năng lượng đầu mỗi pha cao hơn: sàn min(97, 80+1,5×Stamina) thay cho 80, và tụt chậm hơn theo số pha đã đánh. Home hiện Thể lực N / 100 bằng chính mức sàn này (80 với đồ khởi đầu, tối đa 97), tách riêng với Độ dẻo dai.
+- **Nước tăng lực → thể lực tạm thời** trong trận đó. Uống giữa trận: cộng recovery vào năng lượng pha hiện tại và nửa số đó vào năng lượng đầu pha đến hết set. Mỗi chai dùng một lần.
+- **Tập luyện → Độ dẻo dai (Resilience) 0–100.** Năng lượng trong pha cầu tụt chậm hơn: mỗi điểm giảm 0,35% mức tiêu hao, tối đa 35%. Cộng dồn vĩnh viễn, không bao giờ giảm. Một tuần tập được 1+(100−dẻo dai)/25 (5 lúc đầu, 1 khi gần 100), sân miễn phí nhân đôi.
+- Phụ kiện chỉ để trang trí. Sức mạnh khi mô phỏng lấy theo rating của các tay vợt quanh thứ hạng hiện tại, cộng dẻo dai/20.
 
 Cân bằng ngày 22/12/2026 dựa trên route test: tiền thưởng từ Future trở lên giảm để đồ cấp 5–7 còn ý nghĩa, Province có 8 giải mỗi năm, Province/National/Trials cho điểm xếp hạng để rời hạng #500 sớm hơn, cổng hạng Lift500/Lift750/Crown/World nới ra.
 
