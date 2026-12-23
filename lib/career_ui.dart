@@ -120,6 +120,7 @@ class CareerMenu extends StatefulWidget {
 class _CareerMenuState extends State<CareerMenu> {
   CareerStore? store;
   List<RowData> slots = [];
+  int slotIndex = 0;
   Season? current;
   RowData? saved;
   bool busy = false;
@@ -176,6 +177,7 @@ class _CareerMenuState extends State<CareerMenu> {
       final selected = profiles.where((p) => p['id'] == id).toList();
       if (selected.isNotEmpty) profiles = selected;
     }
+    slotIndex = 0;
     slots = profiles;
     if (slots.length == 1) {
       final player = slots.single;
@@ -356,42 +358,44 @@ class _CareerMenuState extends State<CareerMenu> {
                   constraints: const BoxConstraints(maxWidth: 1180),
                   child: Column(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
-                        child: Row(
-                          children: [
-                            if (s != null)
-                              IconButton(
-                                onPressed: back,
-                                icon: const Icon(Icons.arrow_back_rounded),
-                              ),
-                            if (s == null) ...[
-                              const Icon(
-                                Icons.sports_tennis_rounded,
-                                color: lime,
-                              ),
-                              const SizedBox(width: 10),
-                              _caption('RALLY COURT'),
-                              const Spacer(),
-                              TextButton.icon(
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const Game(),
-                                  ),
+                      if (!creating ||
+                          MediaQuery.viewInsetsOf(context).bottom == 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
+                          child: Row(
+                            children: [
+                              if (s != null)
+                                IconButton(
+                                  onPressed: back,
+                                  icon: const Icon(Icons.arrow_back_rounded),
                                 ),
-                                icon: const Icon(Icons.bolt),
-                                label: const _T('Quick Match'),
-                              ),
-                            ] else ...[
-                              Expanded(child: _navigation()),
-                              const SizedBox(width: 8),
-                              _caption('\$${s.money}'),
+                              if (s == null) ...[
+                                const Icon(
+                                  Icons.sports_tennis_rounded,
+                                  color: lime,
+                                ),
+                                const SizedBox(width: 10),
+                                _caption('RALLY COURT'),
+                                const Spacer(),
+                                TextButton.icon(
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const Game(),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.bolt),
+                                  label: const _T('Quick Match'),
+                                ),
+                              ] else ...[
+                                Expanded(child: _navigation()),
+                                const SizedBox(width: 8),
+                                _caption('\$${s.money}'),
+                              ],
+                              const _Languages(),
                             ],
-                            const _Languages(),
-                          ],
+                          ),
                         ),
-                      ),
                       if (busy)
                         const LinearProgressIndicator(
                           minHeight: 2,
@@ -418,14 +422,7 @@ class _CareerMenuState extends State<CareerMenu> {
                           absorbing: busy,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: s == null
-                                ? ListView(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    children: [_start()],
-                                  )
-                                : _content(s),
+                            child: s == null ? _start() : _content(s),
                           ),
                         ),
                       ),
@@ -440,153 +437,296 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
-  Widget _start() => _columns(
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        _caption(creating ? 'SINGLES' : 'OFFLINE CAREER   /   01'),
-        _heading(creating ? 'Your player' : 'RALLY COURT', 36),
-        if (creating) ...[
-          const _T(
-            'World #500   /   \$100   /   24 milestones',
-            style: TextStyle(color: _muted, height: 1.5),
-          ),
-          TextField(
-            controller: name,
-            maxLength: 18,
-            decoration: InputDecoration(
-              labelText: _tr('Player name'),
-              filled: true,
+  Widget _start() => LayoutBuilder(
+    builder: (context, c) {
+      final portrait = c.maxWidth < 470 && c.maxHeight > c.maxWidth;
+      final form = creating ? _creationForm() : _resumeForm();
+      final preview = Column(
+        children: [
+          Expanded(
+            child: Material(
+              shape: _cut,
+              clipBehavior: Clip.antiAlias,
+              child: GestureDetector(
+                onHorizontalDragUpdate: (d) =>
+                    setState(() => angle += d.delta.dx * .015),
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: Studio(
+                    model,
+                    angle,
+                    creating && zoom,
+                    mirrored: leftHanded,
+                  ),
+                ),
+              ),
             ),
-            onChanged: (_) => setState(() {}),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: nation,
-                  items: [
-                    for (final c in _countries.keys)
-                      DropdownMenuItem(
-                        value: c,
-                        child: _T(
-                          '${_flag(c)}  ${_country(c)}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => nation = v!),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'MS', label: _T('Men')),
-                  ButtonSegment(value: 'WS', label: _T('Women')),
+          if (creating)
+            SizedBox(
+              height: c.maxHeight < 300 ? 38 : 46,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _cycleLook(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _caption('LOOK   $look / 12'),
+                    ),
+                  ),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _cycleLook(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => setState(() => zoom = !zoom),
+                    icon: Icon(zoom ? Icons.zoom_out : Icons.zoom_in),
+                  ),
                 ],
-                selected: {division},
-                onSelectionChanged: (v) => setState(() {
-                  division = v.first;
-                  model = character();
-                }),
               ),
-            ],
+            ),
+        ],
+      );
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: portrait ? 900 : 510,
+            maxWidth: 980,
           ),
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: _T('Right-handed')),
-              ButtonSegment(value: true, label: _T('Left-handed')),
-            ],
-            selected: {leftHanded},
-            onSelectionChanged: (v) => setState(() {
-              if (leftHanded != v.first) angle = -angle;
-              leftHanded = v.first;
-            }),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: c.maxHeight < 310 ? 4 : 10),
+            child: Flex(
+              direction: portrait ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: c.maxWidth < 710 ? 12 : 26,
+              children: [
+                Expanded(flex: 55, child: form),
+                Expanded(flex: 45, child: preview),
+              ],
+            ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                onPressed: () => setState(() {
-                  look = (look + 10) % 12 + 1;
-                  model = character();
-                }),
-                icon: const Icon(Icons.chevron_left),
+        ),
+      );
+    },
+  );
+
+  void _cycleLook(int delta) => setState(() {
+    look = (look - 1 + delta) % 12 + 1;
+    model = character();
+  });
+
+  Widget _creationForm() => LayoutBuilder(
+    builder: (context, c) {
+      final short = c.maxHeight < 320;
+      final typing =
+          MediaQuery.viewInsetsOf(context).bottom > 0 && c.maxHeight < 220;
+      Widget choice(String label, bool selected, VoidCallback select) =>
+          Expanded(
+            child: TextButton(
+              style: TextButton.styleFrom(
+                shape: _cut,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: selected ? _aqua : _panel,
+                foregroundColor: selected ? navy : _ice,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
               ),
-              _caption("LOOK   $look / 12"),
-              IconButton(
-                onPressed: () => setState(() {
-                  look = look % 12 + 1;
-                  model = character();
-                }),
-                icon: const Icon(Icons.chevron_right),
-              ),
-              IconButton(
-                onPressed: () => setState(() => zoom = !zoom),
-                icon: Icon(zoom ? Icons.zoom_out : Icons.zoom_in),
-              ),
-            ],
-          ),
-          _cta(
-            'Begin career',
-            name.text.trim().isEmpty
-                ? null
-                : () => run(() async {
-                    final owner = await store!.create(
-                      name.text,
-                      nation,
-                      _countries[nation]!,
-                      division,
-                      look,
-                      leftHanded: leftHanded,
-                    );
-                    creating = false;
-                    await _loadProfiles();
-                    await read(owner);
-                    name.clear();
-                  }),
-          ),
-        ] else ...[
-          if (slots.length > 1)
-            const _T('Choose one player to keep using for your career.'),
-          for (final slot in slots)
-            _box([
-              _caption(
-                "${slot['nation']}   /   ${slot['division']}     •     #${slot['world_rank']}",
-              ),
-              Text(
-                slot.str('display_name'),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontStyle: FontStyle.italic,
-                  fontWeight: FontWeight.w900,
+              onPressed: select,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) const Icon(Icons.check_rounded, size: 16),
+                    _T(
+                      label,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ],
                 ),
               ),
-              _cta(
-                "Continue   ·   Week ${slot['week_no']}",
-                () => run(() => read(slot.str('id'))),
+            ),
+          );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: short ? 5 : 10,
+        children: [
+          if (!typing) ...[
+            _slot(12, _caption('SINGLES')),
+            _slot(23, _heading('Your player', 36)),
+            _slot(
+              13,
+              const _T(
+                'World #500   /   \$100   /   24 milestones',
+                style: TextStyle(color: _muted),
               ),
-            ]),
+            ),
+          ],
+          SizedBox(
+            key: const ValueKey('playerName'),
+            height: min(c.maxHeight, short ? 42.0 : 55.0),
+            child: TextField(
+              controller: name,
+              maxLength: 18,
+              textInputAction: TextInputAction.done,
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              style: TextStyle(
+                fontSize: short ? 15 : 18,
+                fontWeight: FontWeight.w700,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                labelText: _tr('Player name'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                counterText: '',
+                suffixText: '${name.text.characters.length}/18',
+                suffixStyle: const TextStyle(fontSize: 11, color: _muted),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          if (!typing) ...[
+            Expanded(
+              flex: 26,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      isDense: true,
+                      value: nation,
+                      items: [
+                        for (final code in _countries.keys)
+                          DropdownMenuItem(
+                            value: code,
+                            child: _T(
+                              '${_flag(code)}  ${_country(code)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => nation = v!),
+                    ),
+                  ),
+                  for (final (id, title) in [('MS', 'Men'), ('WS', 'Women')])
+                    choice(
+                      title,
+                      division == id,
+                      () => setState(() {
+                        division = id;
+                        model = character();
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 26,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  for (final left in [false, true])
+                    choice(
+                      left ? 'Left-handed' : 'Right-handed',
+                      leftHanded == left,
+                      () => setState(() {
+                        if (leftHanded != left) angle = -angle;
+                        leftHanded = left;
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 31,
+              child: _hubButton(
+                'Begin career',
+                name.text.trim().isEmpty
+                    ? null
+                    : () => run(() async {
+                        final owner = await store!.create(
+                          name.text,
+                          nation,
+                          _countries[nation]!,
+                          division,
+                          look,
+                          leftHanded: leftHanded,
+                        );
+                        creating = false;
+                        await _loadProfiles();
+                        await read(owner);
+                        name.clear();
+                      }),
+                primary: true,
+              ),
+            ),
+          ] else
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  onPressed: () => FocusScope.of(context).unfocus(),
+                  icon: const Icon(Icons.keyboard_hide),
+                ),
+              ),
+            ),
         ],
-      ],
-    ),
-    _portrait(),
+      );
+    },
   );
-  Widget _portrait() => Material(
-    shape: _cut,
-    clipBehavior: Clip.antiAlias,
-    child: SizedBox(
-      height: MediaQuery.sizeOf(context).height.clamp(245, 420) * .90,
-      child: GestureDetector(
-        onHorizontalDragUpdate: (d) =>
-            setState(() => angle += d.delta.dx * .015),
-        child: CustomPaint(
-          painter: Studio(model, angle, creating && zoom, mirrored: leftHanded),
+
+  Widget _resumeForm() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 10,
+    children: [
+      _fit(_caption('OFFLINE CAREER   /   01')),
+      _fit(_heading('RALLY COURT', 36)),
+      if (slots.length > 1) ...[
+        const _T('Choose one player to keep using for your career.'),
+        DropdownButton<String>(
+          isExpanded: true,
+          value: slots[slotIndex].str('id'),
+          items: [
+            for (final slot in slots)
+              DropdownMenuItem(
+                value: slot.str('id'),
+                child: _playerName(slot.str('display_name')),
+              ),
+          ],
+          onChanged: (id) => setState(
+            () => slotIndex = slots.indexWhere((r) => r['id'] == id),
+          ),
         ),
-      ),
-    ),
+      ],
+      if (slots.isNotEmpty)
+        _box([
+          _caption(
+            "${slots[slotIndex]['nation']}   /   ${slots[slotIndex]['division']}     •     #${slots[slotIndex]['world_rank']}",
+          ),
+          if (slots.length == 1) _playerName(slots.single.str('display_name')),
+          _cta(
+            "Continue   ·   Week ${slots[slotIndex]['week_no']}",
+            () => run(() => read(slots[slotIndex].str('id'))),
+          ),
+        ]),
+    ],
   );
 
   Widget _navigation() {
@@ -627,16 +767,8 @@ class _CareerMenuState extends State<CareerMenu> {
     bool minor = false,
   }) => TextButton.icon(
     style: TextButton.styleFrom(
-      backgroundColor: on
-          ? (minor ? _aqua : lime)
-          : minor
-          ? Colors.transparent
-          : const Color(0xff13304a),
-      foregroundColor: on
-          ? navy
-          : minor
-          ? _aqua
-          : white,
+      backgroundColor: on ? const Color(0xff134260) : Colors.transparent,
+      foregroundColor: on ? _aqua : _muted,
       shape: _cut,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       textStyle: TextStyle(
@@ -711,33 +843,18 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
-  Widget _matchPanel(Season s, RowData e) => _box([
-    _caption("${e['name']}   /   ${s.round}".toUpperCase()),
-    _athleteBanner(context, s, s.rival),
-    if (saved != null) _T("Saved score   ${saved!['a']} – ${saved!['b']}"),
-    _cta(saved == null ? 'Play match' : 'Continue match', () => play(s)),
-    TextButton.icon(
-      onPressed: () => _broadcast(context, s, e, saved: saved),
-      icon: const Icon(Icons.account_tree),
-      label: const _T('View draw'),
-    ),
-    if (saved == null && e['tier'] != 'Nations')
-      TextButton(
-        onPressed: () async {
-          final ok = await _choose(
-            'Withdraw from ${e['name']}?',
-            s.gameNo == 0
-                ? 'You leave before your first match. The fee is not refunded and nothing is paid.'
-                : 'The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.',
-            [('leave', 'Withdraw')],
-          );
-          if (ok == 'leave') {
-            await change(s.withdraw, home: true);
-          }
-        },
-        child: const _T('Withdraw'),
-      ),
-  ], color: const Color(0xff144966));
+  Future<void> _withdraw(Season s, RowData e) async {
+    final ok = await _choose(
+      'Withdraw from ${e['name']}?',
+      s.gameNo == 0
+          ? 'You leave before your first match. The fee is not refunded and nothing is paid.'
+          : 'The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.',
+      [('leave', 'Withdraw')],
+    );
+    if (ok == 'leave') {
+      await change(s.withdraw, home: true);
+    }
+  }
 
   Future<void> weeklyTraining() async {
     if (!mounted) return;

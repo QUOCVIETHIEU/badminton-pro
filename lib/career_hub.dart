@@ -24,145 +24,199 @@ String _place(String? result) => switch (result) {
 extension _Hub on _CareerMenuState {
   Widget _home(Season s) => LayoutBuilder(
     builder: (context, c) {
-      final compact = c.maxWidth < 640;
-      final h = c.maxHeight;
+      final portrait = c.maxHeight > c.maxWidth * 1.18;
       final stage = _Turntable(model, s.leftHanded);
-      Widget side(List<Widget> children) => ListView(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        children: children,
-      );
       final player = _player(s);
       final tour = _tour(s);
-      if (compact) {
-        return side([player, SizedBox(height: 290, child: stage), tour]);
-      }
-      return Row(
+      final left = Row(
         children: [
-          Expanded(flex: 30, child: side([player])),
-          Expanded(
-            flex: 33,
-            child: Column(
-              children: [
-                Expanded(child: stage),
-                if (h > 390)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 22),
-                    child: _caption('DRAG TO ROTATE', _aqua),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(flex: 37, child: side([tour])),
+          Expanded(flex: 28, child: player),
+          Expanded(flex: portrait ? 26 : 35, child: stage),
         ],
+      );
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: portrait ? 900 : 560),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: portrait
+                ? Column(
+                    spacing: 8,
+                    children: [
+                      Expanded(child: left),
+                      Expanded(child: tour),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(flex: 63, child: left),
+                      Expanded(flex: 37, child: tour),
+                    ],
+                  ),
+          ),
+        ),
       );
     },
   );
 
   Widget _player(Season s) {
     final level = s.level;
-    final xp = s.p.numAt('xp');
-    final start = Season.xpFor(level);
-    final end = Season.xpFor(level + 1);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        _box([
-          _caption(
-            'WORLD #${s.p['world_rank']}   /   ${s.woman ? "WOMEN" : "MEN"}',
-            _aqua,
+    final start = Season.xpFor(level), end = Season.xpFor(level + 1);
+    final earned = s.p.numAt('xp') - start;
+    final outfit = _outfit(s);
+    Widget kit(String key) {
+      final finish = outfit[key];
+      final item = s.items.where((i) => i['equipped'] == key).firstOrNull;
+      final title = key == 'Kit' && s.teamKit
+          ? 'National shirt'
+          : item?.str('name') ?? (key == 'Accessory' ? 'None' : 'Starter gear');
+      return Expanded(
+        child: Material(
+          color: const Color(0xb907192e),
+          shape: _cut.copyWith(
+            side: const BorderSide(color: Color(0x444ba6c8)),
           ),
-          InkWell(
-            onTap: () => _profile(context, s, s.self),
-            child: Row(
-              children: [
-                Text(_flag(s.p.str('nation'))),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    s.p.str('display_name'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                      fontStyle: FontStyle.italic,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => go(3, gear: key),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(5, 4, 5, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: finish == null
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Icon(_gearIcons[key], color: _muted),
+                          )
+                        : RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _ProductMesh(key, finish, _aqua),
+                            ),
+                          ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _T(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _ice,
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _slot(
+            7,
+            _caption(
+              'WORLD #${s.p['world_rank']}   /   ${s.woman ? "WOMEN" : "MEN"}',
+              _aqua,
+            ),
+          ),
+          Expanded(
+            flex: 14,
+            child: InkWell(
+              onTap: () => _profile(context, s, s.self),
+              child: Row(
+                children: [
+                  Text(_flag(s.p.str('nation'))),
+                  const SizedBox(width: 5),
+                  Expanded(child: _playerName(s.p.str('display_name'))),
+                  const Icon(Icons.chevron_right, color: _aqua, size: 16),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 12,
+            child: _meter(
+              'Level $level',
+              level == 60 ? 'MAX' : '$earned/${end - start} XP',
+              level == 60 ? 1 : earned / (end - start),
+              _aqua,
+            ),
+          ),
+          Expanded(
+            flex: 13,
+            child: Tooltip(
+              message: _tr('Recovery'),
+              child: InkWell(
+                onTap: () => go(3, gear: 'Drink'),
+                child: _meter(
+                  'Fitness',
+                  '${s.fitness}%  +',
+                  s.fitness / 100,
+                  s.fitness >= 40 ? lime : _gold,
                 ),
-                const Icon(Icons.chevron_right, color: _aqua),
+              ),
+            ),
+          ),
+          const Spacer(flex: 2),
+          Expanded(
+            flex: 23,
+            child: Row(
+              spacing: 6,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [kit('Racket'), kit('Kit')],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Expanded(
+            flex: 23,
+            child: Row(
+              spacing: 6,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [kit('Shoes'), kit('Accessory')],
+            ),
+          ),
+          Expanded(
+            flex: 15,
+            child: Row(
+              spacing: 5,
+              children: [
+                Expanded(child: _hubButton('Locker', () => go(2))),
+                Tooltip(
+                  message: _tr('Crowd noise'),
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      _CareerMatch.crowdMuted
+                          ? Icons.volume_off
+                          : Icons.volume_up,
+                      size: 19,
+                    ),
+                    onPressed: toggleCrowd,
+                  ),
+                ),
               ],
             ),
           ),
-          _meter(
-            'Level $level',
-            level == 60 ? 'MAX' : '${xp - start}/${end - start} XP',
-            level == 60 ? 1 : (xp - start) / (end - start),
-            _aqua,
-          ),
-          _meter(
-            'Fitness',
-            '${s.fitness}%',
-            s.fitness / 100,
-            s.fitness >= 40 ? lime : _gold,
-          ),
-          if (s.fitness < 100)
-            TextButton.icon(
-              onPressed: () => go(3, gear: 'Drink'),
-              icon: const Icon(Icons.local_drink_outlined),
-              label: const _T('Recovery'),
-            ),
-        ]),
-        _box([
-          _caption('ON COURT'),
-          for (final key in _gearIcons.keys.where((k) => k != 'Drink'))
-            () {
-              final item = s.items
-                  .where((it) => it['equipped'] == key)
-                  .firstOrNull;
-              return InkWell(
-                onTap: () => go(3, gear: key),
-                child: Row(
-                  children: [
-                    Icon(_gearIcons[key], size: 21, color: _aqua),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _T(
-                            key,
-                            style: const TextStyle(fontSize: 11, color: _muted),
-                          ),
-                          _T(
-                            key == 'Kit' && s.teamKit
-                                ? 'National shirt'
-                                : item?.str('name') ??
-                                      (key == 'Accessory'
-                                          ? 'None'
-                                          : 'Starter gear'),
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, size: 16, color: _muted),
-                  ],
-                ),
-              );
-            }(),
-          _cta('Locker', () => go(2), primary: false),
-        ]),
-        IconButton(
-          tooltip: _tr('Crowd noise'),
-          icon: Icon(
-            _CareerMatch.crowdMuted ? Icons.volume_off : Icons.volume_up,
-          ),
-          onPressed: toggleCrowd,
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _tour(Season s) {
+    final active = s.event;
     final choices =
         s.events
             .where((e) => s.registrationOpen(e) && s.gate(e) == null)
@@ -172,126 +226,253 @@ extension _Hub on _CareerMenuState {
         .where((e) => e['tier'] == s.goal['tier'] && e.numAt('week') >= s.day)
         .firstOrNull;
     final e = target ?? choices.firstOrNull;
-    final active = s.event;
-    final open = e != null && s.gate(e) == null;
     final wait = e == null ? 0 : e.numAt('week') - s.day;
-    final missing = e != null
-        ? s.requirements(e).where((r) => r.failure != null).firstOrNull
-        : null;
+    final missing = e == null
+        ? null
+        : s.requirements(e).where((r) => r.failure != null).firstOrNull;
+    final canWithdraw =
+        active != null && saved == null && active['tier'] != 'Nations';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
       children: [
-        _caption('YEAR ${s.year}    /    WEEK ${s.day}', _aqua),
-        if (active != null)
-          _matchPanel(s, active)
-        else
-          _box([
-            _caption(target != null ? 'NEXT MILESTONE' : 'PLAY THIS WEEK'),
-            if (e != null) ...[
-              _heading(e.str('name'), 25),
-              _T(
-                "${e['tier']}   ·   ${s.cost(e) == 0 ? 'Free' : 'Fee \$${s.cost(e)}'}   ·   Winner \$${e['prize']}",
-              ),
-              if (target != null)
-                _T(
-                  _goals[s.goal['target']]!,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: _gold,
+        Expanded(
+          flex: 70,
+          child: _hubPanel([
+            Expanded(
+              flex: 9,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _fit(
+                      _caption(
+                        active != null
+                            ? 'IN COMPETITION'
+                            : target != null
+                            ? 'NEXT MILESTONE'
+                            : 'PLAY THIS WEEK',
+                        _aqua,
+                      ),
+                    ),
                   ),
-                ),
-              if (wait > 0)
-                _caption(
-                  wait == 1 ? 'OPENS NEXT WEEK' : 'OPENS IN $wait WEEKS',
-                  _aqua,
-                ),
-              if (missing != null) ...[
-                _T(
-                  "${_Fixture.labels[missing.key]}   ${missing.value}",
-                  style: const TextStyle(color: _gold),
-                ),
-                if (_gearCategory.containsKey(missing.key))
-                  _cta('Store', () => prepareFor(missing.key)),
-              ],
-              if (open)
-                _cta('Register now', () => _enter(s, e))
-              else if (wait > 0 && missing == null)
-                _cta('Advance to event', () => advanceTo(s, e, s.week + wait))
-              else if (choices.isNotEmpty)
-                _cta(
-                  "Enter ${choices.first['name']}",
-                  () => _enter(s, choices.first),
-                ),
-            ] else
-              const _T('Rest before competing'),
-            _nav('Calendar', Icons.calendar_month_rounded, false, () => go(1)),
-          ], color: const Color(0xff15496b)),
-        if (active != null)
-          _nav('Calendar', Icons.calendar_month_rounded, false, () => go(1)),
-        _box([
-          InkWell(
-            onTap: () => go(6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                _caption(
-                  s.chapter >= 24
-                      ? 'ENDLESS TOUR'
-                      : 'CHAPTER ${s.chapter + 1}    /    24',
-                  _gold,
-                ),
-                _T(
-                  s.chapter == 24
-                      ? 'All milestones complete'
-                      : "${s.goal['tier'] == 'ANY' ? 'Rankings' : s.goal['tier']}   ·   ${_goals[s.goal['target']]}",
-                ),
-                if (s.chapter == 23)
-                  _T("Weeks at #1   ·   ${s.p['streak']} / 13"),
-                Row(
-                  spacing: 2,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: _fit(
+                      _T(
+                        'Year ${s.year}  /  Week ${s.day}',
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (active != null) ...[
+              _slot(14, _heading(active.str('name'), 30)),
+              Expanded(
+                flex: 10,
+                child: Row(
                   children: [
-                    for (int i = 0; i < 24; i++)
-                      Expanded(
-                        child: Container(
-                          height: 7,
-                          color: i < s.chapter
-                              ? _gold
-                              : i == s.chapter
-                              ? lime
-                              : const Color(0xff32506b),
+                    Expanded(
+                      child: _fit(
+                        _T(
+                          s.round,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: _ice,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (saved != null)
+                      Flexible(
+                        child: _fit(
+                          Text(
+                            "${saved!['a']}  –  ${saved!['b']}",
+                            style: const TextStyle(
+                              color: lime,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 4),
+              Expanded(flex: 22, child: _athleteBanner(context, s, s.rival)),
+              const SizedBox(height: 4),
+              Expanded(
+                flex: 16,
+                child: _hubButton(
+                  saved == null ? 'Play match' : 'Continue match',
+                  () => play(s),
+                  primary: true,
+                ),
+              ),
+              Expanded(
+                flex: 14,
+                child: Row(
+                  spacing: 5,
+                  children: [
+                    Expanded(
+                      child: _hubButton(
+                        'View draw',
+                        () => _broadcast(context, s, active, saved: saved),
+                      ),
+                    ),
+                    if (canWithdraw)
+                      Expanded(
+                        child: _hubButton(
+                          'Withdraw',
+                          () => _withdraw(s, active),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              if (e != null) ...[
+                _slot(14, _heading(e.str('name'), 30)),
+                _slot(
+                  9,
+                  _T(
+                    "${e['tier']}   ·   ${s.cost(e) == 0 ? 'Free' : 'Fee \$${s.cost(e)}'}   ·   Winner \$${e['prize']}",
+                  ),
+                ),
+                _slot(
+                  8,
+                  _caption(
+                    wait > 0
+                        ? wait == 1
+                              ? 'OPENS NEXT WEEK'
+                              : 'OPENS IN $wait WEEKS'
+                        : 'REGISTRATION OPEN',
+                    wait > 0 ? _aqua : lime,
+                  ),
+                ),
+                if (missing != null)
+                  Expanded(
+                    flex: 12,
+                    child: InkWell(
+                      onTap: () => prepareFor(missing.key),
+                      child: _fit(
+                        _T(
+                          "${_Fixture.labels[missing.key]}   ${missing.value}  ›",
+                          style: const TextStyle(color: _gold),
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  flex: 17,
+                  child: missing == null
+                      ? wait > 0
+                            ? _hubButton(
+                                'Advance to event',
+                                () => advanceTo(s, e, s.week + wait),
+                                primary: true,
+                              )
+                            : _hubButton(
+                                'Register now',
+                                () => _enter(s, e),
+                                primary: true,
+                              )
+                      : choices.isNotEmpty
+                      ? _hubButton(
+                          "Enter ${choices.first['name']}",
+                          () => _enter(s, choices.first),
+                          primary: true,
+                        )
+                      : _hubButton(
+                          _prepLabel(missing.key),
+                          () => prepareFor(missing.key),
+                        ),
+                ),
+              ] else
+                _slot(25, const _T('Rest before competing')),
+              Expanded(
+                flex: 14,
+                child: Row(
+                  spacing: 5,
+                  children: [
+                    Expanded(
+                      child: _hubButton(
+                        'Rest  +45',
+                        () => change(() => s.activity('Rest')),
+                      ),
+                    ),
+                    Expanded(
+                      child: _hubButton(
+                        'Train +60 XP',
+                        s.fitness < 8 && s.freeCourts == 0
+                            ? null
+                            : () => run(weeklyTraining),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ], tint: const Color(0xff113f62)),
+        ),
+        const SizedBox(height: 5),
+        Expanded(
+          flex: 19,
+          child: InkWell(
+            onTap: () => go(6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _slot(
+                  4,
+                  _caption(
+                    s.chapter >= 24
+                        ? 'ENDLESS TOUR'
+                        : 'CHAPTER ${s.chapter + 1}    /    24',
+                    _gold,
+                  ),
+                ),
+                _slot(
+                  5,
+                  _T(
+                    s.chapter == 24
+                        ? 'All milestones complete'
+                        : "${s.goal['tier'] == 'ANY' ? 'Rankings' : s.goal['tier']}   ·   ${_goals[s.goal['target']]}${s.chapter == 23 ? '   ${s.p['streak']}/13' : ''}",
+                  ),
+                ),
+                Expanded(
+                  child: Row(
+                    spacing: 2,
+                    children: [
+                      for (int i = 0; i < 24; i++)
+                        Expanded(
+                          child: Container(
+                            height: 4,
+                            color: i < s.chapter
+                                ? _gold
+                                : i == s.chapter
+                                ? lime
+                                : const Color(0xff32506b),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          _nav(
-            'Tournament archive',
-            Icons.emoji_events_outlined,
-            false,
-            () => go(5),
-            minor: true,
-          ),
-        ]),
-        if (active == null)
-          Wrap(
-            alignment: WrapAlignment.center,
+        ),
+        Expanded(
+          flex: 15,
+          child: Row(
+            spacing: 5,
             children: [
-              TextButton(
-                onPressed: () => change(() => s.activity('Rest')),
-                child: const _T('Rest one week (+45)'),
-              ),
-              TextButton(
-                onPressed: s.fitness < 8 && s.freeCourts == 0
-                    ? null
-                    : () => run(weeklyTraining),
-                child: const _T('Train +60 XP'),
-              ),
+              Expanded(child: _hubButton('Calendar', () => go(1))),
+              Expanded(child: _hubButton('Journal', () => go(5))),
             ],
           ),
+        ),
       ],
     );
   }
@@ -334,31 +515,137 @@ String _payout(RowData e, {bool showPrize = false}) {
   return "$prize+${data['points']} pts ${data['reward'] ?? ''}";
 }
 
-Widget _meter(String label, String value, double progress, Color color) =>
-    Column(
-      spacing: 5,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 8,
+Widget _fit(Widget child) => FittedBox(
+  fit: BoxFit.scaleDown,
+  alignment: Alignment.centerLeft,
+  child: child,
+);
+Widget _slot(int units, Widget child) =>
+    Expanded(flex: units, child: _fit(child));
+
+Widget _playerName(String name) => SizedBox(
+  height: 34,
+  child: _fit(
+    Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      style: const TextStyle(
+        fontWeight: FontWeight.w900,
+        fontSize: 27,
+        fontStyle: FontStyle.italic,
+      ),
+    ),
+  ),
+);
+
+Widget _hubPanel(List<Widget> children, {Color tint = _panel}) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+  decoration: ShapeDecoration(
+    shape: _cut.copyWith(side: const BorderSide(color: Color(0x774ea8df))),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [tint, const Color(0xf209172b)],
+    ),
+  ),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  ),
+);
+
+Widget _hubButton(String title, VoidCallback? action, {bool primary = false}) {
+  final icon = switch (title) {
+    'Journal' => Icons.emoji_events_outlined,
+    'Locker' => Icons.checkroom,
+    'Calendar' => Icons.calendar_month_outlined,
+    'View draw' => Icons.account_tree_outlined,
+    'Withdraw' => Icons.logout,
+    _ => null,
+  };
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: TextButton(
+      style: TextButton.styleFrom(
+        shape: _cut,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        foregroundColor: primary ? navy : _ice,
+        backgroundColor: primary ? lime : const Color(0x56173553),
+        side: primary ? null : const BorderSide(color: Color(0x384897c0)),
+      ),
+      onPressed: action,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _T(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(
-              value,
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: _aqua),
+              const SizedBox(width: 6),
+            ],
+            _T(
+              title,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: color,
-                fontSize: 13,
+                fontWeight: primary ? FontWeight.w900 : FontWeight.w600,
+                fontSize: primary ? 18 : 13,
+                fontStyle: primary ? FontStyle.italic : FontStyle.normal,
               ),
             ),
+            if (primary) ...[
+              const SizedBox(width: 12),
+              const Icon(Icons.double_arrow_rounded, size: 20),
+            ],
           ],
         ),
-        LinearProgressIndicator(
-          value: progress.clamp(0, 1),
-          color: color,
-          minHeight: 6,
-          backgroundColor: const Color(0xff324e64),
+      ),
+    ),
+  );
+}
+
+Widget _meter(String label, String value, double progress, Color color) =>
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 4,
+          child: Row(
+            children: [
+              Expanded(
+                child: _fit(
+                  _T(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+        Expanded(
+          child: LinearProgressIndicator(
+            borderRadius: BorderRadius.circular(6),
+            value: progress.clamp(0, 1),
+            color: color,
+            backgroundColor: const Color(0xff324e64),
+          ),
+        ),
+        const Spacer(),
       ],
     );
 
@@ -378,16 +665,25 @@ class _TurntableState extends State<_Turntable> {
       behavior: HitTestBehavior.opaque,
       onHorizontalDragUpdate: (d) => setState(() => angle += d.delta.dx * .016),
       onDoubleTap: () => setState(() => angle = -.24),
-      child: ClipRect(
-        child: CustomPaint(
-          painter: Studio(
-            widget.model,
-            angle,
-            false,
-            mirrored: widget.left,
-            stage: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -.32),
+            radius: .73,
+            colors: [Color(0xc941a5d1), Color(0x560d598f), Colors.transparent],
           ),
-          size: Size.infinite,
+        ),
+        child: ClipRect(
+          child: CustomPaint(
+            painter: Studio(
+              widget.model,
+              angle,
+              false,
+              mirrored: widget.left,
+              stage: true,
+            ),
+            size: Size.infinite,
+          ),
         ),
       ),
     ),

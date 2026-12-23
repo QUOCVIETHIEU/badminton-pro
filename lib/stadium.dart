@@ -161,7 +161,7 @@ Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
     outfit: mine ? _outfit(s) : const {},
   ).body;
   return Material(
-    color: _ice,
+    color: const Color(0xff0a1b30),
     shape: _cut,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -169,39 +169,43 @@ Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
       child: Row(
         children: [
           SizedBox(
-            width: 84,
-            height: 82,
+            width: 52,
+            height: double.infinity,
             child: ClipRect(
               child: CustomPaint(
                 painter: Studio(body, -.18, true, mirrored: r['hand'] == 'L'),
               ),
             ),
           ),
+          const SizedBox(width: 6),
           Text(_flag(r.str("nation"))),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _caption(
-                  mine ? 'YOUR PLAYER' : 'NEXT OPPONENT',
-                  const Color(0xff235796),
+                _slot(
+                  4,
+                  _caption(mine ? 'YOUR PLAYER' : 'NEXT OPPONENT', _muted),
                 ),
-                Text(
-                  r.str('alias'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                    fontSize: 19,
-                    color: navy,
+                _slot(
+                  6,
+                  Text(
+                    r.str('alias'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      fontSize: 19,
+                      color: white,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: navy),
+          const Icon(Icons.chevron_right, color: _aqua),
         ],
       ),
     ),
