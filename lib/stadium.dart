@@ -1,0 +1,142 @@
+part of 'main.dart';
+
+class _Stadium extends CustomPainter {
+  const _Stadium();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final rect = Offset.zero & size;
+    final p = Paint();
+    canvas.drawRect(
+      rect,
+      p
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff061323), Color(0xff0c2950), Color(0xff060c1d)],
+        ).createShader(rect),
+    );
+    for (final x in [w * .13, w * .86]) {
+      canvas.drawRect(
+        rect,
+        p
+          ..shader = RadialGradient(
+            center: Alignment(2 * x / w - 1, -.85),
+            colors: const [Color(0x66249aff), Colors.transparent],
+            radius: .68,
+          ).createShader(rect),
+      );
+      for (int i = -2; i <= 2; i++) {
+        final start = x + i * 18;
+        canvas.drawPath(
+          Path()
+            ..moveTo(start, 46)
+            ..lineTo(start + 10, 46)
+            ..lineTo(start + h * (i * .20 + .3), h)
+            ..lineTo(start + h * (i * .20 - .3), h)
+            ..close(),
+          p
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x1555ddff), Colors.transparent],
+            ).createShader(rect),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(start, 45, 13, 3),
+            const Radius.circular(2),
+          ),
+          p
+            ..shader = null
+            ..color = const Color(0xff95ecff),
+        );
+      }
+    }
+    p
+      ..shader = null
+      ..color = const Color(0x2352c7fa)
+      ..strokeWidth = 1;
+    for (int i = -9; i < 10; i++) {
+      canvas.drawLine(
+        Offset(w * .5 + i * w * .045, h * .63),
+        Offset(w * .5 + i * w * .15, h),
+        p,
+      );
+    }
+    for (int i = 0; i < 9; i++) {
+      final y = h * (.63 + .005 * i * i);
+      canvas.drawLine(Offset(0, y), Offset(w, y), p);
+    }
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, 46), p..color = navy);
+  }
+
+  @override
+  bool shouldRepaint(_Stadium old) => false;
+}
+
+const _cut = BeveledRectangleBorder(
+  borderRadius: BorderRadius.only(
+    topLeft: Radius.circular(12),
+    bottomRight: Radius.circular(12),
+  ),
+);
+Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
+  final mine = r['id'] == 'SELF';
+  final body = pose(
+    blue: mine,
+    woman: s.woman,
+    lookId: mine ? s.lookId : r['face_seed'] ?? 0,
+    time: 1,
+    contact: const P(0, 0),
+    shot: Shot.clear,
+    detail: true,
+    outfit: mine ? _outfit(s) : const {},
+  ).body;
+  return Material(
+    color: _ice,
+    shape: _cut,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => _profile(ctx, s, r),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            height: 82,
+            child: ClipRect(
+              child: CustomPaint(
+                painter: Studio(body, -.18, true, mirrored: r['hand'] == 'L'),
+              ),
+            ),
+          ),
+          Text(_flag(r.str("nation"))),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _caption(
+                  mine ? 'YOUR PLAYER' : 'NEXT OPPONENT',
+                  const Color(0xff235796),
+                ),
+                Text(
+                  r.str('alias'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    fontSize: 19,
+                    color: navy,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: navy),
+        ],
+      ),
+    ),
+  );
+}

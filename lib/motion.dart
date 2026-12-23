@@ -73,7 +73,18 @@ class Motion {
 
 // Coordinates are in metres in a right-handed player's local frame.
 // Time is in seconds relative to shuttle contact.
+typedef FarewellPose = ({
+  double blend,
+  bool leftHanded,
+  double transfer,
+  double reach,
+  P palm,
+  double salute,
+  double pump,
+});
+
 Motion pose({
+  FarewellPose? farewell,
   required bool blue,
   required double time,
   required P contact,
@@ -121,6 +132,9 @@ Motion pose({
       ease(.10, .36, pointTime) *
       (1 - ease(.49, .735, pointTime));
   final pump = cheer * ease(.34, .46, pointTime);
+  final relaxed = farewell?.blend ?? 0.0;
+  final salute = farewell?.salute ?? 0.0;
+  final fist = farewell?.pump ?? 0.0;
   final glance = watchYaw * .36;
   final serving = serve ? 1 - ease(.06, .45, t) : 0.0;
   final drawServe = serve
@@ -238,7 +252,8 @@ Motion pose({
   // The stroke itself still owns the plant, takeoff and landing.
   final pace = velocity.length;
   final footLock = max(max(engage, jumpStance), max(plantTurn, reachStep));
-  final speed = ease(.12, 3.45, pace) * (1 - footLock) * (1 - serving);
+  final speed =
+      ease(.12, 3.45 - 1.83 * relaxed, pace) * (1 - footLock) * (1 - serving);
   final run = velocity.flat.unit;
   final lateral = ease(.52, .94, run.x.abs());
   final sprint = ease(3.7, 6.6, pace);
@@ -287,7 +302,8 @@ Motion pose({
       ? ease(.54, .97, -contact.x) * engage * ease(1.4, 1.83, contact.z)
       : 0.0;
   final hipZ =
-      .835 -
+      .835 +
+      .052 * relaxed -
       .055 * block -
       (parry ? .095 * engage : 0) -
       (.063 + .038 * waiting) * receiving +
@@ -363,7 +379,8 @@ Motion pose({
       strokeTurn -
       .16 * arch +
       .38 * travelYaw +
-      .14 * guard -
+      .14 * guard +
+      .18 * fist -
       .35 * receiving +
       glance -
       .32 * cheer +
@@ -378,7 +395,9 @@ Motion pose({
             (smash ? .12 * reachUp : 0)
       : -.19 * lunge * side;
   final lean =
-      .26 +
+      .26 -
+      .18 * relaxed -
+      .12 * salute +
       .09 * block +
       .18 * receiving -
       (soft ? .11 : -.09) * show +
@@ -401,7 +420,7 @@ Motion pose({
         sin(lean) - .22 * wide - .33 * coil - .11 * brace,
         cos(lean),
       ) +
-      run * (.24 * speed);
+      run * ((.24 - .16 * relaxed) * speed);
   final chest = hips + spine.unit * .515;
   final across = P(cos(turn), sin(turn), tan(roll)).unit;
   final head =
@@ -524,7 +543,10 @@ Motion pose({
       final along = cycle < swing
           ? halfPlant * (2 * ease(0, 1, phase) - 1)
           : halfPlant - 2 * stride * (cycle - swing);
-      final track = P(s * (.146 + .187 * shuffle), s * .045).yaw(travelTurn);
+      final track = P(
+        s * (.146 - .048 * relaxed + .187 * shuffle),
+        s * .045,
+      ).yaw(travelTurn);
       final walking =
           track +
           run * along +
@@ -532,6 +554,9 @@ Motion pose({
       ankle = ankle.mix(walking, speed);
       rollFoot = speed * (.23 - .13 * shuffle) * sin(2 * pi * phase);
       travelHeading = (.82 * travelTurn - .28 * run.x) * speed;
+    }
+    if (relaxed > 0) {
+      ankle = ankle.mix(P(.146 * s, .055 * s, .066), relaxed * (1 - speed));
     }
     ankle = ankle + P(.058 * s * sink, 0, .034 * hop);
     final delta = ankle - hip;
@@ -588,6 +613,8 @@ Motion pose({
         (underhand ? .20 * scoop * engage : 0) -
         .115 * serving +
         watchPitch +
+        .33 * salute +
+        .12 * (farewell?.reach ?? 0.0) +
         .18 * cheer -
         .26 * pump,
     headYaw: slicing
@@ -597,6 +624,62 @@ Motion pose({
         : .58 * pivot * lungeScale + watchYaw - .22 * cheer,
   );
   final left = chest - across * .202;
+  if (farewell != null) {
+    // The local rig always starts with the racket on +X. Right-handers
+    // pass it to the other hand, so both players can offer their right.
+    final f = farewell;
+    final pass = f.leftHanded ? 0.0 : f.transfer;
+    final together = 1 - (2 * pass - 1).abs();
+    final gripSide = pass < .5 ? 1 : -1;
+    final shaft = const P(
+      .24,
+      .34,
+      .91,
+    ).unit.mix(P(.46 * (1 - 2 * pass), .55, -.82), relaxed).unit;
+    final exchange = chest + const P(0, .35, -.26);
+    late P grip;
+    for (final side in [-1, 1]) {
+      final shoulder = chest + across * (.202 * side);
+      final holds = side == gripSide;
+      final start =
+          shoulder +
+          (side == 1
+              ? const P(-.022, .425, -.165)
+              : const P(-.085, .335, -.165));
+      final swingArm = .17 * speed * rhythm * side;
+      var palm = shoulder + P(.10 * side, .12 + swingArm, -.50 + .045 * speed);
+      palm = palm.mix(exchange + P(.024 * side, 0, 0), together);
+      if (!holds) {
+        palm = palm.mix(f.palm, f.reach);
+        palm = palm.mix(
+          shoulder + P(.16 * side, .17, .403 + .125 * f.pump),
+          f.salute,
+        );
+      }
+      palm = start.mix(palm, relaxed);
+      final arm = palm - shoulder;
+      if (arm.length > .583) palm = shoulder + arm.unit * .583;
+      final elbow = hinge(
+        shoulder,
+        palm,
+        P(.48 * side, -.57, -1),
+        _upperArm,
+        _forearm,
+      );
+      body.arm(
+        shoulder,
+        elbow,
+        palm,
+        1,
+        side: side,
+        gripAxis: holds ? shaft : null,
+      );
+      if (holds) grip = palm;
+    }
+    final tip = grip + shaft * gripToCenter;
+    body.racket(grip, tip, const P(.54, .85, .06));
+    return Motion(body, grip, tip, feet, head);
+  }
   final balance =
       left -
       run * (.155 * speed * rhythm) +

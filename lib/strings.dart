@@ -1,0 +1,810 @@
+part of 'main.dart';
+
+final _language = ValueNotifier<String>('auto');
+bool get _vi => _language.value == 'auto'
+    ? WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'vi'
+    : _language.value == 'vi';
+
+class _Languages extends StatelessWidget {
+  const _Languages();
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return PopupMenuButton<String>(
+      tooltip: _tr('Language'),
+      initialValue: _language.value,
+      icon: const Icon(Icons.language, color: _aqua),
+      onSelected: (v) async {
+        _language.value = v;
+        await SharedPreferencesAsync().setString('language', v);
+      },
+      itemBuilder: (_) => [
+        for (final e in {
+          'auto': _tr('Device language'),
+          'vi': 'Tiếng Việt',
+          'en': 'English',
+        }.entries)
+          CheckedPopupMenuItem(
+            value: e.key,
+            checked: _language.value == e.key,
+            child: Text(e.value),
+          ),
+      ],
+    );
+  }
+}
+
+class _T extends StatelessWidget {
+  const _T(
+    this.data, {
+    this.style,
+    this.maxLines,
+    this.overflow,
+    this.textAlign,
+    this.textScaler,
+    this.semanticsLabel,
+  });
+  final String data;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+  final TextScaler? textScaler;
+  final String? semanticsLabel;
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return Text(
+      _tr(data),
+      style: style,
+      maxLines: maxLines,
+      overflow: overflow,
+      textAlign: textAlign,
+      textScaler: textScaler,
+      semanticsLabel: semanticsLabel == null ? null : _tr(semanticsLabel!),
+    );
+  }
+}
+
+String _country(String code) {
+  const names = [
+    'Vietnam|Việt Nam',
+    'Malaysia|Malaysia',
+    'Japan|Nhật Bản',
+    'China|Trung Quốc',
+    'South Korea|Hàn Quốc',
+    'Taiwan|Đài Loan',
+    'Indonesia|Indonesia',
+    'Thailand|Thái Lan',
+    'India|Ấn Độ',
+    'Singapore|Singapore',
+    'Philippines|Philippines',
+    'Hong Kong|Hồng Kông',
+    'Denmark|Đan Mạch',
+    'France|Pháp',
+    'Germany|Đức',
+    'United Kingdom|Anh',
+    'Spain|Tây Ban Nha',
+    'Netherlands|Hà Lan',
+    'Sweden|Thụy Điển',
+    'Finland|Phần Lan',
+    'Italy|Ý',
+    'Poland|Ba Lan',
+    'USA|Mỹ',
+    'Canada|Canada',
+    'Brazil|Brazil',
+    'Mexico|Mexico',
+    'Peru|Peru',
+    'Australia|Úc',
+    'New Zealand|New Zealand',
+    'Fiji|Fiji',
+    'Nigeria|Nigeria',
+    'South Africa|Nam Phi',
+    'Egypt|Ai Cập',
+    'Kenya|Kenya',
+  ];
+  final i = _countries.keys.toList().indexOf(code);
+  return i < 0 ? code : names[i].split('|')[_vi ? 1 : 0];
+}
+
+final _translations = <String, String>{
+  ..._story,
+  for (final row in _lexicon.trim().split('\n'))
+    row.split('|').first: row.split('|').last,
+};
+final _terms = {
+  for (final entry in _translations.entries) ...{
+    entry.key: entry.value,
+    entry.key.toUpperCase(): entry.value.toUpperCase(),
+  },
+};
+final _phrases = RegExp(
+  r'(?<![A-Za-z])(?:' +
+      ((_terms.keys.toList()..sort((a, b) => b.length.compareTo(a.length)))
+          .map(RegExp.escape)
+          .join('|')) +
+      r')(?![A-Za-z])',
+);
+final _weekCode = RegExp(r'\bW(?=\d)');
+final _yearCode = RegExp(r'\bY(?=\d)');
+final _letters = RegExp('[a-zA-Z]');
+String _tr(String value) {
+  if (!_vi || value.isEmpty || !_letters.hasMatch(value)) return value;
+  if (value.startsWith('W  ')) value = 'Thắng  ${value.substring(3)}';
+  if (value.startsWith('L  ')) value = 'Thua  ${value.substring(3)}';
+  value = value.replaceAll(_weekCode, 'T').replaceAll(_yearCode, 'N');
+  return _terms[value] ??
+      value.replaceAllMapped(_phrases, (m) => _terms[m[0]]!);
+}
+
+const _lexicon = r'''
+Mastered|Đã thành thạo
+MEDAL|Huy chương
+Past|Đã qua
+W   •   SET Δ   •   PTS Δ|Thắng   •   Hiệu số ván   •   Hiệu số điểm
+W    Δ|thắng    Δ
+now|hiện tại
+Bad state|Lỗi
+Unsupported save version|Phiên bản bản lưu chưa được hỗ trợ
+Unknown activity|Hoạt động không xác định
+Keep playing|Chơi tiếp
+Ranking points|Điểm xếp hạng
+F   Drive|F   Tạt
+F|Chung kết
+Language|Ngôn ngữ
+Device language|Theo thiết bị
+Home|Sự nghiệp
+Calendar|Lịch đấu
+Can enter now|Có thể đăng ký ngay
+In competition|Đang thi đấu
+Next chapter event|Giải mục tiêu sắp tới
+Recommended|Gợi ý
+Full schedule|Toàn bộ lịch
+Finish your current event before entering another.|Hãy hoàn thành giải đang đấu trước khi đăng ký giải khác.
+No event is available to enter this week. Check the full schedule for requirements.|Tuần này chưa có giải nào bạn có thể đăng ký. Xem toàn bộ lịch để chuẩn bị cho giải tiếp theo.
+This week|Tuần này
+Completed chapters|Chương đã hoàn thành
+World ranking|Hạng thế giới
+Invitation|Suất mời
+Season race|Xếp hạng mùa giải
+Racket tier|Bậc vợt
+Shoes tier|Bậc giày
+Kit tier|Bậc trang phục
+Accessory tier|Bậc phụ kiện
+Week booked|Trùng lịch
+Registration open|Đang mở đăng ký
+Opens next week|Mở đăng ký tuần sau
+Opens in|Mở đăng ký sau
+Your event|Giải đang đấu
+Play this week|Thi đấu tuần này
+Short by|Còn thiếu
+Eligible to enter|Đủ điều kiện đăng ký
+Currently eligible|Hiện đủ điều kiện
+Register now|Đăng ký ngay
+Entry requirements|Điều kiện tham dự
+Missing requirements|Điều kiện còn thiếu
+Entry fee|Lệ phí
+Travel cost|Đi lại
+Current / required|Hiện tại / Yêu cầu
+Eligibility is checked again when registration opens.|Điều kiện sẽ được kiểm tra lại khi giải mở đăng ký.
+Locker|Tủ đồ
+Store|Cửa hàng
+Rankings|Xếp hạng
+Journal|Nhật ký
+Road|Hành trình
+Quick Match|Đấu nhanh
+Choose one player to keep using for your career.|Hãy chọn một tuyển thủ để gắn bó trong suốt sự nghiệp.
+Offline Career|Sự nghiệp ngoại tuyến
+Your player|Tuyển thủ của bạn
+Next opponent|Đối thủ tiếp theo
+Player name|Tên tuyển thủ
+Men|Nam
+Women|Nữ
+Right-handed|Tay phải
+Left-handed|Tay trái
+Look|Diện mạo
+Begin career|Bắt đầu sự nghiệp
+Start at world no. 500 with $100 and a borrowed racket. Earn a national shirt and fight for the top spot.|Khởi đầu ở hạng 500 thế giới với 100 đô và một cây vợt mượn. Giành suất lên tuyển và chinh phục ngôi số một.
+Continue|Tiếp tục
+Retry|Thử lại
+Unable to save|Không thể lưu
+Cannot load energy bottles.|Không tải được số bình năng lượng.
+Bottle count could not be saved.|Không lưu được số bình năng lượng.
+You win|Bạn thắng
+You lose|Bạn thua
+You win the set|Bạn thắng ván
+Opponent wins set|Đối thủ thắng ván
+Play again|Đấu lại
+Continue career|Tiếp tục sự nghiệp
+Up next|Tiếp theo
+Save failed|Lưu thất bại
+Week complete|Hoàn thành tuần
+Drill complete|Hoàn thành bài tập
+Keep practicing|Tiếp tục luyện tập
+Paused|Tạm dừng
+on target|trúng đích
+of 5 played|/ 5 lượt
+Retry save|Lưu lại
+Resume|Tiếp tục
+Try again|Thử lại
+Back to competition|Về màn hình thi đấu
+Back to career|Về sự nghiệp
+Back to drills|Về bài tập
+Match finished|Kết thúc trận
+Retry before closing.|Thử lại trước khi đóng.
+Save & exit|Lưu và thoát
+Main menu|Menu chính
+View players in 3D|Xem tuyển thủ 3D
+Hold to power up • Release to lock power|Giữ để tăng lực • Thả để chốt lực
+Tap the bottle to restore 30 rally energy|Chạm vào bình để hồi 30 năng lượng
+Restore 30 rally energy|Hồi 30 năng lượng
+Hold left or right to aim wider • Red means out|Giữ trái hoặc phải để đánh sát biên • Đỏ là ra ngoài
+Offline • Singles or doubles|Ngoại tuyến • Đơn hoặc đôi
+Play as|Chọn vai
+Woman|Nữ
+Man|Nam
+Resume current match|Tiếp tục trận đấu
+Start new match|Trận đấu mới
+Sound effects|Hiệu ứng âm thanh
+Drag to rotate|Kéo để xoay
+Clear|Phông
+Drop|Bỏ nhỏ
+Smash|Đập
+Drive|Tạt
+Trickshot|Đánh lừa
+Normal|Vừa
+Hard|Khó
+Pro|Cao thủ
+Expert|Bậc thầy
+Set|Ván
+Not played|Chưa đấu
+Your pair|Đội bạn
+You|Bạn
+Rivals|Đối thủ
+Opponent|Đối thủ
+Serving|Giao cầu
+Your shot|Lượt bạn
+Partner|Đồng đội
+Mute sound|Tắt âm
+Enable sound|Bật âm
+Pause|Tạm dừng
+Aim left|Nhắm trái
+Aim right|Nhắm phải
+Smash now|Đập ngay
+Short serve|Giao ngắn
+Long serve|Giao dài
+Short|Ngắn
+Long|Dài
+Double|Hai nhịp
+Smash feint|Giả đập
+Net|Lưới
+Out|Ngoài
+You score|Bạn ghi điểm
+Opponent scores|Đối thủ ghi điểm
+Singles|Đánh đơn
+Men’s|Đôi nam
+Women’s|Đôi nữ
+Mixed|Hỗn hợp
+Serve|Giao cầu
+Deep clear|Phông sâu
+Hold Clear, then release before red. Land in the last 1.5 m.|Giữ Phông, thả trước khi chuyển đỏ. Đưa cầu vào 1,5 m cuối sân.
+Net drop|Bỏ nhỏ sát lưới
+Tap Drop to land inside the short service line.|Chạm Bỏ nhỏ để cầu rơi trước vạch giao cầu gần.
+Overhead smash|Đập trên cao
+Hold Smash as the shuttle rises. Hit high and land in court.|Giữ Đập khi cầu bay lên. Đón cầu trên cao và đánh vào sân.
+Missed|Đánh hụt
+Try|Lượt
+On target|Trúng đích
+Too short|Quá ngắn
+Too deep|Quá sâu
+hits|lần trúng
+Hit now|Đánh ngay
+Get ready|Chuẩn bị
+Watch the landing|Quan sát điểm rơi
+Age in game|Tuổi trong game
+Nationality|Quốc tịch
+Height|Chiều cao
+World rank|Hạng thế giới
+Career best|Hạng cao nhất
+Points|Điểm
+Racket hand|Tay thuận
+Rating|Trình độ
+Opening energy|Năng lượng đầu trận
+Rally energy|Năng lượng pha cầu
+Fitness|Thể lực
+Power|Sức mạnh
+Aim|Nhắm
+Energy|Năng lượng
+Style|Lối chơi
+Speed|Tốc độ
+Reaction|Phản xạ
+Block delay|Độ trễ đỡ đập
+Accuracy|Độ chính xác
+Your record|Bạn thắng – thua
+Profile|Hồ sơ
+Match plan|Chiến thuật
+Vary your smash direction and cover the block.|Đổi hướng đập và sẵn sàng đón cú chặn lưới.
+Serve deep and take away the early drive.|Giao sâu để hạn chế cú tạt sớm.
+Keep lifts deep. Block the smash across court.|Vớt sâu cuối sân. Chặn chéo sân khi đỡ đập.
+Avoid tight net exchanges. Push to both rear corners.|Hạn chế đấu lưới. Ép cầu về hai góc cuối sân.
+Wait for contact before committing to a side.|Đợi đối thủ chạm cầu rồi mới chọn hướng di chuyển.
+Move them diagonally before attacking.|Kéo đối thủ di chuyển chéo sân trước khi tấn công.
+Draw them forward with a short drop.|Dùng cú bỏ nhỏ để kéo đối thủ lên lưới.
+Change pace and probe the backhand corner.|Đổi nhịp và thử đánh vào góc trái tay.
+Counter|Phản công
+Striker|Tấn công
+Retriever|Phòng thủ bền bỉ
+Rush|Đánh nhanh
+Sculptor|Kiểm soát lưới
+Anchor|Trụ cuối sân
+AllRound|Toàn diện
+Deceiver|Biến hóa
+Scouted|Đã bắt bài
+Order of play|Lịch thi đấu
+Draw|Sơ đồ giải
+Groups|Bảng đấu
+Group|Bảng
+Qualifier|Vòng loại
+Bronze match|Tranh giải ba
+Final|Chung kết
+Semi-final|Bán kết
+Quarter-final|Tứ kết
+Round of|Vòng
+Draw opens after entry|Sơ đồ sẽ có sau khi đăng ký
+Group stage before knockout|Đấu bảng trước vòng loại trực tiếp
+Tournament archive|Lịch sử giải đấu
+View draw|Sơ đồ giải
+Next four weeks|Bốn tuần tới
+Week|Tuần
+week|tuần
+Year|Năm
+year|năm
+Work|Làm thêm
+Train|Tập luyện
+Rest|Nghỉ
+A match|Mỗi trận
+between rounds|giữa các vòng
+after the event|sau giải
+Not yet|Để sau
+A string snaps in the warm-up hall. The draw locks in an hour.|Vợt đứt dây khi khởi động. Còn một giờ trước khi chốt danh sách.
+Nothing you own is damaged.|Trang bị của bạn vẫn nguyên vẹn.
+Change racket first|Đổi vợt trước
+Borrow one with the same balance|Mượn vợt có cùng điểm cân bằng
+The delay leaves time for one thing before the draw.|Tàu trễ. Bạn chỉ kịp làm một việc trước khi bốc thăm.
+Sleep|Ngủ
+Watch the top seed on tape|Xem băng hạt giống số một
+Skip to|Tua tới
+weeks away|tuần nữa
+The tour plays on while you are away. Your ranking points are protected and you arrive fully rested.|Các giải vẫn diễn ra. Điểm xếp hạng được bảo lưu, bạn sẽ hồi đầy thể lực.
+You earn no XP, money or points in those weeks. When you arrive you enter the event and go straight to your first match.|Bạn không nhận XP, tiền hay điểm trong các tuần đã tua. Khi đến nơi, bạn sẽ vào thẳng trận đầu tiên.
+Cancel|Hủy
+Play the weeks instead|Chơi từng tuần
+Skip & play|Tua và đấu
+Travelling to|Đang đến
+Arrived at|Đã tới
+Plan next cycle|Lập kế hoạch mùa tới
+Simulate|Mô phỏng
+weeks to|tuần tới
+Your agent enters the best open tournament each week for ranking points, rests below 50 Fitness and works when nothing is open.|Mỗi tuần, quản lý chọn giải tốt nhất để tích điểm, cho bạn nghỉ nếu thể lực dưới 50 và làm thêm khi không có giải.
+Matches are simulated from your level and still cost Fitness. They earn no spin tickets.|Trận mô phỏng dựa theo cấp độ, vẫn tốn thể lực và không có vé quay.
+events are left for you to play.|sẽ để bạn tự thi đấu.
+Stops at that week, when cash drops below|Dừng ở tuần đó, khi số dư dưới
+or when you press Stop.|hoặc khi bạn nhấn Dừng.
+Start|Bắt đầu
+Starting|Đang bắt đầu
+To|Tới
+Stopping after this event|Dừng sau giải này
+Stop|Dừng
+complete|hoàn thành
+Stopped. Cash is below|Đã dừng. Số dư dưới
+Stopped in week|Dừng ở tuần
+Racket|Vợt
+Shoes|Giày
+Kit|Trang phục
+Accessory|Phụ kiện
+Drink|Nước tăng lực
+National shirt|Áo tuyển
+Appearance only. Equipped bonuses stay active.|Chỉ đổi ngoại hình. Vẫn giữ chỉ số cộng thêm.
+Race|Đua điểm
+pts|điểm
+Career journal|Nhật ký sự nghiệp
+Recent activity|Hoạt động gần đây
+Your first tournament awaits.|Giải đấu đầu tiên đang chờ bạn.
+Court six key|Chìa khóa sân số sáu
+Return ticket|Vé khứ hồi
+Scout’s notes|Ghi chú của tuyển trạch viên
+Trials invitation|Thư mời tuyển chọn
+National shirt & passport|Áo tuyển và hộ chiếu
+The misspelled sign|Tấm biển sai tên
+Volunteer’s tally sheet|Phiếu đếm cầu
+Spare grip|Quấn cán dự phòng
+Qualifier wristband|Vòng tay vòng loại
+Team photo|Ảnh đội tuyển
+Practice racket|Vợt tập
+Team bench towel|Khăn đội tuyển
+Four-week planner|Lịch bốn tuần
+Rival’s notebook|Sổ tay đối thủ
+Cut-line clipping|Mẩu báo chốt suất
+Late train ticket|Vé tàu muộn
+World Crest|Huy hiệu thế giới
+White jacket|Áo khoác trắng
+Floodlight pass|Thẻ vào sân đêm
+Games medal|Huy chương đại hội
+Crown trophy|Cúp vương miện
+Framed draw sheet|Sơ đồ lồng khung
+Tuesday bus video|Video xe buýt thứ Ba
+The key, handed on|Trao lại chìa khóa
+Act|Hồi
+Empty frame|Khung trống
+Chapter|Chương
+Open kit|Mở trang phục
+Found along the way|Kỷ vật hành trình
+Lucky spin|Vòng quay may mắn
+Tier|Bậc
+No tickets|Hết vé
+Spin|Quay
+1 ticket|1 vé
+Claimed|Đã nhận
+Close|Đóng
+played|lượt
+Goal|Mục tiêu
+of 5|/ 5
+Court|Sân
+Free training|Tập tự do
+Weekly training|Tập hằng tuần
+First Night|Đêm đầu tiên
+Finish five feeds to spend one week|Hoàn tất 5 lượt cầu trong một tuần
+for 60 XP. Paused drills expire at the end of this week.|để nhận 60 XP. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
+All drills mastered. Citrus Boost added to your locker.|Đã hoàn thành mọi bài tập. Citrus Boost đã vào tủ đồ.
+Master all three for a Citrus Boost. Training costs no weeks or fitness.|Hoàn thành cả ba bài để nhận Citrus Boost. Tập tự do không tốn tuần hay thể lực.
+Skip training|Bỏ qua tập luyện
+Level|Cấp
+required|cần có
+XP to go|XP còn thiếu
+Reach top|Vào tốp
+No open event before the cut. Defend your points next window.|Không còn giải trước hạn chốt. Hãy bảo vệ điểm ở đợt sau.
+Points still in reach|Điểm còn có thể giành
+Rest or use a drink|Nghỉ hoặc uống nước tăng lực
+Equip|Trang bị
+Buy & equip|Mua và trang bị
+Gear and entry|Trang bị và phí dự giải
+short. Work at the club for +$35.|còn thiếu. Làm thêm ở CLB để nhận 35 đô.
+Head to head|Đối đầu
+They remember your last match|Đối thủ nhớ trận gần nhất
+You studied them on tape. Their|Bạn đã xem băng. Lối chơi
+pattern holds no surprise.|không còn bất ngờ.
+Before the last group match|Trước trận cuối vòng bảng
+Club|Câu lạc bộ
+District|Cấp quận
+Province|Cấp tỉnh
+National|Quốc gia
+Trials|Tuyển chọn
+They return down the middle. Push deep, then play a drop.|Đối thủ trả cầu giữa sân. Ép sâu rồi bỏ nhỏ.
+Expect a drive off a short serve. Mix in a long serve.|Đối thủ hay tạt khi bạn giao ngắn. Xen kẽ giao dài.
+Cover your|Bọc lót góc
+backhand corner. Switch your returns from one side to the other.|trái tay. Luân phiên trả cầu sang hai biên.
+Win the first two rounds to earn a place at trials.|Thắng hai vòng đầu để giành suất tuyển chọn.
+Finish in the top two of your group to earn the national shirt.|Vào tốp hai của bảng để giành áo tuyển.
+Saved score|Tỉ số đã lưu
+Play match|Vào trận
+Continue match|Tiếp tục trận
+Top two advance|Hai vị trí đầu đi tiếp
+Withdraw from|Rút khỏi
+You leave before your first match. The fee is not refunded and nothing is paid.|Bạn rút trước trận đầu, không được hoàn phí hay nhận thưởng.
+The fee is not refunded. You keep the last completed round, at most the round of 32 share, and this cannot complete a chapter.|Không hoàn phí. Bạn được thưởng theo vòng đã xong, tối đa bằng vòng 32 và không thể hoàn thành chương.
+Withdraw|Rút lui
+wins to the title|trận thắng nữa để vô địch
+Endless Tour|Hành trình vô tận
+milestones complete|cột mốc đã qua
+The key has a new keeper. Every chapter is complete. Your locker, titles and ranking carry on.|Chìa khóa đã có chủ mới. Bạn đã hoàn thành mọi chương, vẫn giữ tủ đồ, danh hiệu và thứ hạng.
+Weeks at #1|Số tuần giữ ngôi đầu
+Next|Tiếp theo
+No|Không còn
+event is left this season. Skip ahead or play other events for points.|trong mùa này. Tua tiếp hoặc đấu giải khác để tích điểm.
+Road map|Bản đồ hành trình
+milestones|cột mốc
+drills|bài tập
+Skip to the next chapter event|Tua tới giải của chương tiếp theo
+Rematch Night|Đêm tái đấu
+Free|Miễn phí
+World|Thế giới
+Lv.|Cấp
+Spend one week|Hoạt động trong tuần
+Free court|Sân miễn phí
+Crowd noise|Âm thanh khán đài
+Applause and sighs in career matches|Tiếng vỗ tay và tiếc nuối trong trận đấu
+Tickets|Vé
+more matches for a ticket|trận nữa để nhận vé
+Spin wheel|Quay thưởng
+Last points lost|Các điểm vừa thua
+Recovery|Phục hồi
+Entries|Suất
+Winner|Vô địch
+Fee|Phí
+Gear|Trang bị
+Enter|Đăng ký
+Already entered this week|Đã đăng ký tuần này
+Match in progress|Đang thi đấu
+Equipped|Đã trang bị
+Buy|Mua
+Lights Out|Tắt đèn
+One hour before the hall closes|Một giờ trước khi đóng cửa
+Going Alone|Độc hành
+The first passport stamps|Những con dấu đầu tiên
+The Calendar|Lịch trình
+Every week has a price|Cái giá của mỗi tuần
+The Last Light|Ánh đèn cuối
+Four arenas and one key|Bốn đấu trường và một chìa khóa
+Win the title|Vô địch
+Reach the final|Vào chung kết
+Reach the semi-final|Vào bán kết
+Reach the quarter-final|Vào tứ kết
+Win a medal|Giành huy chương
+Reach world #1|Lên số một thế giới
+Hold #1 for 13 weeks|Giữ ngôi đầu 13 tuần
+Whole road|Toàn hành trình
+Locked|Chưa mở
+Weeks|Tuần
+Cleared|Đã qua
+Now|Hiện tại
+Bonus|Thưởng
+Rival style|Lối chơi đối thủ
+Cleared in week|Hoàn thành ở tuần
+Tournaments this year|Giải trong năm
+No event at this tier in your region this year.|Năm nay khu vực của bạn không có giải ở cấp này.
+Open calendar|Mở lịch
+Finish chapter 22, then top the ranking at a weekly update.|Hoàn thành chương 22 và dẫn đầu khi cập nhật bảng xếp hạng tuần.
+Hold world #1 for 13 straight weekly updates.|Giữ hạng nhất thế giới 13 tuần liên tiếp.
+Played|Đã đấu
+Open now|Đang mở
+RALLY COURT|RALLY COURT
+Current form|Phong độ
+Attack|Tấn công
+Live|Đang đấu
+Group stage|Vòng bảng
+Main draw|Vòng chính
+Champion|Nhà vô địch
+Swipe to explore|Kéo để xem các nhánh
+Drag to explore|Kéo để xem các nhánh
+Team score|Tỉ số đồng đội
+Set scores|Tỉ số từng ván
+QF|Tứ kết
+SF|Bán kết
+QUAL|Vòng loại
+WD|Rút lui
+National team|Đội tuyển
+Kit locked|Trang phục đang khóa
+National shirt on|Đã mặc áo tuyển
+Club colours restored|Đã mặc lại màu áo câu lạc bộ
+Rest before training|Nghỉ trước khi tập
+Invalid practice attempt|Lượt tập không hợp lệ
+Reopen your profile|Vui lòng mở lại hồ sơ
+Practice progress changed|Tiến độ tập đã thay đổi
+Training|Tập luyện
+Practice reward|Thưởng tập luyện
+Match|Trận đấu
+Complete chapter|Hoàn thành chương
+Reach level|Đạt cấp
+Missed qualifying cut|Không đủ điều kiện dự giải
+racket|vợt
+shoes|giày
+kit|trang phục
+accessory|phụ kiện
+tier|bậc
+needed|cần có
+Need|Cần
+Top 8 in Race needed|Cần vào tốp 8 đua điểm
+Save changed. Please reopen your profile.|Bản lưu đã thay đổi. Vui lòng mở lại hồ sơ.
+Equipment locked during competition|Trang bị bị khóa khi đang thi đấu
+Cannot use this item|Không thể dùng vật phẩm này
+Used|Đã dùng
+Insufficient funds|Không đủ tiền
+Purchase|Mua hàng
+Duplicate|Trùng vật phẩm
+Finish the tournament first|Hãy hoàn thành giải trước
+Qualified for|Đủ điều kiện dự
+Missed the|Không đạt chuẩn
+cut|khi chốt suất
+Milestone|Cột mốc
+World #1 at the weekly update|Đứng đầu bảng xếp hạng tuần
+13 weeks at world #1|13 tuần số một thế giới
+Entered|Đã đăng ký
+Not eligible|Không đủ điều kiện
+Knockout|Loại trực tiếp
+Entry|Đăng ký
+Before the draw|Trước khi bốc thăm
+Watched the tape of the top seed on the late train.|Đã xem băng hạt giống số một trên chuyến tàu muộn.
+Slept on the late train.|Đã ngủ trên chuyến tàu muộn.
+A string broke in warm-up. Borrowed a racket with the same balance.|Đứt dây khi khởi động. Đã mượn vợt cùng điểm cân bằng.
+Bronze|Huy chương đồng
+Simulated match|Trận mô phỏng
+Revenge on|Phục thù trước
+Tape of the net player|Băng hình tay vợt chuyên đánh lưới
+Match review|Phân tích trận
+Team|Đội
+Counter-attack report|Báo cáo phản công
+stays on court with you after the Trials.|ở lại sân cùng bạn sau vòng tuyển chọn.
+Their note: you won the rallies you started. Start more of them.|Lời khuyên của họ là bạn thắng khi chủ động, hãy giành thế chủ động thường xuyên hơn.
+Their note on your last lost points:|Nhận xét về những điểm bạn vừa thua
+Recover to the centre before their reply, then attack the second shot.|Trở về giữa sân trước khi đối thủ trả cầu, sau đó tấn công ở cú tiếp theo.
+Withdrew|Đã rút
+No tournament to leave|Không có giải để rút
+The team needs you until the tie is over|Đội cần bạn tới khi kết thúc lượt đấu
+Prize|Giải thưởng
+Keepsake|Kỷ vật
+Lose|Thua
+Win|Thắng
+Through|Đi tiếp
+Through if|Đi tiếp nếu
+beats|thắng
+Depends on set and point difference|Tùy hiệu số ván và điểm
+You are Lv|Bạn đang ở cấp
+and skipping earns no XP.|và tua tuần không nhận XP.
+Games places go to the top 16 at the cut. You are|Suất đại hội dành cho tốp 16 khi chốt danh sách. Hạng của bạn
+Finals take the top 8 in the Race of that season. A skip past a new season starts the Race at 0.|Tám tay vợt đứng đầu đua điểm dự chung kết mùa. Tua sang mùa mới sẽ đưa điểm đua về 0.
+Games places are fixed at week 26 of a Games year from the world ranking: top 16, at most two per nation. You are|Đại hội chốt suất tuần 26 trong năm tổ chức, lấy tốp 16 thế giới và tối đa hai người mỗi nước. Hạng của bạn
+Top|Tốp
+You are|Bạn đang ở hạng
+before you play.|trước khi đấu.
+Entry and travel cost|Phí đăng ký và đi lại
+drops|hết hạn
+matches|trận
+in qualifying|ở vòng loại
+Tournament|Giải đấu
+Court six is yours for one training week. No Fitness cost.|Bạn được tập miễn phí một tuần ở sân sáu mà không tốn thể lực.
+your next weekly training costs no Fitness.|buổi tập tuần sau không tốn thể lực.
+Next draw|Lần bốc thăm tới
+next year|năm sau
+No open event|Không có giải mở
+pts drop|điểm hết hạn
+on your free court|tại sân miễn phí
+and 8 Fitness|và tiêu hao 8 thể lực
+at|tại
+left|trái
+right|phải
+middle|giữa
+into the net|vào lưới
+wide|ra ngoài biên
+long|quá dài
+Missed swing against|Đánh hụt khi đỡ
+unreturned|không đỡ được
+clear|phông
+smash|đập
+drive|tạt
+drop|bỏ nhỏ
+Starter|Khởi đầu
+Common|Thường
+Uncommon|Ít gặp
+Rare|Hiếm
+Elite|Tinh anh
+Epic|Sử thi
+Legendary|Huyền thoại
+Mythic|Thần thoại
+Challenge|Thử thách
+Continental|Châu lục
+Crown|Vương miện
+Finals|Chung kết mùa
+Future|Triển vọng
+Games|Đại hội
+Nations|Đồng đội quốc gia
+Series|Chuỗi giải
+Ranking|Xếp hạng
+vs|gặp
+Sets won|Số ván thắng
+you|bạn
+opponent|đối thủ
+Drink to restore 30 rally energy|Uống để hồi 30 năng lượng
+bottles left|bình còn lại
+MS|Đơn nam
+WS|Đơn nữ
+Lantern Hall|Nhà thi đấu Đèn Lồng
+Market Street|Phố Chợ
+Harbor Eight|Bến Tám
+Dawn Courts|Sân Bình Minh
+East Block|Khu Đông
+Summer Steps|Bậc Thềm Mùa Hạ
+Old Town|Phố Cổ
+Bridge Hall|Nhà thi đấu Cầu
+Floodlight Cup|Cúp Đèn Đêm
+Last Tram|Chuyến Xe Điện Cuối
+Homecoming|Ngày Trở Về
+River District|Quận Ven Sông
+Brickworks Open|Lò Gạch mở rộng
+Twin Parks|Công Viên Đôi
+Station Trophy|Cúp Nhà Ga
+Crossroads|Ngã Tư
+Coastal Shield|Khiên Duyên Hải
+Highland Cup|Cúp Cao Nguyên
+Valley Open|Thung Lũng mở rộng
+Lake Trophy|Cúp Hồ
+Capital Series|Chuỗi giải Thủ Đô
+Orchard Open|Vườn Cây mở rộng
+Ridge Classic|Giải Đỉnh Núi
+Harbour Cup|Cúp Bến Cảng
+National Spring|Mùa Xuân Quốc Gia
+Federation Shield|Khiên Liên Đoàn
+National Masters|Cao Thủ Quốc Gia
+National Crown|Vương Miện Quốc Gia
+First Call|Đợt Gọi Đầu
+Red Shirt Camp|Trại Áo Đỏ
+Selection Week|Tuần Tuyển Chọn
+Last Call|Đợt Gọi Cuối
+Lagoon Futures|Triển vọng Đầm Phá
+Pearl Futures|Triển vọng Ngọc Trai
+Copper Futures|Triển vọng Đồng Đỏ
+Mangrove Futures|Triển vọng Rừng Ngập Mặn
+Delta Futures|Triển vọng Châu Thổ
+Summit Futures|Triển vọng Đỉnh Cao
+Sunset Futures|Triển vọng Hoàng Hôn
+Coral Futures|Triển vọng San Hô
+Amber Series|Chuỗi giải Hổ Phách
+Nordic Series|Chuỗi giải Bắc Âu
+Island Series|Chuỗi giải Hải Đảo
+Equator Series|Chuỗi giải Xích Đạo
+Coast Series|Chuỗi giải Ven Biển
+Frontier Series|Chuỗi giải Biên Giới
+Bamboo Challenge|Thử thách Tre Xanh
+Violet Challenge|Thử thách Hoa Tím
+Quarry Challenge|Thử thách Mỏ Đá
+Horizon Challenge|Thử thách Chân Trời
+Cedar Challenge|Thử thách Tuyết Tùng
+Monsoon Challenge|Thử thách Gió Mùa
+Port Lantern|Cảng Đèn Lồng
+Pine City|Thành Phố Thông
+River Stone|Đá Sông
+Silk Road|Con Đường Tơ Lụa
+Pearl Strait|Eo Biển Ngọc Trai
+Red Fort|Pháo Đài Đỏ
+Twin Harbor|Cảng Đôi
+Blue River|Sông Xanh
+Golden Gate|Cổng Vàng
+Silver Bay|Vịnh Bạc
+Lake Clock|Đồng Hồ Ven Hồ
+Dawn Gate|Cổng Bình Minh
+Windmill|Cối Xay Gió
+Northern Lights|Cực Quang
+Atlantic Star|Sao Đại Tây Dương
+Moonbridge|Cầu Trăng
+Jade Harbor|Cảng Ngọc
+Cloud Gate|Cổng Mây
+Three Rivers|Ba Dòng Sông
+Island Roar|Tiếng Gầm Đảo Xa
+Sapphire Coast|Bờ Biển Lam Ngọc
+Harbour Rise|Bến Cảng Vươn Cao
+Southern Cross|Nam Thập Tự
+Granite Peak|Đỉnh Đá Hoa Cương
+Twin Sails|Cánh Buồm Đôi
+Arctic Sky|Trời Bắc Cực
+Maple Dome|Nhà thi đấu Lá Phong
+Capital Seven|Thủ Đô Bảy
+Lion Port|Cảng Sư Tử
+Rising Tide|Thủy Triều Lên
+Southern Gate|Cổng Nam
+North Crown|Vương Miện Phương Bắc
+Glass Dome|Vòm Kính
+Emerald Arch|Vòm Ngọc Lục Bảo
+Cathedral Open|Thánh Đường mở rộng
+Volcano Arena|Đấu Trường Núi Lửa
+Jade Summit|Đỉnh Ngọc
+Eastern Arc Championships|Vô địch Vòng Cung Đông
+Eastern Arc Games|Đại hội Vòng Cung Đông
+Eastern Arc Team Cup|Cúp đồng đội Vòng Cung Đông
+Old Continent Championships|Vô địch Lục Địa Cũ
+Old Continent Games|Đại hội Lục Địa Cũ
+Old Continent Team Cup|Cúp đồng đội Lục Địa Cũ
+Savanna Championships|Vô địch Thảo Nguyên
+Savanna Games|Đại hội Thảo Nguyên
+Savanna Team Cup|Cúp đồng đội Thảo Nguyên
+Two Oceans Championships|Vô địch Hai Đại Dương
+Two Oceans Games|Đại hội Hai Đại Dương
+Two Oceans Team Cup|Cúp đồng đội Hai Đại Dương
+Reef Championships|Vô địch Rạn San Hô
+Reef Games|Đại hội Rạn San Hô
+Reef Team Cup|Cúp đồng đội Rạn San Hô
+Unity Trophy|Cúp Đoàn Kết
+Founders Shield|Khiên Sáng Lập
+Pioneers Shield|Khiên Tiên Phong
+World Crest|Huy hiệu thế giới
+Eight Lights|Tám ngọn đèn
+Four Horizons|Bốn Chân Trời
+''';

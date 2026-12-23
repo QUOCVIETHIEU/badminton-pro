@@ -6,6 +6,17 @@ class _Draw {
   _Draw(this.random, this.team);
   final Random random;
   final bool team;
+  final matches = <RowData>[];
+  List<(int, int)> capture(RowData a, RowData b, List<(int, int)> scores) {
+    matches.add({
+      'a': a,
+      'b': b,
+      'sets': [
+        for (final (x, y) in scores) [x, y],
+      ],
+    });
+    return scores;
+  }
 
   List<(int, int)> simulate(RowData a, RowData b) {
     final chance =
@@ -40,7 +51,7 @@ class _Draw {
     bool group = false,
   }) {
     final singles = first ?? simulate(a, b);
-    if (!team) return singles;
+    if (!team) return capture(a, b, singles);
     final games = <(int, int)>[];
     int wins = 0;
     for (int i = 0; i < 5; i++) {
@@ -52,7 +63,7 @@ class _Draw {
       if (sets == 2) wins++;
       if (!group && (wins == 3 || games.length - wins == 3)) break;
     }
-    return games;
+    return capture(a, b, games);
   }
 
   // The player's teammates are a fixed national squad. Their strength must
@@ -125,13 +136,18 @@ class _Draw {
     }
   }
 
-  List<RowData> playoffs(List groups) {
+  static List<List<RowData>> pairGroups(List groups) {
     final ranks = [for (final group in groups) standings(group)];
     final games = <List<RowData>>[];
     final half = ranks.length ~/ 2;
     for (int i = 0; i < ranks.length; i++) {
       games.add([ranks[i][0], ranks[(i + half) % ranks.length][1]]);
     }
+    return games;
+  }
+
+  List<RowData> playoffs(List groups) {
+    final games = pairGroups(groups);
     // Put the player's match first without changing other pairings.
     final at = games.indexWhere((pair) => pair.any((m) => m['id'] == 'SELF'));
     if (at < 0) return [];
@@ -140,5 +156,29 @@ class _Draw {
       first.firstWhere((m) => m['id'] != 'SELF'),
       ...games.expand((p) => p),
     ];
+  }
+
+  // Only simulate these matches after elimination. They don't affect the
+  // player's head-to-head memory, rewards or future match seeds.
+  void complete(List rounds, List<RowData> field, {List? mainDraw}) {
+    while (field.length >= 2 || mainDraw != null) {
+      if (field.length == 1 && mainDraw != null) {
+        field = [field.single, ...mainDraw.cast<RowData>()];
+        mainDraw = null;
+      }
+      if (field.length < 2 || field.length.isOdd) return;
+      final sim = _Draw(random, team);
+      final winners = <RowData>[];
+      for (int i = 0; i < field.length; i += 2) {
+        final a = field[i], b = field[i + 1];
+        winners.add(won(sim.tie(a, b)) ? a : b);
+      }
+      rounds.add({
+        'stage': mainDraw == null ? 'Knockout' : 'Qualifier',
+        'n': field.length,
+        'matches': sim.matches,
+      });
+      field = winners;
+    }
   }
 }

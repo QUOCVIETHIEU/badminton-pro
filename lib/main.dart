@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 import 'career_store.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
@@ -15,8 +16,14 @@ import 'camera.dart';
 import 'flight.dart';
 import 'equipment.dart';
 part 'mesh_view.dart';
+part 'broadcast.dart';
+part 'stadium.dart';
+part 'strings.dart';
+part 'story_vi.dart';
 part 'match.dart';
+part 'ceremony.dart';
 part 'career_ui.dart';
+part 'career_calendar.dart';
 part 'career_road.dart';
 part 'career_match.dart';
 part 'first_night.dart';
@@ -35,13 +42,39 @@ void main() async {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+  _language.value =
+      await SharedPreferencesAsync().getString('language') ?? 'auto';
   runApp(
-    MaterialApp(
-      title: 'Rally Court',
-      locale: const Locale('en'),
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      home: kIsWeb ? const Game() : const CareerMenu(),
+    ValueListenableBuilder<String>(
+      valueListenable: _language,
+      builder: (_, choice, child) => MaterialApp(
+        title: 'Rally Court',
+        locale: choice == 'auto' ? null : Locale(choice),
+        localeListResolutionCallback: (languages, supported) =>
+            Locale(languages?.firstOrNull?.languageCode == 'vi' ? 'vi' : 'en'),
+        supportedLocales: const [Locale('en'), Locale('vi')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark().copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: lime,
+            secondary: _aqua,
+            surface: _panel,
+          ),
+          dialogTheme: const DialogThemeData(
+            shape: _cut,
+            backgroundColor: navy,
+          ),
+          chipTheme: const ChipThemeData(
+            shape: _cut,
+            selectedColor: Color(0xff196384),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(shape: _cut, foregroundColor: _aqua),
+          ),
+        ),
+        home: kIsWeb ? const Game() : const CareerMenu(),
+      ),
     ),
   );
 }
@@ -129,7 +162,7 @@ class _GameState extends State<Game>
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Unable to save: $e')));
+          ).showSnackBar(SnackBar(content: _T('Unable to save: $e')));
         }
         return;
       }
@@ -151,7 +184,7 @@ class _GameState extends State<Game>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Cannot load energy bottles.'),
+            content: const _T('Cannot load energy bottles.'),
             action: SnackBarAction(label: 'Retry', onPressed: loadBottles),
           ),
         );
@@ -168,7 +201,7 @@ class _GameState extends State<Game>
       debugPrint('Unable to save energy bottles: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bottle count could not be saved.')),
+          const SnackBar(content: _T('Bottle count could not be saved.')),
         );
       }
     } finally {
@@ -222,8 +255,14 @@ class _GameState extends State<Game>
         return;
       }
       final match = g;
+      if (g.phase == Phase.over) {
+        // Presentation only. Keep the final replay frame and result immutable.
+        if (g.elapsed > _Farewell.victoryAt(g.doubles) + 2.6) return;
+        if (dt > 0) g.tick(dt);
+        frames.value++;
+        return;
+      }
       if (match is _CareerMatch) {
-        if (g.phase == Phase.over) return;
         debt += dt;
         final before = (g.phase, g.hits, g.pendingServe, match.frame ~/ 125);
         while (debt >= .008 && g.phase != Phase.over) {
@@ -329,7 +368,7 @@ class _GameState extends State<Game>
       pause();
       return true;
     }
-    if (g.paused) return false;
+    if (g.paused || g.phase == Phase.over) return false;
     if (k == LogicalKeyboardKey.keyE) {
       drink();
       return true;
@@ -367,7 +406,7 @@ class _GameState extends State<Game>
     return false;
   }
 
-  Widget label(String s, double size, [Color color = white]) => Text(
+  Widget label(String s, double size, [Color color = white]) => _T(
     s,
     style: TextStyle(
       fontWeight: FontWeight.w700,
@@ -431,67 +470,127 @@ class _GameState extends State<Game>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            RepaintBoundary(
-              child: CustomPaint(painter: Arena(g), isComplex: true),
-            ),
-            // Draw the shuttle over the set indicator during deep clears.
-            if (practice == null) SetIndicator(game: g, scale: scale),
-            RepaintBoundary(
-              child: CustomPaint(painter: Arena(g, frames), willChange: true),
-            ),
+            if (over)
+              AnimatedBuilder(
+                animation: frames,
+                builder: (_, child) =>
+                    Transform(transform: closingCamera(g, size), child: child),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      child: CustomPaint(painter: Arena(g), isComplex: true),
+                    ),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: Arena(g, frames),
+                        willChange: true,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              RepaintBoundary(
+                child: CustomPaint(painter: Arena(g), isComplex: true),
+              ),
+              // Draw the shuttle over the set indicator during deep clears.
+              if (practice == null) SetIndicator(game: g, scale: scale),
+              RepaintBoundary(
+                child: CustomPaint(painter: Arena(g, frames), willChange: true),
+              ),
+            ],
             SafeArea(
               child: Padding(
                 padding: EdgeInsets.all(16 * scale),
                 child: Stack(
                   children: [
-                    MatchControls(
-                      hudScale: scale,
-                      game: g,
-                      onDrink: inventoryReady ? drink : null,
-                      audio: sounds.enabled,
-                      toggleAudio: () =>
-                          setState(() => sounds.enabled = !sounds.enabled),
-                      pause: pause,
-                    ),
-                    if (g.setFinished)
+                    if (!over)
+                      MatchControls(
+                        hudScale: scale,
+                        game: g,
+                        onDrink: inventoryReady ? drink : null,
+                        audio: sounds.enabled,
+                        toggleAudio: () =>
+                            setState(() => sounds.enabled = !sounds.enabled),
+                        pause: pause,
+                      ),
+                    if (over)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Material(
+                            clipBehavior: Clip.antiAlias,
+                            shape: _cut,
+                            color: const Color(0xf2091827),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 7, 8, 7),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _heading(
+                                        g.setsWon == 2 ? 'You win' : 'You lose',
+                                        18,
+                                      ),
+                                      _caption(
+                                        g.setScores
+                                            .map((s) => "${s.$1}–${s.$2}")
+                                            .join('   '),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 18),
+                                  if (widget.season == null && !kIsWeb) ...[
+                                    _cta('Main menu', exitGame, primary: false),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  _cta(
+                                    widget.season == null
+                                        ? 'Play again'
+                                        : 'Back to competition',
+                                    widget.season == null
+                                        ? () => setState(() {
+                                            debt = 0;
+                                            g.reset();
+                                          })
+                                        : exitGame,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (g.setFinished)
                       scaled(
                         button(
                           Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               label(
-                                over
-                                    ? (g.setsWon == 2 ? 'You win' : 'You lose')
-                                    : (g.a > g.b
-                                          ? 'You win the set'
-                                          : 'Opponent wins set'),
+                                g.a > g.b
+                                    ? 'You win the set'
+                                    : 'Opponent wins set',
                                 21,
                                 lime,
                               ),
-                              if (over)
-                                label(
-                                  g.setScores
-                                      .map((s) => '${s.$1}–${s.$2}')
-                                      .join('   '),
-                                  15,
-                                ),
                               label(
-                                over
-                                    ? (widget.season == null
-                                          ? 'Play again'
-                                          : 'Continue career')
-                                    : (g.setNumber == 1
-                                          ? 'Up next • SET 2'
-                                          : 'Up next • FINAL'),
+                                g.setNumber == 1
+                                    ? 'Up next • SET 2'
+                                    : 'Up next • FINAL',
                                 15,
                               ),
                             ],
                           ),
-                          over && widget.season != null
-                              ? exitGame
-                              : () => g.play(Shot.clear),
+                          () => g.play(Shot.clear),
                           width: 228,
-                          height: over ? 96 : 72,
+                          height: 72,
                         ),
                         Alignment.center,
                       ),
@@ -531,10 +630,10 @@ class _GameState extends State<Game>
                                     : 'Keep practicing')
                               : 'Paused',
                         ),
-                        Text(
+                        _T(
                           '${practice.correct} on target  ·  ${practice.marks.length} of 5 played',
                         ),
-                        Text(
+                        _T(
                           practice.weekly &&
                                   practice.done &&
                                   !practice.saving &&
@@ -581,9 +680,17 @@ class _GameState extends State<Game>
                           widget.season!.event!.str('name').toUpperCase(),
                         ),
                         _heading(over ? 'Match finished' : 'Paused'),
-                        Text("vs ${widget.season!.rival['alias']}"),
+                        TextButton(
+                          onPressed: () => _profile(
+                            context,
+                            widget.season!,
+                            widget.season!.rival,
+                            live: g,
+                          ),
+                          child: _T("vs ${widget.season!.rival['alias']}"),
+                        ),
                         if (saveError != null)
-                          const Text('Save failed. Retry before closing.'),
+                          const _T('Save failed. Retry before closing.'),
                         if (!over) _cta('Resume', pause),
                         _cta(
                           over ? 'Continue career' : 'Save & exit',
@@ -610,6 +717,7 @@ class _GameState extends State<Game>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           label('Paused', 24),
+                          const _Languages(),
                           if (!kIsWeb)
                             _cta('Main menu', exitGame, primary: false),
                           const SizedBox(height: 12),

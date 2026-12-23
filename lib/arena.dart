@@ -58,13 +58,16 @@ class Arena extends CustomPainter {
     final event = _venue.event;
     camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
+      final salute = g.phase == Phase.over
+          ? g.elapsed - _Farewell.victoryAt(g.doubles) - .76
+          : -1.0;
       g.crowd.paint(
         c,
         size,
         camera,
         g.clock,
-        g.clock - g.pointAt,
-        g.lastPointWon,
+        salute >= 0 ? salute : g.clock - g.pointAt,
+        salute >= 0 || g.lastPointWon,
       );
       if (g case final _Practice training) {
         if (training.drill != _Drill.smash) {
@@ -233,7 +236,7 @@ class Arena extends CustomPainter {
       final o = project(p.pos), r = camera.scale(p.pos);
       shadow(o, r * .62 * athleteScale, .26, 93);
     }
-    final showShuttle = g.phase != Phase.ready;
+    final showShuttle = g.phase != Phase.ready && g._closing.isEmpty;
     if (showShuttle) {
       final floor = g.ball.flat;
       final r = camera.scale(floor);
@@ -572,7 +575,10 @@ class Arena extends CustomPainter {
           ? g.ball - p.pos
           : p.contact - (preparing ? p.pos : p.strikeOrigin),
     );
+    final closing = g._closing[p];
+    final yaw = closing?.yaw ?? 0.0;
     final motion = pose(
+      farewell: closing?.gesture,
       blue: near,
       lookId: near && g is _Practice
           ? (g as _Practice).owner.lookId
@@ -619,13 +625,13 @@ class Arena extends CustomPainter {
           ? -p.slice
           : p.slice,
       impact: preparing || waiting ? 0 : p.impact,
-      velocity: p.localOffset(p.velocity),
+      velocity: p.localOffset(p.velocity.yaw(-yaw)),
       step: p.step,
       splitTime: g.live && g.receiver == p && g.hits > 1 ? g.elapsed : null,
       clock: g.clock,
       serve: waiting || (!preparing && p.served),
     );
-    Offset world(P v) => project(p.pos + p.worldOffset(v));
+    Offset world(P v) => project(p.pos + p.worldOffset(v).yaw(yaw));
     for (final foot in motion.feet) {
       final center = foot.flat + const P(0, .055);
       final size = camera.scale(p.pos + p.worldOffset(center));
@@ -637,13 +643,15 @@ class Arena extends CustomPainter {
         (169 * fade).round(),
       );
     }
+    final eye = P(0, -camera.depth * d, camera.vertical).yaw(-yaw);
     drawBody(
       c,
       motion.body,
       world,
-      P(0, -camera.depth * d, camera.vertical),
+      p.leftHanded ? P(-eye.x, eye.y, eye.z) : eye,
       mirrored: p.leftHanded,
     );
+    if (g.phase == Phase.over) return;
     _rallyBar(p, world(motion.head));
     if (g.doubles && p == g.me) {
       final active = g.phase == Phase.ready

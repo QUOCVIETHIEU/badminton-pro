@@ -130,6 +130,51 @@ class Studio extends CustomPainter {
           radius: .7,
         ).createShader(Offset.zero & size),
     );
+    // Backlit podium behind the player, kept out of the on-court renderer.
+    final w = size.width, h = size.height;
+    c.save();
+    c.clipRect(Offset.zero & size);
+    final foil = Paint();
+    for (final (i, color) in [
+      const Color(0xff0b4274),
+      const Color(0xff1668ac),
+      _aqua,
+      lime,
+    ].indexed) {
+      final start = w * [.40, .67, .80, .87][i];
+      final width = w * [.26, .12, .025, .014][i];
+      c.drawPath(
+        Path()
+          ..moveTo(start, 0)
+          ..relativeLineTo(width, 0)
+          ..relativeLineTo(-h * .53, h)
+          ..relativeLineTo(-width, 0)
+          ..close(),
+        foil..color = color.withAlpha(close ? 75 : 145),
+      );
+    }
+    if (!close) {
+      final base = center + Offset(0, .94 * scale);
+      c.drawOval(
+        Rect.fromCenter(center: base, width: scale * 1.55, height: scale * .22),
+        foil..color = const Color(0xff091b34),
+      );
+      c.drawOval(
+        Rect.fromCenter(center: base, width: scale * 1.48, height: scale * .19),
+        foil
+          ..color = _aqua.withAlpha(145)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      c.drawOval(
+        Rect.fromCenter(center: base, width: scale * .81, height: scale * .09),
+        foil
+          ..color = Colors.black54
+          ..style = PaintingStyle.fill
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
+    }
+    c.restore();
     final turn = mirrored ? -angle : angle;
     final eye = const P(0, 1, .06).yaw(-turn).unit;
     drawBody(

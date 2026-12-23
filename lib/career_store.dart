@@ -379,7 +379,7 @@ class Season {
       [id],
     );
     table = await db.rawQuery(
-      "SELECT s.*,coalesce(o.alias,?) name,coalesce(o.nation,?) nation FROM standing s LEFT JOIN opponent o ON o.id=s.athlete WHERE owner=? ORDER BY rank",
+      "SELECT s.*,o.hand,o.height_cm,o.face_seed,o.rating,o.style,coalesce(o.alias,?) name,coalesce(o.nation,?) nation FROM standing s LEFT JOIN opponent o ON o.id=s.athlete WHERE owner=? ORDER BY rank",
       [p['display_name'], p['nation'], id],
     );
     final rows = await db.rawQuery(
@@ -392,31 +392,84 @@ class Season {
     }
   }
 
-  String? gate(RowData e) {
-    if (chapter < e.numAt('chapter')) return "Complete chapter ${e['chapter']}";
-    if (level < e.numAt('level')) return "Reach level ${e['level']}";
+  // Keep the first failure for the career planner, but let the calendar
+  // show every requirement independently of the registration window.
+  Iterable<({String key, String value, String? failure})> requirements(
+    RowData e,
+  ) sync* {
+    for (final (key, have, message) in [
+      ('chapter', chapter, "Complete chapter ${e['chapter']}"),
+      ('level', level, "Reach level ${e['level']}"),
+    ]) {
+      final need = e.numAt(key);
+      if (need > 0) {
+        yield (
+          key: key,
+          value: '$have / $need',
+          failure: have < need ? message : null,
+        );
+      }
+    }
     final special = e['tier'] == 'Games' || e['tier'] == 'Finals';
     if (special && invites.containsKey(e['tier'])) {
-      if (!invites[e['tier']]!.contains('SELF')) return 'Missed qualifying cut';
-    } else if (e.numAt('max_rank') > 0 &&
-        p.numAt('world_rank') > e.numAt('max_rank')) {
-      return "Reach top ${e['max_rank']}";
+      final invited = invites[e['tier']]!.contains('SELF');
+      yield (
+        key: 'invite',
+        value: '',
+        failure: invited ? null : 'Missed qualifying cut',
+      );
+    } else if (e.numAt('max_rank') > 0) {
+      final rank = p.numAt('world_rank'), limit = e.numAt('max_rank');
+      yield (
+        key: 'rank',
+        value: '#$rank / Top $limit',
+        failure: rank > limit ? "Reach top $limit" : null,
+      );
     }
     for (final k in ['racket', 'shoes', 'kit', 'accessory']) {
-      if (p.numAt(k) < e.numAt(k)) return "Equip $k tier ${e[k]}+";
+      final need = e.numAt(k), have = p.numAt(k);
+      if (need > 0) {
+        yield (
+          key: k,
+          value: '$have / $need',
+          failure: have < need ? "Equip $k tier $need+" : null,
+        );
+      }
     }
-    if (fitness < e.numAt('fitness')) return "Fitness ${e['fitness']} needed";
-    if (money < cost(e)) return 'Need \$${cost(e)}';
-    if (!invites.containsKey('Finals') &&
-        e['tier'] == 'Finals' &&
-        (table.toList()
-              ..sort((a, b) => b.numAt('race').compareTo(a.numAt('race'))))
-            .take(8)
-            .every((r) => r['athlete'] != 'SELF')) {
-      return 'Top 8 in Race needed';
+    final minimum = e.numAt('fitness'), fee = cost(e);
+    if (minimum > 0) {
+      yield (
+        key: 'fitness',
+        value: '$fitness / $minimum',
+        failure: fitness < minimum ? "Fitness $minimum needed" : null,
+      );
     }
-    if (e['week'] != day && e['id'] != 'T00-01') return 'Week ${e['week']}';
-    return null;
+    if (fee > 0) {
+      yield (
+        key: 'fee',
+        value: '\$$money / \$$fee',
+        failure: money < fee ? 'Need \$$fee' : null,
+      );
+    }
+    if (!invites.containsKey('Finals') && e['tier'] == 'Finals') {
+      final race = table.toList()
+        ..sort((a, b) => b.numAt('race').compareTo(a.numAt('race')));
+      final place = race.indexWhere((r) => r['athlete'] == 'SELF') + 1;
+      yield (
+        key: 'race',
+        value: '#$place / Top 8',
+        failure: place > 0 && place <= 8 ? null : 'Top 8 in Race needed',
+      );
+    }
+  }
+
+  bool registrationOpen(RowData e) => e['week'] == day || e['id'] == 'T00-01';
+
+  String? gate(RowData e) {
+    for (final check in requirements(e)) {
+      if (check.failure != null) return check.failure;
+    }
+    return registrationOpen(e) ? null : 'Week ${e['week']}';
   }
 
   int cost(RowData e) => e.numAt('entry') + e.numAt('travel');
@@ -436,7 +489,11 @@ class Season {
         'week_no': week,
         'token': 'v${p['revision']}',
         'kind': kind,
-        'payload_json': jsonEncode({'summary': summary}),
+        'payload_json': jsonEncode({
+          'summary': summary,
+          if (kind == 'Match' || kind == 'Simulated match')
+            'opponentId': rival['id'],
+        }),
       });
     });
   }
@@ -697,7 +754,7 @@ class Season {
     final local = e.numAt('chapter') < 5;
     final random = Random(seed);
     final rivals = await t.rawQuery(
-      'SELECT o.id,o.alias,o.nation,o.rating,o.style,o.hand,o.face_seed,s.rank FROM opponent o JOIN standing s ON s.athlete=o.id WHERE s.owner=? ORDER BY s.rank',
+      'SELECT o.id,o.alias,o.nation,o.rating,o.style,o.hand,o.face_seed,o.height_cm,s.rank FROM opponent o JOIN standing s ON s.athlete=o.id WHERE s.owner=? ORDER BY s.rank',
       [id],
     );
     final pool = rivals
@@ -835,6 +892,21 @@ class Season {
     });
     return e.str('name');
   });
+  Future<List<RowData>> archives() => db.rawQuery(
+    "SELECT x.week_no,e.name,e.draw,e.format,e.tier,x.state FROM entry x JOIN event e ON x.event=e.id WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
+    [id],
+  );
+  Future<RowData> archivedDraw(int forWeek) async {
+    final rows = await db.query(
+      'entry',
+      columns: ['bracket_json'],
+      where: 'owner=? AND week_no=?',
+      whereArgs: [id, forWeek],
+    );
+    return jsonDecode(rows.single.str('bracket_json')) as RowData;
+  }
+
+  static List<RowData> standings(List members) => _Draw.standings(members);
   RowData get self => {
     'id': 'SELF',
     'alias': p['display_name'],
@@ -1014,7 +1086,10 @@ class Season {
         'week_no': week,
         'token': 'review/$week/$gameId',
         'kind': 'Match review  ·  ${rival['alias']}',
-        'payload_json': jsonEncode({'summary': lostPoints.join('\n')}),
+        'payload_json': jsonEncode({
+          'opponentId': other,
+          'summary': lostPoints.join('\n'),
+        }),
       });
     }
     final field = b['field'] as List;
@@ -1024,6 +1099,13 @@ class Season {
     final group = b['stage'] == 'Group';
     final score = sim.tie(self, rival, first: scores, group: group);
     final progress = _Draw.won(score);
+    final rounds = b['rounds'] ??= [];
+    rounds.add({
+      'stage': b['stage'],
+      'n': fieldSize,
+      'day': b['groupGames'] + 1,
+      'matches': sim.matches,
+    });
     if (sim.team) {
       final wins = score.where((r) => r.$1 > r.$2).length;
       b['results'].add('Team $wins–${score.length - wins}');
@@ -1043,6 +1125,12 @@ class Season {
             : [];
         if (qualified.isEmpty) {
           place = 'GROUP';
+          if (pools != null) {
+            sim.complete(
+              rounds,
+              _Draw.pairGroups(pools).expand((pair) => pair).toList(),
+            );
+          }
         } else {
           b['stage'] = 'Knockout';
           field.addAll(qualified);
@@ -1055,10 +1143,21 @@ class Season {
         b['stage'] = 'Bronze';
         final other = sim.tie(field[1], field[2]);
         final loser = field[_Draw.won(other) ? 2 : 1];
+        sim.complete(rounds, [rival, field[_Draw.won(other) ? 1 : 2]]);
         field
           ..clear()
           ..add(loser);
       } else {
+        final winners = <RowData>[rival];
+        for (int i = 1; i + 1 < field.length; i += 2) {
+          final a = field[i], c = field[i + 1];
+          winners.add(_Draw.won(sim.tie(a, c)) ? a : c);
+        }
+        sim.complete(
+          rounds,
+          winners,
+          mainDraw: b['stage'] == 'Qualifier' ? bench : null,
+        );
         place = b['stage'] == 'Qualifier'
             ? 'QUAL'
             : switch (fieldSize) {

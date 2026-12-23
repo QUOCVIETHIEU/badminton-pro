@@ -143,7 +143,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
       final locked = index != null && _acts[index].first > done + 1;
       return ChoiceChip(
         avatar: locked ? const Icon(Icons.lock_outline, size: 15) : null,
-        label: Text(label),
+        label: _T(label),
         selected: selected,
         onSelected: (_) => setState(() {
           act = index;
@@ -272,7 +272,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
             'ACT ${a.numeral}   ·   $cleared/$total',
             current ? navy : (locked ? _muted : lime),
           ),
-          Text(
+          _T(
             a.title.toUpperCase(),
             style: TextStyle(
               fontSize: 19,
@@ -281,7 +281,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
               color: current ? navy : white,
             ),
           ),
-          Text(
+          _T(
             locked ? 'Locked' : a.line,
             style: TextStyle(
               fontSize: 11,
@@ -321,7 +321,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                _T(
                   '${row['tier'] == 'ANY' ? 'RANKING' : row.str('tier').toUpperCase()}  ·  ${row['target'] == 'HOLD_13'
                       ? '13 WEEKS'
                       : row['target'] == 'NUMBER_ONE'
@@ -334,7 +334,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
                     color: current ? navy : (cleared ? lime : _muted),
                   ),
                 ),
-                Text(
+                _T(
                   '$id  ${row['title']}'.toUpperCase(),
                   maxLines: 2,
                   style: TextStyle(
@@ -382,18 +382,18 @@ class CareerRoadMapState extends State<CareerRoadMap> {
         ],
       ),
       _heading(row.str('title'), 24),
-      Text(
+      _T(
         "${_goals[row['target']] ?? row['target']}${tier == 'ANY' ? '' : '  ·  $tier'}",
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
-      Text(
+      _T(
         "Bonus  \$${row['bonus']}   ·   Rival style  ${row['opponent']}",
         style: const TextStyle(color: _muted),
       ),
       if (cleared || current)
-        Text(row.str('scene'), style: const TextStyle(height: 1.38)),
+        _T(row.str('scene'), style: const TextStyle(height: 1.38)),
       if (milestone != null)
-        Text(
+        _T(
           "Cleared in week ${milestone['week_no']}",
           style: const TextStyle(color: lime),
         ),
@@ -401,11 +401,11 @@ class CareerRoadMapState extends State<CareerRoadMap> {
         const SizedBox(height: 4),
         _caption('TOURNAMENTS THIS YEAR', _muted),
         if (events.isEmpty)
-          const Text('No event at this tier in your region this year.'),
+          const _T('No event at this tier in your region this year.'),
         for (final e in events) _stage(e, playable: current),
         if (current) _cta('Open calendar', widget.onCalendar, primary: false),
       ] else
-        Text(
+        _T(
           id == 23
               ? 'Finish chapter 22, then top the ranking at a weekly update.'
               : 'Hold world #1 for 13 straight weekly updates.',
@@ -419,40 +419,60 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     final gate = s.gate(e);
     final open = playable && gate == null;
     final note = past
-        ? 'Played'
+        ? 'Past'
         : open
         ? 'Open now'
         : gate ?? '';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        spacing: 8,
-        children: [
-          SizedBox(
-            width: 38,
-            child: Text(
-              'W${e['week']}',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: past ? _muted : white,
+    return InkWell(
+      onTap: () async {
+        if (past) {
+          final week = s.week - s.day + e.numAt('week');
+          final entries = await s.archives();
+          final played = entries
+              .where((r) => r['week_no'] == week && r['name'] == e['name'])
+              .firstOrNull;
+          if (played != null) {
+            final draw = await s.archivedDraw(week);
+            if (mounted) _broadcast(context, s, played, archive: draw);
+            return;
+          }
+        }
+        if (mounted) _broadcast(context, s, e);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          spacing: 8,
+          children: [
+            SizedBox(
+              width: 38,
+              child: _T(
+                'W${e['week']}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: past ? _muted : white,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Text(
-              e.str('name'),
-              style: TextStyle(color: past ? _muted : white),
+            Expanded(
+              child: _T(
+                e.str('name'),
+                style: TextStyle(color: past ? _muted : white),
+              ),
             ),
-          ),
-          Text(
-            note,
-            style: TextStyle(
-              fontSize: 12,
-              color: open ? lime : _muted,
-              fontWeight: open ? FontWeight.w800 : null,
+            Flexible(
+              child: _T(
+                note,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: open ? lime : _muted,
+                  fontWeight: open ? FontWeight.w800 : null,
+                ),
+              ),
             ),
-          ),
-        ],
+            const Icon(Icons.account_tree_outlined, size: 16, color: _aqua),
+          ],
+        ),
       ),
     );
   }

@@ -119,8 +119,18 @@ extension _Officials on Arena {
           : call == _Signal.none
           ? 0.0
           : ease(.035, .17, t) * (1 - ease(.53, .73, t));
+      final visit = t - _Farewell.chairAt;
+      final shakeTime = chair && g.phase == Phase.over
+          ? (g.doubles && visit >= _Farewell.interval
+                ? visit - _Farewell.interval
+                : visit)
+          : -1.0;
+      final greeting = _Farewell.greet(shakeTime);
       final scale = camera.scale(at);
-      final toward = (g.ball - at).yaw(-yaw);
+      final toward =
+          ((g._closing.isEmpty ? g.ball : const P(-.40, 0, 1.52)) - at).yaw(
+            -yaw,
+          );
       final rig = chair ? _chair : _judge;
       final eyeLevel = rigHeight(rig.headOrigin.z, chair);
       final glance = atan2(-toward.x, max(.18, toward.y)).clamp(-.96, .96);
@@ -143,12 +153,20 @@ extension _Officials on Arena {
         (nod * 8).round(),
         call,
         signal,
+        greeting > 0 ? shakeTime : -1.0,
         side,
       );
       // With the chair facing +X, local +X points towards the near end.
       shadow(project(at), scale * size * .43, .45, 110);
       g._officialPictures.draw(c, line, pose, (canvas) {
-        final body = rig.pose(look, nod, call, signal, side);
+        final body = rig.pose(
+          look,
+          nod - .22 * greeting,
+          call,
+          signal,
+          side,
+          shakeTime: shakeTime,
+        );
         final eye = P(0, -camera.depth, camera.vertical).yaw(-yaw);
         drawBody(canvas, body, (v) {
           final local = P(v.x * size, v.y * size, rigHeight(v.z, chair));
@@ -309,7 +327,14 @@ class _OfficialRig {
     triangles = body.faces.length;
   }
 
-  Body pose(double yaw, double pitch, _Signal call, double signal, int side) {
+  Body pose(
+    double yaw,
+    double pitch,
+    _Signal call,
+    double signal,
+    int side, {
+    double shakeTime = -1,
+  }) {
     body.points.length = body.normals.length = body.colors.length = base;
     body.faces.length = triangles;
     final cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch);
@@ -336,7 +361,17 @@ class _OfficialRig {
               _Signal.inside when s == side => shoulder + P(.18 * s, .29, -.48),
               _ => rest,
             };
-      final hand = rest.mix(target, signal);
+      var hand = rest.mix(target, signal);
+      if (chief && _Farewell.greet(shakeTime) > 0) {
+        final palm = _umpirePalm(s, shakeTime);
+        const size = _Officials._size;
+        final goal = P(
+          -palm.y / size,
+          (palm.x + 3.80) / size,
+          (palm.z - (1 - size) * chairHeight) / size,
+        );
+        hand = hand.mix(goal, _Farewell.greet(shakeTime));
+      }
       final elbow = hinge(shoulder, hand, P(.62 * s, -.65, -1), .306, .29);
       body.bone(
         shoulder,

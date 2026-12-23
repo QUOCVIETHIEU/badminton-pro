@@ -23,7 +23,7 @@ class SetIndicator extends StatelessWidget {
         color: team.withAlpha(68),
         border: Border(bottom: BorderSide(color: team, width: 3)),
       ),
-      child: Text(
+      child: _T(
         '$count',
         textScaler: TextScaler.noScaling,
         style: const TextStyle(
@@ -43,8 +43,9 @@ class SetIndicator extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(top: 6 * scale),
             child: Semantics(
-              label:
-                  '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
+              label: _tr(
+                '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
+              ),
               excludeSemantics: true,
               child: SizedBox(
                 width: 152 * scale,
@@ -60,8 +61,10 @@ class SetIndicator extends StatelessWidget {
                           wins(game.setsWon, Colors.blueAccent),
                           SizedBox(
                             width: 84,
-                            child: Text(
-                              game.setLabel,
+                            child: _T(
+                              _vi && game.setLabel == 'FINAL'
+                                  ? 'CK'
+                                  : game.setLabel,
                               textAlign: TextAlign.center,
                               textScaler: TextScaler.noScaling,
                               style: const TextStyle(
@@ -88,7 +91,8 @@ class SetIndicator extends StatelessWidget {
 }
 
 class MatchScoreboard extends StatelessWidget {
-  const MatchScoreboard({super.key, required this.game});
+  const MatchScoreboard({super.key, required this.game, this.onProfile});
+  final ValueChanged<bool>? onProfile;
   final Match game;
   static const width = 258.0, height = 89.0;
   static const _cell = 46.0;
@@ -98,7 +102,7 @@ class MatchScoreboard extends StatelessWidget {
     final played = index < game.setScores.length;
     final current = !game.setFinished && index == game.setScores.length;
     final (a, b) = played ? game.setScores[index] : (game.a, game.b);
-    final title = index == 2 ? 'FINAL' : 'SET ${index + 1}';
+    final title = index == 2 ? (_vi ? 'CK' : 'FINAL') : 'SET ${index + 1}';
     Widget points(bool human) {
       final server = current && human == game.serving;
       final winner = played && (human ? a > b : b > a);
@@ -111,7 +115,7 @@ class MatchScoreboard extends StatelessWidget {
             : current
             ? const Color(0xff24384a)
             : Colors.transparent,
-        child: Text(
+        child: _T(
           played || current ? '$score' : '–',
           semanticsLabel: played || current
               ? "${human ? 'You' : 'Opponent'} $score"
@@ -142,7 +146,7 @@ class MatchScoreboard extends StatelessWidget {
             height: 22,
             alignment: Alignment.center,
             color: current ? const Color(0xff344655) : const Color(0xff162839),
-            child: Text(
+            child: _T(
               title,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
@@ -160,43 +164,51 @@ class MatchScoreboard extends StatelessWidget {
     );
   }
 
-  Widget _name(bool human) => SizedBox(
-    height: 33,
-    child: Row(
-      children: [
-        Container(
-          width: 5,
-          color: human ? Colors.blueAccent : Colors.redAccent,
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            game is _CareerMatch
-                ? (human
-                          ? (game as _CareerMatch).season.p.str('display_name')
-                          : (game as _CareerMatch).season.rival.str('alias'))
-                      .toUpperCase()
-                : human
-                ? (game.doubles ? 'YOUR PAIR' : 'YOU')
-                : (game.doubles ? 'RIVALS' : 'OPPONENT'),
-            textScaler: TextScaler.noScaling,
-            style: const TextStyle(
-              color: white,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: .3,
+  Widget _name(bool human) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onProfile == null ? null : () => onProfile!(human),
+    child: SizedBox(
+      height: 33,
+      child: Row(
+        children: [
+          Container(
+            width: 5,
+            color: human ? Colors.blueAccent : Colors.redAccent,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              game is _CareerMatch
+                  ? (human
+                            ? (game as _CareerMatch).season.p.str(
+                                'display_name',
+                              )
+                            : (game as _CareerMatch).season.rival.str('alias'))
+                        .toUpperCase()
+                  : _tr(
+                      human
+                          ? (game.doubles ? 'YOUR PAIR' : 'YOU')
+                          : (game.doubles ? 'RIVALS' : 'OPPONENT'),
+                    ),
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                color: white,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: .3,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        if (!game.setFinished && human == game.serving)
-          Semantics(
-            label: 'Serving',
-            child: Icon(Icons.circle, size: 8, color: lime),
-          ),
-        const SizedBox(width: 9),
-      ],
+          if (!game.setFinished && human == game.serving)
+            Semantics(
+              label: _tr('Serving'),
+              child: Icon(Icons.circle, size: 8, color: lime),
+            ),
+          const SizedBox(width: 9),
+        ],
+      ),
     ),
   );
 
@@ -219,7 +231,7 @@ class MatchScoreboard extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.only(left: 14),
                     color: const Color(0xff162839),
-                    child: Text(
+                    child: _T(
                       game.mode.caption,
                       textScaler: TextScaler.noScaling,
                       style: const TextStyle(
@@ -273,7 +285,9 @@ class MatchControls extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Drink to restore 30 rally energy, ${game.bottles} bottles left',
+      label: _tr(
+        'Drink to restore 30 rally energy, ${game.bottles} bottles left',
+      ),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onDrink : null,
@@ -290,7 +304,7 @@ class MatchControls extends StatelessWidget {
               children: [
                 CustomPaint(size: const Size(18, 26), painter: _Bottle(tint)),
                 const SizedBox(width: 7),
-                Text(
+                _T(
                   '×${game.bottles}',
                   textScaler: TextScaler.noScaling,
                   style: const TextStyle(
@@ -300,7 +314,7 @@ class MatchControls extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
+                _T(
                   '+',
                   style: TextStyle(
                     color: tint,
@@ -455,8 +469,25 @@ class MatchControls extends StatelessWidget {
             top: 0,
             width: panelWidth,
             child: IgnorePointer(
+              ignoring: g is! _CareerMatch,
               child: FittedBox(
-                child: g is _Practice ? g.panel : MatchScoreboard(game: g),
+                child: g is _Practice
+                    ? g.panel
+                    : MatchScoreboard(
+                        game: g,
+                        onProfile: g is! _CareerMatch
+                            ? null
+                            : (human) {
+                                if (g.paused) return;
+                                pause();
+                                _profile(
+                                  context,
+                                  g.season,
+                                  human ? g.season.self : g.season.rival,
+                                  live: g,
+                                );
+                              },
+                      ),
               ),
             ),
           ),
@@ -486,7 +517,7 @@ class MatchControls extends StatelessWidget {
                   child: FittedBox(
                     alignment: Alignment.centerLeft,
                     fit: BoxFit.scaleDown,
-                    child: Text(
+                    child: _T(
                       g.live ? '${g.hits}   /   $turn' : g.info,
                       style: TextStyle(
                         fontSize: 11,
@@ -555,7 +586,7 @@ class MatchControls extends StatelessWidget {
                 width: smashSize + 2 * shotPadding,
                 bottom: raise + upperRow + smashSize + 5,
                 child: IgnorePointer(
-                  child: Text(
+                  child: _T(
                     'SMASH NOW',
                     textAlign: TextAlign.center,
                     textScaler: TextScaler.noScaling,
@@ -645,7 +676,7 @@ class _PadState extends State<_Pad> {
     final power = widget.power;
     return Semantics(
       button: true,
-      label: widget.name,
+      label: _tr(widget.name),
       selected: widget.selected,
       onTap: widget.action,
       child: Listener(
@@ -696,7 +727,7 @@ class _PadState extends State<_Pad> {
                             ? const Alignment(0, .49)
                             : const Alignment(0, .57),
                         child: ExcludeSemantics(
-                          child: Text(
+                          child: _T(
                             widget.caption!,
                             textScaler: TextScaler.noScaling,
                             style: TextStyle(

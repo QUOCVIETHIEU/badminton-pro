@@ -267,6 +267,7 @@ class Match {
   final _officialPictures = _OfficialPictures();
   // Cosmetic choices must not change the bot's next tactical decision.
   final _gestures = Random();
+  final _closing = <Player, _Farewell>{};
   double _celebration = 0;
   double _watchYaw = 0, _watchPitch = 0;
 
@@ -695,6 +696,7 @@ class Match {
   double get remaining => contactTime - elapsed;
   int get side => (serving ? a : b).isEven ? 1 : -1;
   void reset() {
+    _closing.clear();
     _nextBotBeat = 0;
     _celebration = 0;
     _liftRead = _sideRead = _depthRead = 0;
@@ -734,7 +736,7 @@ class Match {
     // Count points once, including past sets. Rebuilding the ready state
     // never charges either player for an additional rally.
     final played = setScores.fold<int>(a + b, (n, set) => n + set.$1 + set.$2);
-    final startEnergy = max(60.0, 100.0 - 3 * played);
+    final startEnergy = max(80.0, 100.0 - played);
     for (final p in players) {
       p.startRally(startEnergy);
       p.pos = doubles
@@ -1609,7 +1611,8 @@ class Match {
       phase = Phase.point;
     }
     lastPointWon = win;
-    _celebration = _celebration == 0 && _gestures.nextDouble() < .30
+    _celebration =
+        phase != Phase.over && _celebration == 0 && _gestures.nextDouble() < .30
         ? (_gestures.nextBool() ? 1.0 : .72)
         : 0;
     pointAt = clock;
@@ -1632,6 +1635,11 @@ class Match {
   void tick(double dt) {
     if (paused) return;
     clock += dt;
+    if (phase == Phase.over && elapsed >= .60) {
+      elapsed += dt;
+      _walkOff(dt);
+      return;
+    }
 
     if (phase == Phase.point || setFinished) {
       for (final p in players) {

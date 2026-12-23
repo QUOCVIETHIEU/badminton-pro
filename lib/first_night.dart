@@ -153,7 +153,7 @@ class _Practice extends Match {
       spacing: 5,
       children: [
         _caption(drill.title.toUpperCase()),
-        Text(
+        _T(
           '$correct hits   ·   Goal ${drill.target}',
           style: TextStyle(
             color: passed ? lime : white,
@@ -180,7 +180,7 @@ class _Practice extends Match {
               ),
           ],
         ),
-        Text(
+        _T(
           phase == Phase.point
               ? info
               : canReturn

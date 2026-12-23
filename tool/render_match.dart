@@ -18,6 +18,9 @@ Future<void> main() async {
   var g = game.Match((_) {}, random: Random(23));
   final frames = ValueNotifier(0);
   const size = Size(1920, 1080);
+  if (Platform.environment['CEREMONY_VIDEO'] == 'doubles') {
+    g.startMode(game.MatchMode.mixed);
+  }
   final background = game.Arena(g);
   var play = game.Arena(g, frames);
   final rec = PictureRecorder();
@@ -27,6 +30,9 @@ Future<void> main() async {
     final rec = PictureRecorder();
     final c = Canvas(rec);
     if (crop) c.translate(-420, 0);
+    if (g.phase == game.Phase.over) {
+      c.transform(game.closingCamera(g, size).storage);
+    }
     c.drawPicture(still);
     play.paint(c, size);
     final picture = rec.endRecording();
@@ -41,7 +47,12 @@ Future<void> main() async {
     image.dispose();
   }
 
-  final officials = Platform.environment['OFFICIALS_VIDEO'] == '1';
+  final closing = Platform.environment['CEREMONY_VIDEO'];
+  if (closing != null && !['singles', 'doubles'].contains(closing)) {
+    throw ArgumentError('Choose singles or doubles');
+  }
+  final officials =
+      closing != null || Platform.environment['OFFICIALS_VIDEO'] == '1';
   if (officials || Platform.environment['TWO_BEAT_VIDEO'] == '1') {
     final movie = await Process.start('ffmpeg', [
       '-loglevel',
@@ -67,13 +78,17 @@ Future<void> main() async {
       'yuv420p',
       '-movflags',
       '+faststart',
-      officials ? 'models/officials-review.mp4' : 'models/two-beat-review.mp4',
+      closing != null
+          ? 'models/ceremony-$closing.mp4'
+          : officials
+          ? 'models/officials-review.mp4'
+          : 'models/two-beat-review.mp4',
     ]);
     movie.stderr.listen(stderr.add);
     Future<void> clip(int count) async {
       play = game.Arena(g, frames);
       for (var frame = 0; frame < count; frame++) {
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < (closing == null ? 3 : 6); i++) {
           g.tick(1 / 180);
         }
         final image = await render(crop: !officials);
@@ -83,7 +98,20 @@ Future<void> main() async {
       }
     }
 
-    if (officials) {
+    if (closing != null) {
+      g.setScores.addAll([(15, 10), (9, 15)]);
+      g.a = g.doubles ? 14 : 15;
+      g.b = g.doubles ? 15 : 14;
+      g.me.leftHanded = true;
+      g.setup();
+      g.me.pos = const P(-2.15, -5.85);
+      g.cpu.pos = const P(1.45, 3.54);
+      final striker = g.doubles ? g.cpu : g.me;
+      g.ball = striker.pos + striker.worldOffset(const P(.31, .36, 2.25));
+      g.hit(striker, Shot.drop, false);
+      g.score();
+      await clip(g.doubles ? 388 : 344);
+    } else if (officials) {
       // Show both sidelines, a long clear, a close serve and a net fault.
       for (final scene in ['left', 'right', 'long', 'in', 'net', 'winner']) {
         g.reset();

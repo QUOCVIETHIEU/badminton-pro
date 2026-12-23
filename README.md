@@ -1,6 +1,6 @@
 # Rally Court
 
-On macOS, iOS and Android, choose **New Career** to start an offline singles career at #500 with $100. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Continue career** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
+On macOS, iOS and Android, create your player on first launch to start an offline singles career at #500 with $100. Use **Continue** to return to the same player on later launches. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Continue career** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
 
 ### Training
 
@@ -65,7 +65,9 @@ Straight and cross-court clears use a fixed camera. At contact, the game solves 
 
 The scoreboard shows each set’s score and highlights the server. The bar above each athlete shows their only energy reserve. It turns amber at 50 and red at 25.
 
-Both players start at 100%. Each completed point lowers the next rally’s starting energy by three percentage points, down to 60% from rally 15 onward. This carries across sets. During a rally, energy can fall to zero.
+Both players start at 100%. Each completed point lowers the next rally’s starting energy by one percentage point, down to 80% from rally 21 onward. This carries across sets. During a rally, energy can fall to zero. A saved rally keeps its original starting energy until the next point.
+
+After match point the players meet at the net, thank the umpire and salute the crowd. The result strip lets you return to competition in Career or start a rematch in Quick Match. The result is final before the ceremony begins.
 
 A full reserve lasts about 200 combined hits at reference effort. Each hit costs both players half a unit. Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
 

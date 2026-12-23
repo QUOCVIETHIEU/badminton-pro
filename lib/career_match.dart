@@ -97,6 +97,33 @@ class _CareerMatch extends Match {
     _beatDepth,
   ];
 
+  static _Difficulty scout(
+    Season season,
+    RowData opponent,
+    int round,
+    bool study,
+  ) {
+    final rating = opponent.numAt('rating');
+    final u = ((rating - 42) / 56 + .025 * round).clamp(.0, 1.0) * 3;
+
+    final a = difficulties[u.floor()], b = difficulties[u.ceil()];
+    double blend(double x, double y) => x + (y - x) * (u - u.floor());
+    final assist = ((55 - rating) / 15).clamp(.0, 1.0);
+    // A rival studied on tape before the draw loses the edge of their style.
+    final scouted = study && opponent['style'] == season.goal['opponent'];
+    final style = scouted ? 'Scouted' : opponent.str('style');
+    return (
+      name: style,
+      speed: blend(a.speed, b.speed) * (1 - .1 * assist),
+      reaction: blend(a.reaction, b.reaction) + .08 * assist,
+      block: blend(a.block, b.block) * (style == 'Counter' ? .92 : 1),
+      push: blend(a.push, b.push),
+      attack: blend(a.attack, b.attack) * (style == 'Striker' ? 1.4 : 1),
+      pace: blend(a.pace, b.pace),
+      accuracy: blend(a.accuracy, b.accuracy),
+    );
+  }
+
   _CareerMatch(this.season, RowData? saved, void Function(SoundCue) audio)
     : super((cue) {
         if (crowdMuted &&
@@ -107,27 +134,17 @@ class _CareerMatch extends Match {
       }) {
     me.leftHanded = season.leftHanded;
     cpu.leftHanded = season.rival['hand'] == 'L';
-    final rating = season.rival.numAt('rating');
-    final u = ((rating - 42) / 56 + .025 * season.gameNo).clamp(.0, 1.0) * 3;
-    level = u.round();
-    final a = difficulties[u.floor()], b = difficulties[u.ceil()];
-    double blend(double x, double y) => x + (y - x) * (u - u.floor());
-    final assist = ((55 - rating) / 15).clamp(.0, 1.0);
-    // A rival studied on tape before the draw loses the edge of their style.
-    final scouted =
-        season.draw['prep'] == 'video' &&
-        season.rival['style'] == season.goal['opponent'];
-    final style = scouted ? 'Scouted' : season.rival.str('style');
-    _customSkill = (
-      name: style,
-      speed: blend(a.speed, b.speed) * (1 - .1 * assist),
-      reaction: blend(a.reaction, b.reaction) + .08 * assist,
-      block: blend(a.block, b.block) * (style == 'Counter' ? .92 : 1),
-      push: blend(a.push, b.push),
-      attack: blend(a.attack, b.attack) * (style == 'Striker' ? 1.4 : 1),
-      pace: blend(a.pace, b.pace),
-      accuracy: blend(a.accuracy, b.accuracy),
+    _customSkill = scout(
+      season,
+      season.rival,
+      season.gameNo,
+      season.draw['prep'] == 'video',
     );
+    level =
+        (((season.rival.numAt('rating') - 42) / 56 + .025 * season.gameNo)
+                    .clamp(.0, 1.0) *
+                3)
+            .round();
     crowd._theme = switch (season.event!['venue']) {
       'Pacific' => 2,
       'Orchid' => 3,
@@ -153,8 +170,8 @@ class _CareerMatch extends Match {
       if (state['lost'] case final List history) {
         lostPoints.addAll(history.whereType<String>().take(3));
       }
-      this.a = state['a'];
-      this.b = state['b'];
+      a = state['a'];
+      b = state['b'];
       serving = state['serve'];
       clock = state['clock'];
       for (final score in state['sets']) {
@@ -173,6 +190,19 @@ class _CareerMatch extends Match {
       longRally = saved['long'];
     }
     setup();
+    // Checkpoints replay the current rally from inputs. Keep its original
+    // opening reserves until the next setup, including pre-change saves.
+    if (saved != null && saved['version'] == 1 && saved['frame'] > 0) {
+      final state = saved['base'] as RowData;
+      final played = setScores.fold<int>(a + b, (n, s) => n + s.$1 + s.$2);
+      final stored = state['openingEnergy'];
+      final energy = stored is num && stored >= 0 && stored <= 100
+          ? stored.toDouble()
+          : max(60.0, 100.0 - 3 * played);
+      for (final player in players) {
+        player.startRally(energy);
+      }
+    }
     startPoint();
     if (saved != null && saved['version'] == 1) {
       final inputs = saved['commands'] as List;
@@ -222,6 +252,7 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
+      'openingEnergy': me.rallyEnergy,
       'a': a,
       'b': b,
       'serve': serving,

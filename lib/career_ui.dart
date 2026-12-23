@@ -37,7 +37,7 @@ const _countries = {
   'EG': 'AF',
   'KE': 'AF',
 };
-Widget _caption(String s, [Color color = lime]) => Text(
+Widget _caption(String s, [Color color = lime]) => _T(
   s,
   style: TextStyle(
     fontSize: 11,
@@ -46,10 +46,11 @@ Widget _caption(String s, [Color color = lime]) => Text(
     color: color,
   ),
 );
-Widget _heading(String text, [double size = 24]) => Text(
+Widget _heading(String text, [double size = 24]) => _T(
   text,
   style: TextStyle(
     fontSize: size,
+    fontStyle: FontStyle.italic,
     fontWeight: FontWeight.w900,
     height: 1.12,
     letterSpacing: -.6,
@@ -57,9 +58,13 @@ Widget _heading(String text, [double size = 24]) => Text(
 );
 Widget _box(List<Widget> children, {Color color = _panel}) => Container(
   padding: const EdgeInsets.all(16),
-  decoration: BoxDecoration(
-    color: color,
-    borderRadius: BorderRadius.circular(18),
+  decoration: ShapeDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [color.withAlpha(247), const Color(0xf209172b)],
+    ),
+    shape: _cut.copyWith(side: const BorderSide(color: Color(0x554ea8df))),
   ),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,13 +76,18 @@ Widget _box(List<Widget> children, {Color color = _panel}) => Container(
 Widget _cta(String title, VoidCallback? action, {bool primary = true}) =>
     FilledButton(
       style: FilledButton.styleFrom(
+        shape: _cut,
         backgroundColor: primary ? lime : const Color(0xff24445e),
         foregroundColor: primary ? navy : white,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 19),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+          fontSize: 14,
+        ),
       ),
       onPressed: action,
-      child: Text(title, textAlign: TextAlign.center),
+      child: _T(title, textAlign: TextAlign.center),
     );
 Widget _columns(Widget left, Widget right) => LayoutBuilder(
   builder: (ctx, c) => c.maxWidth < 550
@@ -107,7 +117,9 @@ class _CareerMenuState extends State<CareerMenu> {
   List<RowData> slots = [];
   Season? current;
   RowData? saved;
-  bool busy = false, creating = false;
+  bool busy = false;
+  bool creating = false;
+  static const _chosenProfile = 'career.selectedProfile';
   String? error;
   String nation = 'VN', division = 'MS', category = 'Racket';
   final name = TextEditingController();
@@ -175,13 +187,13 @@ class _CareerMenuState extends State<CareerMenu> {
           final drop = s.recent
               .where((r) => r.numAt('week_no') + 52 == at)
               .fold<int>(0, (a, r) => a + r.numAt('world'));
-          return Text(
+          return _T(
             "W$day   ${open.isEmpty ? 'No open event' : open.take(2).map((e) => e['name']).join('  ·  ')}"
             "${drop > 0 ? '   ·   −$drop pts drop' : ''}",
             style: TextStyle(color: w == 0 ? white : _muted),
           );
         }(),
-      Text(
+      _T(
         'Fitness ${s.fitness}   ·   Rest +45   ·   Work +18   ·   Train −8   ·   A match −5, +3 between rounds, +16 after the event',
         style: const TextStyle(color: _muted, fontSize: 12),
       ),
@@ -194,10 +206,30 @@ class _CareerMenuState extends State<CareerMenu> {
     super.dispose();
   }
 
-  Future<void> load() => run(() async {
+  Future<void> load() => run(_loadProfiles);
+
+  Future<void> _loadProfiles() async {
     store ??= await CareerStore.open();
-    slots = await store!.profiles();
-  });
+    var profiles = await store!.profiles();
+    creating = profiles.isEmpty;
+    // Legacy installs can have several saves. Keep them intact and bind
+    // the menu to the first one the player chooses to continue.
+    if (profiles.length > 1) {
+      final id = await SharedPreferencesAsync().getString(_chosenProfile);
+      final selected = profiles.where((p) => p['id'] == id).toList();
+      if (selected.isNotEmpty) profiles = selected;
+    }
+    slots = profiles;
+    if (slots.length == 1) {
+      final player = slots.single;
+      final appearance = jsonDecode(player.str('appearance')) as RowData;
+      division = player.str('division');
+      look = appearance['look'] ?? 0;
+      leftHanded = appearance['hand'] == 'L';
+      model = character();
+    }
+  }
+
   Future<void> run(Future<void> Function() fn) async {
     if (busy) return;
     setState(() {
@@ -217,12 +249,14 @@ class _CareerMenuState extends State<CareerMenu> {
   Future<void> read(String owner) async {
     final s = await store!.load(owner);
     final checkpoint = s.event == null ? null : await s.checkpoint();
+    if (current == null && slots.length > 1) {
+      await SharedPreferencesAsync().setString(_chosenProfile, owner);
+    }
     if (!mounted) return;
     if (current?.id != owner) model = portrait(true, woman: s.woman);
     setState(() {
       current = s;
       saved = checkpoint;
-      creating = false;
     });
   }
 
@@ -250,22 +284,22 @@ class _CareerMenuState extends State<CareerMenu> {
     context: context,
     builder: (ctx) => AlertDialog(
       backgroundColor: navy,
-      title: Text(title),
-      content: Text(body),
+      title: _T(title),
+      content: _T(body),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Not yet'),
+          child: const _T('Not yet'),
         ),
         for (final (i, (key, label)) in options.indexed)
           i == options.length - 1
               ? FilledButton(
                   onPressed: () => Navigator.pop(ctx, key),
-                  child: Text(label),
+                  child: _T(label),
                 )
               : TextButton(
                   onPressed: () => Navigator.pop(ctx, key),
-                  child: Text(label),
+                  child: _T(label),
                 ),
       ],
     ),
@@ -335,36 +369,36 @@ class _CareerMenuState extends State<CareerMenu> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: navy,
-        title: Text("Skip to ${e['name']}"),
+        title: _T("Skip to ${e['name']}"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            Text(
+            _T(
               "Chapter ${s.chapter + 1}  ·  ${e['tier']}  ·  year ${(at - 1) ~/ 52 + 1}, week ${e['week']}  ·  $weeks weeks away.",
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
-            const Text(
+            const _T(
               'The tour plays on while you are away. Your ranking points are protected and you arrive fully rested. '
               'You earn no XP, money or points in those weeks. When you arrive you enter the event and go straight to your first match.',
             ),
             for (final w in warnings)
-              Text('•  $w', style: const TextStyle(color: Color(0xffffb347))),
+              _T('•  $w', style: const TextStyle(color: Color(0xffffb347))),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: const _T('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'plan'),
-            child: const Text('Play the weeks instead'),
+            child: const _T('Play the weeks instead'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'skip'),
-            child: const Text('Skip & play'),
+            child: const _T('Skip & play'),
           ),
         ],
       ),
@@ -381,7 +415,7 @@ class _CareerMenuState extends State<CareerMenu> {
           refresh = set;
           return AlertDialog(
             backgroundColor: navy,
-            title: Text("Travelling to ${e['name']}"),
+            title: _T("Travelling to ${e['name']}"),
             content: LinearProgressIndicator(value: progress, color: lime),
           );
         },
@@ -410,7 +444,7 @@ class _CareerMenuState extends State<CareerMenu> {
     final reason = failure ?? here.gate(e);
     if (reason != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Arrived at ${e['name']}   ·   $reason")),
+        SnackBar(content: _T("Arrived at ${e['name']}   ·   $reason")),
       );
       return;
     }
@@ -428,9 +462,10 @@ class _CareerMenuState extends State<CareerMenu> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: navy,
-        title: const Text('Plan next cycle'),
-        content: Text(
+        title: const _T('Plan next cycle'),
+        content: _T(
           "Simulate $weeks weeks to ${e['name']} (year $year, week ${e['week']}).\n\n"
           'Your agent enters the best open tournament each week for ranking points, rests below 50 Fitness and works when nothing is open. '
           'Matches are simulated from your level and still cost Fitness. They earn no spin tickets. '
@@ -441,11 +476,11 @@ class _CareerMenuState extends State<CareerMenu> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: const _T('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Start'),
+            child: const _T('Start'),
           ),
         ],
       ),
@@ -463,20 +498,20 @@ class _CareerMenuState extends State<CareerMenu> {
           refresh = set;
           return AlertDialog(
             backgroundColor: navy,
-            title: Text('To ${e['name']}'),
+            title: _T('To ${e['name']}'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
                 LinearProgressIndicator(value: progress, color: lime),
-                Text(status, maxLines: 2),
+                _T(status, maxLines: 2),
               ],
             ),
             actions: [
               TextButton(
                 onPressed: stop ? null : () => set(() => stop = true),
-                child: Text(stop ? 'Stopping after this event' : 'Stop'),
+                child: _T(stop ? 'Stopping after this event' : 'Stop'),
               ),
             ],
           );
@@ -515,10 +550,22 @@ class _CareerMenuState extends State<CareerMenu> {
     if (!mounted) return;
     await read(s.id);
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(reason)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: _T(reason)));
     }
+  }
+
+  void prepareFor(String key) {
+    setState(() {
+      final gear = _gearCategory[key];
+      if (gear != null) category = gear;
+      tab = gear != null
+          ? 2
+          : switch (key) {
+              'chapter' => 6,
+              'rank' || 'race' => 4,
+              _ => 0,
+            };
+    });
   }
 
   void back() {
@@ -527,12 +574,8 @@ class _CareerMenuState extends State<CareerMenu> {
       setState(() {
         current = null;
         tab = 0;
-        creating = false;
-        model = character();
       });
       load();
-    } else {
-      setState(() => creating = false);
     }
   }
 
@@ -546,97 +589,107 @@ class _CareerMenuState extends State<CareerMenu> {
       },
       child: Scaffold(
         backgroundColor: navy,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
-                    child: Row(
-                      children: [
-                        if (s != null || creating)
-                          IconButton(
-                            onPressed: back,
-                            icon: const Icon(Icons.arrow_back_rounded),
-                          ),
-                        if (s == null) ...[
-                          const Icon(Icons.sports_tennis_rounded, color: lime),
-                          const SizedBox(width: 10),
-                          _caption('RALLY COURT'),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const Game()),
+        body: CustomPaint(
+          painter: const _Stadium(),
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
+                      child: Row(
+                        children: [
+                          if (s != null)
+                            IconButton(
+                              onPressed: back,
+                              icon: const Icon(Icons.arrow_back_rounded),
                             ),
-                            icon: const Icon(Icons.bolt),
-                            label: const Text('Quick Match'),
-                          ),
-                        ] else ...[
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  for (final (i, title) in pages.indexed)
-                                    TextButton.icon(
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: tab == i
-                                            ? lime
-                                            : _muted,
+                          if (s == null) ...[
+                            const Icon(
+                              Icons.sports_tennis_rounded,
+                              color: lime,
+                            ),
+                            const SizedBox(width: 10),
+                            _caption('RALLY COURT'),
+                            const Spacer(),
+                            TextButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const Game()),
+                              ),
+                              icon: const Icon(Icons.bolt),
+                              label: const _T('Quick Match'),
+                            ),
+                          ] else ...[
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (final (i, title) in pages.indexed)
+                                      TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: tab == i
+                                              ? lime
+                                              : null,
+                                          foregroundColor: tab == i
+                                              ? navy
+                                              : _muted,
+                                        ),
+                                        onPressed: () =>
+                                            setState(() => tab = i),
+                                        icon: Icon(icons[i], size: 17),
+                                        label: _T(title),
                                       ),
-                                      onPressed: () => setState(() => tab = i),
-                                      icon: Icon(icons[i], size: 17),
-                                      label: Text(title),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          _caption('\$${s.money}'),
+                            const SizedBox(width: 8),
+                            _caption('\$${s.money}'),
+                          ],
+                          const _Languages(),
                         ],
-                      ],
-                    ),
-                  ),
-                  if (busy)
-                    const LinearProgressIndicator(minHeight: 2, color: lime),
-                  if (error != null)
-                    MaterialBanner(
-                      content: Text(error!, maxLines: 2),
-                      actions: [
-                        TextButton(
-                          onPressed: () => run(() async {
-                            if (current != null) {
-                              await read(current!.id);
-                            } else {
-                              store ??= await CareerStore.open();
-                              slots = await store!.profiles();
-                            }
-                          }),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  Expanded(
-                    child: AbsorbPointer(
-                      absorbing: busy,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: s == null
-                            ? ListView(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                children: [_start()],
-                              )
-                            : _content(s),
                       ),
                     ),
-                  ),
-                ],
+                    if (busy)
+                      const LinearProgressIndicator(minHeight: 2, color: lime),
+                    if (error != null)
+                      MaterialBanner(
+                        content: _T(error!, maxLines: 2),
+                        actions: [
+                          TextButton(
+                            onPressed: () => run(() async {
+                              if (current != null) {
+                                await read(current!.id);
+                              } else {
+                                await _loadProfiles();
+                              }
+                            }),
+                            child: const _T('Retry'),
+                          ),
+                        ],
+                      ),
+                    Expanded(
+                      child: AbsorbPointer(
+                        absorbing: busy,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: s == null
+                              ? ListView(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  children: [_start()],
+                                )
+                              : _content(s),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -650,16 +703,18 @@ class _CareerMenuState extends State<CareerMenu> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        _caption(
-          creating ? 'NEW CAREER   /   SINGLES' : 'OFFLINE CAREER   /   01',
-        ),
+        _caption(creating ? 'SINGLES' : 'OFFLINE CAREER   /   01'),
         _heading(creating ? 'Your player' : 'The Last Court', 36),
         if (creating) ...[
+          const _T(
+            'Start at world no. 500 with \$100 and a borrowed racket. Earn a national shirt and fight for the top spot.',
+            style: TextStyle(color: _muted, height: 1.5),
+          ),
           TextField(
             controller: name,
             maxLength: 18,
-            decoration: const InputDecoration(
-              labelText: 'Player name',
+            decoration: InputDecoration(
+              labelText: _tr('Player name'),
               filled: true,
             ),
             onChanged: (_) => setState(() {}),
@@ -674,7 +729,10 @@ class _CareerMenuState extends State<CareerMenu> {
                     for (final c in _countries.keys)
                       DropdownMenuItem(
                         value: c,
-                        child: Text('$c   ·   ${_countries[c]}'),
+                        child: _T(
+                          '${_flag(c)}  ${_country(c)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (v) => setState(() => nation = v!),
@@ -683,8 +741,8 @@ class _CareerMenuState extends State<CareerMenu> {
               const SizedBox(width: 10),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'MS', label: Text('Men')),
-                  ButtonSegment(value: 'WS', label: Text('Women')),
+                  ButtonSegment(value: 'MS', label: _T('Men')),
+                  ButtonSegment(value: 'WS', label: _T('Women')),
                 ],
                 selected: {division},
                 onSelectionChanged: (v) => setState(() {
@@ -696,8 +754,8 @@ class _CareerMenuState extends State<CareerMenu> {
           ),
           SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: false, label: Text('Right-handed')),
-              ButtonSegment(value: true, label: Text('Left-handed')),
+              ButtonSegment(value: false, label: _T('Right-handed')),
+              ButtonSegment(value: true, label: _T('Left-handed')),
             ],
             selected: {leftHanded},
             onSelectionChanged: (v) => setState(() {
@@ -742,39 +800,42 @@ class _CareerMenuState extends State<CareerMenu> {
                       look,
                       leftHanded: leftHanded,
                     );
+                    creating = false;
+                    await _loadProfiles();
                     await read(owner);
                     name.clear();
                     if (mounted) await firstNight();
                   }),
           ),
         ] else ...[
-          const Text(
-            'Start at world no. 500 with \$100 and a borrowed racket. Earn a national shirt and fight for the top spot.',
-            style: TextStyle(color: _muted, height: 1.5),
-          ),
+          if (slots.length > 1)
+            const _T('Choose one player to keep using for your career.'),
           for (final slot in slots)
             _box([
               _caption(
                 "${slot['nation']}   /   ${slot['division']}     •     #${slot['world_rank']}",
               ),
-              _heading(slot.str('display_name')),
+              Text(
+                slot.str('display_name'),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
               _cta(
                 "Continue   ·   Week ${slot['week_no']}",
                 () => run(() => read(slot.str('id'))),
               ),
             ]),
-          _cta(
-            'New Career',
-            store == null ? null : () => setState(() => creating = true),
-            primary: slots.isEmpty,
-          ),
         ],
       ],
     ),
     _portrait(),
   );
-  Widget _portrait() => ClipRRect(
-    borderRadius: BorderRadius.circular(18),
+  Widget _portrait() => Material(
+    shape: _cut,
+    clipBehavior: Clip.antiAlias,
     child: SizedBox(
       height: MediaQuery.sizeOf(context).height.clamp(245, 420) * .90,
       child: GestureDetector(
@@ -790,18 +851,13 @@ class _CareerMenuState extends State<CareerMenu> {
     final list = s.items
         .where((i) => i['category'] == category && (tab == 3 || i['owned'] > 0))
         .toList();
-    final rows = s.events.where((e) => e['week'] >= s.day).toList();
     return switch (tab) {
       0 => ListView(
         key: ValueKey('home${s.week}'),
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [_home(s)],
       ),
-      1 => ListView.builder(
-        key: ValueKey(s.week),
-        itemCount: rows.length,
-        itemBuilder: (_, i) => _event(s, rows[i]),
-      ),
+      1 => _Calendar(key: ValueKey(s.week), menu: this, season: s),
       2 || 3 => Column(
         children: [
           SingleChildScrollView(
@@ -817,7 +873,7 @@ class _CareerMenuState extends State<CareerMenu> {
                   'Drink',
                 ])
                   ChoiceChip(
-                    label: Text(cat),
+                    label: _T(cat),
                     selected: category == cat,
                     onSelected: (_) => setState(() => category = cat),
                   ),
@@ -826,8 +882,8 @@ class _CareerMenuState extends State<CareerMenu> {
           ),
           if (s.chapter >= 5 && tab == 2 && category == 'Kit')
             SwitchListTile(
-              title: const Text('National shirt'),
-              subtitle: const Text(
+              title: const _T('National shirt'),
+              subtitle: const _T(
                 'Appearance only. Equipped bonuses stay active.',
               ),
               value: s.teamKit,
@@ -842,7 +898,7 @@ class _CareerMenuState extends State<CareerMenu> {
               itemCount: list.length,
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 360,
-                mainAxisExtent: 262,
+                mainAxisExtent: 286,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
               ),
@@ -856,11 +912,16 @@ class _CareerMenuState extends State<CareerMenu> {
         itemBuilder: (_, i) {
           final r = s.table[i];
           return ListTile(
-            tileColor: r['athlete'] == 'SELF' ? _panel : null,
+            onTap: () => _profile(context, s, r),
+            tileColor: r['athlete'] == 'SELF'
+                ? const Color(0xff12617a)
+                : i.isEven
+                ? _panel
+                : navy,
             leading: _caption("#${r['rank']}"),
-            title: Text("${r['name']}   ·   ${r['nation']}"),
-            subtitle: Text("Race  ${r['race']}"),
-            trailing: Text("${r['points']} pts"),
+            title: Text("${_flag(r.str('nation'))}   ${r['name']}"),
+            subtitle: _T("Race  ${r['race']}"),
+            trailing: _T("${r['points']} pts"),
           );
         },
       ),
@@ -872,15 +933,17 @@ class _CareerMenuState extends State<CareerMenu> {
       _ => ListView(
         children: [
           _heading('Career journal'),
+          _cta('Tournament archive', () => _archives(s), primary: false),
           const SizedBox(height: 12),
           _keepsakes(s),
           const SizedBox(height: 18),
           _caption('RECENT ACTIVITY'),
-          if (s.logs.isEmpty) const Text('Your first tournament awaits.'),
+          if (s.logs.isEmpty) const _T('Your first tournament awaits.'),
           for (final r in s.logs)
             ListTile(
-              title: Text("Week ${r['week_no']}   ·   ${r['kind']}"),
-              subtitle: Text(_log(r)),
+              onTap: _logAction(s, r),
+              title: _T("Week ${r['week_no']}   ·   ${r['kind']}"),
+              subtitle: _T(_log(r)),
             ),
         ],
       ),
@@ -938,19 +1001,19 @@ class _CareerMenuState extends State<CareerMenu> {
                 done ? reward.$1 : Icons.lock_outline,
                 color: done ? lime : _muted,
               ),
-              title: Text(
+              title: _T(
                 id == 22 && !done && s.chapter >= 18
                     ? 'Empty frame'
                     : reward.$2,
               ),
-              subtitle: Text(
+              subtitle: _T(
                 row != null
                     ? _log(row)
                     : "Chapter $id   ·   ${chapter['title']}",
               ),
               trailing: id == 5 && s.chapter >= 5
                   ? IconButton(
-                      tooltip: 'Open kit',
+                      tooltip: _tr('Open kit'),
                       icon: const Icon(Icons.arrow_forward),
                       onPressed: () => setState(() {
                         tab = 2;
@@ -969,10 +1032,22 @@ class _CareerMenuState extends State<CareerMenu> {
             contentPadding: EdgeInsets.zero,
             dense: true,
             leading: const Icon(Icons.star_outline, color: lime),
-            title: Text(text),
+            title: _T(text),
           ),
       ],
     ]);
+  }
+
+  VoidCallback? _logAction(Season s, RowData row) {
+    final token = row.str('token');
+    final body = jsonDecode(row.str('payload_json'));
+    final id = token.startsWith('h2h/')
+        ? token.substring(4)
+        : body['opponentId'];
+    if (id == null) return null;
+    final athlete = s.table.where((r) => r['athlete'] == id).firstOrNull;
+    if (athlete != null) return () => _profile(context, s, athlete);
+    return null;
   }
 
   String _log(RowData r) {
@@ -1013,7 +1088,7 @@ class _CareerMenuState extends State<CareerMenu> {
                   ),
                 ),
                 if (!spinning && prize != null) _heading(prize!, 18),
-                const Text(
+                const _T(
                   '\$15  35%    •    Citrus  25%    •    \$40  18%    •    Berry  12%\nTier 1–2  8%    •    Tier 3  1.8%    •    Tier 4  0.2%',
                   textAlign: TextAlign.center,
                 ),
@@ -1041,7 +1116,7 @@ class _CareerMenuState extends State<CareerMenu> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Close'),
+                  child: const _T('Close'),
                 ),
               ],
             ),
@@ -1051,57 +1126,34 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
-  void _draw(Season s) {
-    final field = [s.self, ...s.draw['field']];
+  void _draw(Season s) => _broadcast(context, s, s.event!, saved: saved);
+  Future<void> _archives(Season s) async {
+    final entries = await s.archives();
+    if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: navy,
-        title: Text(s.event!.str('name')),
+        title: const _T('Tournament archive'),
         content: SizedBox(
-          width: 430,
+          width: 460,
           child: ListView(
             shrinkWrap: true,
             children: [
-              _caption(s.round.toUpperCase()),
-              if (s.draw['stage'] != 'Group')
-                for (int i = 0; i + 1 < field.length; i += 2)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      "${field[i]['alias']}  vs  ${field[i + 1]['alias']}",
-                    ),
-                    subtitle: Text(
-                      "${field[i]['nation']}   /   ${field[i + 1]['nation']}",
-                    ),
-                  ),
-              for (final (i, group) in s.groups.indexed) ...[
-                const SizedBox(height: 12),
-                _caption(
-                  'GROUP ${String.fromCharCode(65 + i)}    /    W     SET Δ     PTS Δ',
+              if (entries.isEmpty) const _T('Your first tournament awaits.'),
+              for (final e in entries)
+                ListTile(
+                  title: _T(e.str('name')),
+                  subtitle: _T("Week ${e['week_no']}"),
+                  trailing: const Icon(Icons.account_tree),
+                  onTap: () async {
+                    final draw = await s.archivedDraw(e.numAt('week_no'));
+                    if (ctx.mounted) _broadcast(ctx, s, e, archive: draw);
+                  },
                 ),
-                for (final r in group)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(r.str('alias')),
-                    trailing: Text(
-                      "${r['wins']}       ${r['diff']}       ${r['points']}",
-                    ),
-                  ),
-              ],
-              if ((s.draw['history'] ?? []).isNotEmpty)
-                _caption('OTHER RESULTS'),
-              for (final text in s.draw['history'] ?? []) Text(text),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
+        actions: [const CloseButton()],
       ),
     );
   }
@@ -1134,7 +1186,7 @@ class _CareerMenuState extends State<CareerMenu> {
                       : 'COURT 06    /    FREE TRAINING',
                 ),
                 _heading(weekly ? 'Weekly training' : 'First Night', 30),
-                Text(
+                _T(
                   weekly
                       ? "Finish five feeds to spend one week${s.freeCourts > 0 ? ' on your free court' : ' and 8 Fitness'} for 60 XP. Paused drills expire at the end of this week."
                       : s.mastered.length == 3
@@ -1151,11 +1203,11 @@ class _CareerMenuState extends State<CareerMenu> {
                             .where((d) => !s.mastered.contains(d.name))
                             .firstOrNull,
                   ),
-                  Text(drill.tip, style: const TextStyle(color: _muted)),
+                  _T(drill.tip, style: const TextStyle(color: _muted)),
                 ],
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(
+                  child: _T(
                     !weekly && s.practice.isEmpty
                         ? 'Skip training'
                         : 'Back to career',
@@ -1187,7 +1239,7 @@ class _CareerMenuState extends State<CareerMenu> {
     if (s.level < event.numAt('level')) {
       final missing = Season.xpFor(event.numAt('level')) - s.p.numAt('xp');
       widgets.add(
-        Text('Level ${event["level"]} required   ·   $missing XP to go'),
+        _T('Level ${event["level"]} required   ·   $missing XP to go'),
       );
     }
     if (s.gate(event) case final String why when why.startsWith('Reach top')) {
@@ -1203,7 +1255,7 @@ class _CareerMenuState extends State<CareerMenu> {
               .toList()
             ..sort((a, b) => b.numAt('points') - a.numAt('points'));
       widgets.add(
-        Text(
+        _T(
           options.isEmpty
               ? '$why   ·   No open event before the cut. Defend your points next window.'
               : '$why   ·   Points still in reach: ${options.take(2).map((e) => "${e['name']} W${e['week']}").join('  ·  ')}',
@@ -1212,7 +1264,7 @@ class _CareerMenuState extends State<CareerMenu> {
     }
     if (s.fitness < event.numAt('fitness')) {
       widgets.add(
-        Text('Fitness ${event["fitness"]} required   ·   Rest or use a drink'),
+        _T('Fitness ${event["fitness"]} required   ·   Rest or use a drink'),
       );
     }
     for (final slot in ['Racket', 'Shoes', 'Kit', 'Accessory']) {
@@ -1243,7 +1295,7 @@ class _CareerMenuState extends State<CareerMenu> {
     }
     if (budget > s.money) {
       widgets.add(
-        Text(
+        _T(
           'Gear and entry   ·   \$${budget - s.money} short. Work at the club for +\$35.',
         ),
       );
@@ -1272,18 +1324,18 @@ class _CareerMenuState extends State<CareerMenu> {
           if (e != null)
             _box([
               _caption("${e['name']}   /   ${s.round}".toUpperCase()),
-              _heading("vs ${s.rival['alias']}", 30),
-              Text(
+              _athleteBanner(context, s, s.rival),
+              _T(
                 "${s.rival['nation']}   ·   ${s.rival['style']}   ·   Rating ${s.rival['rating']}   ·   ${s.rival['hand'] == 'L' ? 'Left-handed' : 'Right-handed'}",
               ),
               if (s.h2h[s.rival['id']] case final RowData h)
-                Text(
+                _T(
                   "Head to head   ${h['w']}–${h['l']}${h['ai'] != null ? '   ·   They remember your last match' : ''}",
                   style: const TextStyle(color: _muted),
                 ),
               if (s.draw['prep'] == 'video' &&
                   s.rival['style'] == s.goal['opponent'])
-                Text(
+                _T(
                   "You studied them on tape. Their ${s.rival['style']} pattern holds no surprise.",
                   style: const TextStyle(color: lime),
                 ),
@@ -1291,11 +1343,11 @@ class _CareerMenuState extends State<CareerMenu> {
                   case final List<(String, String)> outlook) ...[
                 _caption('BEFORE THE LAST GROUP MATCH', _muted),
                 for (final (result, verdict) in outlook)
-                  Text('$result   ·   $verdict'),
+                  _T('$result   ·   $verdict'),
               ],
               if (s.draw['lesson'] case final String lesson
                   when lesson.isNotEmpty)
-                Text(switch (lesson) {
+                _T(switch (lesson) {
                   'Club' =>
                     'They return down the middle. Push deep, then play a drop.',
                   'District' =>
@@ -1308,7 +1360,7 @@ class _CareerMenuState extends State<CareerMenu> {
                     'Finish in the top two of your group to earn the national shirt.',
                 }, style: const TextStyle(color: _muted)),
               if (saved != null)
-                Text("Saved score   ${saved!['a']} – ${saved!['b']}"),
+                _T("Saved score   ${saved!['a']} – ${saved!['b']}"),
               _cta(
                 saved == null ? 'Play match' : 'Continue match',
                 () => play(s),
@@ -1319,14 +1371,17 @@ class _CareerMenuState extends State<CareerMenu> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          r.str('alias'),
-                          style: TextStyle(
-                            color: r['id'] == 'SELF' ? lime : white,
+                        child: InkWell(
+                          onTap: () => _profile(context, s, r),
+                          child: _T(
+                            r.str('alias'),
+                            style: TextStyle(
+                              color: r['id'] == 'SELF' ? lime : white,
+                            ),
                           ),
                         ),
                       ),
-                      Text(
+                      _T(
                         "${r['wins']} W    Δ ${r['diff']}    ${r['points']} pts",
                       ),
                     ],
@@ -1347,11 +1402,30 @@ class _CareerMenuState extends State<CareerMenu> {
                       await change(s.withdraw, home: true);
                     }
                   },
-                  child: const Text('Withdraw'),
+                  child: const _T('Withdraw'),
                 ),
               if (s.draw['stage'] == 'Knockout')
-                Text('${(log(s.fieldSize) / ln2).round()} wins to the title'),
-              for (final line in s.draw['results']) Text('$line'),
+                _T('${(log(s.fieldSize) / ln2).round()} wins to the title'),
+              for (final (i, line) in (s.draw['results'] as List).indexed)
+                Builder(
+                  builder: (_) {
+                    final rounds = s.draw['rounds'] as List?;
+                    final linesPerRound = e['tier'] == 'Nations' ? 2 : 1;
+                    final resultCount = (s.draw['results'] as List).length;
+                    final legacy =
+                        resultCount ~/ linesPerRound - (rounds?.length ?? 0);
+                    final j = i ~/ linesPerRound - legacy;
+                    final opponent = j < 0
+                        ? null
+                        : rounds?.elementAtOrNull(j)?['matches'][0]['b'];
+                    return InkWell(
+                      onTap: opponent == null
+                          ? null
+                          : () => _profile(context, s, opponent),
+                      child: _T('$line'),
+                    );
+                  },
+                ),
             ])
           else ...[
             _box([
@@ -1365,30 +1439,30 @@ class _CareerMenuState extends State<CareerMenu> {
                 28,
               ),
               LinearProgressIndicator(value: s.chapter / 24, color: lime),
-              Text(
+              _T(
                 '${s.chapter} / 24 milestones complete',
                 style: const TextStyle(color: _muted),
               ),
-              Text(
+              _T(
                 s.chapter == 24
                     ? 'The key has a new keeper. Every chapter is complete. Your locker, titles and ranking carry on.'
                     : goal.str('scene'),
                 style: const TextStyle(height: 1.38, color: _muted),
               ),
               if (s.chapter < 24)
-                Text(
+                _T(
                   "Goal   ·   ${_goals[goal['target']] ?? goal['target']}${goal['tier'] == 'ANY' ? '' : ' at ${goal['tier']}'}      Bonus   ·   \$${goal['bonus']}",
                 ),
               if (s.chapter == 23)
-                Text(
+                _T(
                   'Weeks at #1   ·   ${s.p['streak']} / 13',
                   style: const TextStyle(color: lime),
                 ),
               if (upcoming != null) ...[
-                Text("Next   ·   ${upcoming['name']}   W${upcoming['week']}"),
+                _T("Next   ·   ${upcoming['name']}   W${upcoming['week']}"),
                 ..._prepare(s, upcoming),
               ] else if (s.chapter < 22 && goal['tier'] != 'ANY')
-                Text(
+                _T(
                   "No ${goal['tier']} event is left this season. Skip ahead or play other events for points.",
                   style: const TextStyle(color: _muted),
                 ),
@@ -1445,12 +1519,12 @@ class _CareerMenuState extends State<CareerMenu> {
             _caption(
               "YEAR ${s.year}   /   WEEK ${s.day}     •     ${s.p['nation']}   ${s.p['division']}",
             ),
-            _heading(s.p.str('display_name')),
-            Text(
+            _athleteBanner(context, s, s.self),
+            _T(
               "${s.leftHanded ? 'Left-handed' : 'Right-handed'}   ·   World #${s.p['world_rank']}   ·   Lv. ${s.level}   ·   ${s.p['xp']} XP",
             ),
             LinearProgressIndicator(value: s.fitness / 100, color: lime),
-            Text(
+            _T(
               "Fitness ${s.fitness}   ·   Power +${s.p['power']}   Aim +${s.p['accuracy']}   Energy +${s.p['endurance']}",
             ),
             if (e == null) ...[
@@ -1482,8 +1556,8 @@ class _CareerMenuState extends State<CareerMenu> {
           if (e == null && s.chapter >= 6) _fourWeeks(s),
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-            title: const Text('Crowd noise'),
-            subtitle: const Text('Applause and sighs in career matches'),
+            title: const _T('Crowd noise'),
+            subtitle: const _T('Applause and sighs in career matches'),
             value: !_CareerMatch.crowdMuted,
             onChanged: (on) {
               setState(() => _CareerMatch.crowdMuted = !on);
@@ -1492,17 +1566,20 @@ class _CareerMenuState extends State<CareerMenu> {
           ),
           _box([
             _caption('LUCKY SPIN    /    ${s.tickets} TICKETS'),
-            Text('${3 - s.matchCount % 3} more matches for a ticket'),
+            _T('${3 - s.matchCount % 3} more matches for a ticket'),
             _cta('Spin wheel', () => _wheel(s), primary: false),
           ]),
           if (review != null)
             _box([
               _caption('LAST POINTS LOST'),
-              Text(review.str('kind')),
-              Text(_log(review)),
+              InkWell(
+                onTap: _logAction(s, review),
+                child: _T(review.str('kind')),
+              ),
+              _T(_log(review)),
             ]),
           if (last != null)
-            _box([_caption(last.str('kind').toUpperCase()), Text(_log(last))]),
+            _box([_caption(last.str('kind').toUpperCase()), _T(_log(last))]),
           if (e != null)
             _cta('Locker   ·   Recovery', () {
               setState(() {
@@ -1515,32 +1592,10 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
-  Widget _event(Season s, RowData r) {
-    final reason = s.gate(r);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: _box([
-        _caption(
-          "W${r['week']}    /    ${r['tier']}    •    ${r['draw']} ENTRIES",
-        ),
-        _heading(r.str('name'), 20),
-        Text(
-          "Winner \$${r['prize']}   ·   ${r['points']} pts   ·   Fee \$${s.cost(r)}",
-        ),
-        if (tab == 1)
-          Text(
-            "Lv. ${r['level']}   ·   Fitness ${r['fitness']}   ·   Gear R${r['racket']} S${r['shoes']} K${r['kit']} A${r['accessory']}",
-          ),
-        if (reason == null && s.event == null)
-          _cta("Enter ${r['name']}", () => _enter(s, r))
-        else
-          Text(
-            reason ?? 'Already entered this week',
-            style: const TextStyle(color: _muted),
-          ),
-      ]),
-    );
-  }
+  Widget _event(Season s, RowData r) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: _Fixture(menu: this, season: s, event: r),
+  );
 
   void _tryItem(Season s, RowData i) {
     final outfit = _outfit(s, preview: i);
@@ -1586,7 +1641,7 @@ class _CareerMenuState extends State<CareerMenu> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Drag to rotate    ·    Close'),
+                  child: const _T('Drag to rotate    ·    Close'),
                 ),
               ],
             ),
@@ -1637,7 +1692,7 @@ class _CareerMenuState extends State<CareerMenu> {
           ],
         ),
       ),
-      Text(
+      _T(
         item.str('name'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -1646,7 +1701,7 @@ class _CareerMenuState extends State<CareerMenu> {
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: Text(
+        child: _T(
           drink
               ? "Fitness +${item['recovery']}"
               : "P +${item['power']}    A +${item['accuracy']}    E +${item['endurance']}",
