@@ -8,31 +8,25 @@ Color _energyColor(double energy) => energy > 50
 
 enum _Glyph { left, right, clear, drop, smash, trick, pause, sound, mute }
 
+/// Top-centre plate: which event and which stage of it is being played.
+/// Two short rows keep it narrow, clear of the umpires on either side.
 class SetIndicator extends StatelessWidget {
   const SetIndicator({super.key, required this.game, required this.scale});
   final Match game;
   final double scale;
 
+  static const _gold = Color(0xffffd36b);
+
   @override
   Widget build(BuildContext context) {
-    Widget wins(int count, Color team) => Container(
-      width: 34,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: team.withAlpha(68),
-        border: Border(bottom: BorderSide(color: team, width: 3)),
-      ),
-      child: _T(
-        '$count',
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(
-          color: white,
-          fontWeight: FontWeight.w900,
-          fontSize: 18,
-        ),
-      ),
-    );
+    final g = game;
+    final career = g is _CareerMatch;
+    final event = career
+        ? (g.season.event?.str('name') ?? 'Career match')
+        : 'Quick match';
+    final stage = career ? g.season.round : (g.doubles ? 'Doubles' : 'Singles');
+    final title = career && stage == 'Final';
+    final accent = title ? _gold : lime;
     return IgnorePointer(
       child: SafeArea(
         bottom: false,
@@ -43,40 +37,96 @@ class SetIndicator extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(top: 6 * scale),
             child: Semantics(
-              label:
-                  '${game.setLabel}. Sets won: you ${game.setsWon}, opponent ${game.setsLost}',
+              label: '$event, $stage',
               excludeSemantics: true,
-              child: SizedBox(
-                width: 152 * scale,
-                height: 32 * scale,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 160 * scale,
+                  maxHeight: 44 * scale,
+                ),
                 child: FittedBox(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: ColoredBox(
-                      color: const Color(0xf2091827),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          wins(game.setsWon, Colors.blueAccent),
-                          SizedBox(
-                            width: 84,
-                            child: _T(
-                              _vi && game.setLabel == 'FINAL'
-                                  ? 'CK'
-                                  : game.setLabel,
-                              textAlign: TextAlign.center,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 150),
+                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xf2163050), Color(0xf5081627)],
+                      ),
+                      border: Border.all(color: const Color(0x554ea8df)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x88000000),
+                          blurRadius: 12,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          event.toUpperCase(),
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(
+                            color: Color(0xff7fc4ee),
+                            fontSize: 10,
+                            height: 1.2,
+                            letterSpacing: 1.6,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (title) ...[
+                              const Icon(
+                                Icons.emoji_events_rounded,
+                                size: 15,
+                                color: _gold,
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Text(
+                              stage.toUpperCase(),
+                              maxLines: 1,
                               textScaler: TextScaler.noScaling,
-                              style: const TextStyle(
-                                fontSize: 15,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 16,
+                                height: 1.1,
+                                letterSpacing: 1.4,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 1.2,
-                                color: lime,
+                                shadows: [
+                                  Shadow(
+                                    color: accent.withAlpha(90),
+                                    blurRadius: 8,
+                                  ),
+                                ],
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 26,
+                          height: 2,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withAlpha(140),
+                                blurRadius: 5,
+                              ),
+                            ],
                           ),
-                          wins(game.setsLost, Colors.redAccent),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -93,15 +143,45 @@ class MatchScoreboard extends StatelessWidget {
   const MatchScoreboard({super.key, required this.game, this.onProfile});
   final ValueChanged<bool>? onProfile;
   final Match game;
-  static const width = 258.0, height = 89.0;
+  static const height = 89.0;
   static const _cell = 46.0;
   static const _muted = Color(0xff9aafc1);
+  static const _nameStyle = TextStyle(
+    color: white,
+    fontSize: 13,
+    fontWeight: FontWeight.w800,
+    letterSpacing: .3,
+  );
+
+  static String _label(Match game, bool human) => game is _CareerMatch
+      ? (human
+                ? game.season.p.str('display_name')
+                : game.season.rival.str('alias'))
+            .toUpperCase()
+      : human
+      ? (game.doubles ? 'YOUR PAIR' : 'YOU')
+      : (game.doubles ? 'RIVALS' : 'OPPONENT');
+
+  /// The board grows with the longer name, so names are shown in full.
+  static double widthFor(Match game) {
+    var text = 0.0;
+    for (final human in [true, false]) {
+      final painter = TextPainter(
+        text: TextSpan(text: _label(game, human), style: _nameStyle),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      text = max(text, painter.width);
+      painter.dispose();
+    }
+    return 3 * (_cell + 1) + 5 + 12 + min(text, 190).ceilToDouble() + 26;
+  }
 
   Widget _column(int index) {
     final played = index < game.setScores.length;
     final current = !game.setFinished && index == game.setScores.length;
     final (a, b) = played ? game.setScores[index] : (game.a, game.b);
-    final title = index == 2 ? (_vi ? 'CK' : 'FINAL') : 'SET ${index + 1}';
+    final title = index == 2 ? 'FINAL' : 'SET ${index + 1}';
     Widget points(bool human) {
       final server = current && human == game.serving;
       final winner = played && (human ? a > b : b > a);
@@ -109,11 +189,24 @@ class MatchScoreboard extends StatelessWidget {
       return Container(
         height: 33,
         alignment: Alignment.center,
-        color: server
-            ? lime
-            : current
-            ? const Color(0xff24384a)
-            : Colors.transparent,
+        decoration: BoxDecoration(
+          gradient: server
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xffecff7a), lime],
+                )
+              : current
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff2b4560), Color(0xff1d3247)],
+                )
+              : null,
+          boxShadow: server
+              ? [BoxShadow(color: lime.withAlpha(110), blurRadius: 10)]
+              : null,
+        ),
         child: _T(
           played || current ? '$score' : '–',
           semanticsLabel: played || current
@@ -144,13 +237,22 @@ class MatchScoreboard extends StatelessWidget {
           Container(
             height: 22,
             alignment: Alignment.center,
-            color: current ? const Color(0xff344655) : const Color(0xff162839),
+            decoration: BoxDecoration(
+              color: current ? const Color(0xff253d52) : null,
+              border: Border(
+                bottom: BorderSide(
+                  color: current ? lime : const Color(0x334ea8df),
+                  width: current ? 2 : 1,
+                ),
+              ),
+            ),
             child: _T(
               title,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
                 color: current ? lime : _muted,
                 fontSize: 11,
+                letterSpacing: .6,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -166,57 +268,99 @@ class MatchScoreboard extends StatelessWidget {
   Widget _name(bool human) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onProfile == null ? null : () => onProfile!(human),
-    child: SizedBox(
+    child: Container(
       height: 33,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            (human ? Colors.blueAccent : Colors.redAccent).withAlpha(58),
+            Colors.transparent,
+          ],
+          stops: const [0, .85],
+        ),
+      ),
       child: Row(
         children: [
           Container(
             width: 5,
-            color: human ? Colors.blueAccent : Colors.redAccent,
+            decoration: BoxDecoration(
+              color: human ? Colors.blueAccent : Colors.redAccent,
+              boxShadow: [
+                BoxShadow(
+                  color: (human ? Colors.blueAccent : Colors.redAccent)
+                      .withAlpha(150),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              game is _CareerMatch
-                  ? (human
-                            ? (game as _CareerMatch).season.p.str(
-                                'display_name',
-                              )
-                            : (game as _CareerMatch).season.rival.str('alias'))
-                        .toUpperCase()
-                  : human
-                  ? (game.doubles ? 'YOUR PAIR' : 'YOU')
-                  : (game.doubles ? 'RIVALS' : 'OPPONENT'),
+              _label(game, human),
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(
-                color: white,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .3,
-              ),
+              style: _nameStyle,
               maxLines: 1,
+              softWrap: false,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (!game.setFinished && human == game.serving)
-            Semantics(
-              label: ('Serving'),
-              child: Icon(Icons.circle, size: 8, color: lime),
-            ),
-          const SizedBox(width: 9),
+          SizedBox(
+            width: 26,
+            child: !game.setFinished && human == game.serving
+                ? Semantics(
+                    label: 'Serving',
+                    child: Center(
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: lime,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: lime.withAlpha(170),
+                              blurRadius: 6,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
         ],
       ),
     ),
   );
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
+  Widget build(BuildContext context) => Container(
+    width: widthFor(game),
     height: height,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(10),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x99000000),
+          blurRadius: 14,
+          offset: Offset(0, 4),
+        ),
+      ],
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xf6163050), Color(0xf8081627)],
+      ),
+    ),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0x554ea8df)),
+    ),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: ColoredBox(
-        color: const Color(0xf5091827),
+      borderRadius: BorderRadius.circular(10),
+      child: Material(
+        type: MaterialType.transparency,
         child: Row(
           children: [
             Expanded(
@@ -226,21 +370,29 @@ class MatchScoreboard extends StatelessWidget {
                   Container(
                     height: 22,
                     alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 14),
-                    color: const Color(0xff162839),
+                    padding: const EdgeInsets.only(left: 17),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: Color(0x334ea8df)),
+                      ),
+                    ),
                     child: _T(
                       game.mode.caption,
                       textScaler: TextScaler.noScaling,
                       style: const TextStyle(
-                        color: _muted,
+                        color: Color(0xff7fc4ee),
                         fontSize: 10,
-                        letterSpacing: 1.2,
+                        letterSpacing: 1.6,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                   _name(true),
-                  const Divider(height: 1, thickness: 1, color: Colors.white12),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0x14ffffff),
+                  ),
                   _name(false),
                 ],
               ),
@@ -249,7 +401,7 @@ class MatchScoreboard extends StatelessWidget {
               const VerticalDivider(
                 width: 1,
                 thickness: 1,
-                color: Colors.white12,
+                color: Color(0x1fffffff),
               ),
               _column(i),
             ],
@@ -360,12 +512,9 @@ class MatchControls extends StatelessWidget {
       final stackTrick =
           bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
       final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
-      final panelWidth = min(
-        MatchScoreboard.width * hudScale,
-        bounds.maxWidth * .29,
-      );
-      final panelHeight =
-          MatchScoreboard.height * panelWidth / MatchScoreboard.width;
+      final boardWidth = g is _Practice ? 258.0 : MatchScoreboard.widthFor(g);
+      final panelWidth = min(boardWidth * hudScale, bounds.maxWidth * .36);
+      final panelHeight = MatchScoreboard.height * panelWidth / boardWidth;
       final drinkHeight = max(44.0, 40 * hudScale);
       final drinkTop = panelHeight + 16 * hudScale;
       final serving = g.phase == Phase.ready && g.server == g.me;
@@ -455,6 +604,7 @@ class MatchControls extends StatelessWidget {
             : s == Shot.smash && g.smashReady,
       );
       return Stack(
+        clipBehavior: Clip.none,
         children: [
           key(
             audio ? _Glyph.sound : _Glyph.mute,
@@ -466,7 +616,8 @@ class MatchControls extends StatelessWidget {
           ),
           key(_Glyph.pause, 'Pause', pause, right: 0, top: 0, diameter: small),
           Positioned(
-            left: 0,
+            // Sit a little closer to the edge than the buttons do.
+            left: -14 * hudScale,
             top: 0,
             width: panelWidth,
             child: IgnorePointer(
