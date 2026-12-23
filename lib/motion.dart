@@ -106,6 +106,7 @@ Motion pose({
   double celebration = 0,
   double pointTime = 0,
   double beat = 0,
+  bool jumpClear = false,
   double wrongStep = 0,
   bool detail = false,
   bool woman = false,
@@ -160,11 +161,13 @@ Motion pose({
   final unwindBackhand = shoulderTurn * ease(-.115, .105, t);
   final soft = shot == Shot.drop;
   final deceptive = beat > 0 && !serve && (soft || shot == Shot.clear);
+  final highDrop = deceptive && high && soft;
+  final jumpFeint = smash && beat > 0;
   final phase = deceptive ? (1 + time / beat).clamp(.0, 1.0) : .0;
   // A late second tap has room for a smaller check of the wrist.
   final amplitude = ease(.055, .25, beat);
   final show = amplitude * ease(0, .29, phase) * (1 - ease(.72, 1, phase));
-  final check = ease(.46, .61, phase);
+  final check = highDrop ? ease(.34, .62, phase) : ease(.46, .61, phase);
   final reload = rear ? ease(.46, .62, phase) : ease(.62, .81, phase);
   final bluffTurn =
       (reverse ? -1 : 1) *
@@ -992,10 +995,20 @@ Motion pose({
       amplitude * ease(0, .28, phase) * (1 - ease(.11, soft ? .32 : .37, time));
   // The overhead path is longer. Give the elbow time to lead the flick
   // even when the second tap arrives late.
-  final releaseBeat = rear && deceptive
+  final releaseBeat = highDrop
+      ? ease(.63, 1, phase)
+      : rear && deceptive
       ? ease(-min(soft ? .19 : .15, beat * (soft ? .46 : .38)), 0, time)
       : ease(soft ? .72 : .82, 1, phase);
-  final carry = ease(0, soft ? .115 : .09, time);
+  final carry = ease(
+    0,
+    highDrop
+        ? .21
+        : soft
+        ? .115
+        : .09,
+    time,
+  );
   if (deceptive) {
     final sign = reverse ? -1.0 : 1.0;
     final draw =
@@ -1004,16 +1017,27 @@ Motion pose({
     // visible pause, then either cushion the cork or flick through it.
     // A turned backhand needs room outside the hitting shoulder. Draw
     // back in depth instead of lowering the hand onto the deltoid.
-    final offered = rear
+    final offered = highDrop
+        ? shoulder + P(.32 * sign, rear ? -.035 : .09, .24)
+        : rear
         ? shoulder + const P(-.34, -.065, .24)
         : strike + P(.055 * sign, -.085, high ? -.085 : .065);
-    final pulled = rear
+    final pulled = highDrop
+        ? shoulder + P(.37 * sign, rear ? -.13 : .025, .045)
+        : rear
         ? shoulder + const P(-.33, -.18, .225)
         : offered + P(.07 * sign, -.15, high ? -.075 : -.09);
     final first = soft
-        ? draw.mix(offered, ease(.22, .46, phase)).mix(pulled, check)
+        ? draw
+              .mix(
+                offered,
+                highDrop ? ease(.06, .31, phase) : ease(.22, .46, phase),
+              )
+              .mix(pulled, check)
         : offered.mix(pulled, reload);
-    final exit = rear
+    final exit = highDrop
+        ? shoulder + P(.15 * sign, .44, -.09)
+        : rear
         ? shoulder + const P(-.27, .41, .12)
         : soft
         ? strike + const P(0, .055, -.038)
@@ -1022,6 +1046,25 @@ Motion pose({
       first.mix(strike, releaseBeat).mix(exit, carry),
       disguise,
     );
+  }
+  // Show the same jump and shoulder drive as a smash. Check the elbow
+  // before extension, then soften the hand or flick through the cork.
+  final holdBack = jumpFeint
+      ? amplitude *
+            ease(-min(.32, beat), -min(.16, beat * .52), t) *
+            (1 - ease(-.125, 0, t))
+      : .0;
+  final settle = jumpFeint
+      ? amplitude * ease(0, jumpClear ? .115 : .19, t) * (1 - ease(.20, .43, t))
+      : .0;
+  if (jumpFeint) {
+    wrist = wrist
+        .mix(shoulder + const P(.27, -.03, .32), holdBack)
+        .mix(
+          shoulder +
+              (jumpClear ? const P(-.08, .47, .08) : const P(.14, .44, .18)),
+          settle,
+        );
   }
   wrist = wrist.mix(shoulder + const P(.22, .20, -.44), cheer);
   final arm = wrist - shoulder;
@@ -1112,6 +1155,20 @@ Motion pose({
             .mix(const P(-.18, .96, -.12), ease(.17, .335, t))
             .mix(rest, ease(.30, .50, t))
             .unit;
+    if (jumpFeint) {
+      final axis = (contact - strike).unit;
+      final brush = jumpClear
+          ? const P(-.42, .85, .25)
+          : const P(.26, .91, .32);
+      final control =
+          amplitude *
+          ease(-min(.30, beat), -min(.14, beat * .48), t) *
+          (1 - ease(.14, .37, t));
+      final path = const P(.42, -.84, .33)
+          .mix(axis, ease(-.115, 0, t))
+          .mix(brush, ease(0, jumpClear ? .075 : .155, t));
+      shaft = shaft.mix(path, control).unit;
+    }
   }
   if (slicing) {
     final bluff = ease(-.21, -.095, t) * (1 - ease(-.062, 0, t));
@@ -1140,20 +1197,31 @@ Motion pose({
     final cocked = rear
         ? const P(.32, -.74, .57)
         : P(.52 * sign, -.68, high ? .45 : -.42);
-    final offered = rear
+    final offered = highDrop
+        ? P(.44 * sign, .60, .57)
+        : rear
         ? const P(-.44, -.10, .89)
         : P(.42 * sign, .78, high ? .45 : -.27);
-    final checked = rear
+    final checked = highDrop
+        ? P(.75 * sign, .39, .13)
+        : rear
         ? const P(-.22, -.39, .89)
         : P(.78 * sign, .42, high ? .32 : -.39);
     final reloaded = rear
         ? const P(-.12, -.68, .73)
         : P(.82 * sign, -.25, high ? .38 : -.54);
     final first = soft
-        ? cocked.mix(offered, ease(.25, .46, phase)).mix(checked, check)
+        ? cocked
+              .mix(
+                offered,
+                highDrop ? ease(.07, .32, phase) : ease(.25, .46, phase),
+              )
+              .mix(checked, check)
         : offered.mix(reloaded, reload);
     final axis = (contact - strike).unit;
-    final exit = rear
+    final exit = highDrop
+        ? P(.24 * sign, .9, -.24)
+        : rear
         ? const P(-.56, .78, .18)
         : soft
         ? axis + const P(0, .12, -.04)
@@ -1164,7 +1232,18 @@ Motion pose({
         .mix(
           first
               .mix(axis, releaseBeat)
-              .mix(exit, ease(0, soft ? .13 : .068, time))
+              .mix(
+                exit,
+                ease(
+                  0,
+                  highDrop
+                      ? .22
+                      : soft
+                      ? .13
+                      : .068,
+                  time,
+                ),
+              )
               .unit,
           disguise,
         )

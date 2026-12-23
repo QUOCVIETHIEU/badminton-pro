@@ -53,7 +53,10 @@ Future<void> main() async {
   }
   final officials =
       closing != null || Platform.environment['OFFICIALS_VIDEO'] == '1';
-  if (officials || Platform.environment['TWO_BEAT_VIDEO'] == '1') {
+  final jumpFeints = Platform.environment['JUMP_FEINT_VIDEO'] == '1';
+  if (officials ||
+      jumpFeints ||
+      Platform.environment['TWO_BEAT_VIDEO'] == '1') {
     final movie = await Process.start('ffmpeg', [
       '-loglevel',
       'error',
@@ -82,6 +85,8 @@ Future<void> main() async {
           ? 'models/ceremony-$closing.mp4'
           : officials
           ? 'models/officials-review.mp4'
+          : jumpFeints
+          ? 'models/jump-feint-review.mp4'
           : 'models/two-beat-review.mp4',
     ]);
     movie.stderr.listen(stderr.add);
@@ -153,6 +158,39 @@ Future<void> main() async {
           g.tick(1 / 180);
         }
         await clip(84);
+      }
+    } else if (jumpFeints) {
+      // The same high serve, in half speed, with four different finishes.
+      for (final (shot, secondFrames) in const [
+        (Shot.drop, 13),
+        (Shot.smash, 13),
+        (Shot.smash, 48),
+        (Shot.smash, 0),
+      ]) {
+        g = game.Match((_) {}, random: Random(23))..level = 3;
+        g.serving = false;
+        g.setup();
+        g.hit(g.cpu, Shot.clear, true);
+        g.press(shot, 1);
+        if (secondFrames > 0) {
+          for (var i = 0; i < 24; i++) {
+            if (i == 13) g.release(1);
+            g.tick(1 / 180);
+          }
+          g.press(shot, 2);
+        }
+        for (var i = 0; i < secondFrames; i++) {
+          g.tick(1 / 180);
+        }
+        if (secondFrames > 0) g.release(2);
+        while (g.live && g.remaining > .72) {
+          g.tick(1 / 180);
+        }
+        await clip(45);
+        stdout.writeln(
+          '$shot / $secondFrames: ${g.info} at ${g.me.contact.z}, target ${g.flight!.to.y}',
+        );
+        await clip(54);
       }
     } else {
       for (final human in [true, false]) {

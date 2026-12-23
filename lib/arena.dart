@@ -555,7 +555,9 @@ class Arena extends CustomPainter {
     final near = p.dir == 1, d = p.dir;
 
     final preparing =
-        g.requested != null && g.receiver == p && g.remaining < preparationTime;
+        g.requested != null &&
+        g.receiver == p &&
+        g.remaining < p.preparationDuration;
     final waiting = g.phase == Phase.ready && p == g.server;
     // Only the first flight releases the receiver from the service stance.
     final receive = g.phase == Phase.ready && p == g.serviceReceiver
@@ -599,6 +601,7 @@ class Arena extends CustomPainter {
           ? 1 - ease(0, .16, p.swing)
           : 0,
       beat: waiting ? 0 : p.beat,
+      jumpClear: preparing ? g.jumpClearQueued : p.jumpClear,
       wrongStep: g.live && g.receiver == p && g._biteUntil > 0
           ? g._misstep *
                 d *

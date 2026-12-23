@@ -414,7 +414,7 @@ extension _Hub on _CareerMenuState {
         if (active == null) ...[
           const SizedBox(height: 5),
           Expanded(
-            flex: 27,
+            flex: 25,
             child: _trainButton(
               s.stamina,
               s.staminaAfterTraining(free: s.freeCourts > 0),
@@ -427,52 +427,8 @@ extension _Hub on _CareerMenuState {
         ],
         const SizedBox(height: 5),
         Expanded(
-          flex: 13,
-          child: InkWell(
-            onTap: () => go(6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _slot(
-                  4,
-                  _caption(
-                    s.chapter >= 24
-                        ? 'ENDLESS TOUR'
-                        : 'CHAPTER ${s.chapter + 1}    /    24',
-                    _gold,
-                  ),
-                ),
-                _slot(
-                  5,
-                  _T(
-                    s.chapter == 24
-                        ? 'All milestones complete'
-                        : s.goal['tier'] == 'ANY'
-                        ? "${_goals[s.goal['target']]}${s.chapter == 23 ? '   ${s.p['streak']}/13' : ''}"
-                        : "${_goals[s.goal['target']]}   ·   Event level: ${s.goal['tier']}",
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    spacing: 2,
-                    children: [
-                      for (int i = 0; i < 24; i++)
-                        Expanded(
-                          child: Container(
-                            height: 4,
-                            color: i < s.chapter
-                                ? _gold
-                                : i == s.chapter
-                                ? lime
-                                : const Color(0xff32506b),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          flex: 17,
+          child: InkWell(onTap: () => go(6), child: _journey(s.chapter)),
         ),
       ],
     );
@@ -520,6 +476,134 @@ String _payout(RowData e, {bool showPrize = false}) {
   if (data['points'] == null) return data.str('summary');
   final prize = showPrize ? "+\$${data['prize']}  ·  " : '';
   return "$prize+${data['points']} pts ${data['reward'] ?? ''}";
+}
+
+/// The career road at a glance: milestones cleared out of 24, split into
+/// the four acts, with the current act named under its stretch.
+Widget _journey(int done) {
+  final current = _acts.indexWhere((a) => done + 1 <= a.last);
+  Widget segment(int id) {
+    final cleared = id <= done, now = id == done + 1;
+    return Expanded(
+      child: Container(
+        height: 6,
+        decoration: BoxDecoration(
+          color: cleared
+              ? _gold
+              : now
+              ? lime
+              : const Color(0xff2b4560),
+          borderRadius: BorderRadius.circular(2),
+          boxShadow: now
+              ? [BoxShadow(color: lime.withValues(alpha: .7), blurRadius: 6)]
+              : null,
+        ),
+      ),
+    );
+  }
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        flex: 5,
+        child: Row(
+          children: [
+            Expanded(
+              child: _fit(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.route_rounded, size: 15, color: _gold),
+                    const SizedBox(width: 5),
+                    _caption(
+                      done >= 24 ? 'ENDLESS TOUR' : 'CAREER ROAD',
+                      _gold,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '${min(done, 24)}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      color: _gold,
+                    ),
+                  ),
+                  const Text(
+                    ' / 24 ',
+                    style: TextStyle(fontSize: 12, color: _muted),
+                  ),
+                  const _T(
+                    'milestones',
+                    style: TextStyle(fontSize: 12, color: _muted),
+                  ),
+                  const Icon(Icons.chevron_right, size: 16, color: _muted),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 3),
+      Row(
+        spacing: 6,
+        children: [
+          for (final act in _acts)
+            Expanded(
+              flex: act.last - act.first + 1,
+              child: Row(
+                spacing: 2,
+                children: [
+                  for (int id = act.first; id <= act.last; id++) segment(id),
+                ],
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 3),
+      Expanded(
+        flex: 4,
+        child: Row(
+          spacing: 6,
+          children: [
+            for (final (n, act) in _acts.indexed)
+              Expanded(
+                flex: act.last - act.first + 1,
+                child: _fit(
+                  // Already translated: plain Text keeps it from a second pass.
+                  Text(
+                    '${act.numeral}  ${_tr(act.title)}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: n == current
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                      color: n == current
+                          ? lime
+                          : n < current
+                          ? _gold
+                          : _muted,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 /// What the chapter asks of an event, said before its name.

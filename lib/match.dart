@@ -220,6 +220,8 @@ class Player {
   double slice = 0;
   // Seconds available for the two-beat preparation, retained for follow-through.
   double beat = 0;
+  bool jumpClear = false;
+  double get preparationDuration => max(preparationTime, beat);
   P strikeOrigin = const P(0, 0);
   Shot stroke = Shot.clear;
   P worldOffset(P v) => P(v.x * lateral, v.y * dir, v.z) * athleteScale;
@@ -345,6 +347,9 @@ class Match {
   double _biteUntil = 0;
   double _lastTap = double.negativeInfinity;
   static const _doubleTap = .32;
+  static const _jumpClearHold = .18;
+  static const _beatDropPower = .30;
+  static const _beatClearPower = .78;
   Object? _aimPointer;
   MatchMode _mode = MatchMode.singles;
   MatchMode get mode => _mode;
@@ -428,8 +433,19 @@ class Match {
 
   double _start = 0, _window = .5;
   double? _locked;
+  // The second press chooses the finish. Releasing it locks that choice.
+  bool get jumpClearQueued =>
+      twoBeatQueued &&
+      queued == Shot.smash &&
+      (_holding == null
+          ? _locked == _beatClearPower
+          : clock - _start >= _jumpClearHold);
   double? get charge {
-    if (twoBeatQueued) return queued == Shot.drop ? .30 : .78;
+    if (twoBeatQueued) {
+      return queued == Shot.clear || jumpClearQueued
+          ? _beatClearPower
+          : _beatDropPower;
+    }
     if (_holding == null) return _locked;
     final held = clock - _start;
     // Make a normal tap clear the tape even on a slow incoming shuttle.
@@ -468,7 +484,7 @@ class Match {
     final returnNow = canReturn || (shot == Shot.smash && _canCallSmash);
     if (!returnNow && !canBuffer) return;
     final doubleTap =
-        (shot == Shot.drop || shot == Shot.clear) &&
+        (shot == Shot.drop || shot == Shot.clear || shot == Shot.smash) &&
         queued == shot &&
         _holding == null &&
         clock - _lastTap <= _doubleTap;
@@ -485,7 +501,14 @@ class Match {
     _locked = null;
     _start = clock;
     _window = canReturn ? (remaining * .85).clamp(.18, .5) : .5;
-    if (doubleTap && canReturn) planContact(shot);
+    if (doubleTap && canReturn) {
+      if (shot == Shot.smash) {
+        // Keep the first tap's takeoff and intercept, even in mid-air.
+        me.beat = remaining.clamp(.0, preparationTime);
+      } else {
+        planContact(shot);
+      }
+    }
   }
 
   void release(Object input, {bool cancel = false}) {
@@ -780,6 +803,7 @@ class Match {
       p.backhand = false;
       p.slice = 0;
       p.beat = 0;
+      p.jumpClear = false;
       p.jumpWeight = 0;
       p.windup = preparationTime;
       p.impact = 0;
@@ -948,7 +972,10 @@ class Match {
     }
     // Preserve the chosen swing even when a quick smash becomes a soft drop.
     final trick = human && !serve && trickQueued && s == Shot.drop;
-    final twoBeat = !serve && p.beat > 0 && (s == Shot.drop || s == Shot.clear);
+    final jumpFeint = human && !serve && s == Shot.smash && twoBeatQueued;
+    final twoBeat =
+        jumpFeint ||
+        (!serve && p.beat > 0 && (s == Shot.drop || s == Shot.clear));
     if (!twoBeat) p.beat = 0;
     if (!human && twoBeat) _nextBotBeat = clock + 5.5;
     _botBeat = false;
@@ -958,7 +985,7 @@ class Match {
       power = max(weakDrop, power);
     }
     final net = power != null && s == Shot.drop && power < weakDrop;
-    final fake = power != null && s == Shot.smash && power < .32;
+    final fake = !jumpFeint && power != null && s == Shot.smash && power < .32;
     final touch =
         power != null &&
         p.backhand &&
@@ -966,6 +993,8 @@ class Match {
         power < .30;
     p.slice = trick ? _sliceSide() : 0;
     p.stroke = s;
+    p.jumpClear = jumpFeint && jumpClearQueued;
+    if (jumpFeint) s = p.jumpClear ? Shot.clear : Shot.drop;
     if (fake || touch) s = Shot.drop;
     p.contact = ball;
     p.swing = 0;
@@ -1166,7 +1195,7 @@ class Match {
         outgoing: f,
         block: block,
         incomingPressure: pressure,
-        feint: fake,
+        feint: fake || jumpFeint,
         disguise: twoBeat,
         trick: trick,
       );
@@ -1674,7 +1703,7 @@ class Match {
     // Let the cork descend for the extra beat without pausing the flight.
     // Shorten the hold on low feeds. A block must keep its intercept.
     final twoBeat = receiver == me ? twoBeatQueued : _botBeat;
-    if (twoBeat && _blockStance == null) {
+    if (twoBeat && shot != Shot.smash && _blockStance == null) {
       final floor = f.at(contactTime).z > 1.85 ? 1.89 : .62;
       final latest = min(f.duration, contactTime + .095);
       while (contactTime + .005 <= latest &&
@@ -1682,8 +1711,13 @@ class Match {
         contactTime += .005;
       }
     }
+    final longDrop =
+        twoBeat &&
+        shot == Shot.drop &&
+        f.at(contactTime).z > 1.85 &&
+        f.at(contactTime).y.abs() >= 3.5;
     receiver!.beat = twoBeat
-        ? (contactTime - elapsed).clamp(.0, preparationTime)
+        ? (contactTime - elapsed).clamp(.0, longDrop ? .70 : preparationTime)
         : 0;
     if (_botReceivingLift && defender != me && bot != Shot.smash) {
       contactTime = _standingLiftTime(f, defender);
@@ -1853,7 +1887,7 @@ class Match {
           ? _base
           : const P(-.05, -3.32);
       if (p.swing > .61) p.jumpWeight = 0;
-      if (incoming && shot != null && remaining < preparationTime) {
+      if (incoming && shot != null && remaining < p.preparationDuration) {
         p.blockingSmash = blocking;
         p.backhand = blocking
             ? (intercept.x - dest.x) * p.lateral < -.12

@@ -447,7 +447,13 @@ class MatchControls extends StatelessWidget {
         bottom: bottom + shotBottom,
         hitPadding: shotPadding,
         shot: s,
-        caption: g.twoBeatQueued && g.queued == s ? '2×' : null,
+        caption: !g.twoBeatQueued || g.queued != s
+            ? null
+            : s != Shot.smash
+            ? '2×'
+            : g.jumpClearQueued
+            ? '2× Clear'
+            : '2× Drop',
         selected: !g.trickQueued && g.queued == s,
         hint: g is _Practice
             ? g.canReturn && g.drill.shot == s

@@ -69,7 +69,9 @@ class _Practice extends Match {
       validStroke =
           s == drill.shot &&
           (s != Shot.smash ||
-              (ball.z >= Match._minSmashHeight && (charge ?? 1) >= .32));
+              (!twoBeatQueued &&
+                  ball.z >= Match._minSmashHeight &&
+                  (charge ?? 1) >= .32));
     }
     super.hit(p, s, serve);
   }

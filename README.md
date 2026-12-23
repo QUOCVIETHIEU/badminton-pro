@@ -57,6 +57,8 @@ Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for
 
 Both players can use these feints during rallies. The preparation costs a little extra stamina and delays contact by up to 95 ms while the shuttle keeps moving. A low feed shortens the hold. A late second tap leaves less time to fool the defender. A successful disguise draws a step in the wrong direction before recovery.
 
+On a high return, double-tap **Smash** with the same tap timing to fake a jump smash. Release the second press before 180 ms for **2× Drop**, or hold it for at least 180 ms before contact for **2× Clear**. The first press sets the jump and contact timing. If the racket reaches the shuttle before the hold threshold, the shot stays short. A single press and hold still plays a regular smash.
+
 Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 points of rally energy. After an offer, even if skipped, there is an 18-second cooldown. Tapping commits the stroke and hides the button while aim remains adjustable. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.

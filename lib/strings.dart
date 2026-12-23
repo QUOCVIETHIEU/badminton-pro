@@ -155,7 +155,7 @@ Domestic circuit|Trong nước
 Club to trials|Từ câu lạc bộ tới tuyển chọn
 International|Quốc tế
 Futures to continental|Từ giải trẻ tới châu lục
-World tour|Vòng đấu thế giới
+World tour|World Tour
 World elite|Đỉnh cao
 World #1|Số 1 thế giới
 Rest one week (+45)|Nghỉ một tuần (+45)
@@ -586,6 +586,7 @@ Finish chapter 22, then top the ranking at a weekly update.|Vượt qua mốc 22
 Hold world #1 for 13 straight weekly updates.|Giữ hạng nhất thế giới 13 tuần liên tiếp.
 Played|Đã đấu
 Open now|Đang mở
+Career road|Hành trình sự nghiệp
 Training at maximum|Tập luyện đã tối đa
 Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.|Thể lực: năng lượng đầu mỗi pha cầu và tốc độ tụt trong pha. Tăng bằng quần áo tốt hơn và tập luyện hằng tuần.
 . Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.|. Mỗi tuần tập cộng Thể lực và không bao giờ giảm. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.

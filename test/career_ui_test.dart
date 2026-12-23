@@ -83,7 +83,7 @@ void main() {
           }
         }
       }
-      expect(find.textContaining('CHAPTER 1'), findsWidgets);
+      expect(find.textContaining('CAREER ROAD'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -139,7 +139,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Begin career'));
     await settle();
-    expect(find.textContaining('CHAPTER 1'), findsWidgets);
+    expect(find.textContaining('CAREER ROAD'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
