@@ -71,7 +71,7 @@ Both players start at 100%. Each completed point lowers the next rally’s start
 
 After match point the players meet at the net, thank the umpire and salute the crowd. The result strip lets you return to competition in Career or start a rematch in Quick Match. The result is final before the ceremony begins.
 
-A full reserve lasts about 200 combined hits at reference effort. Each hit costs both players half a unit. Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
+A full reserve lasts about 200 combined hits at reference effort. Each contact costs every athlete 0.22 points plus individual work. See the [rally energy formulas and examples](career/RALLY_ENERGY.md). Movement and stroke effort determine the rest. Sprinting, braking and changing direction use more energy than jogging.
 
 At similar reach, a soft block uses less arm effort than a drive or a deep clear. A jump smash adds takeoff and landing costs, and its explosive swing cost grows with the square of power. A disguised drop still costs preparation and any jump. The model also accounts for flight distance, backhand rotation and low pickups. These are relative gameplay weights.
 

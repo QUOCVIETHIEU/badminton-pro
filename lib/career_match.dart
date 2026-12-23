@@ -207,9 +207,13 @@ class _CareerMatch extends Match {
       final energy = stored is num && stored >= 0 && stored <= 100
           ? stored.toDouble()
           : max(60.0, 100.0 - 3 * played);
-      for (final player in players) {
-        player.startRally(energy);
-      }
+      // Replaying old input timings requires the old drain until next serve.
+      final legacy = state['energyVersion'] == null;
+      me.startRally(energy, legacyDrain: legacy);
+      cpu.startRally(
+        (state['botOpeningEnergy'] as num?)?.toDouble() ?? energy,
+        legacyDrain: legacy,
+      );
     }
     startPoint();
     if (saved != null && saved['version'] == 1) {
@@ -262,7 +266,9 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
+      if (!me._legacyDrain) 'energyVersion': 2,
       'openingEnergy': me.rallyEnergy,
+      'botOpeningEnergy': cpu.rallyEnergy,
       'boost': _boost,
       'boostSet': _boostSet,
       'a': a,
