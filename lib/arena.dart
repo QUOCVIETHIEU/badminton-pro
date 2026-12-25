@@ -481,10 +481,10 @@ class Arena extends CustomPainter {
     final heading = g.heading;
     final center = g.ball + Body.up * max(0.0, .014 * magnify - g.ball.z);
     if (g.live) {
-      final trick =
-          g.receiver?.dir == -1 && g._lastHitter == g.me && g.me.slice != 0;
+      final hitter = g._lastHitter;
+      final trick = hitter != null && hitter.slice != 0;
       if (trick && g.elapsed < .255) {
-        _sliceFlash(f, g.me.slice, g.elapsed);
+        _sliceFlash(f, hitter.slice * hitter.dir, g.elapsed);
       }
       // Sample the actual flight, with a translucent tapered edge.
       final speed = f.velocity(g.elapsed).length;
@@ -587,7 +587,9 @@ class Arena extends CustomPainter {
           : g is _CareerMatch
           ? (g as _CareerMatch).look(near)
           : 0,
-      outfit: near && g is _Practice
+      outfit: g is _QuickMatch && p == g.me
+          ? _QuickMatch.outfit
+          : near && g is _Practice
           ? (g as _Practice).outfit
           : g is _CareerMatch
           ? (near ? (g as _CareerMatch).outfit : const {})

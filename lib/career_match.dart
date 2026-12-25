@@ -7,20 +7,51 @@ class _CareerMatch extends Match {
   final lostPoints = <String>[];
   double _lastLane = 0;
   bool _escaped = false;
-  // Old draws retain the tactics used to record their saved rallies.
+  // Give local events one teaching return, then let the rival adapt.
+  // Mid-rally snapshots replay their original decisions until the next point.
+  bool get _intro => _legacyTactics || _replies.isEmpty;
   String get _lesson => season.draw['lesson'] ?? '';
 
   @override
   double _placeReply(Shot shot) {
-    if (_lesson == 'Club') return 0;
-    if (_lesson == 'Province' && !_escaped) {
+    if (_intro && _lesson == 'Club') return 0;
+    if (_intro && _lesson == 'Province' && !_escaped) {
       return -me.lateral * (1.88 + rng.nextDouble() * .34);
     }
     return super._placeReply(shot);
   }
 
   @override
-  Shot _chooseReply(Shot incoming, Flight f, bool serve, bool liftedSmash) {
+  void _planReply(Shot incoming, Flight f, bool serve, bool liftedSmash) {
+    if (_legacyTactics) {
+      bot = _legacyReply(incoming, f, serve, liftedSmash);
+      if (!serve &&
+          clock >= _nextBotBeat &&
+          cpu.rallyEnergy > 14 &&
+          (bot == Shot.clear || bot == Shot.drop) &&
+          standingTime > .49) {
+        final approach = (f.at(standingTime).flat - cpu.pos).length;
+        final balanced =
+            approach < (standingTime - delay - .21) * _skill.speed * cpu.pace;
+        final opening = bot == Shot.drop ? me.pos.y < -3.5 : me.pos.y > -3;
+        _botBeat =
+            balanced &&
+            rng.nextDouble() <
+                (.10 + .21 * _tactics + (opening ? .14 : 0)) *
+                    (_style == 'Deceiver' ? 1.35 : 1);
+      }
+      return;
+    }
+    if (_lesson == 'District' && serve && incoming == Shot.drop) {
+      bot = Shot.drive;
+    } else if (_intro && _lesson == 'Province' && !liftedSmash) {
+      bot = Shot.clear;
+    } else {
+      super._planReply(incoming, f, serve, liftedSmash);
+    }
+  }
+
+  Shot _legacyReply(Shot incoming, Flight f, bool serve, bool liftedSmash) {
     if (_lesson == 'District' && serve && incoming == Shot.drop) {
       return Shot.drive;
     }
@@ -32,7 +63,76 @@ class _CareerMatch extends Match {
       }
       if (!_escaped && !liftedSmash) return Shot.clear;
     }
-    return super._chooseReply(incoming, f, serve, liftedSmash);
+    final q = f.at(standingTime);
+    final deep = f.to.y > 5.45;
+    final previous = cpu.served || hits == 1 ? null : cpu.stroke;
+    final pressure = cpu.fatigue;
+    final shortLift = incoming == Shot.clear && f.to.y < 5.1;
+    if (incoming == Shot.clear &&
+        q.z > 2.1 &&
+        cpu.rallyEnergy > 12 &&
+        !(liftedSmash && deep)) {
+      final chance =
+          (_skill.attack +
+              (shortLift ? .14 : 0) -
+              (deep ? .18 : 0) -
+              (shortLift ? 0 : .38 * _liftRead * _skill.accuracy) -
+              pressure * .32) *
+          (serve
+              ? .48
+              : liftedSmash
+              ? .43
+              : 1.0);
+      final risk = _style == 'Anchor' && hits > 10 ? .8 : 1;
+      if (rng.nextDouble() < chance * risk) return Shot.smash;
+    }
+    final depth = -(me.pos.y + me.velocity.y * .15);
+    final forward = 1 - ease(1.7, 3.6, depth);
+    final back = ease(3.1, 5.2, depth);
+    final stretched =
+        (q.flat - cpu.pos).length >
+        max(.0, standingTime - delay - .18) * cpu.pace * _skill.speed;
+    // Buy time to recover instead of trading quick shots off balance.
+    final recoveryLift = stretched
+        ? 2.2 * ease(.55, .98, pressure) * _beatRead * (1 - back)
+        : .0;
+    // A lift buys recovery time, a tight drop punishes a deep defender,
+    // and a flat push changes tempo when the defender is still moving.
+    // Keep the shuttle down against aggressive overhead players. Move
+    // them off the net with a punch to the back after drawing them in.
+    // A tired defender cannot cover a second diagonal as quickly. Place
+    // the shuttle into the open half when constructing the next attack.
+    if (!stretched && rng.nextDouble() < _tactics * me.fatigue) {
+      if (depth > 3.55) return Shot.drop;
+      if (depth < 3.0) return q.z >= 1.12 ? Shot.drive : Shot.clear;
+    }
+    final punishLift = _smashRead * _tactics;
+    var clear =
+        recoveryLift +
+        (1 - .75 * punishLift) *
+            (.38 + forward * 1.5 + pressure + (stretched ? .9 : 0)) *
+            (previous == Shot.clear ? .52 : 1);
+    var drop =
+        (.42 +
+            back * (1.8 + _tactics) +
+            .48 * punishLift +
+            (liftedSmash ? .45 : 0)) *
+        (previous == Shot.drop ? .45 : 1);
+    var drive = q.z < 1.12 || stretched
+        ? .0
+        : .28 +
+              _tactics * (forward * 1.7 + (previous == Shot.drop ? .8 : .15)) +
+              .42 * ease(.5, 3, me.velocity.length) +
+              _skill.accuracy * (liftedSmash ? .85 : .30);
+    if (_style == 'Retriever') clear *= 1.35;
+    if (_style == 'Sculptor' && depth > 3.5) drop *= 1.4;
+    if (_style == 'Rush') drive *= 1.35;
+    final roll = rng.nextDouble() * (clear + drop + drive);
+    return roll < clear
+        ? Shot.clear
+        : roll < clear + drop
+        ? Shot.drop
+        : Shot.drive;
   }
 
   @override
@@ -195,6 +295,8 @@ class _CareerMatch extends Match {
       _nextBotBeat = ai[6];
       _nextTrick = ai[7];
       if (ai.length >= 10) _base = P(ai[8], ai[9]);
+      if (ai.length > 10) _nextBotSlice = ai[10];
+      _legacyTactics = state['tacticsVersion'] == null && saved['frame'] > 0;
       longRally = saved['long'];
     }
     setup();
@@ -266,6 +368,7 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
+      if (!_legacyTactics) 'tacticsVersion': 2,
       if (!me._legacyDrain) 'energyVersion': 2,
       'openingEnergy': me.rallyEnergy,
       'botOpeningEnergy': cpu.rallyEnergy,
@@ -290,6 +393,7 @@ class _CareerMatch extends Match {
         _nextTrick,
         _base.x,
         _base.y,
+        _nextBotSlice,
       ],
     };
   }
@@ -311,6 +415,7 @@ class _CareerMatch extends Match {
     frame++;
     if (hits > 60) longRally = true;
     if (phase == Phase.ready && before != Phase.ready && !restoring) {
+      _legacyTactics = false;
       startPoint();
     }
   }
@@ -383,6 +488,10 @@ class _CareerMatch extends Match {
 
   @override
   bool isWoman(Player p) => season.woman;
+  @override
+  int get _powerBonus => season.stat('power');
+  @override
+  int get _accuracyBonus => season.stat('accuracy');
   @override
   void setup() {
     super.setup();

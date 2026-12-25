@@ -24,7 +24,9 @@ class SetIndicator extends StatelessWidget {
     final event = career
         ? (g.season.event?.str('name') ?? 'Career match')
         : 'Quick match';
-    final stage = career ? g.season.round : (g.doubles ? 'Doubles' : 'Singles');
+    final stage = career
+        ? g.season.round
+        : '${g.mode.title} • ${difficulties[g.level].name}';
     final title = career && stage == 'Final';
     final accent = title ? _gold : lime;
     return IgnorePointer(
@@ -590,7 +592,8 @@ class MatchControls extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Drink to restore 30 rally energy, ${game.bottles} bottles left',
+      label:
+          'Drink to restore ${game.bottleRecovery} rally energy, ${game.bottles} bottles left',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onDrink : null,
@@ -869,7 +872,18 @@ class MatchControls extends StatelessWidget {
             // Serve prompts occupy the same slots as drop and clear.
             if (!serving) stroke(Shot.drop, _Glyph.drop, lowerPitch, 0),
             if (!serving) stroke(Shot.clear, _Glyph.clear, 0, 0),
-            stroke(Shot.smash, _Glyph.smash, smashRight, upperRow),
+            if (serving && g is _QuickMatch)
+              Positioned(
+                right: 0,
+                bottom: shotBottom + upperRow,
+                width: lowerPitch + d + 2 * shotPadding,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _caption('YOUR SERVE   /   SHORT OR LONG'),
+                ),
+              )
+            else
+              stroke(Shot.smash, _Glyph.smash, smashRight, upperRow),
             if (showTrick)
               key(
                 _Glyph.trick,

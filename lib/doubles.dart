@@ -114,8 +114,15 @@ extension _Pairs on Match {
         : 4.15;
     double opening(double x) {
       final spot = P(x, depth * hitter.dir);
+      final recent = _history(hitter);
+      final lane = x.sign.toInt();
+      final repeated =
+          recent.length >= 2 &&
+          recent.last.$2 == lane &&
+          recent[recent.length - 2].$2 == lane;
       return min((a.pos - spot).length, (b.pos - spot).length) +
-          rng.nextDouble() * (1.7 - _tactics);
+          rng.nextDouble() * (1.7 - _tactics) -
+          (repeated ? 1.25 : 0);
     }
 
     final edge = 2.35 + rng.nextDouble() * .49;
@@ -215,6 +222,8 @@ extension _Pairs on Match {
   }
 
   void _callSmash() {
+    _botSlice = 0;
+    _botBeat = false;
     receiver = me;
     delay = Match._playerDelay;
     _biteUntil = _misstep = 0;
@@ -274,17 +283,13 @@ extension _Pairs on Match {
       standingTime = defense.$3;
     }
     if (r != me) {
-      final roll = rng.nextDouble();
-      final canAttack = q.z > 2.02 && r.rallyEnergy > 12 && standingTime > .6;
-      bot = canAttack && roll < .32 + _tactics * .41
-          ? Shot.smash
-          : incoming == Shot.smash
-          ? (roll < .52 ? Shot.drop : Shot.clear)
-          : roll < .34
-          ? Shot.clear
-          : roll < .65
-          ? Shot.drop
-          : Shot.drive;
+      if (incoming == Shot.smash) {
+        final drop = .52 * _variety(r, Shot.drop);
+        final lift = .48 * _variety(r, Shot.clear);
+        bot = rng.nextDouble() * (drop + lift) < drop ? Shot.drop : Shot.clear;
+      } else {
+        _planReply(incoming, f, serve, false);
+      }
     }
     planContact(requested);
   }

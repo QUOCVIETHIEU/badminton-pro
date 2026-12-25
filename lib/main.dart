@@ -21,6 +21,7 @@ part 'stadium.dart';
 part 'strings.dart';
 part 'story_vi.dart';
 part 'match.dart';
+part 'quick_match.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
 part 'countries.dart';
@@ -234,10 +235,12 @@ class _GameState extends State<Game>
             },
           )
         : widget.season == null
-        ? Match(sounds.play)
+        ? _QuickMatch(sounds.play)
         : _CareerMatch(widget.season!, widget.saved, (cue) {
             if (ready) sounds.play(cue);
           });
+    _choosing = g is _QuickMatch;
+    if (_choosing) g.paused = true;
     ready = true;
     sounds.warmUp();
     if (widget.season == null) loadBottles();
@@ -343,12 +346,25 @@ class _GameState extends State<Game>
     super.dispose();
   }
 
+  bool _choosing = false;
+
+  void _startQuickMatch() {
+    setState(() {
+      g.startMode(_selectedMode ?? g.mode, asWoman: _asWoman);
+      _selectedMode = null;
+      _choosing = false;
+      countdown = debt = 0;
+      g.paused = false;
+    });
+  }
+
   MatchMode? _selectedMode;
   bool _asWoman = false;
   Body? preview;
   double rotation = .32;
   bool closeUp = false;
   void pause() => setState(() {
+    if (_choosing) return;
     if (g case final _Practice m) {
       if (m.paused && (m.done || m.failure != null)) return;
     }
@@ -372,6 +388,17 @@ class _GameState extends State<Game>
     final k = event.logicalKey;
     if (event is KeyUpEvent) g.release(k);
     if (event is! KeyDownEvent) return false;
+    if (_choosing) {
+      if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
+        _startQuickMatch();
+        return true;
+      }
+      if (k == LogicalKeyboardKey.escape && !kIsWeb) {
+        exitGame();
+        return true;
+      }
+      return false;
+    }
     if (k == LogicalKeyboardKey.escape) {
       pause();
       return true;
@@ -449,7 +476,8 @@ class _GameState extends State<Game>
   );
   // The match screen is English only, whatever the menus use.
   @override
-  Widget build(BuildContext context) => _English(child: _buildMatch(context));
+  Widget build(BuildContext context) =>
+      _English(child: Builder(builder: _buildMatch));
 
   Widget _buildMatch(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -472,7 +500,7 @@ class _GameState extends State<Game>
       child: Transform.scale(scale: scale, alignment: a, child: child),
     );
     return PopScope(
-      canPop: false,
+      canPop: _choosing && !kIsWeb,
       onPopInvokedWithResult: (pop, _) {
         if (!pop && (!g.paused || countdown > 0)) pause();
       },
@@ -506,7 +534,8 @@ class _GameState extends State<Game>
                 child: CustomPaint(painter: Arena(g), isComplex: true),
               ),
               // Draw the shuttle over the set indicator during deep clears.
-              if (practice == null) SetIndicator(game: g, scale: scale),
+              if (practice == null && !_choosing)
+                SetIndicator(game: g, scale: scale),
               RepaintBoundary(
                 child: CustomPaint(painter: Arena(g, frames), willChange: true),
               ),
@@ -521,7 +550,7 @@ class _GameState extends State<Game>
                 padding: EdgeInsets.all(16 * scale),
                 child: Stack(
                   children: [
-                    if (!over)
+                    if (!over && !_choosing)
                       MatchControls(
                         hudScale: scale,
                         game: g,
@@ -616,7 +645,18 @@ class _GameState extends State<Game>
                 ),
               ),
             ),
-            if (countdown > 0)
+            if (_choosing)
+              _QuickSetup(
+                level: g.level,
+                mode: selected,
+                woman: _asWoman,
+                onLevel: (i) => setState(() => g.level = i),
+                onMode: (mode) => setState(() => _selectedMode = mode),
+                onWoman: (value) => setState(() => _asWoman = value),
+                start: _startQuickMatch,
+                exit: exitGame,
+              )
+            else if (countdown > 0)
               GestureDetector(
                 onTap: pause,
                 child: ColoredBox(
@@ -735,7 +775,6 @@ class _GameState extends State<Game>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           label('Paused', 24),
-                          const _Languages(),
                           if (!kIsWeb)
                             _cta('Main menu', exitGame, primary: false),
                           const SizedBox(height: 12),
@@ -745,6 +784,7 @@ class _GameState extends State<Game>
                               () => preview = portrait(
                                 true,
                                 woman: g.isWoman(g.me),
+                                outfit: _QuickMatch.outfit,
                               ),
                             ),
                             width: 300,
@@ -753,8 +793,8 @@ class _GameState extends State<Game>
                           label('Hold to power up • Release to lock power', 14),
                           label(
                             mobile
-                                ? 'Tap the bottle to restore 30 rally energy'
-                                : 'E   Drink • Restore 30 rally energy',
+                                ? 'Tap the bottle to restore ${g.bottleRecovery} rally energy'
+                                : 'E   Drink • Restore ${g.bottleRecovery} rally energy',
                             13,
                           ),
                           label(
@@ -856,13 +896,7 @@ class _GameState extends State<Game>
                               15,
                               changing ? navy : white,
                             ),
-                            () {
-                              g.startMode(
-                                _selectedMode ?? g.mode,
-                                asWoman: _asWoman,
-                              );
-                              pause();
-                            },
+                            _startQuickMatch,
                             active: changing,
                             width: 300,
                           ),
@@ -933,6 +967,9 @@ class _GameState extends State<Game>
                                           () => setState(
                                             () => preview = portrait(
                                               blue,
+                                              outfit: blue
+                                                  ? _QuickMatch.outfit
+                                                  : null,
                                               woman: g.isWoman(
                                                 blue ? g.me : g.cpu,
                                               ),

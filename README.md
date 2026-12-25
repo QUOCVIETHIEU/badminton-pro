@@ -14,9 +14,11 @@ Choose **Train** between tournaments. Completing five feeds spends one week and 
 
 Choose **Quick Match** for standalone singles and doubles. Web opens Quick Match directly. See [implementation status](career/PROGRESS.md) and [career design](career/README.md). Open [career/index.html](career/index.html) locally to browse the design catalog.
 
+Select a bot difficulty and match type, then press **Start Match**. When serving, choose **Short** (S) or **Long** (A or Space). Quick Match supplies a tier 7 Solstice outfit with maximum power, accuracy, speed and stamina bonuses independent of your career. You start every rally with 100 energy and tire normally during play at the maximum training level.
+
 Play best-of-three offline singles or doubles. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
-In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Pause to choose Normal, Hard (default), Pro or Expert. Higher levels react sooner, cover more ground and place shots closer to the lines.
+In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Choose Normal, Hard (default), Pro or Expert before starting or from Pause. Higher levels react sooner, cover more ground and place shots closer to the lines.
 
 In singles, the opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
 
@@ -79,7 +81,7 @@ At similar reach, a soft block uses less arm effort than a drive or a deep clear
 
 Energy affects acceleration, running speed, jump height and shot strength. Exhausted players can still return reachable shots. Pausing freezes energy.
 
-Tap the bottle below the score or press E before serving or during a rally to restore up to 30 energy points, capped at 100. Drinking uses one bottle and affects only the current rally. The initial 1,000 bottles are shared across matches and saved locally on this device.
+In Quick Match, tap the bottle below the score or press E during a rally to restore up to 50 energy points, capped at 100. Drinking uses one bottle and affects only the current rally. The initial 1,000 bottles are shared across matches and saved locally on this device.
 
 ## Running the game
 
