@@ -146,6 +146,56 @@ class CareerRoadMapState extends State<CareerRoadMap>
     ),
   );
 
+  /// Compact call to action: label on the left, arrow in a round chip.
+  Widget _register() => Material(
+    shape: _cut.copyWith(side: const BorderSide(color: Color(0xffefffb4))),
+    clipBehavior: Clip.antiAlias,
+    child: Ink(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffe6ff7a), lime, Color(0xffb9e62c)],
+        ),
+      ),
+      child: InkWell(
+        onTap: widget.onHome,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 7, 7, 7),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _tr('Go to registration'),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: navy,
+                  ),
+                ),
+              ),
+              Container(
+                width: 26,
+                height: 26,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: navy,
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 15,
+                  color: lime,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   // ----------------------------------------------------------------- Map
 
   bool lockedAct(int index) => _acts[index].first > done + 1;
@@ -228,11 +278,10 @@ class CareerRoadMapState extends State<CareerRoadMap>
             for (final (i, rects) in regions.indexed)
               for (final (n, rect) in rects.indexed)
                 () {
-                  // Wide enough that a long word wraps whole, and pulled
-                  // in when that would cross the map's edge.
-                  final width = max(100.0, rect.width - 12);
+                  // Never wider than its own region; long names wrap.
+                  final width = rect.width - 10;
                   return Positioned(
-                    left: min(rect.left + 8, c.maxWidth - width - 4),
+                    left: rect.left + 6,
                     top: rect.top + 5,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: width),
@@ -264,11 +313,42 @@ class CareerRoadMapState extends State<CareerRoadMap>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The cup of the row's last milestone.
+          // The cup of the row's last milestone; a locked row shows its
+          // lock as a badge on the cup.
           SizedBox(
-            width: 22,
-            height: 30,
-            child: TrophyView(trophyOf(blocksOf(index)[block].$2), dim: locked),
+            width: 18,
+            height: 26,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: TrophyView(
+                    trophyOf(blocksOf(index)[block].$2),
+                    dim: locked,
+                  ),
+                ),
+                if (locked)
+                  Positioned(
+                    right: -4,
+                    bottom: -2,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xff0b1a2a),
+                        border: Border.all(color: const Color(0x998fa6bc)),
+                      ),
+                      child: const Icon(
+                        Icons.lock_rounded,
+                        size: 8,
+                        color: Color(0xffc5d2df),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: 7),
           Flexible(
@@ -285,14 +365,12 @@ class CareerRoadMapState extends State<CareerRoadMap>
                       style: TextStyle(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
+                        letterSpacing: .9,
                         color: metal[0].withAlpha(locked ? 150 : 255),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    if (locked)
-                      const Icon(Icons.lock_rounded, size: 9, color: _muted)
-                    else
+                    if (!locked) ...[
+                      const SizedBox(width: 6),
                       Text(
                         '$cleared/$total',
                         style: const TextStyle(
@@ -302,6 +380,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
+                    ],
                   ],
                 ),
                 Text(
@@ -311,7 +390,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                     fontSize: 10.5,
                     height: 1.05,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: .6,
+                    letterSpacing: .3,
                     color: locked ? const Color(0xffa3b4c6) : white,
                     shadows: const [
                       Shadow(color: Color(0xaa000000), blurRadius: 3),
@@ -422,7 +501,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
         ? 'Win the title to finish the road'
         : 'Win the title to unlock milestone ${id + 1}';
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(11, 10, 9, 10),
       decoration: ShapeDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -530,8 +609,8 @@ class CareerRoadMapState extends State<CareerRoadMap>
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 56,
-                      height: 72,
+                      width: 48,
+                      height: 64,
                       child: TrophyView(trophyOf(id), dim: !won && !next),
                     ),
                   ],
@@ -608,7 +687,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                 ],
                 const Spacer(),
                 if (next)
-                  _cta('Go to registration', widget.onHome)
+                  _register()
                 else
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
