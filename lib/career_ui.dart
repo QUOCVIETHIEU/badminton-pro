@@ -1146,7 +1146,7 @@ class _CareerMenuState extends State<CareerMenu> {
             6 => CareerRoadMap(
               s,
               key: ValueKey('road${s.week}'),
-              onCalendar: () => go(1),
+              onHome: () => go(0),
             ),
             _ => _History(s),
           },

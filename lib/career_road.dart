@@ -59,8 +59,8 @@ Rect _actBounds(_Act act) => _islands[_acts.indexOf(act)];
 
 class CareerRoadMap extends StatefulWidget {
   final Season season;
-  final VoidCallback onCalendar;
-  const CareerRoadMap(this.season, {super.key, required this.onCalendar});
+  final VoidCallback onHome;
+  const CareerRoadMap(this.season, {super.key, required this.onHome});
   @override
   State<CareerRoadMap> createState() => CareerRoadMapState();
 }
@@ -73,11 +73,15 @@ class CareerRoadMapState extends State<CareerRoadMap> {
   int get done => s.chapter;
   int actOf(int chapter) =>
       _acts.indexWhere((a) => chapter >= a.first && chapter <= a.last);
+  RowData? eventOf(int id) =>
+      id - 1 < s.roadEvents.length ? s.roadEvents[id - 1] : null;
 
   @override
   void initState() {
     super.initState();
     act = actOf(min(24, done + 1));
+    // Open on the next milestone, so the page answers "what now?" first.
+    if (done < 24) picked = done + 1;
   }
 
   Rect get camera {
@@ -87,91 +91,208 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     return Rect.fromLTRB(b.left - 60, b.top, b.right + 60, b.bottom);
   }
 
+  void choose(int? index) => setState(() {
+    act = index;
+    if (index != null && picked != null && actOf(picked!) != index) {
+      picked = null;
+    }
+  });
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final wide = c.maxWidth >= 820;
-        final map = LayoutBuilder(
-          builder: (_, box) {
-            final width = max(890.0, box.maxWidth);
-            final height = max(300.0, box.maxHeight);
-            return FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(width: width, height: height, child: _map()),
-            );
-          },
-        );
-        final detail = picked == null ? null : _detail(picked!);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _actBar(),
-            const SizedBox(height: 8),
-            Expanded(
-              child: wide && detail != null
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        Expanded(child: map),
-                        SizedBox(
-                          width: 330,
-                          child: SingleChildScrollView(child: detail),
-                        ),
-                      ],
-                    )
-                  : Stack(
-                      children: [
-                        Positioned.fill(child: map),
-                        if (detail != null)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: c.maxHeight * .62,
-                              ),
-                              child: SingleChildScrollView(child: detail),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 8),
-          ],
+    final map = LayoutBuilder(
+      builder: (_, box) {
+        final width = max(890.0, box.maxWidth);
+        final height = max(300.0, box.maxHeight);
+        return FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(width: width, height: height, child: _map()),
         );
       },
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: 46, child: _actBar()),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Expanded(child: map),
+              if (picked != null) SizedBox(width: 270, child: _detail(picked!)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
   Widget _actBar() {
-    Widget chip(String label, int? index) {
-      final selected = act == index;
-      final locked = index != null && _acts[index].first > done + 1;
-      return ChoiceChip(
-        avatar: locked ? const Icon(Icons.lock_outline, size: 15) : null,
-        label: _T(label),
+    Widget card({
+      required bool selected,
+      required VoidCallback onTap,
+      required Widget child,
+      int flex = 10,
+      Color accent = _aqua,
+    }) => Expanded(
+      flex: flex,
+      child: Semantics(
+        button: true,
         selected: selected,
-        onSelected: (_) => setState(() {
-          act = index;
-          picked = null;
-        }),
-      );
-    }
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: 6,
-        children: [
-          chip('Whole road', null),
-          for (final (i, a) in _acts.indexed) chip('Act ${a.numeral}', i),
-          const SizedBox(width: 10),
-          _caption('$done / 24 MILESTONES', _muted),
-        ],
+        child: Material(
+          color: selected ? const Color(0xff1a557b) : const Color(0xe6102540),
+          shape: _cut.copyWith(
+            side: BorderSide(
+              color: selected ? accent : const Color(0x554ea8df),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          elevation: selected ? 4 : 0,
+          shadowColor: accent.withAlpha(120),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: child,
+            ),
+          ),
+        ),
       ),
+    );
+
+    return Row(
+      spacing: 6,
+      children: [
+        card(
+          flex: 7,
+          selected: act == null,
+          onTap: () => choose(null),
+          child: _fit(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.public_rounded, size: 18, color: _aqua),
+                const SizedBox(width: 7),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _T(
+                      'Whole road',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: white,
+                      ),
+                    ),
+                    _T(
+                      '$done / 24 milestones',
+                      style: const TextStyle(fontSize: 10.5, color: _muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        for (final (i, a) in _acts.indexed)
+          () {
+            final total = a.last - a.first + 1;
+            final cleared = (done - a.first + 1).clamp(0, total);
+            final locked = a.first > done + 1;
+            final complete = cleared == total;
+            final accent = complete ? _gold : (locked ? _muted : lime);
+            return card(
+              selected: act == i,
+              accent: accent,
+              onTap: () => choose(i),
+              child: Row(
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: locked
+                          ? const Color(0xff1b3550)
+                          : accent.withAlpha(40),
+                      border: Border.all(color: accent.withAlpha(170)),
+                    ),
+                    child: locked
+                        ? const Icon(
+                            Icons.lock_rounded,
+                            size: 13,
+                            color: _muted,
+                          )
+                        : complete
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: _gold,
+                          )
+                        : Text(
+                            a.numeral,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _fit(
+                                _T(
+                                  a.title,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: locked ? _muted : white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '$cleared/$total',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: locked ? _muted : accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: cleared / total,
+                            minHeight: 3,
+                            color: accent,
+                            backgroundColor: const Color(0x33ffffff),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }(),
+      ],
     );
   }
 
@@ -267,10 +388,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     final locked = a.first > done + 1;
     final current = !locked && cleared < total;
     return _Plate(
-      onTap: () => setState(() {
-        act = index;
-        picked = null;
-      }),
+      onTap: () => choose(index),
       highlight: current,
       pointer: null,
       child: Column(
@@ -279,7 +397,7 @@ class CareerRoadMapState extends State<CareerRoadMap> {
         children: [
           _caption(
             'ACT ${a.numeral}   ·   $cleared/$total',
-            current ? navy : (locked ? _muted : lime),
+            current ? navy : (locked ? _muted : _gold),
           ),
           _T(
             a.title.toUpperCase(),
@@ -302,11 +420,17 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     );
   }
 
+  /// Map label: milestone number and status over the event's name.
   Widget _chapterTag(int id) {
-    final row = s.chapters[id - 1];
     final cleared = id <= done;
     final current = id == done + 1;
-    final ink = current ? navy : (cleared || picked == id ? white : _muted);
+    final e = eventOf(id);
+    final ink = current ? navy : (cleared ? white : const Color(0xffb7c8d8));
+    final status = current
+        ? 'Up next'
+        : cleared
+        ? 'Won'
+        : null;
     return _Plate(
       onTap: () => setState(() => picked = picked == id ? null : id),
       highlight: current,
@@ -314,16 +438,39 @@ class CareerRoadMapState extends State<CareerRoadMap> {
       pointer: _stops[id - 1].$3 ? AxisDirection.down : AxisDirection.up,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 6,
+        spacing: 7,
         children: [
-          Icon(
-            cleared
-                ? Icons.check_circle
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: current
+                  ? navy
+                  : cleared
+                  ? _gold.withAlpha(45)
+                  : const Color(0xff1b3550),
+              border: Border.all(
+                color: current
+                    ? navy
+                    : cleared
+                    ? _gold
+                    : const Color(0x664ea8df),
+              ),
+            ),
+            child: cleared
+                ? const Icon(Icons.check_rounded, size: 13, color: _gold)
                 : current
-                ? Icons.flag_rounded
-                : Icons.lock_outline,
-            size: 14,
-            color: cleared ? lime : ink,
+                ? Text(
+                    '$id',
+                    style: const TextStyle(
+                      color: lime,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  )
+                : const Icon(Icons.lock_rounded, size: 11, color: _muted),
           ),
           Flexible(
             child: Column(
@@ -331,25 +478,25 @@ class CareerRoadMapState extends State<CareerRoadMap> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _T(
-                  '${row['tier'] == 'ANY' ? 'RANKING' : row.str('tier').toUpperCase()}  ·  ${row['target'] == 'HOLD_13'
-                      ? '13 WEEKS'
-                      : row['target'] == 'NUMBER_ONE'
-                      ? '#1'
-                      : row['target']}',
+                  status == null
+                      ? 'MILESTONE $id'
+                      : 'MILESTONE $id  ·  ${status.toUpperCase()}',
+                  maxLines: 1,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 9,
                     fontWeight: FontWeight.w800,
                     letterSpacing: .8,
-                    color: current ? navy : (cleared ? lime : _muted),
+                    color: current ? navy : (cleared ? _gold : _muted),
                   ),
                 ),
+                const SizedBox(height: 1),
                 _T(
-                  '$id   ${_goals[row['target']]} ',
-                  maxLines: 2,
+                  e?.str('name') ?? 'Milestone $id',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: .3,
                     color: ink,
                   ),
                 ),
@@ -361,124 +508,155 @@ class CareerRoadMapState extends State<CareerRoadMap> {
     );
   }
 
+  /// Side panel for one milestone: its event, what to do and what it pays.
   Widget _detail(int id) {
     final row = s.chapters[id - 1];
     final cleared = id <= done;
     final current = id == done + 1;
     final a = _acts[actOf(id)];
-    final tier = row.str('tier');
-    final events = s.events.where((e) => e['tier'] == tier).toList();
-    final milestone = cleared && id - 1 < s.milestones.length
-        ? s.milestones[id - 1]
-        : null;
-    return _box([
-      Row(
+    final e = eventOf(id);
+    final accent = current
+        ? lime
+        : cleared
+        ? _gold
+        : _muted;
+    final status = current
+        ? 'Up next'
+        : cleared
+        ? 'Won'
+        : 'Locked';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+      decoration: ShapeDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xf7183656), Color(0xf209172b)],
+        ),
+        shape: _cut.copyWith(
+          side: BorderSide(color: accent.withAlpha(current ? 200 : 110)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: _fit(
+                  _caption('ACT ${a.numeral}   ·   MILESTONE $id', _aqua),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: current ? lime : accent.withAlpha(40),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: _T(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .6,
+                    color: current ? navy : accent,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: _tr('Close'),
+                onPressed: () => setState(() => picked = null),
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+            ],
+          ),
           Expanded(
-            child: _caption(
-              'ACT ${a.numeral}   /   CHAPTER $id   /   ${cleared
-                  ? 'CLEARED'
-                  : current
-                  ? 'NOW'
-                  : 'LOCKED'}',
+            child: _fit(
+              SizedBox(
+                width: 248,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    _heading(e?.str('name') ?? 'Milestone $id', 22),
+                    _T(
+                      cleared
+                          ? 'You won this title'
+                          : id == 24
+                          ? 'Win the title to finish the road'
+                          : 'Win the title to unlock milestone ${id + 1}',
+                      style: TextStyle(
+                        color: accent == _muted ? white : accent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    if (e != null)
+                      SizedBox(
+                        height: 46,
+                        child: Row(
+                          spacing: 5,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _eventFact(
+                              Icons.stadium_rounded,
+                              'Event level',
+                              _T(e.str('tier')),
+                            ),
+                            _eventFact(
+                              Icons.confirmation_number_rounded,
+                              'Entry fee',
+                              s.cost(e) == 0
+                                  ? const _T('Free')
+                                  : Text('\$${s.cost(e)}'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (e != null)
+                      SizedBox(
+                        height: 46,
+                        child: Row(
+                          spacing: 5,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _eventFact(
+                              Icons.emoji_events_rounded,
+                              'Prize',
+                              Text('\$${e['prize']}'),
+                            ),
+                            _eventFact(
+                              Icons.workspace_premium_rounded,
+                              'Milestone bonus',
+                              Text('\$${row['bonus']}'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    _T(
+                      row.str('title'),
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => picked = null),
-            icon: const Icon(Icons.close, size: 18),
-          ),
+          if (current)
+            _cta('Go to registration', widget.onHome)
+          else if (!cleared)
+            _T(
+              'Win the earlier milestones first',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _muted, fontSize: 12),
+            ),
         ],
-      ),
-      _heading(tier == 'ANY' ? 'Rankings' : tier, 24),
-      _T(
-        "${_goals[row['target']] ?? row['target']}${tier == 'ANY' ? '' : '  ·  $tier'}",
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
-      _T("Bonus  \$${row['bonus']}", style: const TextStyle(color: _muted)),
-      if (milestone != null)
-        _T(
-          "Cleared in week ${milestone['week_no']}",
-          style: const TextStyle(color: lime),
-        ),
-      if (tier != 'ANY') ...[
-        const SizedBox(height: 4),
-        _caption('TOURNAMENTS THIS YEAR', _muted),
-        if (events.isEmpty)
-          const _T('No event at this tier in your region this year.'),
-        for (final e in events) _stage(e, playable: current),
-        if (current) _cta('Open calendar', widget.onCalendar, primary: false),
-      ] else
-        _T(
-          id == 23
-              ? 'Finish chapter 22, then top the ranking at a weekly update.'
-              : 'Hold world #1 for 13 straight weekly updates.',
-          style: const TextStyle(color: _muted),
-        ),
-    ]);
-  }
-
-  Widget _stage(RowData e, {required bool playable}) {
-    final past = e.numAt('week') < s.day;
-    final gate = s.gate(e);
-    final open = playable && gate == null && s.event == null;
-    final note = s.event?['id'] == e['id']
-        ? 'IN COMPETITION'
-        : past
-        ? 'Past'
-        : open
-        ? 'Open now'
-        : gate ?? '';
-    return InkWell(
-      onTap: () async {
-        if (past) {
-          final week = s.week - s.day + e.numAt('week');
-          final entries = await s.archives();
-          final played = entries
-              .where((r) => r['week_no'] == week && r['name'] == e['name'])
-              .firstOrNull;
-          if (played != null) {
-            final draw = await s.archivedDraw(week);
-            if (mounted) _broadcast(context, s, played, archive: draw);
-            return;
-          }
-        }
-        if (mounted) _broadcast(context, s, e);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          spacing: 8,
-          children: [
-            SizedBox(
-              width: 38,
-              child: _T(
-                'W${e['week']}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: past ? _muted : white,
-                ),
-              ),
-            ),
-            Expanded(
-              child: _T(
-                e.str('name'),
-                style: TextStyle(color: past ? _muted : white),
-              ),
-            ),
-            Flexible(
-              child: _T(
-                note,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: open ? lime : _muted,
-                  fontWeight: open ? FontWeight.w800 : null,
-                ),
-              ),
-            ),
-            const Icon(Icons.account_tree_outlined, size: 16, color: _aqua),
-          ],
-        ),
       ),
     );
   }
@@ -517,7 +695,7 @@ class _Plate extends StatelessWidget {
             pointer == AxisDirection.down ? 16 : 8,
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 136),
+            constraints: const BoxConstraints(maxWidth: 164),
             child: child,
           ),
         ),

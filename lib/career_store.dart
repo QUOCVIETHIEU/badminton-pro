@@ -286,6 +286,9 @@ class Season {
   // The one event this chapter is won at. It is always open: time runs in
   // the background and the player never waits for a week.
   RowData? goalEvent;
+
+  /// The fixed event of every chapter, by chapter id - 1.
+  List<RowData?> roadEvents = [];
   RowData? event;
   RowData draw = {};
   int get gameNo => (draw['results'] as List)
@@ -445,21 +448,24 @@ class Season {
       where: 'id=?',
       whereArgs: [min(24, chapter + 1)],
     )).single;
-    goalEvent = null;
-    if (chapter < 24) {
-      // Chapters that share a tier take its events in catalog order.
-      final pool = await db.rawQuery(
-        "SELECT * FROM event WHERE tier=? AND scope IN ('ALL',?,?) ORDER BY id",
-        [goal['tier'], p['zone'], p['division']],
-      );
-      final nth = chapters
-          .where(
-            (c) =>
-                c.numAt('id') < goal.numAt('id') && c['tier'] == goal['tier'],
-          )
-          .length;
-      if (pool.isNotEmpty) goalEvent = pool[nth % pool.length];
-    }
+    // Chapters that share a tier take its events in catalog order.
+    final scoped = await db.rawQuery(
+      "SELECT * FROM event WHERE scope IN ('ALL',?,?) ORDER BY id",
+      [p['zone'], p['division']],
+    );
+    roadEvents = [
+      for (final c in chapters)
+        () {
+          final pool = scoped.where((e) => e['tier'] == c['tier']).toList();
+          final nth = chapters
+              .where(
+                (o) => o.numAt('id') < c.numAt('id') && o['tier'] == c['tier'],
+              )
+              .length;
+          return pool.isEmpty ? null : pool[nth % pool.length];
+        }(),
+    ];
+    goalEvent = chapter < 24 ? roadEvents[goal.numAt('id') - 1] : null;
     items = await db.rawQuery(
       'SELECT i.*,coalesce(v.qty,0) owned,v.equipped FROM item i LEFT JOIN inventory v ON i.id=v.item AND v.owner=? ORDER BY tier,price',
       [id],

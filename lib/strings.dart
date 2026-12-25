@@ -582,6 +582,13 @@ Win a medal|Giành huy chương
 Reach world #1|Lên số một thế giới
 Hold #1 for 13 weeks|Giữ ngôi đầu 13 tuần
 Whole road|Toàn hành trình
+Won|Đã vô địch
+You won this title|Bạn đã vô địch giải này
+Win the title to unlock milestone|Vô địch để mở cột mốc
+Win the title to finish the road|Vô địch để hoàn thành hành trình
+Milestone bonus|Thưởng cột mốc
+Go to registration|Tới đăng ký
+Win the earlier milestones first|Hãy vượt các cột mốc trước
 Locked|Chưa mở
 Weeks|Tuần
 Cleared|Đã qua
