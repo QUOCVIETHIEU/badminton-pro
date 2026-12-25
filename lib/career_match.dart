@@ -174,17 +174,20 @@ class _CareerMatch extends Match {
     'Club': .12,
     'District': .2,
     'Province': .3,
+    'ClubNationals': .35,
+    'JuniorU17': .3,
+    'JuniorU19': .4,
     'National': .5,
-    'Trials': .15,
+    'NationalGames': .7,
     'Future': .25,
     'Series': .04,
     'Challenge': .45,
     'Lift100': .55,
     'Continental': .8,
     'Lift300': .65,
-    'Nations': .85,
     'Lift500': .75,
     'Lift750': .85,
+    'Crown': .9,
   };
 
   /// The AI reads carried between matches against the same rival.

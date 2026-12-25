@@ -852,7 +852,7 @@ class _CareerMenuState extends State<CareerMenu> {
                 children: const [
                   _StatTile(Icons.leaderboard_rounded, 'World rank', '#500'),
                   _StatTile(Icons.payments_outlined, 'Purse', '\$100'),
-                  _StatTile(Icons.route_rounded, 'Milestones', '24'),
+                  _StatTile(Icons.route_rounded, 'Milestones', '$_lastChapter'),
                 ],
               ),
             ),

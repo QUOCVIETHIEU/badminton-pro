@@ -44,7 +44,7 @@ extension _Shop on _CareerMenuState {
             'Equipment locked during competition',
             style: TextStyle(color: _gold),
           ),
-        if (s.chapter >= 5 && category == 'Kit')
+        if (s.chapter >= Season.teamChapter && category == 'Kit')
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

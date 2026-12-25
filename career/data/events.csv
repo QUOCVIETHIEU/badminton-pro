@@ -1,111 +1,131 @@
 id,tier,name,week,period,offset,scope,format,draw,q_ms,q_ws,chapter,level,max_rank,racket,shoes,kit,accessory,fitness,entry,travel,prize,points,first_item,repeat_item,qty,venue
-T00-01,Club,January Club Cup,1,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,40,0,R10,D0,1,Timber
-T00-02,Club,February Club Cup,6,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,42,0,S11,D0,1,Pacific
-T00-03,Club,March Club Cup,11,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,43,0,K12,D0,1,Orchid
-T00-04,Club,April Club Cup,16,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,45,0,A10,D0,1,Ember
-T00-05,Club,May Club Cup,21,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,40,0,R11,D0,1,Timber
-T00-06,Club,June Club Cup,26,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,42,0,S12,D0,1,Pacific
-T00-07,Club,July Club Cup,31,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,43,0,K10,D0,1,Orchid
-T00-08,Club,September Club Cup,36,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,45,0,A11,D0,1,Ember
-T00-09,Club,October Club Cup,41,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,40,0,R12,D0,1,Timber
-T00-10,Club,November Club Cup,46,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,42,0,S10,D0,1,Pacific
-T00-11,Club,December Club Cup,51,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,43,0,K11,D0,1,Orchid
-T01-01,District,District Cup Leg 1,3,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,85,0,S10,D0,1,Timber
-T01-02,District,District Cup Leg 2,13,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,88,0,K11,D0,1,Pacific
-T01-03,District,District Cup Leg 3,23,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,92,0,A12,D0,1,Orchid
-T01-04,District,District Cup Leg 4,33,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,95,0,R10,D0,1,Ember
-T01-05,District,District Cup Leg 5,43,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,85,0,S11,D0,1,Timber
-T02-01,Province,North Province Open,5,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K20,D0,1,Timber
-T02-02,Province,South Province Open,15,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,166,150,A21,D0,1,Pacific
-T02-03,Province,Central Province Open,25,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,173,150,R22,D0,1,Orchid
-T02-04,Province,Coastal Province Open,35,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,179,150,S20,D0,1,Ember
-T02-05,Province,Highland Province Open,45,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K21,D0,1,Timber
-T02-06,Province,Delta Province Open,12,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,166,150,A22,D0,1,Pacific
-T02-07,Province,Capital City Open,29,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,173,150,R20,D0,1,Orchid
-T02-08,Province,Mountain Province Open,40,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,179,150,S21,D0,1,Ember
-T03-01,National,National Spring Championships,8,1,1,ALL,KO,32,0,0,3,0,0,1,1,1,0,0,15,10,300,500,A20,D1,1,Timber
-T03-02,National,National Cup,20,1,1,ALL,KO,32,0,0,3,0,0,1,1,1,0,0,15,10,312,500,R21,D1,1,Pacific
-T03-03,National,National Autumn Championships,32,1,1,ALL,KO,32,0,0,3,0,0,1,1,1,0,0,15,10,324,500,S22,D1,1,Orchid
-T03-04,National,National Championships,44,1,1,ALL,KO,32,0,0,3,0,0,1,1,1,0,0,15,10,336,500,K20,D1,1,Ember
-T04-01,Trials,National Team Trials Round 1,10,1,1,ALL,PODS,8,0,0,4,0,0,2,1,1,0,0,0,0,390,400,R30,D1,1,Timber
-T04-02,Trials,National Team Trials Round 2,22,1,1,ALL,PODS,8,0,0,4,0,0,2,1,1,0,0,0,0,406,400,S31,D1,1,Pacific
-T04-03,Trials,National Team Trials Round 3,34,1,1,ALL,PODS,8,0,0,4,0,0,2,1,1,0,0,0,0,421,400,K32,D1,1,Orchid
-T04-04,Trials,National Team Trials Round 4,48,1,1,ALL,PODS,8,0,0,4,0,0,2,1,1,0,0,0,0,437,400,A30,D1,1,Ember
-T05-01,Future,Southeast Asia Futures,2,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,450,1700,S30,D1,1,Timber
-T05-02,Future,East Asia Futures,9,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,468,1700,K31,D1,1,Pacific
-T05-03,Future,South Asia Futures,17,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,486,1700,A32,D1,1,Orchid
-T05-04,Future,Northern Europe Futures,24,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,504,1700,R30,D1,1,Ember
-T05-05,Future,Western Europe Futures,30,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,450,1700,S31,D1,1,Timber
-T05-06,Future,Africa Futures,38,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,468,1700,K32,D1,1,Pacific
-T05-07,Future,North America Futures,42,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,486,1700,A30,D1,1,Orchid
-T05-08,Future,Oceania Futures,49,1,1,ALL,KO,32,0,0,5,0,0,2,2,1,0,0,20,25,504,1700,R31,D1,1,Ember
-T06-01,Series,South Asia International,4,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,560,2500,K40,D2,1,Timber
-T06-02,Series,Northern Europe International,12,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,582,2500,A41,D2,1,Pacific
-T06-03,Series,Western Europe International,18,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,605,2500,R42,D2,1,Orchid
-T06-04,Series,Africa International,27,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,627,2500,S40,D2,1,Ember
-T06-05,Series,North America International,37,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,560,2500,K41,D2,1,Timber
-T06-06,Series,Oceania International,47,1,1,ALL,KO,32,0,0,6,0,400,2,2,2,0,0,30,35,582,2500,A42,D2,1,Pacific
-T07-01,Challenge,Western Europe Challenge,7,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,700,4000,A40,D2,1,Timber
-T07-02,Challenge,Africa Challenge,14,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,728,4000,R41,D2,1,Pacific
-T07-03,Challenge,North America Challenge,21,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,756,4000,S42,D2,1,Orchid
-T07-04,Challenge,Oceania Challenge,29,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,784,4000,K40,D2,1,Ember
-T07-05,Challenge,Central Asia Challenge,39,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,700,4000,A41,D2,1,Timber
-T07-06,Challenge,Southern Europe Challenge,46,1,1,ALL,KO,32,0,0,7,0,260,3,2,2,0,0,40,55,728,4000,R42,D2,1,Pacific
-T08-01,Lift100,East Asia Tour 100,6,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,900,5500,R50,D2,1,Timber
-T08-02,Lift100,South Asia Tour 100,11,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,936,5500,S51,D2,1,Pacific
-T08-03,Lift100,Northern Europe Tour 100,16,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,972,5500,K52,D2,1,Orchid
-T08-04,Lift100,Western Europe Tour 100,23,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,1008,5500,A50,D2,1,Ember
-T08-05,Lift100,Africa Tour 100,30,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,900,5500,R51,D2,1,Timber
-T08-06,Lift100,North America Tour 100,35,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,936,5500,S52,D2,1,Pacific
-T08-07,Lift100,Oceania Tour 100,41,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,972,5500,K50,D2,1,Orchid
-T08-08,Lift100,Central Asia Tour 100,47,1,1,ALL,KO,32,16,8,8,0,160,3,3,2,0,0,55,80,1008,5500,A51,D2,1,Ember
-T09-01,Lift300,Southeast Asia Tour 300,3,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1150,7000,S50,D3,1,Timber
-T09-02,Lift300,East Asia Tour 300,7,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1196,7000,K51,D3,1,Pacific
-T09-03,Lift300,South Asia Tour 300,12,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1242,7000,A52,D3,1,Orchid
-T09-04,Lift300,Northern Europe Tour 300,15,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1288,7000,R50,D3,1,Ember
-T09-05,Lift300,Western Europe Tour 300,19,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1150,7000,S51,D3,1,Timber
-T09-06,Lift300,Africa Tour 300,24,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1196,7000,K52,D3,1,Pacific
-T09-07,Lift300,North America Tour 300,27,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1242,7000,A50,D3,1,Orchid
-T09-08,Lift300,Oceania Tour 300,34,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1288,7000,R51,D3,1,Ember
-T09-09,Lift300,Central Asia Tour 300,39,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1150,7000,S52,D3,1,Timber
-T09-10,Lift300,Southern Europe Tour 300,43,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1196,7000,K50,D3,1,Pacific
-T09-11,Lift300,Latin America Tour 300,48,1,1,ALL,KO,32,16,8,10,0,95,3,3,3,0,0,85,120,1242,7000,A51,D3,1,Orchid
-T10-01,Lift500,Northern Europe Tour 500,4,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1500,9200,K60,D3,2,Timber
-T10-02,Lift500,Western Europe Tour 500,10,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1560,9200,A61,D3,2,Pacific
-T10-03,Lift500,Africa Tour 500,18,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1620,9200,R62,D3,2,Orchid
-T10-04,Lift500,North America Tour 500,25,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1680,9200,S60,D3,2,Ember
-T10-05,Lift500,Oceania Tour 500,32,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1500,9200,K61,D3,2,Timber
-T10-06,Lift500,Central Asia Tour 500,37,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1560,9200,A62,D3,2,Pacific
-T10-07,Lift500,Southern Europe Tour 500,42,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1620,9200,R60,D3,2,Orchid
-T10-08,Lift500,Latin America Tour 500,46,1,1,ALL,KO,32,16,8,12,0,80,4,4,3,0,0,120,150,1680,9200,S61,D3,2,Ember
-T11-01,Lift750,Africa Tour 750,2,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2000,11000,A60,D3,2,Timber
-T11-02,Lift750,North America Tour 750,13,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2080,11000,R61,D3,2,Pacific
-T11-03,Lift750,Oceania Tour 750,28,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2160,11000,S62,D3,2,Orchid
-T11-04,Lift750,Central Asia Tour 750,36,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2240,11000,K60,D3,2,Ember
-T11-05,Lift750,Southern Europe Tour 750,40,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2000,11000,A61,D3,2,Timber
-T11-06,Lift750,Latin America Tour 750,44,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2080,11000,R62,D3,2,Pacific
-T12-01,Crown,Southeast Asia Tour 1000,1,1,1,ALL,KO,32,0,0,16,0,40,5,5,4,0,0,220,300,2800,12000,R70,D4,2,Timber
-T12-02,Crown,East Asia Tour 1000,9,1,1,ALL,KO,32,0,0,16,0,40,5,5,4,0,0,220,300,2912,12000,S71,D4,2,Pacific
-T12-03,Crown,South Asia Tour 1000,22,1,1,ALL,KO,32,0,0,16,0,40,5,5,4,0,0,220,300,3024,12000,K72,D4,2,Orchid
-T12-04,Crown,Northern Europe Tour 1000,38,1,1,ALL,KO,32,0,0,16,0,40,5,5,4,0,0,220,300,3136,12000,A70,D4,2,Ember
-T13-01,Continental,Asia Championships,14,1,1,AS,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1000,7000,S70,D4,2,Timber
-T13-02,Continental,Asia Games,33,4,2,AS,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1040,7000,K71,D4,2,Pacific
-T14-01,Nations,Asia Team Championships,8,1,1,AS,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1200,0,K70,D4,2,Timber
-T13-03,Continental,Europe Championships,14,1,1,EU,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1080,7000,A72,D4,2,Orchid
-T13-04,Continental,Europe Games,33,4,2,EU,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1120,7000,R70,D4,2,Ember
-T14-02,Nations,Europe Team Championships,8,1,1,EU,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1248,0,A71,D4,2,Pacific
-T13-05,Continental,Africa Championships,14,1,1,AF,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1000,7000,S71,D4,2,Timber
-T13-06,Continental,Africa Games,33,4,2,AF,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1040,7000,K72,D4,2,Pacific
-T14-03,Nations,Africa Team Championships,8,1,1,AF,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1296,0,R72,D4,2,Orchid
-T13-07,Continental,Americas Championships,14,1,1,PA,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1080,7000,A70,D4,2,Orchid
-T13-08,Continental,Americas Games,33,4,2,PA,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1120,7000,R71,D4,2,Ember
-T14-04,Nations,Americas Team Championships,8,1,1,PA,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1344,0,S70,D4,2,Ember
-T13-09,Continental,Oceania Championships,14,1,1,OC,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1000,7000,S72,D4,2,Timber
-T13-10,Continental,Oceania Games,33,4,2,OC,KO,32,0,0,9,0,120,3,3,2,0,0,30,70,1040,7000,K70,D4,2,Pacific
-T14-05,Nations,Oceania Team Championships,8,1,1,OC,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1200,0,K71,D4,2,Timber
-T14-06,Nations,World Mixed Team Cup,20,2,1,ALL,MIXED_TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1248,0,A72,D4,2,Pacific
-T14-07,Nations,World Men's Team Cup,20,2,2,MS,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1296,0,R70,D4,2,Orchid
-T14-08,Nations,World Women's Team Cup,20,2,2,WS,TEAM,16,0,0,11,0,85,3,3,3,0,0,0,0,1344,0,S71,D4,2,Ember
-T15-01,World,World Championships,31,1,1,ALL,KO,64,0,0,17,0,64,5,5,5,0,0,0,250,3800,14500,A70,D5,2,Timber
-T16-01,Finals,World Tour Finals,50,1,1,ALL,PODS,8,0,0,18,0,16,6,5,5,0,0,0,200,4500,14000,R70,D5,2,Timber
-T17-01,Games,World Games,29,4,4,ALL,GROUP32,32,0,0,19,0,16,6,6,5,0,0,0,0,5500,14500,S70,D5,2,Timber
+T00-01,Club,Spring Club Cup,1,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,40,0,R10,D0,1,Timber
+T00-02,Club,Summer Club Cup,14,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,42,0,S11,D0,1,Pacific
+T00-03,Club,Autumn Club Cup,27,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,43,0,K12,D0,1,Orchid
+T00-04,Club,Winter Club Cup,40,1,1,ALL,KO,8,0,0,0,0,0,0,0,0,0,0,0,0,45,0,A10,D0,1,Ember
+T01-01,District,City Cup North,3,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,85,0,S10,D0,1,Timber
+T01-02,District,City Cup South,16,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,88,0,K11,D0,1,Pacific
+T01-03,District,City Cup East,29,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,92,0,A12,D0,1,Orchid
+T01-04,District,City Cup West,42,1,1,ALL,KO,16,0,0,1,0,0,1,0,0,0,0,5,0,95,0,R10,D0,1,Ember
+T02-01,Province,Metro Cup,5,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+T02-02,Province,Metro Cup Autumn,31,1,1,ALL,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,166,150,A11,D0,1,Pacific
+T18-01,ClubNationals,Club Nationals,8,1,1,ALL,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+T19-01,JuniorU17,Junior U17 Cup,11,1,1,ALL,KO,32,0,0,4,0,0,1,1,1,0,0,15,10,280,300,R20,D1,1,Timber
+T20-01,JuniorU19,Junior U19 Cup,19,1,1,ALL,KO,32,0,0,5,0,0,1,1,1,0,0,15,10,340,350,S20,D1,1,Timber
+T03-01,National,National Open,24,1,1,ALL,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+T21-01,NationalGames,National Games,35,4,2,ALL,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+GB02,Province,Thames Cup,5,1,1,N:GB,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+GB18,ClubNationals,Shires Club League,8,1,1,N:GB,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+GB03,National,Albion Open,24,1,1,N:GB,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+GB21,NationalGames,Lionheart Games,35,4,2,N:GB,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+DK02,Province,Harbour Cup,5,1,1,N:DK,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+DK18,ClubNationals,Viking Club League,8,1,1,N:DK,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+DK03,National,Nordlys Open,24,1,1,N:DK,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+DK21,NationalGames,Midsummer Games,35,4,2,N:DK,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+FR02,Province,Seine Cup,5,1,1,N:FR,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+FR18,ClubNationals,Hexagone Club League,8,1,1,N:FR,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+FR03,National,Tricolore Open,24,1,1,N:FR,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+FR21,NationalGames,Riviera Games,35,4,2,N:FR,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+CN02,Province,Yangtze Cup,5,1,1,N:CN,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+CN18,ClubNationals,Dragon Club League,8,1,1,N:CN,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+CN03,National,Jade Dragon Open,24,1,1,N:CN,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+CN21,NationalGames,Great Wall Games,35,4,2,N:CN,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+JP02,Province,Sakura Cup,5,1,1,N:JP,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+JP18,ClubNationals,Shogun Club League,8,1,1,N:JP,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+JP03,National,Rising Sun Open,24,1,1,N:JP,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+JP21,NationalGames,Fuji Games,35,4,2,N:JP,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+KR02,Province,Han River Cup,5,1,1,N:KR,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+KR18,ClubNationals,Taebaek Club League,8,1,1,N:KR,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+KR03,National,Morning Calm Open,24,1,1,N:KR,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+KR21,NationalGames,Halla Games,35,4,2,N:KR,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+IN02,Province,Ganges Cup,5,1,1,N:IN,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+IN18,ClubNationals,Monsoon Club League,8,1,1,N:IN,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+IN03,National,Peacock Open,24,1,1,N:IN,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+IN21,NationalGames,Himalaya Games,35,4,2,N:IN,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+ID02,Province,Java Cup,5,1,1,N:ID,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+ID18,ClubNationals,Garuda Club League,8,1,1,N:ID,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+ID03,National,Archipelago Open,24,1,1,N:ID,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+ID21,NationalGames,Nusantara Games,35,4,2,N:ID,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+MY02,Province,Straits Cup,5,1,1,N:MY,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+MY18,ClubNationals,Hibiscus Club League,8,1,1,N:MY,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+MY03,National,Tiger Open,24,1,1,N:MY,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+MY21,NationalGames,Rainforest Games,35,4,2,N:MY,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+TH02,Province,Chao Phraya Cup,5,1,1,N:TH,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+TH18,ClubNationals,Siam Club League,8,1,1,N:TH,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+TH03,National,Golden Elephant Open,24,1,1,N:TH,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+TH21,NationalGames,Orchid Games,35,4,2,N:TH,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+VN02,Province,Red River Cup,5,1,1,N:VN,KO,16,0,0,2,0,0,1,1,0,0,0,10,5,160,150,K10,D0,1,Timber
+VN18,ClubNationals,Mekong Club League,8,1,1,N:VN,KO,16,0,0,3,0,0,1,1,0,0,0,12,5,220,250,A20,D0,1,Timber
+VN03,National,Lotus Open,24,1,1,N:VN,KO,32,0,0,6,0,0,2,1,1,0,0,15,10,400,500,K30,D1,1,Timber
+VN21,NationalGames,Lac Hong Games,35,4,2,N:VN,KO,32,0,0,7,0,0,2,2,1,0,0,0,15,460,600,A30,D1,1,Timber
+T05-01,Future,Southeast Asia Rookie Cup,2,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,520,1700,R30,D2,1,Timber
+T05-02,Future,East Asia Rookie Cup,9,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,541,1700,S31,D2,1,Pacific
+T05-03,Future,South Asia Rookie Cup,17,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,562,1700,K32,D2,1,Orchid
+T05-04,Future,Northern Europe Rookie Cup,24,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,582,1700,A30,D2,1,Ember
+T05-05,Future,Western Europe Rookie Cup,30,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,520,1700,R31,D2,1,Timber
+T05-06,Future,Africa Rookie Cup,38,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,541,1700,S32,D2,1,Pacific
+T05-07,Future,North America Rookie Cup,42,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,562,1700,K30,D2,1,Orchid
+T05-08,Future,Oceania Rookie Cup,49,1,1,ALL,KO,32,0,0,8,0,0,2,2,2,0,0,20,25,582,1700,A31,D2,1,Ember
+T06-01,Series,South Asia Challenger 100,4,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,600,2500,S40,D2,1,Timber
+T06-02,Series,Northern Europe Challenger 100,12,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,624,2500,K41,D2,1,Pacific
+T06-03,Series,Western Europe Challenger 100,18,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,648,2500,A42,D2,1,Orchid
+T06-04,Series,Africa Challenger 100,27,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,672,2500,R40,D2,1,Ember
+T06-05,Series,North America Challenger 100,37,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,600,2500,S41,D2,1,Timber
+T06-06,Series,Oceania Challenger 100,47,1,1,ALL,KO,32,0,0,9,0,400,2,2,2,0,0,30,35,624,2500,K42,D2,1,Pacific
+T07-01,Challenge,Western Europe Challenger 200,7,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,720,4000,K40,D2,1,Timber
+T07-02,Challenge,Africa Challenger 200,14,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,749,4000,A41,D2,1,Pacific
+T07-03,Challenge,North America Challenger 200,21,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,778,4000,R42,D2,1,Orchid
+T07-04,Challenge,Oceania Challenger 200,29,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,806,4000,S40,D2,1,Ember
+T07-05,Challenge,Central Asia Challenger 200,39,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,720,4000,K41,D2,1,Timber
+T07-06,Challenge,Southern Europe Challenger 200,46,1,1,ALL,KO,32,0,0,10,0,260,3,2,2,0,0,40,55,749,4000,A42,D2,1,Pacific
+T08-01,Lift100,East Asia Open 100,6,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,900,5500,A40,D2,2,Timber
+T08-02,Lift100,South Asia Open 100,11,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,936,5500,R41,D2,2,Pacific
+T08-03,Lift100,Northern Europe Open 100,16,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,972,5500,S42,D2,2,Orchid
+T08-04,Lift100,Western Europe Open 100,23,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,1008,5500,K40,D2,2,Ember
+T08-05,Lift100,Africa Open 100,30,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,900,5500,A41,D2,2,Timber
+T08-06,Lift100,North America Open 100,35,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,936,5500,R42,D2,2,Pacific
+T08-07,Lift100,Oceania Open 100,41,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,972,5500,S40,D2,2,Orchid
+T08-08,Lift100,Central Asia Open 100,47,1,1,ALL,KO,32,16,8,11,0,160,3,3,2,0,0,55,80,1008,5500,K41,D2,2,Ember
+T09-01,Lift300,Southeast Asia Open 300,3,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1150,7000,R50,D3,2,Timber
+T09-02,Lift300,East Asia Open 300,7,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1196,7000,S51,D3,2,Pacific
+T09-03,Lift300,South Asia Open 300,12,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1242,7000,K52,D3,2,Orchid
+T09-04,Lift300,Northern Europe Open 300,15,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1288,7000,A50,D3,2,Ember
+T09-05,Lift300,Western Europe Open 300,19,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1150,7000,R51,D3,2,Timber
+T09-06,Lift300,Africa Open 300,24,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1196,7000,S52,D3,2,Pacific
+T09-07,Lift300,North America Open 300,27,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1242,7000,K50,D3,2,Orchid
+T09-08,Lift300,Oceania Open 300,34,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1288,7000,A51,D3,2,Ember
+T09-09,Lift300,Central Asia Open 300,39,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1150,7000,R52,D3,2,Timber
+T09-10,Lift300,Southern Europe Open 300,43,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1196,7000,S50,D3,2,Pacific
+T09-11,Lift300,Latin America Open 300,48,1,1,ALL,KO,32,16,8,12,0,95,3,3,3,0,0,85,120,1242,7000,K51,D3,2,Orchid
+T10-01,Lift500,Northern Europe Masters 500,4,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1500,9200,S50,D3,2,Timber
+T10-02,Lift500,Western Europe Masters 500,10,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1560,9200,K51,D3,2,Pacific
+T10-03,Lift500,Africa Masters 500,18,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1620,9200,A52,D3,2,Orchid
+T10-04,Lift500,North America Masters 500,25,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1680,9200,R50,D3,2,Ember
+T10-05,Lift500,Oceania Masters 500,32,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1500,9200,S51,D3,2,Timber
+T10-06,Lift500,Central Asia Masters 500,37,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1560,9200,K52,D3,2,Pacific
+T10-07,Lift500,Southern Europe Masters 500,42,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1620,9200,A50,D3,2,Orchid
+T10-08,Lift500,Latin America Masters 500,46,1,1,ALL,KO,32,16,8,13,0,80,4,4,3,0,0,120,150,1680,9200,R51,D3,2,Ember
+T11-01,Lift750,Africa Masters 750,2,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2000,11000,K50,D3,2,Timber
+T11-02,Lift750,North America Masters 750,13,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2080,11000,A51,D3,2,Pacific
+T11-03,Lift750,Oceania Masters 750,28,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2160,11000,R52,D3,2,Orchid
+T11-04,Lift750,Central Asia Masters 750,36,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2240,11000,S50,D3,2,Ember
+T11-05,Lift750,Southern Europe Masters 750,40,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2000,11000,K51,D3,2,Timber
+T11-06,Lift750,Latin America Masters 750,44,1,1,ALL,KO,32,0,0,14,0,48,4,4,4,0,0,160,210,2080,11000,A52,D3,2,Pacific
+T12-01,Crown,Royal Classic 1000,10,1,1,ALL,KO,32,0,0,15,0,40,5,5,4,0,0,220,300,2800,12000,A60,D3,2,Timber
+T12-02,Crown,Pacific Masters 1000,1,1,1,ALL,KO,32,0,0,15,0,40,5,5,4,0,0,220,300,2912,12000,R61,D3,2,Pacific
+T12-03,Crown,Eastern Masters 1000,22,1,1,ALL,KO,32,0,0,15,0,40,5,5,4,0,0,220,300,3024,12000,S62,D3,2,Orchid
+T12-04,Crown,Grand Masters 1000,38,1,1,ALL,KO,32,0,0,15,0,40,5,5,4,0,0,220,300,3136,12000,K60,D3,2,Ember
+T16-01,Finals,Tour Finals,50,1,1,ALL,PODS,8,0,0,16,0,16,5,5,4,0,0,0,200,3200,12000,R60,D4,2,Timber
+T13-01,Continental,Asia Crown,14,1,1,AS,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3400,12000,S60,D4,2,Timber
+T13-02,Continental,Asia Games,33,4,2,AS,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3536,12000,K61,D4,2,Pacific
+T13-03,Continental,Europe Crown,14,1,1,EU,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3672,12000,A62,D4,2,Orchid
+T13-04,Continental,Europe Games,33,4,2,EU,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3808,12000,R60,D4,2,Ember
+T13-05,Continental,Africa Crown,14,1,1,AF,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3400,12000,S61,D4,2,Timber
+T13-06,Continental,Africa Games,33,4,2,AF,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3536,12000,K62,D4,2,Pacific
+T13-07,Continental,Americas Crown,14,1,1,PA,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3672,12000,A60,D4,2,Orchid
+T13-08,Continental,Americas Games,33,4,2,PA,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3808,12000,R61,D4,2,Ember
+T13-09,Continental,Oceania Crown,14,1,1,OC,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3400,12000,S62,D4,2,Timber
+T13-10,Continental,Oceania Games,33,4,2,OC,KO,32,0,0,17,0,40,5,5,5,0,0,30,200,3536,12000,K60,D4,2,Pacific
+T22-01,Intercontinental,Intercontinental Cup,26,1,1,ALL,KO,32,0,0,19,0,32,5,5,5,0,0,0,250,3600,12000,K70,D4,2,Timber
+T15-01,World,World Crown,31,1,1,ALL,KO,64,0,0,20,0,64,6,5,5,0,0,0,250,4000,14500,A70,D4,2,Timber
+T17-01,Games,World Games,29,4,4,ALL,GROUP32,32,0,0,21,0,16,6,6,5,0,0,0,0,5500,14500,R70,D5,2,Timber

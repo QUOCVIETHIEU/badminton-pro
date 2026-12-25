@@ -2,7 +2,7 @@
 
 [Mở trang tra cứu offline](index.html) · Tải thư mục về máy rồi mở index.html trong trình duyệt. Trang này chứa cả dữ liệu tham chiếu, không đưa vào bản game phát hành.
 
-**Từ chiếc chìa khóa sân số 6 đến ngôi số một.** Tài liệu sản xuất v1, ưu tiên offline trên iOS, Android và macOS. UI, tên hư cấu và thoại trong game dùng tiếng Anh. Đây là thiết kế mục tiêu. Bản Flutter đã có Career và SQLite trên macOS, Android và iOS. Xem [tiến độ và giới hạn hiện tại](PROGRESS.md).
+**Từ chiếc chìa khóa sân số 6 đến ngôi số một.** Tài liệu sản xuất v1, ưu tiên offline trên iOS, Android và macOS. UI, tên hư cấu và thoại trong game dùng tiếng Anh. Đây là thiết kế mục tiêu. Bản Flutter đã có Career và SQLite trên macOS, Android và iOS. Xem [tiến độ và giới hạn hiện tại](PROGRESS.md). Lộ trình hiện tại (v7, 22 cột mốc) theo [badminton_roadmap_spec.md](../badminton_roadmap_spec.md); bảng chương và tên giải bên dưới là bản cũ 24 chương.
 
 | Muốn tra | Mở |
 |---|---|

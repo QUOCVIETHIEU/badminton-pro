@@ -1,6 +1,57 @@
 part of 'main.dart';
 
 const _story = {
+  "A metro scout circles your backhand corner on a paper draw.":
+      "Một tuyển trạch viên đô thị khoanh tròn góc trái tay của bạn trên tờ sơ đồ thi đấu.",
+  "Borrowed Colours": "Màu áo đi mượn",
+  "Your club has one spare jersey and six names for it. You wear it to the Club Nationals.":
+      "Câu lạc bộ chỉ còn một chiếc áo dư mà có sáu cái tên muốn mặc. Bạn mặc nó tới Giải CLB Toàn quốc.",
+  "The jersey stays with you this season.": "Chiếc áo là của bạn cả mùa này.",
+  "Wash it and hand it on. It comes back to you next year.":
+      "Giặt sạch rồi trao lại. Năm sau nó sẽ về với bạn.",
+  "Age Group": "Lứa tuổi",
+  "The U17 draw puts you beside a player who trains twice a day.":
+      "Bảng U17 xếp bạn cạnh một tay vợt tập hai buổi mỗi ngày.",
+  "Twice a day is not everything. You were braver.":
+      "Tập hai buổi chưa phải tất cả. Bạn đã dũng cảm hơn.",
+  "Now you know what the top of your age group looks like.":
+      "Giờ bạn biết đỉnh cao của lứa tuổi mình trông thế nào.",
+  "Eight juniors share two courts. Your roommate needs the same last spot on the junior squad.":
+      "Tám tay vợt trẻ chung hai sân. Bạn cùng phòng cũng cần đúng suất cuối vào đội tuyển trẻ.",
+  "Pack the red shirt. You made the junior national squad.":
+      "Xếp chiếc áo đỏ vào vali. Bạn đã vào đội tuyển trẻ quốc gia.",
+  "Your request for a direct seed is declined. The National Open draw arrives at midnight.":
+      "Đơn xin xếp hạt giống bị từ chối. Sơ đồ Giải Quốc gia Mở rộng có lúc nửa đêm.",
+  "Number one at home. The national team calls tomorrow.":
+      "Số một trong nước. Ngày mai đội tuyển quốc gia sẽ gọi.",
+  "The Whole City": "Cả thành phố",
+  "The National Games come once every four years. Your whole city watches the stream.":
+      "Đại hội Toàn quốc bốn năm mới có một lần. Cả thành phố đang xem trực tiếp.",
+  "Gold at home. Pack for your first trip abroad.":
+      "Huy chương vàng trên sân nhà. Chuẩn bị cho chuyến xuất ngoại đầu tiên.",
+  "Rest, then go again. The Games will wait for you.":
+      "Nghỉ ngơi rồi làm lại. Đại hội sẽ chờ bạn.",
+  "The Royal Classic is the oldest hall on tour. The crowd counts down your serve.":
+      "Royal Classic là nhà thi đấu lâu đời nhất của tour. Khán giả đếm ngược từng cú giao của bạn.",
+  "Your name goes on the oldest board in the sport.":
+      "Tên bạn được khắc lên tấm bảng lâu đời nhất của môn thể thao này.",
+  "Champion of your continent. The team captain saved you a seat.":
+      "Nhà vô địch châu lục. Đội trưởng đã giữ cho bạn một chỗ ngồi.",
+  "Flag Bearer": "Người cầm cờ",
+  "You carry the flag into the stadium. Badminton is on court nine, far from the cameras.":
+      "Bạn cầm cờ tiến vào sân vận động. Cầu lông thi đấu ở sân số chín, xa ống kính.",
+  "Court nine had the loudest crowd tonight.":
+      "Tối nay sân số chín có khán giả cuồng nhiệt nhất.",
+  "Carry the flag again. The Games come round.":
+      "Hãy cầm cờ lần nữa. Đại hội sẽ quay lại.",
+  "Across the Ocean": "Vượt đại dương",
+  "Champions from every continent share one draw. Nobody here has seen your serve before.":
+      "Nhà vô địch của mọi châu lục chung một bảng đấu. Chưa ai ở đây từng thấy cú giao của bạn.",
+  "Now every continent knows it.": "Giờ cả thế giới đã biết.",
+  "They learned your serve. Learn theirs.":
+      "Họ đã học được cú giao của bạn. Hãy học lại của họ.",
+  "World champion. You can see the whole hall from up here.":
+      "Vô địch thế giới. Từ trên này bạn nhìn thấy cả nhà thi đấu.",
   "The Last Court": "Sân đấu cuối cùng",
   "A caretaker switches off every light except court six. Your borrowed shoes squeak before the first serve.":
       "Bác trông sân tắt hết đèn, chỉ chừa sân số sáu. Đôi giày mượn kêu ken két ngay trước cú giao đầu tiên.",

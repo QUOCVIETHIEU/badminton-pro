@@ -41,7 +41,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 6;
+  static const catalogVersion = 7;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -115,6 +115,26 @@ class CareerStore {
           }
           await t.execute(
             'INSERT OR IGNORE INTO $table SELECT * FROM seed.$table',
+          );
+        }
+        // Version 7 follows badminton_roadmap_spec.md: 22 milestones in
+        // five acts. Retired events stay for old results but leave every
+        // calendar; progress maps onto the nearest new milestone.
+        await t.execute(
+          'DELETE FROM chapter WHERE id NOT IN (SELECT id FROM seed.chapter)',
+        );
+        await t.execute(
+          "UPDATE event SET scope='RETIRED' WHERE id NOT IN (SELECT id FROM seed.event)",
+        );
+        if (from < 7) {
+          const road = [
+            0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, //
+            14, 15, 15, 16, 16, 17, 17, 17, 17, 17, 22,
+          ];
+          await t.execute(
+            'UPDATE profile SET completed=CASE completed '
+            '${[for (final (old, now) in road.indexed) 'WHEN $old THEN $now'].join(' ')} '
+            'ELSE completed END',
           );
         }
         await t.execute('PRAGMA user_version=$catalogVersion');
@@ -263,13 +283,36 @@ class Season {
 
   int get money => p.numAt('dollars');
   int get chapter => p.numAt('completed');
+
+  /// Milestones on the career road, from the catalog (22 since version 7).
+  int get lastChapter => chapters.length;
+
+  /// A badminton nation plays its own domestic events: where the catalog
+  /// has one for the player's nation, it replaces the generic event of
+  /// that tier.
+  List<RowData> _home(List<RowData> rows) {
+    final own = {
+      for (final e in rows)
+        if (e.str('scope').startsWith('N:')) e['tier'],
+    };
+    return [
+      for (final e in rows)
+        if (e.str('scope').startsWith('N:') || !own.contains(e['tier'])) e,
+    ];
+  }
+
   int get seed => p.numAt('seed') + week * 131;
   late final RowData appearance = jsonDecode(p.str('appearance')) as RowData;
   late final int lookId = appearance['look'] ?? 0;
   bool get leftHanded => appearance['hand'] == 'L';
-  bool get teamKit => chapter >= 5 && appearance['teamKit'] == true;
+
+  /// Act III ends with the national team call-up.
+  static const teamChapter = 8;
+  bool get teamKit => chapter >= teamChapter && appearance['teamKit'] == true;
   Future<void> chooseTeamKit(bool wear) => action('National team', (t) async {
-    if (chapter < 5 || event != null) throw StateError('Kit locked');
+    if (chapter < teamChapter || event != null) {
+      throw StateError('Kit locked');
+    }
     await t.update(
       'profile',
       {
@@ -446,12 +489,14 @@ class Season {
     goal = (await db.query(
       'chapter',
       where: 'id=?',
-      whereArgs: [min(24, chapter + 1)],
+      whereArgs: [min(chapters.length, chapter + 1)],
     )).single;
     // Chapters that share a tier take its events in catalog order.
-    final scoped = await db.rawQuery(
-      "SELECT * FROM event WHERE scope IN ('ALL',?,?) ORDER BY id",
-      [p['zone'], p['division']],
+    final scoped = _home(
+      await db.rawQuery(
+        "SELECT * FROM event WHERE scope IN ('ALL',?,?,?) ORDER BY id",
+        [p['zone'], p['division'], 'N:${p['nation']}'],
+      ),
     );
     roadEvents = [
       for (final c in chapters)
@@ -465,14 +510,16 @@ class Season {
           return pool.isEmpty ? null : pool[nth % pool.length];
         }(),
     ];
-    goalEvent = chapter < 24 ? roadEvents[goal.numAt('id') - 1] : null;
+    goalEvent = chapter < lastChapter ? roadEvents[goal.numAt('id') - 1] : null;
     items = await db.rawQuery(
       'SELECT i.*,coalesce(v.qty,0) owned,v.equipped FROM item i LEFT JOIN inventory v ON i.id=v.item AND v.owner=? ORDER BY tier,price',
       [id],
     );
-    events = await db.rawQuery(
-      "SELECT * FROM event WHERE scope IN ('ALL',?,?) AND (?-offset)%period=0 ORDER BY week,id",
-      [p['zone'], p['division'], year],
+    events = _home(
+      await db.rawQuery(
+        "SELECT * FROM event WHERE scope IN ('ALL',?,?,?) AND (?-offset)%period=0 ORDER BY week,id",
+        [p['zone'], p['division'], 'N:${p['nation']}', year],
+      ),
     );
     milestones = await db.rawQuery(
       "SELECT * FROM journal WHERE owner=? AND kind LIKE 'Chapter % complete' ORDER BY rowid",
@@ -1411,7 +1458,10 @@ class Season {
     final won = place == 'WIN';
     final (pct, _) = factors[place]!;
     final passed =
-        won && chapter < 24 && goalEvent != null && goalEvent!['id'] == e['id'];
+        won &&
+        chapter < lastChapter &&
+        goalEvent != null &&
+        goalEvent!['id'] == e['id'];
     final amount = won
         ? (e.numAt('prize') * pct / 100).round() +
               (passed ? goal.numAt('bonus') : 0)

@@ -4,7 +4,7 @@ On macOS, iOS and Android, create your player on first launch to start an offlin
 
 ### Career
 
-**Home** shows your athlete, equipment, fitness and next match. Drag the player to rotate. **Road** contains the 24 milestones, Calendar and tournament results. Open a past event to review its draw. **Store** groups equipment by category. Select a product to preview it or open the locker for owned items.
+**Home** shows your athlete, equipment, fitness and next match. Drag the player to rotate. **Road** contains the 22 milestones in five acts, Calendar and tournament results. Open a past event to review its draw. **Store** groups equipment by category. Select a product to preview it or open the locker for owned items.
 
 ### Training
 

@@ -1,4 +1,4 @@
-// Drives the real career store through all 24 chapters with a bot that
+// Drives the real career store through every chapter with a bot that
 // wins every match the player controls. It reports where the road stalls.
 import 'dart:io';
 import 'dart:math';
@@ -141,7 +141,7 @@ class Route {
 
   Future<void> run(int weeks) async {
     var s = await load();
-    for (int guard = 0; guard < weeks && s.chapter < 24; guard++) {
+    for (int guard = 0; guard < weeks && s.chapter < s.lastChapter; guard++) {
       final before = s.chapter;
       if (usePlanner && s.chapter >= 5 && s.chapter < 22 && s.event == null) {
         s = await plan(s);
@@ -182,7 +182,7 @@ class Route {
         );
       }
     }
-    if (s.chapter < 24) {
+    if (s.chapter < s.lastChapter) {
       final goal = s.goalEvent;
       log.add(
         'STALLED at chapter ${s.chapter + 1} ${s.goal['tier']} ${s.goal['target']} '
@@ -383,9 +383,13 @@ void main() {
         // ignore: avoid_print
         print('--- $nation $zone $division\n${route.log.join('\n')}');
         if (skill == 1) {
-          expect(route.reached[24], isNotNull, reason: route.log.last);
           final s = await store.load(id);
-          expect(s.milestones, hasLength(24));
+          expect(
+            route.reached[s.lastChapter],
+            isNotNull,
+            reason: route.log.last,
+          );
+          expect(s.milestones, hasLength(s.lastChapter));
           expect(s.h2h, isNotEmpty);
           expect(route.outlooks, greaterThan(0));
         }

@@ -299,7 +299,10 @@ class _Fixture extends StatelessWidget {
           spacing: 14,
           runSpacing: 5,
           children: [
-            _T(e.str('tier'), style: const TextStyle(color: _muted)),
+            _T(
+              _tierLabel(e.str('tier')),
+              style: const TextStyle(color: _muted),
+            ),
             if (!active) _T(fee == 0 ? 'Free' : 'Fee \$$fee'),
             _T("Winner \$${e['prize']}"),
             if (e.numAt('points') > 0) _T("+${e['points']} pts"),

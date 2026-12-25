@@ -345,7 +345,7 @@ extension _Hub on _CareerMenuState {
                       _eventFact(
                         Icons.stadium_rounded,
                         'Event level',
-                        _T(e.str('tier')),
+                        _T(_tierLabel(e.str('tier'))),
                       ),
                       _eventFact(
                         Icons.confirmation_number_rounded,
@@ -456,7 +456,7 @@ extension _Hub on _CareerMenuState {
               ),
               if (row['payload_json'] != null) _T(_payout(row)),
               if (now.chapter > old.chapter)
-                _caption('MILESTONE CLEARED  ·  ${now.chapter}/24')
+                _caption('MILESTONE CLEARED  ·  ${now.chapter}/$_lastChapter')
               else if (row['result'] != 'WIN')
                 // Only the title counts: say how to try again.
                 const _T(
@@ -518,7 +518,7 @@ Widget _journey(int done) {
                     const Icon(Icons.route_rounded, size: 15, color: _gold),
                     const SizedBox(width: 5),
                     _caption(
-                      done >= 24 ? 'ENDLESS TOUR' : 'CAREER ROAD',
+                      done >= _lastChapter ? 'ENDLESS TOUR' : 'CAREER ROAD',
                       _gold,
                     ),
                   ],
@@ -543,7 +543,7 @@ Widget _journey(int done) {
                     ),
                   ),
                   const Text(
-                    ' / 24 ',
+                    ' / $_lastChapter ',
                     style: TextStyle(fontSize: 12, color: _muted),
                   ),
                   const _T(
@@ -577,26 +577,28 @@ Widget _journey(int done) {
       Expanded(
         flex: 4,
         child: Row(
-          spacing: 6,
           children: [
-            for (final (n, act) in _acts.indexed)
-              Expanded(
-                flex: act.last - act.first + 1,
+            if (current >= 0)
+              Flexible(
                 child: _fit(
-                  // Already translated: plain Text keeps it from a second pass.
+                  // Already translated: plain Text avoids a second pass.
                   Text(
-                    '${act.numeral}  ${_tr(act.title)}',
-                    style: TextStyle(
+                    '${_acts[current].numeral}  ·  ${_tr(_acts[current].title)}',
+                    style: const TextStyle(
                       fontSize: 11,
-                      fontWeight: n == current
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                      color: n == current
-                          ? lime
-                          : n < current
-                          ? _gold
-                          : _muted,
+                      fontWeight: FontWeight.w800,
+                      color: lime,
                     ),
+                  ),
+                ),
+              ),
+            const Spacer(),
+            if (current >= 0 && current + 1 < _acts.length)
+              Flexible(
+                child: _fit(
+                  Text(
+                    '${_tr('Next')}:  ${_acts[current + 1].numeral}  ·  ${_tr(_acts[current + 1].title)}',
+                    style: const TextStyle(fontSize: 11, color: _muted),
                   ),
                 ),
               ),
@@ -1259,55 +1261,240 @@ class _HistoryState extends State<_History> {
       }
       final list = snap.data!;
       final titles = list.where((r) => r['result'] == 'WIN').length;
-      return ListView.builder(
-        itemCount: list.length + 1,
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  _heading('Tournament archive'),
-                  _caption(
-                    'TITLES  $titles    /    ${widget.s.chapter} / 24 MILESTONES',
-                    _gold,
-                  ),
-                  if (list.isEmpty) const _T('Your first tournament awaits.'),
-                ],
-              ),
-            );
-          }
-          final r = list[i - 1], week = r.numAt('week_no');
-          final win = r['result'] == 'WIN';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: Material(
-              shape: _cut,
-              color: win ? const Color(0xff3e3827) : _panel,
-              child: ListTile(
-                onTap: () async {
-                  final draw = await widget.s.archivedDraw(week);
-                  if (ctx.mounted) _broadcast(ctx, widget.s, r, archive: draw);
-                },
-                leading: Icon(
-                  win ? Icons.emoji_events : Icons.sports_tennis,
-                  color: win ? _gold : _aqua,
-                ),
-                title: _T(
-                  "${r['name']}    /    ${_place(r['result'])}",
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-                subtitle: _T(
-                  "Year ${(week - 1) ~/ 52 + 1}  ·  Week ${(week - 1) % 52 + 1}${r['payload_json'] == null ? '' : '    ${_payout(r, showPrize: true)}'}",
-                ),
-                trailing: const Icon(Icons.account_tree_outlined, color: _aqua),
-              ),
-            ),
-          );
-        },
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Expanded(flex: 10, child: _TrophyRoom(widget.s, list)),
+          Expanded(flex: 11, child: _archive(ctx, list, titles)),
+        ],
       );
     },
   );
+
+  Widget _archive(
+    BuildContext ctx,
+    List<RowData> list,
+    int titles,
+  ) => ListView.builder(
+    itemCount: list.length + 1,
+    itemBuilder: (_, i) {
+      if (i == 0) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              _heading('Tournament archive'),
+              _caption(
+                'TITLES  $titles    /    ${widget.s.chapter} / $_lastChapter MILESTONES',
+                _gold,
+              ),
+              if (list.isEmpty) const _T('Your first tournament awaits.'),
+            ],
+          ),
+        );
+      }
+      final r = list[i - 1], week = r.numAt('week_no');
+      final win = r['result'] == 'WIN';
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Material(
+          shape: _cut,
+          color: win ? const Color(0xff3e3827) : _panel,
+          child: ListTile(
+            onTap: () async {
+              final draw = await widget.s.archivedDraw(week);
+              if (ctx.mounted) _broadcast(ctx, widget.s, r, archive: draw);
+            },
+            leading: Icon(
+              win ? Icons.emoji_events : Icons.sports_tennis,
+              color: win ? _gold : _aqua,
+            ),
+            title: _T(
+              "${r['name']}    /    ${_place(r['result'])}",
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+            subtitle: _T(
+              "Year ${(week - 1) ~/ 52 + 1}  ·  Week ${(week - 1) % 52 + 1}${r['payload_json'] == null ? '' : '    ${_payout(r, showPrize: true)}'}",
+            ),
+            trailing: const Icon(Icons.account_tree_outlined, color: _aqua),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Super Grand Slam: the career's biggest individual titles. Team cups are
+/// not part of the singles career, so seven of the spec's nine remain.
+class _TrophyRoom extends StatelessWidget {
+  const _TrophyRoom(this.s, this.results);
+  final Season s;
+  final List<RowData> results;
+
+  // Cup, how a result matches it, and the road milestone that asks for it.
+  static final _cups = <(String?, bool Function(RowData), int)>[
+    (null, (r) => r['tier'] == 'Games', 22),
+    (null, (r) => r['tier'] == 'World', 21),
+    (null, (r) => r['tier'] == 'Intercontinental', 20),
+    (
+      null,
+      (r) => r['tier'] == 'Continental' && r.str('name').endsWith(' Games'),
+      19,
+    ),
+    (
+      null,
+      (r) => r['tier'] == 'Continental' && r.str('name').endsWith(' Crown'),
+      18,
+    ),
+    ('Royal Classic 1000', (r) => r['name'] == 'Royal Classic 1000', 16),
+    (null, (r) => r['tier'] == 'Finals', 17),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final wins = results.where((r) => r['result'] == 'WIN').toList();
+    final cups = [
+      for (final (name, match, milestone) in _cups)
+        () {
+          final won = wins.where(match).map((r) => r.numAt('week_no')).toList()
+            ..sort();
+          final road = milestone - 1 < s.roadEvents.length
+              ? s.roadEvents[milestone - 1]
+              : null;
+          return (
+            name ?? road?.str('name') ?? '',
+            won.isEmpty ? null : (won.first - 1) ~/ 52 + 1,
+            milestone,
+          );
+        }(),
+    ];
+    final count = cups.where((c) => c.$2 != null).length;
+    final legend = count == cups.length;
+    Widget cup((String, int?, int) c) {
+      final (name, year, milestone) = c;
+      final won = year != null;
+      return Container(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: won
+                ? [const Color(0x55ffcf64), const Color(0x22ffcf64)]
+                : [const Color(0x33193d5c), const Color(0x22081627)],
+          ),
+          border: Border.all(
+            color: won ? _gold.withAlpha(200) : const Color(0x334ea8df),
+          ),
+          boxShadow: won
+              ? [BoxShadow(color: _gold.withAlpha(60), blurRadius: 10)]
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.emoji_events_rounded,
+              size: 30,
+              color: won ? _gold : Colors.white.withAlpha(40),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 28,
+              child: Center(
+                child: _T(
+                  name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                    color: won ? white : _muted,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            _T(
+              won ? 'Year $year' : 'Milestone $milestone',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                color: won ? _gold : const Color(0x99acbfd4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: ShapeDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xf7183656), Color(0xf209172b)],
+          ),
+          shape: _cut.copyWith(
+            side: BorderSide(color: legend ? _gold : const Color(0x554ea8df)),
+          ),
+        ),
+        child: _fit(
+          SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 9,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.workspace_premium_rounded, color: _gold),
+                    const SizedBox(width: 6),
+                    Expanded(child: _caption('SUPER GRAND SLAM', _gold)),
+                    Text(
+                      '$count / ${cups.length}',
+                      style: const TextStyle(
+                        color: white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                for (final row in [cups.sublist(0, 4), cups.sublist(4)])
+                  Row(
+                    spacing: 7,
+                    children: [
+                      for (final c in row) Expanded(child: cup(c)),
+                      if (row.length < 4) const Spacer(),
+                    ],
+                  ),
+                _T(
+                  legend
+                      ? 'LEGEND  ·  Super Grand Slam Champion'
+                      : 'Win every cup once to become a Legend',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: legend ? 13 : 11.5,
+                    fontWeight: legend ? FontWeight.w900 : FontWeight.w600,
+                    color: legend ? _gold : _muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

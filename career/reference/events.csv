@@ -3,109 +3,129 @@ T00-01,Local club open
 T00-02,Local club open
 T00-03,Local club open
 T00-04,Local club open
-T00-05,Local club open
-T00-06,Local club open
-T00-07,Local club open
-T00-08,Local club open
-T00-09,Local club open
-T00-10,Local club open
-T00-11,Local club open
-T01-01,District championships
-T01-02,District championships
-T01-03,District championships
-T01-04,District championships
-T01-05,District championships
-T02-01,Provincial championships
-T02-02,Provincial championships
-T02-03,Provincial championships
-T02-04,Provincial championships
-T02-05,Provincial championships
-T02-06,Provincial championships
-T02-07,Provincial championships
-T02-08,Provincial championships
+T01-01,City championships
+T01-02,City championships
+T01-03,City championships
+T01-04,City championships
+T02-01,Metro championships
+T02-02,Metro championships
+T18-01,National club championships
+T19-01,National junior championships U17
+T20-01,National junior championships U19
 T03-01,National championships
-T03-02,National championships
-T03-03,National championships
-T03-04,National championships
-T04-01,National team selection trials
-T04-02,National team selection trials
-T04-03,National team selection trials
-T04-04,National team selection trials
-T05-01,BWF Future Series
-T05-02,BWF Future Series
-T05-03,BWF Future Series
-T05-04,BWF Future Series
-T05-05,BWF Future Series
-T05-06,BWF Future Series
-T05-07,BWF Future Series
-T05-08,BWF Future Series
-T06-01,BWF International Series
-T06-02,BWF International Series
-T06-03,BWF International Series
-T06-04,BWF International Series
-T06-05,BWF International Series
-T06-06,BWF International Series
-T07-01,BWF International Challenge
-T07-02,BWF International Challenge
-T07-03,BWF International Challenge
-T07-04,BWF International Challenge
-T07-05,BWF International Challenge
-T07-06,BWF International Challenge
-T08-01,BWF Super 100
-T08-02,BWF Super 100
-T08-03,BWF Super 100
-T08-04,BWF Super 100
-T08-05,BWF Super 100
-T08-06,BWF Super 100
-T08-07,BWF Super 100
-T08-08,BWF Super 100
-T09-01,BWF Super 300
-T09-02,BWF Super 300
-T09-03,BWF Super 300
-T09-04,BWF Super 300
-T09-05,BWF Super 300
-T09-06,BWF Super 300
-T09-07,BWF Super 300
-T09-08,BWF Super 300
-T09-09,BWF Super 300
-T09-10,BWF Super 300
-T09-11,BWF Super 300
-T10-01,BWF Super 500
-T10-02,BWF Super 500
-T10-03,BWF Super 500
-T10-04,BWF Super 500
-T10-05,BWF Super 500
-T10-06,BWF Super 500
-T10-07,BWF Super 500
-T10-08,BWF Super 500
-T11-01,BWF Super 750
-T11-02,BWF Super 750
-T11-03,BWF Super 750
-T11-04,BWF Super 750
-T11-05,BWF Super 750
-T11-06,BWF Super 750
-T12-01,BWF Super 1000
-T12-02,BWF Super 1000
-T12-03,BWF Super 1000
-T12-04,BWF Super 1000
-T13-01,Badminton Asia Championships
-T13-02,Asian Games
-T14-01,Badminton Asia Team Championships
-T13-03,European Championships
-T13-04,European Games
-T14-02,European Team Championships
-T13-05,African Championships
-T13-06,African Games
-T14-03,African Team Championships
-T13-07,Pan Am Championships
-T13-08,Pan American Games
-T14-04,Pan Am Team Championships
-T13-09,Oceania Championships
-T13-10,Pacific Games
-T14-05,Oceania Team Championships
-T14-06,Sudirman Cup
-T14-07,Thomas Cup
-T14-08,Uber Cup
-T15-01,BWF World Championships
-T16-01,BWF World Tour Finals
-T17-01,Olympic Games badminton
+T21-01,National multi-sport games
+GB02,"National event, GB"
+GB18,"National event, GB"
+GB03,"National event, GB"
+GB21,"National event, GB"
+DK02,"National event, DK"
+DK18,"National event, DK"
+DK03,"National event, DK"
+DK21,"National event, DK"
+FR02,"National event, FR"
+FR18,"National event, FR"
+FR03,"National event, FR"
+FR21,"National event, FR"
+CN02,"National event, CN"
+CN18,"National event, CN"
+CN03,"National event, CN"
+CN21,"National event, CN"
+JP02,"National event, JP"
+JP18,"National event, JP"
+JP03,"National event, JP"
+JP21,"National event, JP"
+KR02,"National event, KR"
+KR18,"National event, KR"
+KR03,"National event, KR"
+KR21,"National event, KR"
+IN02,"National event, IN"
+IN18,"National event, IN"
+IN03,"National event, IN"
+IN21,"National event, IN"
+ID02,"National event, ID"
+ID18,"National event, ID"
+ID03,"National event, ID"
+ID21,"National event, ID"
+MY02,"National event, MY"
+MY18,"National event, MY"
+MY03,"National event, MY"
+MY21,"National event, MY"
+TH02,"National event, TH"
+TH18,"National event, TH"
+TH03,"National event, TH"
+TH21,"National event, TH"
+VN02,"National event, VN"
+VN18,"National event, VN"
+VN03,"National event, VN"
+VN21,"National event, VN"
+T05-01,Entry-level international
+T05-02,Entry-level international
+T05-03,Entry-level international
+T05-04,Entry-level international
+T05-05,Entry-level international
+T05-06,Entry-level international
+T05-07,Entry-level international
+T05-08,Entry-level international
+T06-01,Regional challenger
+T06-02,Regional challenger
+T06-03,Regional challenger
+T06-04,Regional challenger
+T06-05,Regional challenger
+T06-06,Regional challenger
+T07-01,Top challenger
+T07-02,Top challenger
+T07-03,Top challenger
+T07-04,Top challenger
+T07-05,Top challenger
+T07-06,Top challenger
+T08-01,Pro Tour gateway
+T08-02,Pro Tour gateway
+T08-03,Pro Tour gateway
+T08-04,Pro Tour gateway
+T08-05,Pro Tour gateway
+T08-06,Pro Tour gateway
+T08-07,Pro Tour gateway
+T08-08,Pro Tour gateway
+T09-01,Pro Tour open
+T09-02,Pro Tour open
+T09-03,Pro Tour open
+T09-04,Pro Tour open
+T09-05,Pro Tour open
+T09-06,Pro Tour open
+T09-07,Pro Tour open
+T09-08,Pro Tour open
+T09-09,Pro Tour open
+T09-10,Pro Tour open
+T09-11,Pro Tour open
+T10-01,Pro Tour masters
+T10-02,Pro Tour masters
+T10-03,Pro Tour masters
+T10-04,Pro Tour masters
+T10-05,Pro Tour masters
+T10-06,Pro Tour masters
+T10-07,Pro Tour masters
+T10-08,Pro Tour masters
+T11-01,Pro Tour masters
+T11-02,Pro Tour masters
+T11-03,Pro Tour masters
+T11-04,Pro Tour masters
+T11-05,Pro Tour masters
+T11-06,Pro Tour masters
+T12-01,Pro Tour top level
+T12-02,Pro Tour top level
+T12-03,Pro Tour top level
+T12-04,Pro Tour top level
+T16-01,Season finals
+T13-01,Continental championships
+T13-02,Continental games
+T13-03,Continental championships
+T13-04,Continental games
+T13-05,Continental championships
+T13-06,Continental games
+T13-07,Continental championships
+T13-08,Continental games
+T13-09,Continental championships
+T13-10,Continental games
+T22-01,Intercontinental cup
+T15-01,World championships
+T17-01,Multi-sport world games

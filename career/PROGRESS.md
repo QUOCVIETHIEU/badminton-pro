@@ -124,3 +124,13 @@ The Trials route assumes three group wins, a semifinal win and a final win. Chec
 - In a match the part above 50 raises the rally opening floor (80 + 0.34 × extra, 97 at 100) and scales effort by 1 − 0.007 × extra (0.65 at 100), the same limits the two stats had before.
 - Home shows one Stamina meter; the training card reads Stamina 50 → 51. The Store shows a kit as Stamina +2 per kit point. The broadcast card lists Speed, Power, Accuracy and Stamina.
 
+
+## 25/12/2026 · Road v7 from badminton_roadmap_spec.md
+
+- Catalog version 7 (career/tools/catalog.py, chapters.csv, schema.sql). 22 milestones in five acts: I Local circuit (1–3), II Junior nationals (4–6), III National elite (7–8), IV Challenger (9–11), V Pro Tour (12–22). The spec's team events are left out, so 25 becomes 22.
+- 130 events with generic international names: Club Cup, City Cup, Metro Cup, Club Nationals, Junior U17/U19, National Open, National Games, {Region} Rookie Cup / Challenger 100/200 / Open 100/300 / Masters 500/750, Royal Classic 1000 and three more 1000s, Tour Finals, {Continent} Crown and Games, Intercontinental Cup, World Crown, World Games. No real tournament names.
+- Domestic events with their own names (scope N:XX) for GB, DK, FR, CN, JP, KR, IN, ID, MY, TH, VN. Other nations play the generic tier. Continental events follow the player's zone.
+- Saves below v7 map their completed chapter onto the new road. Retired events get scope RETIRED and never reach the calendar.
+- Journal has a trophy room for the Super Grand Slam (7 cups). career/README.md still describes the old 24-chapter road; badminton_roadmap_spec.md is the current source.
+- flutter analyze clean, flutter test 9/9 (perfect bot reaches 22/22), macOS debug build OK.
+- Road page is a level map (lib/career_road.dart) styled as a ranked ladder: each act is a metal tier (bronze, silver, gold, platinum, diamond) with a metallic rim, tier light and a faded crest; milestones are hexagon badges (lime next, tier metal once won, trophy at 22). Locked acts keep a dim version of their metal. The map carries no long text; the card beside it shows the full event name.
