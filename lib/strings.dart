@@ -584,6 +584,7 @@ Hold #1 for 13 weeks|Giữ ngôi đầu 13 tuần
 Whole road|Toàn bộ
 Pro Tour|Pro Tour
 Win every cup once to become a Legend|Vô địch mỗi cúp một lần để trở thành Huyền thoại
+Super Grand Slam|Super Grand Slam
 LEGEND  ·  Super Grand Slam Champion|HUYỀN THOẠI  ·  Nhà vô địch Super Grand Slam
 Local circuit|Địa phương
 Club Cup to Metro Cup|Từ Cúp CLB tới Cúp Đô thị

@@ -100,6 +100,26 @@ class CareerRoadMapState extends State<CareerRoadMap>
   String nameOf(int id) => _tr(eventOf(id)?.str('name') ?? 'Milestone $id');
   void pick(int id) => setState(() => picked = id);
 
+  /// Milestone ranges of an act, one per road row it covers.
+  List<(int, int)> blocksOf(int index) {
+    final a = _acts[index];
+    final blocks = <(int, int)>[];
+    for (int id = a.first; id <= a.last; id++) {
+      if (blocks.isEmpty || _cell(id).$1 != _cell(blocks.last.$2).$1) {
+        blocks.add((id, id));
+      } else {
+        blocks.last = (blocks.last.$1, id);
+      }
+    }
+    return blocks;
+  }
+
+  /// The cup awarded at milestone [id]'s event.
+  Trophy trophyOf(int id) {
+    final e = eventOf(id);
+    return Trophy.of(e?.str('id') ?? 'M$id', e?.str('tier') ?? 'Club');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -182,6 +202,10 @@ class CareerRoadMapState extends State<CareerRoadMap>
               child: CustomPaint(
                 painter: _MapPainter(
                   regions: regions,
+                  trophies: [
+                    for (int i = 0; i < _acts.length; i++)
+                      [for (final b in blocksOf(i)) trophyOf(b.$2)],
+                  ],
                   locked: [for (int i = 0; i < _acts.length; i++) lockedAct(i)],
                   active: actOf(min(_lastChapter, done + 1)),
                   points: [for (int id = 1; id <= _lastChapter; id++) at(id)],
@@ -202,57 +226,49 @@ class CareerRoadMapState extends State<CareerRoadMap>
                 );
               }(),
             for (final (i, rects) in regions.indexed)
-              () {
-                // Wide enough that a long word wraps whole, and pulled in
-                // when that would cross the map's edge.
-                final width = max(100.0, rects.first.width - 12);
-                return Positioned(
-                  left: min(rects.first.left + 8, c.maxWidth - width - 4),
-                  top: rects.first.top + 5,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: width),
-                    child: _label(i),
-                  ),
-                );
-              }(),
+              for (final (n, rect) in rects.indexed)
+                () {
+                  // Wide enough that a long word wraps whole, and pulled
+                  // in when that would cross the map's edge.
+                  final width = max(100.0, rect.width - 12);
+                  return Positioned(
+                    left: min(rect.left + 8, c.maxWidth - width - 4),
+                    top: rect.top + 5,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: width),
+                      child: _label(i, n),
+                    ),
+                  );
+                }(),
           ],
         );
       },
     ),
   );
 
-  /// Act label: a small tier crest beside "ACT I · 0/3" and the act name.
-  Widget _label(int index) {
+  /// Act label: the row's last cup beside "ACT I · 0/3" and the act name.
+  /// A long act spans two rows; its second row ([block] 1) is the Super
+  /// Grand Slam and gets its own name and count.
+  Widget _label(int index, int block) {
     final a = _acts[index];
-    final total = a.last - a.first + 1;
-    final cleared = (done - a.first + 1).clamp(0, total);
+    final (first, last) = block == 0
+        ? (a.first, a.last)
+        : blocksOf(index)[block];
+    final total = last - first + 1;
+    final cleared = (done - first + 1).clamp(0, total);
     final locked = lockedAct(index);
     final metal = _metals[index];
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => pick(min(a.last, max(a.first, done + 1))),
+      onTap: () => pick(min(last, max(first, done + 1))),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // The cup of the row's last milestone.
           SizedBox(
-            width: 20,
-            height: 24,
-            child: CustomPaint(
-              painter: _CrestPainter(metal, dim: locked),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(
-                    a.numeral,
-                    style: TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w900,
-                      color: locked ? const Color(0xffc5d2df) : navy,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            width: 22,
+            height: 30,
+            child: TrophyView(trophyOf(blocksOf(index)[block].$2), dim: locked),
           ),
           const SizedBox(width: 7),
           Flexible(
@@ -289,7 +305,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                   ],
                 ),
                 Text(
-                  _tr(a.title).toUpperCase(),
+                  _tr(block == 0 ? a.title : 'Super Grand Slam').toUpperCase(),
                   maxLines: 2,
                   style: TextStyle(
                     fontSize: 10.5,
@@ -479,27 +495,46 @@ class CareerRoadMapState extends State<CareerRoadMap>
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  nameOf(id),
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    height: 1.12,
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                    color: white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _tr(row.str('title')),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                    color: _muted,
-                  ),
+                // Name beside the cup this event awards.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nameOf(id),
+                            maxLines: 2,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              height: 1.12,
+                              fontWeight: FontWeight.w900,
+                              fontStyle: FontStyle.italic,
+                              color: white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _tr(row.str('title')),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 56,
+                      height: 72,
+                      child: TrophyView(trophyOf(id), dim: !won && !next),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -609,40 +644,26 @@ class CareerRoadMapState extends State<CareerRoadMap>
   }
 }
 
-/// Pointy-top hexagon filling [r].
+/// Pointy-top hexagon filling [r], its corners softly rounded.
 Path _hex(Rect r) {
   final c = r.center, rad = r.shortestSide / 2;
-  final p = Path();
-  for (int i = 0; i < 6; i++) {
-    final t = pi / 3 * i - pi / 2;
-    final v = c + Offset(cos(t), sin(t)) * rad;
-    i == 0 ? p.moveTo(v.dx, v.dy) : p.lineTo(v.dx, v.dy);
+  final v = [
+    for (int i = 0; i < 6; i++)
+      c + Offset(cos(pi / 3 * i - pi / 2), sin(pi / 3 * i - pi / 2)) * rad,
+  ];
+  final round = rad * .2; // Distance from each corner where the curve starts.
+  Offset toward(Offset from, Offset to) =>
+      from + (to - from) / (to - from).distance * round;
+  final start = Offset.lerp(v[0], v[1], .5)!;
+  final p = Path()..moveTo(start.dx, start.dy);
+  for (int i = 1; i <= 6; i++) {
+    final corner = v[i % 6];
+    final a = toward(corner, v[i - 1]), b = toward(corner, v[(i + 1) % 6]);
+    p
+      ..lineTo(a.dx, a.dy)
+      ..quadraticBezierTo(corner.dx, corner.dy, b.dx, b.dy);
   }
   return p..close();
-}
-
-/// Shield outline filling [r], used for act crests.
-Path _shield(Rect r) {
-  final w = r.width, h = r.height;
-  Offset at(double x, double y) => r.topLeft + Offset(w * x, h * y);
-  return Path()
-    ..moveTo(at(.5, 0).dx, at(.5, 0).dy)
-    ..lineTo(at(1, .16).dx, at(1, .16).dy)
-    ..lineTo(at(.94, .6).dx, at(.94, .6).dy)
-    ..quadraticBezierTo(
-      at(.82, .86).dx,
-      at(.82, .86).dy,
-      at(.5, 1).dx,
-      at(.5, 1).dy,
-    )
-    ..quadraticBezierTo(
-      at(.18, .86).dx,
-      at(.18, .86).dy,
-      at(.06, .6).dx,
-      at(.06, .6).dy,
-    )
-    ..lineTo(at(0, .16).dx, at(0, .16).dy)
-    ..close();
 }
 
 Shader _metalShader(List<Color> m, Rect r, [int alpha = 255]) => LinearGradient(
@@ -659,10 +680,12 @@ class _MapPainter extends CustomPainter {
   final List<bool> locked;
   final int active;
   final List<Offset> points;
+  final List<List<Trophy>> trophies; // Last cup of each act block.
   final int done;
   final double turn; // How far the road swings out at a row's end.
   const _MapPainter({
     required this.regions,
+    required this.trophies,
     required this.locked,
     required this.active,
     required this.points,
@@ -714,28 +737,18 @@ class _MapPainter extends CustomPainter {
               stops: const [0, .55, 1],
             ).createShader(r),
         );
-        // A large faded crest on the first block of each region.
-        if (n == 0) {
+        // The act's final cup, large and faded, on its first block.
+        {
           canvas.save();
           canvas.clipRRect(rr);
-          final h = r.height * 1.05;
-          final crest = Rect.fromLTWH(
-            r.right - h * .78,
-            r.top + r.height * .02,
-            h * .82,
-            h,
+          final h = r.height * 1.1;
+          final cup = Rect.fromLTWH(r.right - h * .85, r.top + 4, h * .8, h);
+          canvas.saveLayer(
+            cup,
+            Paint()..color = Color.fromARGB(off ? 26 : 46, 0, 0, 0),
           );
-          canvas.drawPath(
-            _shield(crest),
-            Paint()..shader = _metalShader(metal, crest, off ? 18 : 34),
-          );
-          canvas.drawPath(
-            _shield(crest.deflate(h * .1)),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2
-              ..color = metal[0].withAlpha(off ? 14 : 30),
-          );
+          paintTrophy(canvas, cup, trophies[i][n], dim: off);
+          canvas.restore();
           canvas.restore();
         }
         // Metallic rim.
@@ -835,6 +848,11 @@ class _HexPainter extends CustomPainter {
       );
     }
     canvas.drawShadow(hex, Colors.black, 3, false);
+    // Lower rim, a couple of pixels of edge that give the badge thickness.
+    canvas.drawPath(
+      hex.shift(Offset(0, size.height * .07)),
+      Paint()..color = Color.lerp(fill.last, Colors.black, .45)!,
+    );
     canvas.drawPath(hex, Paint()..shader = _metalShader(fill, r));
     // Upper sheen.
     canvas.save();
@@ -848,15 +866,15 @@ class _HexPainter extends CustomPainter {
       hex,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
+        ..strokeWidth = 1.8
         ..color = edge,
     );
     if (selected) {
       canvas.drawPath(
-        _hex(r.inflate(4)),
+        _hex(r.inflate(4.5)),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4
+          ..strokeWidth = 1.8
           ..color = white.withAlpha(230),
       );
     }
@@ -879,44 +897,10 @@ class _HexRingPainter extends CustomPainter {
     _hex(Offset.zero & size),
     Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
+      ..strokeWidth = 2
       ..color = color,
   );
 
   @override
   bool shouldRepaint(_HexRingPainter old) => old.color != color;
-}
-
-/// Small act crest: a shield in the act's metal, dulled while locked.
-class _CrestPainter extends CustomPainter {
-  final List<Color> metal;
-  final bool dim;
-  const _CrestPainter(this.metal, {this.dim = false});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    final shield = _shield(r);
-    canvas.drawShadow(shield, Colors.black, 2, false);
-    canvas.drawPath(
-      shield,
-      Paint()
-        ..shader = dim
-            ? _metalShader([
-                for (final c in metal)
-                  Color.lerp(c, const Color(0xff1a2b3d), .6)!,
-              ], r)
-            : _metalShader(metal, r),
-    );
-    canvas.drawPath(
-      shield,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = white.withAlpha(dim ? 60 : 150),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CrestPainter old) => old.dim != dim || old.metal != metal;
 }

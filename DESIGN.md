@@ -47,6 +47,11 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   - Keep the top centre narrow so it does not cover the umpires.
 - **Fit names.** Panels with player names, such as the scoreboard, size themselves to the text instead of cutting it off.
 
+## Trophies
+
+- **One cup per event.** Every event has its own trophy from `Trophy.of(id, tier)` in `lib/trophy.dart`. The tier picks the family (shape, metal, plinth); the event id picks the variant.
+- **Same cup everywhere.** Menus, the road map and the future victory animation all draw that trophy. Do not stand in an icon for an event's cup. The profile is a lathe outline, so a 3D scene can revolve it.
+
 ## Language
 
 - **Lexicon.** Menus translate through the lexicon in `lib/strings.dart` (`English|Tiếng Việt`). Add a line for every new English string shown in a menu.

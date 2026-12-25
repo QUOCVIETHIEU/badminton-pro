@@ -30,6 +30,7 @@ part 'career_hub.dart';
 part 'pro_shop.dart';
 part 'career_calendar.dart';
 part 'career_road.dart';
+part 'trophy.dart';
 part 'career_match.dart';
 part 'first_night.dart';
 part 'doubles.dart';
