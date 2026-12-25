@@ -5,35 +5,6 @@ bool get _vi => _language.value == 'auto'
     ? WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'vi'
     : _language.value == 'vi';
 
-class _Languages extends StatelessWidget {
-  const _Languages();
-  @override
-  Widget build(BuildContext context) {
-    Localizations.localeOf(context);
-    return PopupMenuButton<String>(
-      tooltip: _tr('Language'),
-      initialValue: _language.value,
-      icon: const Icon(Icons.language, color: _aqua),
-      onSelected: (v) async {
-        _language.value = v;
-        await SharedPreferencesAsync().setString('language', v);
-      },
-      itemBuilder: (_) => [
-        for (final e in {
-          'auto': _tr('Device language'),
-          'vi': 'Tiếng Việt',
-          'en': 'English',
-        }.entries)
-          CheckedPopupMenuItem(
-            value: e.key,
-            checked: _language.value == e.key,
-            child: Text(e.value),
-          ),
-      ],
-    );
-  }
-}
-
 /// Marks a subtree as English only. The match screen is never translated,
 /// whatever language the menus use.
 class _English extends InheritedWidget {
@@ -129,6 +100,27 @@ Ranking points|Điểm xếp hạng
 F   Drive|F   Tạt
 F|Chung kết
 Language|Ngôn ngữ
+Settings|Cài đặt
+Auto|Tự động
+Menu language|Ngôn ngữ menu
+Matches always stay in English|Trận đấu luôn hiển thị tiếng Anh
+Display|Hiển thị
+Match controls size|Kích thước điều khiển trận
+Scoreboard and buttons during matches|Bảng điểm và các nút trong trận
+Compact|Gọn
+Standard|Tiêu chuẩn
+Large|Lớn
+Point banner|Thông báo sau mỗi điểm
+Rally result over the court|Kết quả từng điểm trên sân
+Sound|Âm thanh
+Shots, footsteps and crowd|Tiếng đánh cầu, bước chân, khán giả
+Crowd chants|Khán giả cổ vũ
+Chants and claps in career|Hò reo, vỗ tay trong trận sự nghiệp
+Controls|Điều khiển
+Vibration|Rung
+Light buzz when your aim goes out|Rung nhẹ khi hướng đánh đi ra ngoài
+Back|Quay lại
+Rally Court   ·   Sound effects by freesfx.co.uk|Rally Court   ·   Hiệu ứng âm thanh từ freesfx.co.uk
 Device language|Theo thiết bị
 Home|Sự nghiệp
 Calendar|Lịch đấu

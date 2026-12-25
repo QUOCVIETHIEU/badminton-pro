@@ -22,6 +22,7 @@ part 'strings.dart';
 part 'story_vi.dart';
 part 'match.dart';
 part 'quick_match.dart';
+part 'settings.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
 part 'countries.dart';
@@ -48,6 +49,7 @@ void main() async {
   ]);
   _language.value =
       await SharedPreferencesAsync().getString('language') ?? 'auto';
+  await _Prefs.load();
   runApp(
     ValueListenableBuilder<String>(
       valueListenable: _language,
@@ -242,6 +244,7 @@ class _GameState extends State<Game>
     _choosing = g is _QuickMatch;
     if (_choosing) g.paused = true;
     ready = true;
+    sounds.enabled = _Prefs.sound;
     sounds.warmUp();
     if (widget.season == null) loadBottles();
     ticker = createTicker((t) {
@@ -291,6 +294,7 @@ class _GameState extends State<Game>
         }
       }
       if (g.takeAimWarning(frameSeconds) &&
+          _Prefs.haptics &&
           !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS)) {
@@ -485,10 +489,9 @@ class _GameState extends State<Game>
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => false,
     };
-    final scale = min(
-      1.3,
-      min(size.height / 520, size.width / 960),
-    ).clamp(.6, 1.3);
+    final scale =
+        min(1.3, min(size.height / 520, size.width / 960)).clamp(.6, 1.3) *
+        _Prefs.hud;
     final over = g.phase == Phase.over;
     final practice = g is _Practice ? g as _Practice : null;
     final selected = _selectedMode ?? g.mode;
@@ -539,7 +542,7 @@ class _GameState extends State<Game>
               RepaintBoundary(
                 child: CustomPaint(painter: Arena(g, frames), willChange: true),
               ),
-              if (practice == null)
+              if (practice == null && _Prefs.pointBanner)
                 Transform.scale(
                   scale: scale,
                   child: PointBanner(game: g, frames: frames),
@@ -558,8 +561,10 @@ class _GameState extends State<Game>
                             ? drink
                             : null,
                         audio: sounds.enabled,
-                        toggleAudio: () =>
-                            setState(() => sounds.enabled = !sounds.enabled),
+                        toggleAudio: () => setState(
+                          () =>
+                              _Prefs.soundOn = sounds.enabled = !sounds.enabled,
+                        ),
                         pause: pause,
                       ),
                     if (over)

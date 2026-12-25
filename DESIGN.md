@@ -1,0 +1,61 @@
+# UI design rules
+
+Rules for every screen in Rally Court. Follow them when you add or change UI.
+
+## Layout
+
+- **One screen, no scrolling.** Menu pages (the Career hub, its tabs and Settings) must fit in a single landscape screen. Do not add vertical scrolling. If a page does not fit:
+  1. tighten spacing, padding and copy;
+  2. split it into tabs or sections;
+  3. as a last resort, wrap the body in `FittedBox(fit: BoxFit.scaleDown)`.
+- **Target sizes.** Check every page at 740×360 (the smallest phone), 844×390 and 1280×800.
+- **Safe area.** Keep `SafeArea` so content clears the notch. Do not add more side margin on top of it. Notched devices get 0 extra side padding; other devices get 12 px.
+- **Spacing.** Use small fixed gaps between cards (6–10 px) and keep a page's gaps consistent. Make a card bigger by giving it more flex, not more margin.
+- **Show only what matters.** Remove information that does not help the next decision, such as years, weeks or captions that repeat a heading.
+
+## Style
+
+- **Panels.**
+  - Background: navy gradient, `_panel` / `0xf2163050` to `0xf209172b`.
+  - Border: thin, `0x554ea8df`.
+  - Shape: the bevelled `_cut` shape, or rounded 7–12 px for small chips.
+  - Every panel must stand out from the stadium background. Never leave a panel the same colour as what is behind it.
+- **Colours.**
+
+  | Colour | Use |
+  |---|---|
+  | `lime` | Primary actions, current or selected states, positive numbers |
+  | `_aqua` | Section captions and icons |
+  | `_muted` | Secondary text |
+  | `_gold` | Titles, finals, cleared milestones |
+  | Blue (`Colors.blueAccent`) | The player's side |
+  | Red (`Colors.redAccent`) | The opponent's side |
+
+- **Type.**
+  - Headings: italic, w900 (`_heading`).
+  - Captions: uppercase, letter-spaced, w800 (`_caption`).
+  - Numbers in scores: tabular figures.
+- **Buttons.** Use `_cta` for actions. A primary button is lime with navy text and an arrow on the same line as its label. Selected chips are lime and the others are dark navy with a border.
+- **Depth.** Give primary elements a soft shadow or glow, such as the active tab, the main button and the serving cell. Keep it subtle.
+
+## Match screen
+
+- **English only.** The match screen and every dialog opened from it are always in English, whatever language the menus use (see `_English` and `_sameLanguage`).
+- **Keep the court visible.**
+  - Overlays are small, compact and elegant.
+  - Use dark navy panels at 75–80 % opacity, not clear glass or mirror effects.
+  - Keep the top centre narrow so it does not cover the umpires.
+- **Fit names.** Panels with player names, such as the scoreboard, size themselves to the text instead of cutting it off.
+
+## Language
+
+- **Lexicon.** Menus translate through the lexicon in `lib/strings.dart` (`English|Tiếng Việt`). Add a line for every new English string shown in a menu.
+- **No double translation.** Translate a string once. Text that is already translated goes in a plain `Text`, not `_T`.
+- **Short labels.** Keep labels short enough to fit in both languages at 740 px wide.
+
+## Checking
+
+Before you finish UI work:
+
+- **Render screenshots** in both languages at the target sizes and look at them.
+- **Run the checks:** `flutter analyze` and `flutter test`.

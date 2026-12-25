@@ -117,9 +117,6 @@ class _CareerMenuState extends State<CareerMenu> {
   void initState() {
     super.initState();
     load();
-    SharedPreferencesAsync().getBool('crowd_muted').then((v) {
-      if (v != null && mounted) setState(() => _CareerMatch.crowdMuted = v);
-    });
   }
 
   @override
@@ -288,11 +285,6 @@ class _CareerMenuState extends State<CareerMenu> {
     });
   }
 
-  void toggleCrowd() {
-    setState(() => _CareerMatch.crowdMuted = !_CareerMatch.crowdMuted);
-    SharedPreferencesAsync().setBool('crowd_muted', _CareerMatch.crowdMuted);
-  }
-
   void back() {
     if (busy) return;
     if (tab != 0) {
@@ -312,6 +304,9 @@ class _CareerMenuState extends State<CareerMenu> {
   @override
   Widget build(BuildContext context) {
     final s = current;
+    // The safe area already clears the notch; add no extra side margin.
+    final insets = MediaQuery.paddingOf(context);
+    final side = insets.left > 0 || insets.right > 0 ? 0.0 : 12.0;
     return PopScope(
       canPop: s != null && tab == 0 && slots.length <= 1,
       onPopInvokedWithResult: (pop, _) {
@@ -333,8 +328,25 @@ class _CareerMenuState extends State<CareerMenu> {
                     children: [
                       if (!creating ||
                           MediaQuery.viewInsetsOf(context).bottom == 0)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 4, 14, 4),
+                        Container(
+                          margin: EdgeInsets.fromLTRB(side, 4, side, 2),
+                          padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xf2183656), Color(0xf00a1a2d)],
+                            ),
+                            border: Border.all(color: const Color(0x554ea8df)),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x88000000),
+                                blurRadius: 14,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
                           child: Row(
                             children: [
                               if (s != null && (tab != 0 || slots.length > 1))
@@ -360,24 +372,50 @@ class _CareerMenuState extends State<CareerMenu> {
                                   icon: const Icon(Icons.bolt),
                                   label: const _T('Quick Match'),
                                 ),
+                              ] else if (_roadPages.contains(tab)) ...[
+                                // Road is its own screen: title, its pages,
+                                // and the arrow back to the main menu.
+                                const Icon(Icons.route_rounded, color: lime),
+                                const SizedBox(width: 8),
+                                _heading('Road', 21),
+                                Container(
+                                  width: 1,
+                                  height: 26,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  color: const Color(0x554ea8df),
+                                ),
+                                Expanded(child: _navigation()),
                               ] else ...[
                                 Expanded(child: _navigation()),
                                 const SizedBox(width: 8),
-                                _caption('\$${s.money}'),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  tooltip: _tr('Quick Match'),
-                                  color: _aqua,
-                                  onPressed: () => Navigator.push(
+                                _moneyChip(s.money),
+                                const SizedBox(width: 8),
+                                _headerIcon(
+                                  Icons.bolt,
+                                  _tr('Quick Match'),
+                                  () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
                                       builder: (_) => const Game(),
                                     ),
                                   ),
-                                  icon: const Icon(Icons.bolt),
+                                  accent: lime,
                                 ),
+                                const SizedBox(width: 6),
                               ],
-                              const _Languages(),
+                              if (!_roadPages.contains(tab) || s == null)
+                                _headerIcon(
+                                  Icons.settings_rounded,
+                                  _tr('Settings'),
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const _SettingsPage(),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -406,7 +444,7 @@ class _CareerMenuState extends State<CareerMenu> {
                         child: AbsorbPointer(
                           absorbing: busy,
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: EdgeInsets.symmetric(horizontal: side),
                             child: s == null ? _start() : _content(s),
                           ),
                         ),
@@ -934,7 +972,29 @@ class _CareerMenuState extends State<CareerMenu> {
     ],
   );
 
+  // Inside the career road the header holds its own pages; the back arrow
+  // returns to the main menu.
+  static const _roadPages = {6, 1, 5};
+
   Widget _navigation() {
+    if (_roadPages.contains(tab)) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 4,
+          children: [
+            for (final (i, label, icon) in [
+              (6, 'Tour map', Icons.map_rounded),
+              (1, 'Calendar', Icons.calendar_month),
+              (5, 'Journal', Icons.emoji_events_rounded),
+            ])
+              _nav(label, icon, tab == i, () => go(i)),
+            if (tab == 1)
+              _nav('Locker', Icons.checkroom, false, () => go(2), minor: true),
+          ],
+        ),
+      );
+    }
     final section = switch (tab) {
       0 => 0,
       2 || 3 => 3,
@@ -964,6 +1024,71 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
+  Widget _moneyChip(int money) => Container(
+    height: 32,
+    padding: const EdgeInsets.fromLTRB(6, 0, 11, 0),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      color: const Color(0xcc06111f),
+      border: Border.all(color: lime.withAlpha(90)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: lime,
+            boxShadow: [BoxShadow(color: lime.withAlpha(120), blurRadius: 6)],
+          ),
+          child: const Text(
+            '\$',
+            style: TextStyle(
+              color: navy,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          '$money',
+          style: const TextStyle(
+            color: white,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+            letterSpacing: .4,
+            fontFeatures: [ui.FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _headerIcon(
+    IconData icon,
+    String tooltip,
+    VoidCallback tap, {
+    Color accent = _aqua,
+  }) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: accent.withAlpha(30),
+      shape: CircleBorder(side: BorderSide(color: accent.withAlpha(110))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: tap,
+        child: SizedBox.square(
+          dimension: 34,
+          child: Icon(icon, size: 20, color: accent),
+        ),
+      ),
+    ),
+  );
+
   Widget _nav(
     String title,
     IconData icon,
@@ -972,9 +1097,13 @@ class _CareerMenuState extends State<CareerMenu> {
     bool minor = false,
   }) => TextButton.icon(
     style: TextButton.styleFrom(
-      backgroundColor: on ? const Color(0xff134260) : Colors.transparent,
-      foregroundColor: on ? _aqua : _muted,
-      shape: _cut,
+      backgroundColor: on ? const Color(0xff1a557b) : Colors.transparent,
+      foregroundColor: on ? white : _muted,
+      shadowColor: _aqua,
+      elevation: on ? 3 : 0,
+      shape: on
+          ? _cut.copyWith(side: const BorderSide(color: Color(0x997fd6ff)))
+          : _cut,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       textStyle: TextStyle(
         fontWeight: FontWeight.w900,
@@ -992,28 +1121,6 @@ class _CareerMenuState extends State<CareerMenu> {
     if (tab == 2 || tab == 3) return _shop(s);
     return Column(
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 5,
-            children: [
-              for (final (i, label, icon) in [
-                (6, 'Tour map', Icons.map_rounded),
-                (1, 'Calendar', Icons.calendar_month),
-                (5, 'Journal', Icons.emoji_events_rounded),
-              ])
-                _nav(label, icon, tab == i, () => go(i), minor: true),
-              if (tab == 1)
-                _nav(
-                  'Locker',
-                  Icons.checkroom,
-                  false,
-                  () => go(2),
-                  minor: true,
-                ),
-            ],
-          ),
-        ),
         Expanded(
           child: switch (tab) {
             1 => _Calendar(key: ValueKey(s.week), menu: this, season: s),

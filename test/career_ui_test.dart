@@ -21,7 +21,8 @@ void main() {
     () async => Body.loadAthletes(await rootBundle.load('assets/athletes.bin')),
   );
 
-  // Calendar and Journal sit under Road; Locker opens from the Calendar.
+  // Road swaps the header to Tour map, Calendar and Journal; Locker opens
+  // from the Calendar. The back arrow (null) returns to the main menu.
   const pages = [
     'Road',
     'Calendar',
@@ -30,7 +31,7 @@ void main() {
     'Rankings',
     'Road',
     'Journal',
-    'Home',
+    null,
   ];
 
   for (final size in const [Size(740, 360), Size(844, 390), Size(1280, 800)]) {
@@ -73,7 +74,11 @@ void main() {
       expect(find.text('Smoke'), findsWidgets);
       expect(find.byIcon(Icons.bolt), findsOneWidget);
       for (final title in pages) {
-        await press(find.widgetWithText(TextButton, title));
+        await press(
+          title == null
+              ? find.byIcon(Icons.arrow_back_rounded)
+              : find.widgetWithText(TextButton, title),
+        );
         await settle();
         await tester.pump(const Duration(seconds: 1));
         if (title == 'Store') {
