@@ -133,12 +133,18 @@ class _CalendarState extends State<_Calendar> {
         widget.done
             ? _Notice(
                 text: 'No milestone completed yet',
+                hint: 'Win in the calendar to see it here',
+                icon: Icons.emoji_events_outlined,
                 action: 'Calendar',
+                actionIcon: Icons.calendar_month,
                 onTap: () => widget.menu.go(1),
               )
             : _Notice(
                 text: 'You completed the career road',
+                hint: 'Every milestone is behind you',
+                icon: Icons.workspace_premium_rounded,
                 action: 'Completed',
+                actionIcon: Icons.military_tech_rounded,
                 onTap: () => widget.menu.go(7),
               ),
     ];
@@ -216,6 +222,12 @@ class _CalendarState extends State<_Calendar> {
         final width = (c.maxWidth - gap * (count - 1)) / count;
         step = width + gap;
         perPage = count;
+        // An empty rail shows its notice alone, centred, two thirds wide.
+        if (ids.isEmpty) {
+          return Center(
+            child: FractionallySizedBox(widthFactor: 2 / 3, child: cards.last),
+          );
+        }
         Widget arrow(int direction) => Align(
           alignment: direction < 0
               ? Alignment.centerLeft
@@ -575,6 +587,23 @@ Widget _fixtureFrame({
           metal[2],
           .08 + .06 * level,
         )!;
+  // The card floats: a soft shadow under it, no extra thickness.
+  return CustomPaint(
+    painter: _CardLift(focus),
+    child: _cardFace(top, edge, body, footer, note, focus, level, metal),
+  );
+}
+
+Widget _cardFace(
+  Color top,
+  Color edge,
+  Widget body,
+  Widget? footer,
+  Widget? note,
+  bool focus,
+  int level,
+  List<Color>? metal,
+) {
   return Container(
     clipBehavior: Clip.antiAlias,
     decoration: ShapeDecoration(
@@ -600,6 +629,8 @@ Widget _fixtureFrame({
       children: [
         if (metal != null && level > 0)
           IgnorePointer(child: CustomPaint(painter: _Finish(level, metal))),
+        // Light from above: a soft gloss and a bright upper bevel.
+        const IgnorePointer(child: CustomPaint(painter: _CardGloss())),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -626,6 +657,74 @@ Widget _fixtureFrame({
       ],
     ),
   );
+}
+
+/// The shadow a floating card casts on the page, drawn outside its shape.
+class _CardLift extends CustomPainter {
+  const _CardLift(this.focus);
+  final bool focus;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = _cut.getOuterPath(Offset.zero & size);
+    // A wide soft shadow below, then a tight one that grounds the edge.
+    canvas.drawPath(
+      shape.shift(const Offset(0, 8)),
+      Paint()
+        ..color = Colors.black.withAlpha(focus ? 150 : 120)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.drawPath(
+      shape.shift(const Offset(0, 2)),
+      Paint()
+        ..color = Colors.black.withAlpha(110)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CardLift old) => old.focus != focus;
+}
+
+/// Light on a raised card face, as on the hub panels: a gloss over the
+/// top, a shade toward the bottom and a bright bevel along the upper edge.
+class _CardGloss extends CustomPainter {
+  const _CardGloss();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withAlpha(30),
+            Colors.white.withAlpha(0),
+            Colors.black.withAlpha(0),
+            Colors.black.withAlpha(46),
+          ],
+          stops: const [0, .38, .7, 1],
+        ).createShader(r),
+    );
+    canvas.drawPath(
+      _cut.getOuterPath(r.deflate(1.2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xaa9fdcff), Color(0x334ea8df), Color(0x00000000)],
+          stops: [0, .4, .8],
+        ).createShader(r),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CardGloss old) => false;
 }
 
 /// The finish of a milestone card, richer with every act.
@@ -841,6 +940,7 @@ Widget _milestoneButton(_CareerMenuState menu, Season s, int id) {
           menu.saved == null ? 'Play match' : 'Continue match',
           () => menu.play(s),
           primary: true,
+          kicker: _matchKicker(s),
         )
       : busy
       ? _hubButton('Back to competition', () => menu.prepareFor('home'))
@@ -1300,36 +1400,132 @@ class _Milestone extends StatelessWidget {
   }
 }
 
-/// A message card for an empty rail.
+/// A message card for an empty rail: an empty slot with a dashed outline,
+/// a faint emblem, one line of guidance and a small link onward.
 class _Notice extends StatelessWidget {
   const _Notice({
     required this.text,
+    required this.hint,
+    required this.icon,
     required this.action,
+    required this.actionIcon,
     required this.onTap,
   });
-  final String text, action;
+  final String text, hint, action;
+  final IconData icon, actionIcon;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _fixtureFrame(
-    edge: const Color(0x554ea8df),
-    body: Padding(
-      padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _DashedSlot(),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.event_busy_rounded, color: _muted, size: 30),
-          const SizedBox(height: 8),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [_aqua.withAlpha(36), _aqua.withAlpha(0)],
+              ),
+              border: Border.all(color: _aqua.withAlpha(70)),
+            ),
+            child: Icon(icon, size: 30, color: _aqua.withAlpha(170)),
+          ),
+          const SizedBox(height: 14),
           _T(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, color: _ice),
+            maxLines: 2,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+              color: white,
+            ),
+          ),
+          const SizedBox(height: 5),
+          _T(
+            hint,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            style: const TextStyle(fontSize: 10.5, height: 1.35, color: _muted),
+          ),
+          const SizedBox(height: 16),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(20),
+              child: Ink(
+                padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+                decoration: BoxDecoration(
+                  color: lime.withAlpha(20),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: lime.withAlpha(140)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(actionIcon, size: 13, color: lime),
+                    const SizedBox(width: 6),
+                    _T(
+                      action,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: lime,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 15,
+                      color: lime,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
     ),
-    footer: SizedBox(height: 40, child: _hubButton(action, onTap)),
   );
+}
+
+/// The outline of an empty card slot: a faint fill and a dashed edge.
+class _DashedSlot extends CustomPainter {
+  const _DashedSlot();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = _cut.getOuterPath((Offset.zero & size).deflate(.75));
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xd9122a45), Color(0xe6091729)],
+        ).createShader(Offset.zero & size),
+    );
+    final dash = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0x664ea8df);
+    for (final metric in shape.computeMetrics()) {
+      for (double d = 0; d < metric.length; d += 10) {
+        canvas.drawPath(metric.extractPath(d, d + 5), dash);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedSlot old) => false;
 }
 
 /// One colour per gear slot, used where a card lists the gear it needs.

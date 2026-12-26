@@ -238,6 +238,62 @@ class _CareerMenuState extends State<CareerMenu> {
     return e['format'] == 'KO' ? rounds : 3 + rounds - 1;
   }
 
+  /// What winning the next milestone event leads to.
+  static String _milestoneGoal(Season s) {
+    final id = s.chapter + 1;
+    final target = _goals[s.goal['target']] ?? 'Win the title';
+    return id >= _lastChapter
+        ? '$target to finish the road'
+        : '$target to unlock milestone ${id + 1}';
+  }
+
+  /// A few words on what kind of event [tier] is and where it leads.
+  static String? _eventStory(String tier) => switch (tier) {
+    'Club' =>
+      'This is a grassroots club event, where the dreams of so many legends first took root. Give it everything you have, because every great badminton career starts with matches like these.',
+    'District' =>
+      'This is the district championship, where the best grassroots players of the area meet. Prove yourself here and become the name everyone in the area talks about.',
+    'Province' =>
+      'This is the provincial championship, where the strongest players of the region meet and the selectors look for new talent. Play with conviction and open the door to the national stage.',
+    'ClubNationals' =>
+      'This is the national club championship, bringing together the finest talents from every corner of the country. Show them who you are, because this is your first step from local hero to national star.',
+    'JuniorU17' =>
+      'This is the national under-17 championship, where the country discovers and nurtures the future stars of badminton. Play your heart out and earn your place in the national junior team.',
+    'JuniorU19' =>
+      'This is the last junior event before the senior game, where the finest young talents compete one final time. Close your junior years with a title and step confidently into the senior ranks.',
+    'National' =>
+      'This is the national championship, the most prestigious stage in the country, where the very best fight for a single title. Fight for glory, for the winner earns the honour of wearing the national team shirt.',
+    'NationalGames' =>
+      'These are the National Games, a great festival of sport bringing together athletes from every province. Compete for the pride of your home region, for a gold medal here is the finest gift to everyone who has supported you.',
+    'Future' =>
+      'This is the first level of the international tour, where hungry young players from many countries chase their chance. Stay patient and determined, because every point here builds the foundation of your climb up the world ranking.',
+    'Series' =>
+      'This is an international series event, where you will face many different styles from around the world. Learn and adapt, and prove that you belong on this stage.',
+    'Challenge' =>
+      'This is the top challenger event, the last gate before the world tour. Overcome this test and earn the ranking to play in the famous Open events.',
+    'Lift100' =>
+      'This is an Open 100, your first step onto the world tour alongside seasoned professionals. Savour the moment and give everything, because every win brings you closer to the top.',
+    'Lift300' =>
+      'This is an Open 300, gathering ranked players from all five continents. Play with courage, because strong results here bring you closer to the prestigious Masters events.',
+    'Lift500' =>
+      'This is a Masters 500, where the top players in the world compete in front of packed stands. Shine here and the whole world will start to know your name.',
+    'Lift750' =>
+      'This is a Masters 750, where almost every top star of the game takes part. Keep a will of steel, for only the very best last until the final day.',
+    'Crown' =>
+      'This is a Masters 1000, one of the crown jewels of world badminton. Conquer it, for this title becomes the mark that defines your whole career.',
+    'Finals' =>
+      'These are the Tour Finals, closing the season for only the eight best players of the year. Prove that a whole season of hard work deserves the highest crown.',
+    'Continental' =>
+      'This is the continental championship, where you play for your flag against the strongest rivals of the region. Fight for the pride of your nation and carry your country to the top of the continent.',
+    'Intercontinental' =>
+      'This is the intercontinental event, where champions from all five continents meet to decide who is the strongest. Make history with a rare title that very few players have ever touched.',
+    'World' =>
+      'This is the world championship, the summit every player dreams of conquering in their lifetime. Pour your heart into every shot and become champion of the world.',
+    'Games' =>
+      'These are the World Games, the greatest sporting event on the planet, held only once every four years. Compete for your country, for a gold medal here carves your name into history forever.',
+    _ => null,
+  };
+
   Future<void> _enter(Season s, RowData e) async {
     final cost = s.cost(e);
     final milestone = s.goalEvent?['id'] == e['id'];
@@ -253,6 +309,8 @@ class _CareerMenuState extends State<CareerMenu> {
           ? '${_tierLabel(e.str('tier'))}   ·   Milestone ${s.chapter + 1}'
           : _tierLabel(e.str('tier')),
       trophy: Trophy.of(e.str('id'), e.str('tier')),
+      story: _eventStory(e.str('tier')),
+      goal: milestone ? _milestoneGoal(s) : null,
       figures: [
         (
           Icons.payments_rounded,
@@ -275,7 +333,6 @@ class _CareerMenuState extends State<CareerMenu> {
         if (points > 0)
           (Icons.leaderboard_rounded, 'Ranking points', '+$points', _aqua),
       ],
-      warning: 'Withdrawing costs the fee, a fine and ranking points.',
       action: 'Register now',
     );
     // Stay on the page: its card turns into the match button.
@@ -1249,7 +1306,7 @@ class _CareerMenuState extends State<CareerMenu> {
         icon: Icon(
           icon,
           // The medal glyph is narrow, so it is drawn larger to match.
-          size: icon == Icons.military_tech_rounded ? 18 : 14,
+          size: icon == Icons.military_tech_rounded ? 16 : 14,
           color: on ? _aqua : null,
         ),
         label: _T(title),

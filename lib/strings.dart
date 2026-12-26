@@ -181,6 +181,27 @@ All milestones complete|Đã vượt qua mọi cột mốc
 Next milestone|Mục tiêu tiếp theo
 Upcoming events|Giải đấu sắp tới
 Confirm entry|Xác nhận đăng ký
+This is a grassroots club event, where the dreams of so many legends first took root. Give it everything you have, because every great badminton career starts with matches like these.|Đây là giải đấu phong trào cấp câu lạc bộ, nơi nuôi dưỡng ước mơ và khát khao thuở ban đầu của biết bao huyền thoại. Hãy thi đấu hết mình, vì mọi sự nghiệp cầu lông vĩ đại đều bắt đầu từ những trận đấu như thế này.
+This is the district championship, where the best grassroots players of the area meet. Prove yourself here and become the name everyone in the area talks about.|Đây là giải đấu cấp quận, nơi những tay vợt phong trào xuất sắc nhất khu vực so tài cùng nhau. Hãy khẳng định bản thân để trở thành cái tên được cả khu vực nhắc đến.
+This is the provincial championship, where the strongest players of the region meet and the selectors look for new talent. Play with conviction and open the door to the national stage.|Đây là giải vô địch cấp tỉnh, đấu trường quy tụ những tay vợt mạnh nhất vùng và là nơi các nhà tuyển chọn tìm kiếm tài năng. Hãy thi đấu thật thuyết phục để mở ra cánh cửa bước lên sân chơi quốc gia.
+This is the national club championship, bringing together the finest talents from every corner of the country. Show them who you are, because this is your first step from local hero to national star.|Đây là giải đấu toàn quốc dành cho các câu lạc bộ, nơi hội tụ những tài năng tiêu biểu từ khắp mọi miền đất nước. Hãy tự tin thể hiện mình, đây là bước đầu tiên để từ người hùng địa phương trở thành ngôi sao quốc gia.
+This is the national under-17 championship, where the country discovers and nurtures the future stars of badminton. Play your heart out and earn your place in the national junior team.|Đây là giải vô địch quốc gia lứa tuổi U17, nơi phát hiện và ươm mầm những ngôi sao tương lai của cầu lông nước nhà. Hãy thi đấu hết mình để ghi tên vào đội tuyển trẻ quốc gia.
+This is the last junior event before the senior game, where the finest young talents compete one final time. Close your junior years with a title and step confidently into the senior ranks.|Đây là giải đấu trẻ cuối cùng trước khi bước vào sân chơi chuyên nghiệp, nơi những tài năng trẻ xuất sắc nhất tranh tài lần cuối. Hãy khép lại tuổi trẻ bằng một danh hiệu để tự tin bước vào hàng ngũ người lớn.
+This is the national championship, the most prestigious stage in the country, where the very best fight for a single title. Fight for glory, for the winner earns the honour of wearing the national team shirt.|Đây là giải vô địch quốc gia, đấu trường danh giá nhất của cầu lông trong nước, nơi những tay vợt giỏi nhất cùng tranh một ngôi vô địch. Hãy chiến đấu vì vinh quang, người chiến thắng sẽ có vinh dự khoác áo đội tuyển quốc gia.
+These are the National Games, a great festival of sport bringing together athletes from every province. Compete for the pride of your home region, for a gold medal here is the finest gift to everyone who has supported you.|Đây là Đại hội thể thao toàn quốc, ngày hội lớn quy tụ vận động viên từ mọi tỉnh thành trên cả nước. Hãy thi đấu vì niềm tự hào của quê hương, tấm huy chương vàng nơi đây là món quà ý nghĩa nhất dành cho những người luôn ủng hộ bạn.
+This is the first level of the international tour, where hungry young players from many countries chase their chance. Stay patient and determined, because every point here builds the foundation of your climb up the world ranking.|Đây là cấp độ khởi đầu của đấu trường quốc tế, nơi những tay vợt trẻ đầy khát khao từ nhiều quốc gia tìm kiếm cơ hội. Hãy kiên trì và bền bỉ, từng điểm số ở đây là nền móng cho hành trình chinh phục bảng xếp hạng thế giới.
+This is an international series event, where you will face many different styles from around the world. Learn and adapt, and prove that you belong on this stage.|Đây là giải đấu quốc tế hệ Series, nơi bạn sẽ đối đầu với nhiều lối chơi và phong cách khác nhau đến từ khắp nơi trên thế giới. Hãy học hỏi và thích nghi để chứng minh bạn thuộc về đấu trường này.
+This is the top challenger event, the last gate before the world tour. Overcome this test and earn the ranking to play in the famous Open events.|Đây là giải Challenger cao nhất, cánh cửa cuối cùng trước khi bước vào hệ thống giải đấu thế giới. Hãy vượt qua thử thách này để có đủ thứ hạng góp mặt tại các giải Open danh tiếng.
+This is an Open 100, your first step onto the world tour alongside seasoned professionals. Savour the moment and give everything, because every win brings you closer to the top.|Đây là giải Open 100, lần đầu tiên bạn bước chân vào hệ thống giải đấu thế giới cùng những tay vợt chuyên nghiệp dày dạn kinh nghiệm. Hãy tận hưởng khoảnh khắc này và thi đấu hết mình, mỗi chiến thắng đều đưa bạn tiến gần hơn tới đỉnh cao.
+This is an Open 300, gathering ranked players from all five continents. Play with courage, because strong results here bring you closer to the prestigious Masters events.|Đây là giải Open 300, nơi quy tụ những tay vợt có thứ hạng cao đến từ khắp năm châu. Hãy thi đấu bản lĩnh, thành tích tốt ở đây sẽ đưa bạn đến gần hơn với các giải Masters danh giá.
+This is a Masters 500, where the top players in the world compete in front of packed stands. Shine here and the whole world will start to know your name.|Đây là giải Masters 500, nơi những tay vợt hàng đầu thế giới tranh tài trước những khán đài chật kín. Hãy tỏa sáng ở đây để cả thế giới bắt đầu biết đến tên tuổi của bạn.
+This is a Masters 750, where almost every top star of the game takes part. Keep a will of steel, for only the very best last until the final day.|Đây là giải Masters 750, nơi gần như mọi ngôi sao hàng đầu đều góp mặt. Hãy giữ vững tinh thần thép, bởi chỉ những người xuất sắc nhất mới có thể trụ vững đến ngày cuối cùng.
+This is a Masters 1000, one of the crown jewels of world badminton. Conquer it, for this title becomes the mark that defines your whole career.|Đây là giải Masters 1000, một trong những viên ngọc quý nhất của làng cầu lông thế giới. Hãy chinh phục nó, bởi danh hiệu này sẽ trở thành dấu ấn định hình cả sự nghiệp của bạn.
+These are the Tour Finals, closing the season for only the eight best players of the year. Prove that a whole season of hard work deserves the highest crown.|Đây là Tour Finals, giải đấu khép lại mùa giải chỉ dành cho tám tay vợt xuất sắc nhất năm. Hãy chứng minh cả một mùa giải nỗ lực của bạn xứng đáng với ngôi vương cao nhất.
+This is the continental championship, where you play for your flag against the strongest rivals of the region. Fight for the pride of your nation and carry your country to the top of the continent.|Đây là giải vô địch châu lục, nơi bạn thi đấu vì màu cờ sắc áo trước những đối thủ mạnh nhất khu vực. Hãy chiến đấu vì niềm tự hào dân tộc và đưa quốc gia của bạn lên đỉnh châu lục.
+This is the intercontinental event, where champions from all five continents meet to decide who is the strongest. Make history with a rare title that very few players have ever touched.|Đây là giải đấu liên châu lục, nơi các nhà vô địch từ khắp năm châu hội ngộ để phân định ai là người mạnh nhất. Hãy viết nên lịch sử với một danh hiệu hiếm hoi mà rất ít tay vợt từng chạm tới.
+This is the world championship, the summit every player dreams of conquering in their lifetime. Pour your heart into every shot and become champion of the world.|Đây là giải vô địch thế giới, đỉnh cao mà mọi tay vợt đều mơ ước được chinh phục trong đời. Hãy dồn hết tâm huyết vào từng đường cầu để trở thành nhà vô địch thế giới.
+These are the World Games, the greatest sporting event on the planet, held only once every four years. Compete for your country, for a gold medal here carves your name into history forever.|Đây là Đại hội thể thao thế giới, sự kiện thể thao vĩ đại nhất hành tinh, bốn năm mới diễn ra một lần. Hãy thi đấu vì quốc gia, tấm huy chương vàng nơi đây sẽ khắc tên bạn vào lịch sử mãi mãi.
 Total cost|Tổng chi phí
 Matches to win|Số trận để vô địch
 Test yourself|Thử thách bản thân
@@ -192,7 +213,6 @@ Write your legend|Ghi danh lịch sử
 Gear required|Trang bị cần có
 Needed for|Cần cho
 Open store|Mở cửa hàng
-Withdrawing costs the fee, a fine and ranking points.|Rút lui sẽ mất lệ phí, bị phạt tiền và trừ điểm xếp hạng.
 Withdraw from event|Rút lui khỏi giải
 Fee not refunded|Lệ phí không hoàn
 Withdrawal fine|Phạt rút lui
@@ -234,6 +254,8 @@ Milestones completed|Cột mốc đã hoàn thành
 Unlock requirements|Điều kiện mở khóa
 Win milestone|Vô địch cột mốc
 No milestone completed yet|Chưa hoàn thành cột mốc nào
+Win in the calendar to see it here|Vô địch trong lịch đấu để ghi danh ở đây
+Every milestone is behind you|Mọi cột mốc đã ở phía sau bạn
 You completed the career road|Bạn đã hoàn thành hành trình sự nghiệp
 Required|Bắt buộc
 Next week|Tuần sau

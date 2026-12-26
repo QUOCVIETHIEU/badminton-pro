@@ -994,6 +994,9 @@ Widget _trainButton(
   );
 }
 
+/// The line above a play button: which round, and against whom.
+String _matchKicker(Season s) => '${s.round}  ·  vs ${s.rival['alias']}';
+
 Widget _hubButton(
   String title,
   VoidCallback? action, {
