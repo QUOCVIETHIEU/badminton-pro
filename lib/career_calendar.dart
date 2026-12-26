@@ -379,14 +379,16 @@ List<Widget> _milestoneHeader({
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: pill == 'Locked'
+                  ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
+                  : const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: pillColor,
                 borderRadius: BorderRadius.circular(4),
               ),
               // A locked milestone shows just a padlock.
               child: pill == 'Locked'
-                  ? const Icon(Icons.lock_rounded, size: 11, color: navy)
+                  ? const Icon(Icons.lock_rounded, size: 8, color: navy)
                   : Text(
                       _tr(pill).toUpperCase(),
                       style: const TextStyle(
