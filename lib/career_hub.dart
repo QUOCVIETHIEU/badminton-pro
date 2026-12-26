@@ -966,7 +966,6 @@ Widget _hubButton(
         shape: _cut,
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(horizontal: 5),
         foregroundColor: primary ? navy : _ice,
         backgroundColor: primary ? lime : const Color(0x56173553),
         side: primary ? null : const BorderSide(color: Color(0x384897c0)),

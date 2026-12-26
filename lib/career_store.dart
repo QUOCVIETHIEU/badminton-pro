@@ -16,7 +16,7 @@ class CareerStore {
   CareerStore._(this.db);
   final Database db;
   static Future<CareerStore> open() async {
-    final path = '${await getDatabasesPath()}/rally-career.sqlite';
+    final path = await _path;
     if (!await databaseExists(path)) {
       final seed = await rootBundle.load('career/catalog.sqlite');
       await databaseFactory.writeDatabaseBytes(
@@ -143,6 +143,125 @@ class CareerStore {
       await db.execute('DETACH DATABASE seed');
       await databaseFactory.deleteDatabase(seedPath);
     }
+  }
+
+  static Future<String> get _path async =>
+      '${await getDatabasesPath()}/rally-career.sqlite';
+
+  /// Deletes every career on this device: the save file goes and the next
+  /// open starts again from the bundled catalog.
+  static Future<void> wipe(CareerStore? store) async {
+    await store?.db.close();
+    await deleteDatabase(await _path);
+  }
+
+  /// Starts [owner]'s career over. Road progress, cups, medals, results,
+  /// ranking points and the items won at events go; the player, the money
+  /// on hand, the items bought in the store and training stay. Returns the
+  /// new profile id.
+  Future<String> restart(String owner) async {
+    final old = await load(owner);
+    final summaries = [
+      for (final row in await db.rawQuery(
+        'SELECT kind,payload_json FROM journal WHERE owner=?',
+        [owner],
+      ))
+        (
+          row.str('kind'),
+          (jsonDecode(row.str('payload_json')) as Map)['summary'] as String? ??
+              '',
+          (jsonDecode(row.str('payload_json')) as Map)['reward'] as String? ??
+              '',
+        ),
+    ];
+    // Store purchases log "Bought <name>"; event payouts log their reward
+    // as " • <name> ×<qty>".
+    final bought = {
+      for (final (_, summary, _) in summaries)
+        if (summary.startsWith('Bought ')) summary.substring(7),
+    };
+    final won = <String, int>{};
+    final reward = RegExp(r'•\s*(.+?)\s*×(\d+)');
+    for (final (_, _, line) in summaries) {
+      for (final m in reward.allMatches(line)) {
+        won[m[1]!] = (won[m[1]!] ?? 0) + int.parse(m[2]!);
+      }
+    }
+    final inventory = await db.rawQuery(
+      'SELECT v.item,v.qty,v.equipped,i.name,i.category,i.tier FROM inventory v JOIN item i ON i.id=v.item WHERE v.owner=?',
+      [owner],
+    );
+    final fresh = await create(
+      old.p.str('display_name'),
+      old.p.str('nation'),
+      old.p.str('zone'),
+      old.p.str('division'),
+      old.lookId,
+      leftHanded: old.leftHanded,
+    );
+    try {
+      await db.transaction((t) async {
+        await t.update(
+          'profile',
+          {
+            'appearance': old.p['appearance'],
+            'resilience': old.p['resilience'],
+            'fitness': old.p['fitness'],
+          },
+          where: 'id=?',
+          whereArgs: [fresh],
+        );
+        // The new profile starts with the welcome grant; carry the rest.
+        await t.insert('ledger', {
+          'owner': fresh,
+          'token': 'carry',
+          'week_no': 1,
+          'amount': old.money - 100,
+          'reason': 'Carried over',
+        });
+        for (final row in inventory) {
+          final name = row.str('name');
+          final drink = row['category'] == 'Drink';
+          if (!drink && row.numAt('tier') == 0) continue; // Given anew.
+          final qty = drink
+              ? max(0, row.numAt('qty') - (won[name] ?? 0))
+              : (won.containsKey(name) && !bought.contains(name))
+              ? 0
+              : row.numAt('qty');
+          await t.rawInsert(
+            'INSERT OR REPLACE INTO inventory(owner,item,qty,equipped) VALUES(?,?,?,NULL)',
+            [fresh, row['item'], qty],
+          );
+          if (row['equipped'] != null && qty > 0) {
+            await t.rawUpdate(
+              'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
+              [fresh, row['equipped']],
+            );
+            await t.rawUpdate(
+              'UPDATE inventory SET equipped=? WHERE owner=? AND item=?',
+              [row['equipped'], fresh, row['item']],
+            );
+          }
+        }
+        // Keep the purchase records, so a later reset still knows them.
+        var n = 0;
+        for (final (kind, summary, _) in summaries) {
+          if (!summary.startsWith('Bought ')) continue;
+          await t.insert('journal', {
+            'owner': fresh,
+            'token': 'carry/${n++}',
+            'week_no': 1,
+            'kind': kind,
+            'payload_json': jsonEncode({'summary': summary}),
+          });
+        }
+        await t.delete('profile', where: 'id=?', whereArgs: [owner]);
+      });
+    } catch (_) {
+      await db.delete('profile', where: 'id=?', whereArgs: [fresh]);
+      rethrow;
+    }
+    return fresh;
   }
 
   Future<List<RowData>> profiles() =>
@@ -1282,12 +1401,43 @@ class Season {
     return '$summary  +\$$money';
   });
 
-  /// Leave the current tournament between matches. Nothing is paid and the
-  /// fee is not refunded. The event stays open: enter again to replay it
-  /// from the first round.
+  /// What leaving the current event costs: the fee already paid is gone, a
+  /// fine of half of it (at least \$5, never more than the player has) and
+  /// a tenth of the event's ranking points off the counted results.
+  ({int fee, int fine, int points}) get withdrawal {
+    final e = event;
+    if (e == null) return (fee: 0, fine: 0, points: 0);
+    final fee = cost(e);
+    final held = recent.fold<int>(0, (sum, r) => sum + r.numAt('world'));
+    return (
+      fee: fee,
+      fine: min(money, max(5, (fee * .5).round())),
+      points: min(held, (e.numAt('points') * .1).round()),
+    );
+  }
+
+  /// Leave the current tournament between matches. The fee is not refunded,
+  /// a fine is paid and ranking points are lost (see [withdrawal]). The
+  /// event stays open: enter again to replay it from the first round.
   Future<void> withdraw() => action('Withdrew', (t) async {
     final e = event;
     if (e == null) throw StateError('No tournament to leave');
+    final cost = withdrawal;
+    if (cost.fine > 0) await cash(t, -cost.fine, 'Withdrawal fine');
+    // Take the points off the best counted results first.
+    var left = cost.points;
+    for (final row in await t.rawQuery(
+      "SELECT rowid,world FROM result WHERE owner=? AND athlete='SELF' AND world>0 AND week_no>? ORDER BY world DESC",
+      [id, week - 52],
+    )) {
+      if (left <= 0) break;
+      final take = min(left, row.numAt('world'));
+      await t.rawUpdate('UPDATE result SET world=world-? WHERE rowid=?', [
+        take,
+        row['rowid'],
+      ]);
+      left -= take;
+    }
     await t.update(
       'entry',
       {'state': 'withdrawn', 'result': 'WD'},
@@ -1299,7 +1449,7 @@ class Season {
       week,
     ]);
     await advance(t, chapter);
-    return "${e['name']}  ·  Withdrew";
+    return "${e['name']}  ·  Withdrew  -\$${cost.fine}  -${cost.points} pts";
   });
 
   /// Before the last group match, what each result of the player's match

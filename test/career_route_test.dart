@@ -297,7 +297,7 @@ void main() {
     expect(Season.pointsFor({'tier': 'National', 'points': 500}, 'F'), 425);
   });
 
-  test('withdrawing pays nothing and the event can be replayed', () async {
+  test('withdrawing costs a fine and the event can be replayed', () async {
     final dir = await Directory.systemTemp.createTemp('withdraw');
     await databaseFactory.setDatabasesPath(dir.path);
     final store = await CareerStore.open();
@@ -320,12 +320,18 @@ void main() {
     s = await store.load(id);
     expect(s.event, isNotNull, reason: 'one win should keep the player in');
     final paid = s.money - money;
+    final cost = s.withdrawal;
+    expect(cost.fine, greaterThanOrEqualTo(5), reason: 'a minimum fine');
     await s.withdraw();
     s = await store.load(id);
     expect(s.event, isNull);
     expect(s.chapter, 0);
     expect(s.week, week + 1);
-    expect(s.money - money, paid, reason: 'withdrawing pays no prize');
+    expect(
+      s.money - money,
+      paid - cost.fine,
+      reason: 'withdrawing pays no prize and charges the fine',
+    );
     expect(
       (await store.db.rawQuery(
         'SELECT state FROM entry WHERE owner=? AND week_no=?',
@@ -356,6 +362,69 @@ void main() {
     await store.db.close();
     await dir.delete(recursive: true);
   });
+
+  test(
+    'resetting tournaments keeps the player, money and bought items',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('restart');
+      await databaseFactory.setDatabasesPath(dir.path);
+      var store = await CareerStore.open();
+      final id = await store.create(
+        'Again',
+        'VN',
+        'AS',
+        'MS',
+        3,
+        leftHanded: true,
+      );
+      var s = await store.load(id);
+      // Buy and equip a tier 1 racket, then play the first milestone.
+      final racket = s.items.firstWhere(
+        (i) => i['category'] == 'Racket' && i['tier'] == 1,
+      );
+      await s.purchase(racket);
+      s = await store.load(id);
+      await s.enter(s.goalEvent!);
+      s = await store.load(id);
+      while (s.event != null) {
+        await s.finish(const [(15, 9), (15, 12)], false, const []);
+        s = await store.load(id);
+      }
+      expect(s.chapter, 1);
+      final money = s.money;
+      final fresh = await store.restart(id);
+      expect(await store.profiles(), hasLength(1));
+      s = await store.load(fresh);
+      expect(s.chapter, 0);
+      expect(s.week, 1);
+      expect(s.money, money);
+      expect(s.p.str('display_name'), 'Again');
+      expect(s.lookId, 3);
+      expect(s.leftHanded, isTrue);
+      expect(
+        s.items.firstWhere((i) => i['id'] == racket['id'])['owned'],
+        1,
+        reason: 'bought gear stays',
+      );
+      expect(s.p['racket'], 1, reason: 'and stays equipped');
+      expect(
+        (await store.db.rawQuery("SELECT count(*) n FROM entry WHERE owner=?", [
+          fresh,
+        ])).single['n'],
+        0,
+      );
+      // A second reset still knows the racket was bought.
+      final again = await store.restart(fresh);
+      s = await store.load(again);
+      expect(s.items.firstWhere((i) => i['id'] == racket['id'])['owned'], 1);
+      // Deleting everything leaves a fresh save with no players.
+      await CareerStore.wipe(store);
+      store = await CareerStore.open();
+      expect(await store.profiles(), isEmpty);
+      await store.db.close();
+      await dir.delete(recursive: true);
+    },
+  );
 
   for (final [nation, zone, division] in cases) {
     test(

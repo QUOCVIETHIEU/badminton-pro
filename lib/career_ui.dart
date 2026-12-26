@@ -231,8 +231,148 @@ class _CareerMenuState extends State<CareerMenu> {
     ),
   );
 
-  Future<void> _enter(Season s, RowData e) =>
-      change(() => s.enter(e), home: true);
+  /// Matches to win [e]: one per knockout round, plus three group games
+  /// before a knockout of the group's top two.
+  static int _matchesToWin(RowData e) {
+    final rounds = (log(e.numAt('draw')) / ln2).round();
+    return e['format'] == 'KO' ? rounds : 3 + rounds - 1;
+  }
+
+  Future<void> _enter(Season s, RowData e) async {
+    final cost = s.cost(e);
+    final milestone = s.goalEvent?['id'] == e['id'];
+    final bonus = milestone ? s.goal.numAt('bonus') : 0;
+    final points = e.numAt('points');
+    final ok = await _gameConfirm(
+      context,
+      accent: lime,
+      icon: Icons.how_to_reg_rounded,
+      kicker: 'Confirm entry',
+      title: e.str('name'),
+      subtitle: milestone
+          ? '${_tierLabel(e.str('tier'))}   ·   Milestone ${s.chapter + 1}'
+          : _tierLabel(e.str('tier')),
+      trophy: Trophy.of(e.str('id'), e.str('tier')),
+      figures: [
+        (
+          Icons.payments_rounded,
+          'Total cost',
+          cost == 0 ? 'Free' : '-\$$cost',
+          cost == 0 ? lime : const Color(0xffffbf68),
+        ),
+        (
+          Icons.sports_tennis_rounded,
+          'Matches to win',
+          '${_matchesToWin(e)}',
+          _aqua,
+        ),
+        (
+          Icons.emoji_events_rounded,
+          'Prize',
+          bonus > 0 ? '\$${e['prize']} + \$$bonus' : '\$${e['prize']}',
+          _gold,
+        ),
+        if (points > 0)
+          (Icons.leaderboard_rounded, 'Ranking points', '+$points', _aqua),
+      ],
+      warning: 'Withdrawing costs the fee, a fine and ranking points.',
+      action: 'Register now',
+    );
+    if (ok && mounted) await change(() => s.enter(e), home: true);
+  }
+
+  /// Settings: start the road again, keeping the player, money, bought
+  /// items and training. True once done.
+  Future<bool> resetTournaments() async {
+    final s = current;
+    if (s == null || busy) return false;
+    final ok = await _gameConfirm(
+      context,
+      accent: const Color(0xffff8a3d),
+      icon: Icons.restart_alt_rounded,
+      kicker: 'Reset tournament data',
+      title: 'Start the road again?',
+      subtitle: s.p.str('display_name'),
+      figures: [
+        (
+          Icons.flag_rounded,
+          'Road milestones',
+          '${s.chapter}/${s.lastChapter}',
+          _gold,
+        ),
+        (
+          Icons.leaderboard_rounded,
+          'World ranking',
+          '#${s.p['world_rank']}',
+          _aqua,
+        ),
+        (Icons.savings_rounded, 'Money on hand', '\$${s.money}', lime),
+      ],
+      lose: const [
+        'Road milestones',
+        'Cups and medals',
+        'Results and ranking points',
+        'Items won at events',
+        'Calendar and season',
+      ],
+      keep: const [
+        'Your player and appearance',
+        'Items you bought',
+        'Money on hand',
+        'Training progress',
+      ],
+      warning: 'This cannot be undone. Think it over before you decide.',
+      action: 'Hold to reset',
+      hold: true,
+    );
+    if (!ok || !mounted) return false;
+    await run(() async {
+      final fresh = await store!.restart(s.id);
+      await SharedPreferencesAsync().setString(_chosenProfile, fresh);
+      current = null;
+      saved = null;
+      tab = 0;
+      await _loadProfiles();
+      await read(fresh);
+    });
+    return true;
+  }
+
+  /// Settings: delete every career and every preference. True once done.
+  Future<bool> wipeAll() async {
+    if (busy) return false;
+    final ok = await _gameConfirm(
+      context,
+      accent: _danger,
+      icon: Icons.delete_forever_rounded,
+      kicker: 'Delete all data',
+      title: 'Erase everything?',
+      subtitle: 'Rally Court goes back to a fresh install.',
+      lose: const [
+        'Your player profile',
+        'All career progress',
+        'All items and money',
+        'App settings',
+      ],
+      warning: 'This cannot be undone. Think it over before you decide.',
+      action: 'Hold to delete',
+      hold: true,
+    );
+    if (!ok || !mounted) return false;
+    await run(() async {
+      await CareerStore.wipe(store);
+      store = null;
+      current = null;
+      saved = null;
+      slots = [];
+      tab = 0;
+      await SharedPreferencesAsync().clear();
+      await _Prefs.load();
+      _language.value = 'auto';
+      await _loadProfiles();
+    });
+    return true;
+  }
 
   Future<void> advanceTo(Season s, RowData event, int week) async {
     if (busy || s.event != null || week <= s.week) return;
@@ -403,7 +543,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                   () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const _SettingsPage(),
+                                      builder: (_) => _SettingsPage(menu: this),
                                     ),
                                   ),
                                 ),
@@ -1016,14 +1156,7 @@ class _CareerMenuState extends State<CareerMenu> {
             (3, 'Store', Icons.shopping_bag_rounded),
           ])
             _nav(label, icon, section == i, () => go(i)),
-          const SizedBox(width: 4),
-          _nav(
-            'Rankings',
-            Icons.leaderboard_rounded,
-            tab == 4,
-            () => go(4),
-            minor: true,
-          ),
+          _nav('Rankings', Icons.leaderboard_rounded, tab == 4, () => go(4)),
         ],
       ),
     );
@@ -1190,14 +1323,37 @@ class _CareerMenuState extends State<CareerMenu> {
   }
 
   Future<void> _withdraw(Season s, RowData e) async {
-    final ok = await _choose(
-      'Withdraw from ${e['name']}?',
-      'Nothing is paid and the fee is not refunded. The event stays open: enter again any time and play it from the first round.',
-      [('leave', 'Withdraw')],
+    final cost = s.withdrawal;
+    final ok = await _gameConfirm(
+      context,
+      accent: _danger,
+      icon: Icons.logout_rounded,
+      kicker: 'Withdraw from event',
+      title: e.str('name'),
+      subtitle: '${s.round}   ·   ${s.rival['alias']}',
+      trophy: Trophy.of(e.str('id'), e.str('tier')),
+      dimTrophy: true,
+      figures: [
+        (
+          Icons.money_off_rounded,
+          'Fee not refunded',
+          '-\$${cost.fee}',
+          const Color(0xffffbf68),
+        ),
+        (Icons.gavel_rounded, 'Withdrawal fine', '-\$${cost.fine}', _danger),
+        (
+          Icons.trending_down_rounded,
+          'Ranking points',
+          '-${cost.points}',
+          _danger,
+        ),
+      ],
+      warning:
+          'The event stays open: you can enter again from the first round.',
+      action: 'Hold to withdraw',
+      hold: true,
     );
-    if (ok == 'leave') {
-      await change(s.withdraw, home: true);
-    }
+    if (ok && mounted) await change(s.withdraw, home: true);
   }
 
   Future<void> weeklyTraining() async {

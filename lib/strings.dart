@@ -103,7 +103,6 @@ Language|Ngôn ngữ
 Settings|Cài đặt
 Auto|Tự động
 Menu language|Ngôn ngữ menu
-Matches always stay in English|Trận đấu luôn hiển thị tiếng Anh
 Display|Hiển thị
 Match controls size|Kích thước điều khiển trận
 Scoreboard and buttons during matches|Bảng điểm và các nút trong trận
@@ -181,6 +180,44 @@ weeks without competing. No prize money or points, and Form drops a star each we
 All milestones complete|Đã vượt qua mọi cột mốc
 Next milestone|Mục tiêu tiếp theo
 Upcoming events|Giải đấu sắp tới
+Confirm entry|Xác nhận đăng ký
+Total cost|Tổng chi phí
+Matches to win|Số trận để vô địch
+Withdrawing costs the fee, a fine and ranking points.|Rút lui sẽ mất lệ phí, bị phạt tiền và trừ điểm xếp hạng.
+Withdraw from event|Rút lui khỏi giải
+Fee not refunded|Lệ phí không hoàn
+Withdrawal fine|Phạt rút lui
+The event stays open: you can enter again from the first round.|Giải vẫn mở: bạn có thể đăng ký lại từ vòng đầu.
+Hold to withdraw|Giữ để rút lui
+Hold to reset|Giữ để xóa dữ liệu
+Hold to delete|Giữ để xóa tất cả
+Reset tournament data|Xóa dữ liệu giải đấu
+Start the road again?|Bắt đầu lại hành trình?
+Road milestones|Cột mốc hành trình
+Money on hand|Tiền hiện có
+Cups and medals|Cúp và huy chương
+Results and ranking points|Kết quả và điểm xếp hạng
+Items won at events|Vật phẩm nhận từ giải đấu
+Calendar and season|Lịch thi đấu và mùa giải
+Your player and appearance|Cầu thủ và ngoại hình
+Items you bought|Vật phẩm đã mua
+Training progress|Tiến độ tập luyện
+This cannot be undone. Think it over before you decide.|Không thể hoàn tác. Hãy cân nhắc kỹ trước khi quyết định.
+Delete all data|Xóa toàn bộ dữ liệu
+Erase everything?|Xóa sạch mọi thứ?
+Rally Court goes back to a fresh install.|Rally Court sẽ trở về như lúc mới cài đặt.
+Your player profile|Hồ sơ cầu thủ
+All career progress|Toàn bộ tiến trình sự nghiệp
+All items and money|Toàn bộ vật phẩm và tiền
+App settings|Cài đặt ứng dụng
+Will be deleted|Sẽ bị xóa
+Will be kept|Được giữ lại
+Nothing|Không có gì
+Save data|Dữ liệu lưu
+Cups, medals, results and event rewards|Cúp, huy chương, kết quả và phần thưởng giải
+Everything, back to a fresh install|Mọi thứ, như lúc mới cài đặt
+Reset|Xóa
+Delete|Xóa hết
 Completed|Đã hoàn thành
 Milestones left|Cột mốc còn lại
 Milestones completed|Cột mốc đã hoàn thành

@@ -57,6 +57,10 @@ class _CalendarState extends State<_Calendar> {
   double step = 220;
   int perPage = 1;
 
+  /// Milestones on the rail, in order, and the first one in view.
+  List<int> shown = [];
+  int first = 0;
+
   @override
   void dispose() {
     scroll.dispose();
@@ -66,9 +70,12 @@ class _CalendarState extends State<_Calendar> {
   bool track(ScrollMetrics m) {
     if (m.axis != Axis.horizontal) return false;
     final b = m.extentBefore, a = m.extentAfter;
-    final changed = (b > 1) != (before > 1) || (a > 1) != (after > 1);
+    final f = (m.pixels / step).round();
+    final changed =
+        (b > 1) != (before > 1) || (a > 1) != (after > 1) || f != first;
     before = b;
     after = a;
+    first = f;
     // Metrics can change during layout; rebuild after the frame.
     if (changed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -90,6 +97,17 @@ class _CalendarState extends State<_Calendar> {
     );
   }
 
+  /// Turns the rail to the first card of act [act].
+  void jump(int act) {
+    final i = shown.indexWhere((id) => _actOf(id) == act);
+    if (i < 0 || !scroll.hasClients) return;
+    scroll.animateTo(
+      (i * step).clamp(0, scroll.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
@@ -99,10 +117,18 @@ class _CalendarState extends State<_Calendar> {
     final ids = widget.done
         ? [for (var id = min(s.chapter, last); id >= 1; id--) id]
         : [for (var id = s.chapter + 1; id <= last; id++) id];
-    final cards = <Widget>[
+    shown = [
       for (final id in ids)
-        if (s.roadEvents[id - 1] != null)
-          _Milestone(key: ValueKey(id), menu: widget.menu, season: s, id: id),
+        if (s.roadEvents[id - 1] != null) id,
+    ];
+    // Acts with a card in view light up in the header.
+    final inView = {
+      for (var i = first; i < min(first + perPage, shown.length); i++)
+        if (i >= 0) _actOf(shown[i]),
+    };
+    final cards = <Widget>[
+      for (final id in shown)
+        _Milestone(key: ValueKey(id), menu: widget.menu, season: s, id: id),
       if (ids.isEmpty)
         widget.done
             ? _Notice(
@@ -118,51 +144,65 @@ class _CalendarState extends State<_Calendar> {
     ];
 
     final header = SizedBox(
-      height: 26,
+      height: 32,
       child: Row(
         children: [
-          Icon(
-            widget.done ? Icons.task_alt_rounded : Icons.event_note_rounded,
-            size: 16,
-            color: _aqua,
-          ),
-          const SizedBox(width: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: _caption(
-              widget.done
-                  ? 'MILESTONES COMPLETED  ·  ${ids.length}'
-                  : 'MILESTONES LEFT  ·  ${ids.length}',
-              _aqua,
+          // Road progress: the count, then a rule that runs into the acts.
+          _caption('MILESTONES COMPLETED', _ice),
+          const SizedBox(width: 9),
+          Container(
+            padding: const EdgeInsets.fromLTRB(9, 2, 10, 3),
+            decoration: ShapeDecoration(
+              color: lime.withAlpha(22),
+              shape: BeveledRectangleBorder(
+                side: BorderSide(color: lime.withAlpha(150)),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(6),
+                  bottomRight: Radius.circular(6),
+                ),
+              ),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${s.chapter}',
+                    style: const TextStyle(fontSize: 15, color: lime),
+                  ),
+                  TextSpan(
+                    text: '/$last',
+                    style: const TextStyle(fontSize: 11, color: _muted),
+                  ),
+                ],
+              ),
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontStyle: FontStyle.italic,
+                height: 1.1,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
-          // Road progress, the same count as the map's.
+          const SizedBox(width: 10),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SizedBox(
-                width: 160,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: last == 0 ? 0 : s.chapter / last,
-                    minHeight: 5,
-                    color: lime,
-                    backgroundColor: const Color(0x334ea8df),
-                  ),
+            child: Container(
+              height: 1.5,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0x99d4ff3f),
+                    Color(0x334ea8df),
+                    Color(0x14ffffff),
+                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${s.chapter}/$last',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              color: white,
-            ),
+          const SizedBox(width: 10),
+          // One tab per act: lit while its cards are on screen, tap to go.
+          _actTrack(
+            inView: inView,
+            open: (a) => shown.any((id) => _actOf(id) == a),
+            onTap: jump,
           ),
         ],
       ),
@@ -405,44 +445,316 @@ List<Widget> _milestoneHeader({
   ),
 ];
 
+/// First milestone of the Super Grand Slam row, the road's last stretch.
+const _grandSlam = 16;
+
+/// Act of milestone [id], 0 to 4.
+int _actOf(int id) =>
+    max(0, _acts.indexWhere((a) => id >= a.first && id <= a.last));
+
+/// The five acts as one connected track of hex badges, like the road map:
+/// acts in view are lit in their metal, the others wait in outline; a tap
+/// turns the rail to that act.
+Widget _actTrack({
+  required Set<int> inView,
+  required bool Function(int) open,
+  required void Function(int) onTap,
+}) {
+  Widget link(int a) {
+    final lit = inView.contains(a) && inView.contains(a + 1);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      width: 12,
+      height: 2,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(1),
+        gradient: LinearGradient(
+          colors: [
+            _metals[a][1].withAlpha(lit ? 255 : 70),
+            _metals[a + 1][1].withAlpha(lit ? 255 : 70),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget badge(int a) {
+    final m = _metals[a], on = inView.contains(a), can = open(a);
+    final size = on ? 26.0 : 22.0;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: can ? () => onTap(a) : null,
+      child: SizedBox(
+        width: 28,
+        height: 30,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: size,
+            height: size * 1.1,
+            child: CustomPaint(
+              painter: _HexPainter(
+                fill: on
+                    ? m
+                    : const [
+                        Color(0xff1f3550),
+                        Color(0xff142639),
+                        Color(0xff0c1a29),
+                      ],
+                edge: on
+                    ? white.withAlpha(180)
+                    : m[1].withAlpha(can ? 170 : 60),
+                glow: on ? m[0] : null,
+                selected: false,
+              ),
+              child: Center(
+                child: Text(
+                  _acts[a].numeral,
+                  style: TextStyle(
+                    fontSize: on ? 10 : 8.5,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: on
+                        ? const Color(0xff0b1522)
+                        : can
+                        ? m[0]
+                        : _muted.withAlpha(90),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var a = 0; a < _acts.length; a++) ...[
+        if (a > 0) link(a - 1),
+        badge(a),
+      ],
+    ],
+  );
+}
+
 /// Card frame shared by the calendar's cards: cut corners and a tinted edge.
+/// A milestone card dresses up with its act: [level] 0 is a plain bronze
+/// card, each act after it adds engraving, filigree, a sheen and sparkle.
 Widget _fixtureFrame({
   required Color edge,
   required Widget body,
   Widget? footer,
   bool focus = false,
-}) => Container(
-  clipBehavior: Clip.antiAlias,
-  decoration: ShapeDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: focus
-          ? const [Color(0xf71a4560), Color(0xf2091729)]
-          : const [Color(0xf2142c47), Color(0xf2091729)],
-    ),
-    shape: _cut.copyWith(side: BorderSide(color: edge)),
-  ),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      // Everything above the buttons; shrinks only when it cannot fit.
-      Expanded(
-        child: LayoutBuilder(
-          builder: (_, c) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topCenter,
-            child: SizedBox(width: c.maxWidth, child: body),
-          ),
-        ),
+  int level = 0,
+  List<Color>? metal,
+}) {
+  final top = metal == null
+      ? (focus ? const Color(0xf71a4560) : const Color(0xf2142c47))
+      : Color.lerp(
+          focus ? const Color(0xf71a4560) : const Color(0xf2142c47),
+          metal[2],
+          .08 + .06 * level,
+        )!;
+  return Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: ShapeDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [top, const Color(0xf2091729)],
       ),
-      if (footer != null)
-        Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: footer)
-      else
-        const SizedBox(height: 8),
-    ],
-  ),
-);
+      shape: _cut.copyWith(
+        side: BorderSide(color: edge, width: 1 + .25 * level),
+      ),
+      shadows: metal != null && level >= 3
+          ? [
+              BoxShadow(
+                color: metal[1].withAlpha(40 + 20 * (level - 3)),
+                blurRadius: 14,
+              ),
+            ]
+          : null,
+    ),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (metal != null && level > 0)
+          IgnorePointer(child: CustomPaint(painter: _Finish(level, metal))),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Everything above the buttons; shrinks only when it cannot fit.
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, c) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(width: c.maxWidth, child: body),
+                ),
+              ),
+            ),
+            if (footer != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                child: footer,
+              )
+            else
+              const SizedBox(height: 8),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// The finish of a milestone card, richer with every act.
+class _Finish extends CustomPainter {
+  const _Finish(this.level, this.metal);
+  final int level;
+  final List<Color> metal;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, r = Offset.zero & size;
+    // Act II on: fine engraved diagonals, like guilloché.
+    final hair = Paint()
+      ..color = metal[0].withAlpha(6 + 3 * level)
+      ..strokeWidth = .6;
+    for (double x = -h; x < w; x += 13 - level.toDouble()) {
+      canvas.drawLine(Offset(x, h), Offset(x + h, 0), hair);
+    }
+    if (level >= 3) {
+      // A sheen over the top and one glare stripe.
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, w, h * .34),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x16ffffff), Color(0x00ffffff)],
+          ).createShader(Rect.fromLTWH(0, 0, w, h * .34)),
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * .62, 0)
+          ..lineTo(w * .62 + 22, 0)
+          ..lineTo(w * .62 + 22 - h * .5, h)
+          ..lineTo(w * .62 - h * .5, h)
+          ..close(),
+        Paint()..color = const Color(0x08ffffff),
+      );
+      // An inner frame.
+      canvas.drawPath(
+        _cut.getOuterPath(r.deflate(5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .8
+          ..color = metal[1].withAlpha(70),
+      );
+    }
+    if (level >= 4) {
+      // A gem glow behind the cup and scattered sparkles.
+      canvas.drawCircle(
+        Offset(w / 2, h * .27),
+        w * .5,
+        Paint()
+          ..shader =
+              RadialGradient(
+                colors: [metal[1].withAlpha(60), metal[1].withAlpha(0)],
+              ).createShader(
+                Rect.fromCircle(center: Offset(w / 2, h * .27), radius: w * .5),
+              ),
+      );
+      final spark = Paint()..color = metal[0].withAlpha(170);
+      for (final (fx, fy, k) in const [
+        (.12, .18, 4.0),
+        (.88, .34, 3.0),
+        (.2, .6, 2.5),
+        (.84, .72, 4.0),
+        (.5, .06, 2.5),
+        (.32, .9, 3.0),
+      ]) {
+        final c = Offset(w * fx, h * fy);
+        canvas.drawPath(
+          Path()
+            ..moveTo(c.dx, c.dy - k)
+            ..quadraticBezierTo(c.dx, c.dy, c.dx + k, c.dy)
+            ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + k)
+            ..quadraticBezierTo(c.dx, c.dy, c.dx - k, c.dy)
+            ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - k),
+          spark,
+        );
+      }
+    }
+    if (level >= 2) {
+      // Metal filigree in the two square corners.
+      // The Super Grand Slam trims its filigree in gold.
+      final trim = level >= 5
+          ? const [Color(0xfffff1b8), Color(0xffe3ad2b)]
+          : [metal[0], metal[1]];
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(colors: trim).createShader(r);
+      void bracket(Offset o, double dx, double dy, double k) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(o.dx + dx * k, o.dy)
+            ..lineTo(o.dx, o.dy)
+            ..lineTo(o.dx, o.dy + dy * k),
+          line,
+        );
+        canvas.drawCircle(
+          o + Offset(dx * (k + 4), 0),
+          1.3,
+          Paint()..color = trim[0],
+        );
+        canvas.drawCircle(
+          o + Offset(0, dy * (k + 4)),
+          1.3,
+          Paint()..color = trim[0],
+        );
+      }
+
+      final k = 12.0 + 3 * min(level, 4);
+      bracket(Offset(w - 7, 7), -1, 1, k);
+      bracket(Offset(7, h - 7), 1, -1, k);
+      if (level >= 3) {
+        line.strokeWidth = .9;
+        bracket(Offset(w - 11, 11), -1, 1, k * .55);
+        bracket(Offset(11, h - 11), 1, -1, k * .55);
+      }
+      if (level >= 5) {
+        // A gold rule along the top edge with a jewel at its centre.
+        canvas.drawLine(
+          Offset(w * .3, 2.5),
+          Offset(w * .7, 2.5),
+          Paint()
+            ..strokeWidth = 1.2
+            ..shader = const LinearGradient(
+              colors: [Color(0x00e3ad2b), Color(0xfffff1b8), Color(0x00e3ad2b)],
+            ).createShader(Rect.fromLTWH(w * .3, 0, w * .4, 5)),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w / 2, 0)
+            ..lineTo(w / 2 + 4, 3)
+            ..lineTo(w / 2, 6.5)
+            ..lineTo(w / 2 - 4, 3)
+            ..close(),
+          Paint()..color = const Color(0xffffe69a),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Finish old) => old.level != level;
+}
 
 /// A cup on a lit stand.
 Widget _showcase(Trophy t, double height, {bool dim = false}) => SizedBox(
@@ -795,7 +1107,6 @@ class _Milestone extends StatelessWidget {
     final Widget? footer = !next
         ? null
         : SizedBox(
-            height: 52,
             child: active
                 ? _hubButton(
                     menu.saved == null ? 'Play match' : 'Continue match',
@@ -823,8 +1134,14 @@ class _Milestone extends StatelessWidget {
                 : _hubButton('Not eligible', null),
           );
     return _fixtureFrame(
-      edge: tint.withAlpha(next ? 190 : 80),
+      edge: next
+          ? tint.withAlpha(200)
+          : id >= _grandSlam
+          ? _gold.withAlpha(170)
+          : metal[1].withAlpha(70 + 30 * act),
       focus: next,
+      level: id >= _grandSlam ? 5 : act,
+      metal: metal,
       body: body,
       footer: footer,
     );

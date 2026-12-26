@@ -8,7 +8,8 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   1. tighten spacing, padding and copy;
   2. split it into tabs or sections;
   3. as a last resort, wrap the body in `FittedBox(fit: BoxFit.scaleDown)`.
-- **Long lists go sideways.** When a list of cards cannot fit, show it as a horizontal rail of full-height cards (the Calendar is the model: the next milestone is the rail's first card and the locked ones follow; won milestones move to Completed). Do not pin a card beside the rail. Milestones unlock in order, so their cards show no weeks or dates, only the unlock requirements. Size cards to fill the row at about 210 px each. Show lime arrow buttons at the edges only while more cards sit off screen, and turn the rail by whole cards so none is left cut off.
+- **Long lists go sideways.** When a list of cards cannot fit, show it as a horizontal rail of full-height cards (the Calendar is the model: the next milestone is the rail's first card and the locked ones follow; won milestones move to Completed). Do not pin a card beside the rail. Milestones unlock in order, so their cards show no weeks or dates, only the unlock requirements. Milestone cards grow richer with the act (`_Finish`): Act I plain bronze, II engraved, III adds filigree corners, IV a sheen and inner frame, V gem glow and sparkles, and the Super Grand Slam (16–22) gold trim. Above the rail, a connected track of hex badges I–V lights up the acts while their cards are in view and jump to them on tap. Size cards to fill the row at about 210 px each. Show lime arrow buttons at the edges only while more cards sit off screen, and turn the rail by whole cards so none is left cut off.
+- **Settings use tabs.** Group settings by feature: a rail of tabs on the left (Language, Display, Sound, Controls, Save data) and one panel on the right with the open group. Both fill the screen to the bottom: the tabs share the rail height and the credits sit at the foot of the panel. The Save data tab and panel are tinted red. Do not stack every group on one page.
 - **Target sizes.** Check every page at 740×360 (the smallest phone), 844×390 and 1280×800.
 - **Safe area.** Keep `SafeArea` so content clears the notch. Do not add more side margin on top of it. Notched devices get 0 extra side padding; other devices get 12 px. At the bottom, menus keep only 40% of the home-indicator inset, so pages reach lower while buttons stay clear of the swipe.
 - **Spacing.** Use small fixed gaps between cards (6–10 px) and keep a page's gaps consistent. Make a card bigger by giving it more flex, not more margin.
@@ -47,6 +48,12 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   - Use dark navy panels at 75–80 % opacity, not clear glass or mirror effects.
   - Keep the top centre narrow so it does not cover the umpires.
 - **Fit names.** Panels with player names, such as the scoreboard, size themselves to the text instead of cutting it off.
+
+## Confirmations
+
+- Use `_gameConfirm` (lib/game_dialog.dart) for any choice that spends money, costs progress or deletes data, never a plain `AlertDialog`. It shows the event's cup or an icon badge, figure tiles for what it costs and pays, what will be deleted and what will be kept, and a warning line.
+- Lime accent for entering, red (`_danger`) for withdrawing or deleting, orange for a partial reset.
+- Anything that cannot be undone (withdrawing, resetting, deleting) confirms with a press-and-hold button, not a tap.
 
 ## Trophies
 
