@@ -92,13 +92,16 @@ class Game extends StatefulWidget {
   final RowData? saved;
   final _Drill? _practice;
   final bool _weekly;
-  const Game({super.key, this.season, this.saved})
+  // The career player shown on the Quick Match setup, when there is one.
+  final QuickProfile? me;
+  const Game({super.key, this.season, this.saved, this.me})
     : _practice = null,
       _weekly = false;
   const Game._practiceGame(Season owner, _Drill drill, this._weekly)
     : season = owner,
       _practice = drill,
-      saved = null;
+      saved = null,
+      me = null;
   @override
   State<Game> createState() => _GameState();
 }
@@ -665,6 +668,7 @@ class _GameState extends State<Game>
                   onWoman: (value) => setState(() => _asWoman = value),
                   start: _startQuickMatch,
                   exit: exitGame,
+                  me: widget.me,
                 ),
               )
             else if (countdown > 0)

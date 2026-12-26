@@ -409,15 +409,20 @@ Start Match|Bắt đầu trận
 Exhibition · offline|Giao hữu · ngoại tuyến
 Match setup|Thiết lập trận
 Your pair|Cặp của bạn
+Guest|Khách
 CPU|Máy
-Scouting report|Phân tích đối thủ
 Max form|Phong độ tối đa
 100 stamina|100 thể lực
 Mythic gear|Trang bị thần thoại
-Steady rallies and forgiving placement. A good warm-up.|Đánh chắc tay, ít ép góc. Phù hợp để khởi động.
-Quick to the shuttle and ready to punish a short lift.|Di chuyển nhanh, sẵn sàng trừng phạt mọi cú lốp ngắn.
-Sharp reactions, heavy smashes and very few free points.|Phản xạ nhạy, đập cầu uy lực và hiếm khi cho không điểm.
-Tour-level pace. Every weak reply comes back as a winner.|Tốc độ đẳng cấp World Tour. Mọi cú trả yếu đều bị dứt điểm.
+Strengths|Điểm mạnh
+Slow tempo|Nhịp chậm
+Few smashes|Ít đập cầu
+Quick feet|Chân nhanh
+Punishes short lifts|Bắt lốp ngắn
+Heavy smash|Đập mạnh
+Few errors|Ít lỗi
+Top speed|Tốc độ tối đa
+No free points|Không cho điểm dễ
 Serve|Giao cầu
 Deep clear|Phông sâu
 Hold Clear, then release before red. Land in the last 1.5 m.|Giữ Phông, thả trước khi chuyển đỏ. Đưa cầu vào 1,5 m cuối sân.
@@ -471,6 +476,7 @@ Rush|Đánh nhanh
 Sculptor|Kiểm soát lưới
 Anchor|Trụ cuối sân
 AllRound|Toàn diện
+All-round|Toàn diện
 Deceiver|Biến hóa
 Scouted|Đã bắt bài
 Order of play|Lịch thi đấu

@@ -607,7 +607,8 @@ class _CareerMenuState extends State<CareerMenu> {
                                   () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const Game(),
+                                      builder: (_) =>
+                                          Game(me: _quickProfile(s)),
                                     ),
                                   ),
                                   accent: lime,
@@ -1816,5 +1817,18 @@ class _BeginButton extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// The career player as the Quick Match setup shows them.
+QuickProfile _quickProfile(Season s) {
+  final row = s.table.where((r) => r['athlete'] == 'SELF').firstOrNull;
+  return (
+    name: s.p.str('display_name'),
+    nation: s.p.str('nation'),
+    rank: s.p.numAt('world_rank'),
+    best: s.p.numAt('best_rank'),
+    points: row?.numAt('points') ?? 0,
+    left: s.leftHanded,
   );
 }

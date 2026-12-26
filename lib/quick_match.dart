@@ -34,6 +34,16 @@ class _QuickMatch extends Match {
       p == me ? 100 : super.openingEnergy(p, played);
 }
 
+/// The career player shown on the Quick Match setup.
+typedef QuickProfile = ({
+  String name,
+  String nation,
+  int rank,
+  int best,
+  int points,
+  bool left,
+});
+
 class _QuickSetup extends StatelessWidget {
   const _QuickSetup({
     required this.level,
@@ -44,6 +54,7 @@ class _QuickSetup extends StatelessWidget {
     required this.onWoman,
     required this.start,
     required this.exit,
+    this.me,
   });
 
   final int level;
@@ -53,6 +64,8 @@ class _QuickSetup extends StatelessWidget {
   final ValueChanged<MatchMode> onMode;
   final ValueChanged<bool> onWoman;
   final VoidCallback start, exit;
+  // Null without a career: the card then shows a guest.
+  final QuickProfile? me;
 
   static const _doubles = [MatchMode.men, MatchMode.women, MatchMode.mixed];
   static const _orange = Color(0xffffa94d);
@@ -252,71 +265,291 @@ class _QuickSetup extends StatelessWidget {
     ),
   );
 
-  /// The matchup card: the player against the chosen opponent.
-  Widget _matchup() {
-    final d = difficulties[level];
-    Widget side(String who, String name, Color color, IconData icon) => Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xff0b1a2e),
-            border: Border.all(color: color, width: 2),
-            boxShadow: [BoxShadow(color: color.withAlpha(90), blurRadius: 16)],
+  /// Back to the main menu: a small capsule with the arrow in its own
+  /// ring, like the setup's steppers.
+  Widget _backButton() => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: exit,
+      borderRadius: BorderRadius.circular(20),
+      child: Ink(
+        padding: const EdgeInsets.fromLTRB(3, 3, 11, 3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: const Color(0x334ea8df),
+          border: Border.all(color: const Color(0x664ea8df)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 7,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xff0b1a2e),
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                size: 14,
+                color: _ice,
+              ),
+            ),
+            _T(
+              'Main menu',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: _ice,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// The player's own card, an ID in the ranking style: avatar and name,
+  /// then the world rank in large lime type, then best rank and points.
+  Widget _playerCard() {
+    final p = me;
+    Widget stat(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 1,
+        children: [
+          _T(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 9.5, color: _muted),
           ),
-          child: Icon(icon, color: color, size: 28),
-        ),
-        _caption(who, _muted),
-        _T(
-          name,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            fontStyle: FontStyle.italic,
-            color: color,
-          ),
-        ),
-      ],
-    );
-    final pair = !_single;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        side(
-          pair ? 'YOUR PAIR' : 'YOU',
-          pair ? mode.title : 'Player',
-          lime,
-          pair ? Icons.people_alt_rounded : Icons.person_rounded,
-        ),
-        ShaderMask(
-          shaderCallback: (r) => const LinearGradient(
-            colors: [lime, Color(0xffff6b6b)],
-          ).createShader(r),
-          child: const Text(
-            'VS',
-            style: TextStyle(
-              fontSize: 30,
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
               fontWeight: FontWeight.w900,
               fontStyle: FontStyle.italic,
-              color: white,
-              letterSpacing: -1,
+              color: _ice,
             ),
           ),
-        ),
-        side('CPU', d.name, const Color(0xffff6b6b), Icons.smart_toy_rounded),
-      ],
+        ],
+      ),
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0x66061120),
+        border: Border.all(color: lime.withAlpha(70)),
+      ),
+      child: Stack(
+        children: [
+          // The court, faint behind the card.
+          const Positioned.fill(
+            child: Opacity(
+              opacity: .7,
+              child: CustomPaint(painter: _CourtLines()),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(height: 3, color: lime),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: box.maxWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                // Avatar with the flag pinned to it.
+                                SizedBox(
+                                  width: 46,
+                                  height: 46,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: const Color(0xff0b1a2e),
+                                          border: Border.all(
+                                            color: lime,
+                                            width: 2,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: lime.withAlpha(70),
+                                              blurRadius: 12,
+                                            ),
+                                          ],
+                                        ),
+                                        child: Icon(
+                                          _single
+                                              ? Icons.person_rounded
+                                              : Icons.people_alt_rounded,
+                                          color: lime,
+                                          size: 22,
+                                        ),
+                                      ),
+                                      if (p != null)
+                                        Positioned(
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Text(
+                                            _flag(p.nation),
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 2,
+                                    children: [
+                                      p == null
+                                          ? _T(
+                                              'Player',
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w900,
+                                                color: white,
+                                              ),
+                                            )
+                                          : Text(
+                                              p.name.toUpperCase(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: .6,
+                                                color: white,
+                                              ),
+                                            ),
+                                      Row(
+                                        spacing: 5,
+                                        children: [
+                                          if (p != null) ...[
+                                            Text(
+                                              p.nation,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w900,
+                                                color: _aqua,
+                                              ),
+                                            ),
+                                            _T(
+                                              p.left
+                                                  ? 'Left-handed'
+                                                  : 'Right-handed',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: _muted,
+                                              ),
+                                            ),
+                                          ] else
+                                            _T(
+                                              'Guest',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: _muted,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            // The rank, the card's headline.
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  p == null ? '#–' : '#${p.rank}',
+                                  style: TextStyle(
+                                    fontSize: 34,
+                                    height: 1,
+                                    fontWeight: FontWeight.w900,
+                                    fontStyle: FontStyle.italic,
+                                    color: lime,
+                                    shadows: [
+                                      Shadow(
+                                        color: lime.withAlpha(80),
+                                        blurRadius: 14,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 3),
+                                    child: _fit(_caption('WORLD', _muted)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 9),
+                            Container(
+                              height: 1,
+                              color: const Color(0x334ea8df),
+                            ),
+                            const SizedBox(height: 7),
+                            Row(
+                              children: [
+                                stat(
+                                  'Career best',
+                                  p == null ? '–' : '#${p.best}',
+                                ),
+                                stat(
+                                  'Points',
+                                  p == null ? '–' : _grouped(p.points),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  static const _notes = [
-    'Steady rallies and forgiving placement. A good warm-up.',
-    'Quick to the shuttle and ready to punish a short lift.',
-    'Sharp reactions, heavy smashes and very few free points.',
-    'Tour-level pace. Every weak reply comes back as a winner.',
+  // Two plain strengths per level, shown as tags.
+  static const _strengths = [
+    ['Slow tempo', 'Few smashes'],
+    ['Quick feet', 'Punishes short lifts'],
+    ['Heavy smash', 'Few errors'],
+    ['Top speed', 'No free points'],
   ];
 
   /// One trait as a bar, scaled between the easiest and hardest opponent.
@@ -570,7 +803,9 @@ class _QuickSetup extends StatelessWidget {
                               spacing: 5,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                fact(r.style),
+                                fact(
+                                  r.style == 'AllRound' ? 'All-round' : r.style,
+                                ),
                                 dot,
                                 fact(r.left ? 'Left-handed' : 'Right-handed'),
                                 dot,
@@ -695,19 +930,15 @@ class _QuickSetup extends StatelessWidget {
 
   static const _launchHeight = 66.0;
 
-  /// The bottom card, always the same height: the scouting line on the
-  /// left, the start on the right.
+  /// The bottom card, always the same height: the rival's strengths on
+  /// the left, the start on the right.
   Widget _launch() => Container(
     height: _launchHeight,
     padding: const EdgeInsets.all(8),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(12),
-      gradient: const LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [Color(0x14ff6b6b), Color(0x10d4ff3f)],
-      ),
-      border: Border.all(color: const Color(0x33ff8a8a)),
+      color: const Color(0x1a4ea8df),
+      border: Border.all(color: const Color(0x334ea8df)),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -722,32 +953,39 @@ class _QuickSetup extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
-                  width: inner.maxWidth,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                    spacing: 6,
                     children: [
+                      _caption('STRENGTHS', _muted),
                       Row(
-                        spacing: 6,
+                        spacing: 5,
                         children: [
-                          const Icon(
-                            Icons.insights_rounded,
-                            size: 13,
-                            color: Color(0xffff8a8a),
-                          ),
-                          _caption('SCOUTING REPORT', const Color(0xffff8a8a)),
+                          for (final tag in _strengths[level])
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(5),
+                                color: const Color(0x1fff8a8a),
+                                border: Border.all(
+                                  color: const Color(0x55ff8a8a),
+                                ),
+                              ),
+                              child: _T(
+                                tag,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xffffb0b0),
+                                ),
+                              ),
+                            ),
                         ],
-                      ),
-                      _T(
-                        _notes[level],
-                        maxLines: 2,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.25,
-                          fontWeight: FontWeight.w600,
-                          color: _ice,
-                        ),
                       ),
                     ],
                   ),
@@ -777,191 +1015,193 @@ class _QuickSetup extends StatelessWidget {
             child: SizedBox(
               width: 640,
               height: 352,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: [
-                  // The showcase: title, loadout and the matchup.
-                  Container(
-                    width: 236,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    decoration: const ShapeDecoration(
-                      // Deep navy like the setup beside it, warmed by a
-                      // faint lime light from the top corner.
-                      gradient: RadialGradient(
-                        center: Alignment(-1.1, -1.1),
-                        radius: 1.5,
-                        colors: [
-                          Color(0xff23402f),
-                          Color(0xff112338),
-                          Color(0xff0a1628),
-                        ],
-                        stops: [0, .42, 1],
-                      ),
-                      shape: BeveledRectangleBorder(
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(16),
-                        ),
-                        side: BorderSide(color: Color(0x664ea8df)),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!kIsWeb)
-                          InkWell(
-                            onTap: exit,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 5,
-                                children: [
-                                  const Icon(
-                                    Icons.arrow_back_rounded,
-                                    size: 15,
-                                    color: _muted,
-                                  ),
-                                  _T(
-                                    'Main menu',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: _muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // The player's side: title, their card and the loadout.
+                      Container(
+                        width: 236,
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                        decoration: const ShapeDecoration(
+                          // Deep navy like the setup beside it, warmed by a
+                          // faint lime light from the top corner.
+                          gradient: RadialGradient(
+                            center: Alignment(-1.1, -1.1),
+                            radius: 1.5,
+                            colors: [
+                              Color(0xff23402f),
+                              Color(0xff112338),
+                              Color(0xff0a1628),
+                            ],
+                            stops: [0, .42, 1],
                           ),
-                        const SizedBox(height: 6),
-                        Row(
-                          spacing: 6,
-                          children: [
-                            const Icon(
-                              Icons.sports_esports_rounded,
-                              color: lime,
-                              size: 18,
+                          shape: BeveledRectangleBorder(
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(16),
                             ),
-                            _caption('EXHIBITION · OFFLINE', lime),
+                            side: BorderSide(color: Color(0x664ea8df)),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!kIsWeb) _backButton(),
+                            const SizedBox(height: 6),
+                            Row(
+                              spacing: 6,
+                              children: [
+                                const Icon(
+                                  Icons.sports_esports_rounded,
+                                  color: lime,
+                                  size: 18,
+                                ),
+                                _caption('EXHIBITION · OFFLINE', lime),
+                              ],
+                            ),
+                            // Room above for stacked Vietnamese marks (Ấ, Ầ).
+                            const SizedBox(height: 8),
+                            _heading('QUICK MATCH', 30),
+                            const SizedBox(height: 10),
+                            Expanded(child: _playerCard()),
+                            const SizedBox(height: 10),
+                            // The fixed exhibition loadout.
+                            for (final (icon, text, color) in [
+                              (Icons.trending_up_rounded, 'Max form', lime),
+                              (Icons.bolt_rounded, '100 stamina', _orange),
+                              (
+                                Icons.diamond_rounded,
+                                'Mythic gear',
+                                const Color(0xffc99bff),
+                              ),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Row(
+                                  spacing: 7,
+                                  children: [
+                                    Icon(icon, size: 14, color: color),
+                                    _T(
+                                      text,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: color,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
-                        // Room above for stacked Vietnamese marks (Ấ, Ầ).
-                        const SizedBox(height: 8),
-                        _heading('QUICK MATCH', 30),
-                        Expanded(
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              // A faint court under the matchup.
-                              const Positioned.fill(
-                                child: CustomPaint(painter: _CourtLines()),
+                      ),
+                      // The settings, then the start.
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          decoration: const ShapeDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xf7172f4a), Color(0xf709172b)],
+                            ),
+                            shape: BeveledRectangleBorder(
+                              borderRadius: BorderRadius.only(
+                                bottomRight: Radius.circular(16),
                               ),
-                              _matchup(),
+                              side: BorderSide(color: Color(0x664ea8df)),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [
+                              _caption('MATCH SETUP', _muted),
+                              _switch(),
+                              // Only what applies: the doubles type in doubles,
+                              // the side to play in mixed.
+                              if (!_single)
+                                _line(
+                                  'DOUBLES',
+                                  _value(
+                                    mode.title,
+                                    icon: switch (mode) {
+                                      MatchMode.men => Icons.man_rounded,
+                                      MatchMode.women => Icons.woman_rounded,
+                                      _ => Icons.wc_rounded,
+                                    },
+                                  ),
+                                  back: () => stepDoubles(2),
+                                  next: () => stepDoubles(1),
+                                  count: 3,
+                                  at: at,
+                                ),
+                              if (mixed)
+                                _line(
+                                  'PLAY AS',
+                                  _value(
+                                    woman ? 'Woman' : 'Man',
+                                    icon: woman
+                                        ? Icons.woman_rounded
+                                        : Icons.man_rounded,
+                                  ),
+                                  back: () => onWoman(!woman),
+                                  next: () => onWoman(!woman),
+                                  count: 2,
+                                  at: woman ? 1 : 0,
+                                ),
+                              _line(
+                                'OPPONENT',
+                                _value(
+                                  difficulties[level].name,
+                                  icon: Icons.smart_toy_rounded,
+                                  color: const Color(0xffff8a8a),
+                                ),
+                                back: () => stepLevel(difficulties.length - 1),
+                                next: () => stepLevel(1),
+                                count: difficulties.length,
+                                at: level,
+                              ),
+                              // The rival in the middle, as much as fits; the
+                              // start always at the bottom, at one height.
+                              Expanded(child: _profile()),
+                              _launch(),
                             ],
                           ),
                         ),
-                        // The fixed exhibition loadout.
-                        for (final (icon, text, color) in [
-                          (Icons.trending_up_rounded, 'Max form', lime),
-                          (Icons.bolt_rounded, '100 stamina', _orange),
-                          (
-                            Icons.diamond_rounded,
-                            'Mythic gear',
-                            const Color(0xffc99bff),
-                          ),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Row(
-                              spacing: 7,
-                              children: [
-                                Icon(icon, size: 14, color: color),
-                                _T(
-                                  text,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: color,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  // The settings, then the start.
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                      decoration: const ShapeDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xf7172f4a), Color(0xf709172b)],
-                        ),
-                        shape: BeveledRectangleBorder(
-                          borderRadius: BorderRadius.only(
-                            bottomRight: Radius.circular(16),
-                          ),
-                          side: BorderSide(color: Color(0x664ea8df)),
-                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 8,
-                        children: [
-                          _caption('MATCH SETUP', _muted),
-                          _switch(),
-                          // Only what applies: the doubles type in doubles,
-                          // the side to play in mixed.
-                          if (!_single)
-                            _line(
-                              'DOUBLES',
-                              _value(
-                                mode.title,
-                                icon: switch (mode) {
-                                  MatchMode.men => Icons.man_rounded,
-                                  MatchMode.women => Icons.woman_rounded,
-                                  _ => Icons.wc_rounded,
-                                },
-                              ),
-                              back: () => stepDoubles(2),
-                              next: () => stepDoubles(1),
-                              count: 3,
-                              at: at,
-                            ),
-                          if (mixed)
-                            _line(
-                              'PLAY AS',
-                              _value(
-                                woman ? 'Woman' : 'Man',
-                                icon: woman
-                                    ? Icons.woman_rounded
-                                    : Icons.man_rounded,
-                              ),
-                              back: () => onWoman(!woman),
-                              next: () => onWoman(!woman),
-                              count: 2,
-                              at: woman ? 1 : 0,
-                            ),
-                          _line(
-                            'OPPONENT',
-                            _value(
-                              difficulties[level].name,
-                              icon: Icons.smart_toy_rounded,
-                              color: const Color(0xffff8a8a),
-                            ),
-                            back: () => stepLevel(difficulties.length - 1),
-                            next: () => stepLevel(1),
-                            count: difficulties.length,
-                            at: level,
-                          ),
-                          // The rival in the middle, as much as fits; the
-                          // start always at the bottom, at one height.
-                          Expanded(child: _profile()),
-                          _launch(),
+                    ],
+                  ),
+                  // VS, pinned on the seam between the two sides.
+                  Positioned(
+                    left: 236 - 19,
+                    top: 352 / 2 - 19,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xff0b1a2e),
+                        border: Border.all(color: const Color(0x884ea8df)),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x99000000), blurRadius: 10),
                         ],
+                      ),
+                      child: ShaderMask(
+                        shaderCallback: (r) => const LinearGradient(
+                          colors: [lime, Color(0xffff6b6b)],
+                        ).createShader(r),
+                        child: const Text(
+                          'VS',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            color: white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
