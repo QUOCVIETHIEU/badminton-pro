@@ -278,7 +278,8 @@ class _CareerMenuState extends State<CareerMenu> {
       warning: 'Withdrawing costs the fee, a fine and ranking points.',
       action: 'Register now',
     );
-    if (ok && mounted) await change(() => s.enter(e), home: true);
+    // Stay on the page: its card turns into the match button.
+    if (ok && mounted) await change(() => s.enter(e));
   }
 
   /// Settings: start the road again, keeping the player, money, bought
@@ -317,7 +318,7 @@ class _CareerMenuState extends State<CareerMenu> {
       ],
       keep: const [
         'Your player and appearance',
-        'Items you bought',
+        'Every item bought in the store',
         'Money on hand',
         'Training progress',
       ],
@@ -1313,7 +1314,7 @@ class _CareerMenuState extends State<CareerMenu> {
             6 => CareerRoadMap(
               s,
               key: ValueKey('road${s.week}'),
-              onHome: () => go(0),
+              action: (id) => _milestoneButton(this, s, id),
             ),
             _ => _History(s),
           },

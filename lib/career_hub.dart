@@ -79,19 +79,11 @@ extension _Hub on _CareerMenuState {
         side: const BorderSide(color: Color(0x774ea8df)),
       );
       return Expanded(
-        child: Material(
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          color: Colors.transparent,
-          child: Ink(
-            decoration: ShapeDecoration(
-              shape: shape,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xf2123352), Color(0xf709172b)],
-              ),
-            ),
+        child: _Slab(
+          child: Material(
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            color: Colors.transparent,
             child: InkWell(
               onTap: () => go(3, gear: key),
               child: Padding(
@@ -102,14 +94,18 @@ extension _Hub on _CareerMenuState {
                     // What slot this is, so the tile reads without the art.
                     Expanded(
                       flex: 1,
-                      child: _fit(_caption(key.toUpperCase(), _aqua)),
+                      // Clear of the bevelled top-left corner.
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 9),
+                        child: _fit(_caption(key.toUpperCase(), _aqua)),
+                      ),
                     ),
                     Expanded(
                       flex: 3,
                       child: finish == null
                           ? FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Icon(_gearIcons[key], color: _muted),
+                              child: _GearIcon(key, color: _muted),
                             )
                           : RepaintBoundary(
                               child: CustomPaint(
@@ -124,7 +120,7 @@ extension _Hub on _CareerMenuState {
                         child: _T(
                           title,
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 10,
                             fontWeight: FontWeight.w600,
                             color: _ice,
                           ),
@@ -167,7 +163,7 @@ extension _Hub on _CareerMenuState {
           // the arena behind them.
           Expanded(
             flex: 34,
-            child: _hubPanel([
+            child: _hubPanel(raised: true, [
               Expanded(
                 flex: 1,
                 child: Tooltip(
@@ -618,30 +614,67 @@ const _goalVerbs = {
   'MEDAL': ('Win a medal at the', 'Giành huy chương'),
 };
 
-/// The milestone as a heading: Win the North Province Open. The verb is
-/// muted and the event name carries the weight.
+/// The milestone as a heading: Win the North Province Open. The verb is a
+/// small spaced lime tag; the event name is big, heavy and carries the
+/// weight.
 Widget _goalHeading(String target, String name) {
   final verb = _goalVerbs[target];
-  const style = TextStyle(
-    fontSize: 30,
-    fontStyle: FontStyle.italic,
-    fontWeight: FontWeight.w900,
-    height: 1.12,
-    letterSpacing: -.6,
-  );
-  return Text.rich(
-    TextSpan(
-      children: [
-        if (verb != null)
-          TextSpan(
-            text: '${_vi ? verb.$2 : verb.$1} ',
-            style: style.copyWith(color: lime),
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (verb != null) ...[
+        Container(
+          padding: const EdgeInsets.fromLTRB(9, 4, 11, 4),
+          decoration: ShapeDecoration(
+            gradient: const LinearGradient(colors: [Color(0xffe4ff5c), lime]),
+            shape: const BeveledRectangleBorder(
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(7),
+                bottomRight: Radius.circular(7),
+              ),
+            ),
+            shadows: [BoxShadow(color: lime.withAlpha(90), blurRadius: 10)],
           ),
-        TextSpan(text: _tr(name)),
+          child: Text(
+            // A tag, not a sentence: drop the trailing article.
+            (_vi
+                    ? verb.$2
+                    : verb.$1.replaceFirst(
+                        RegExp(r' (of the|at the|the)$'),
+                        '',
+                      ))
+                .toUpperCase(),
+            style: const TextStyle(
+              color: navy,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.6,
+              height: 1,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
       ],
-    ),
-    style: style,
-    maxLines: 1,
+      Text(
+        _tr(name).toUpperCase(),
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 32,
+          fontStyle: FontStyle.italic,
+          fontWeight: FontWeight.w900,
+          height: 1.05,
+          letterSpacing: -.4,
+          color: white,
+          shadows: [
+            Shadow(
+              color: Colors.black.withAlpha(120),
+              offset: const Offset(0, 2),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -705,21 +738,37 @@ Widget _playerName(String name) => SizedBox(
   ),
 );
 
-Widget _hubPanel(List<Widget> children, {Color tint = _panel}) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-  decoration: ShapeDecoration(
-    shape: _cut.copyWith(side: const BorderSide(color: Color(0x774ea8df))),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [tint, const Color(0xf209172b)],
-    ),
-  ),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: children,
-  ),
-);
+Widget _hubPanel(
+  List<Widget> children, {
+  Color tint = _panel,
+  bool raised = false,
+}) => raised
+    ? _Slab(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      )
+    : Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: ShapeDecoration(
+          shape: _cut.copyWith(
+            side: const BorderSide(color: Color(0x774ea8df)),
+          ),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [tint, const Color(0xf209172b)],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
 
 /// Enters weekly training. Says what finishing the drill pays: Stamina
 /// now and after the week, doubled on a free court.
@@ -960,7 +1009,7 @@ Widget _hubButton(
     _ => null,
   };
   return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
+    padding: const EdgeInsets.only(top: 2),
     child: TextButton(
       style: TextButton.styleFrom(
         shape: _cut,
@@ -973,66 +1022,71 @@ Widget _hubButton(
       onPressed: action,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 15, color: _aqua),
-              const SizedBox(width: 6),
-            ],
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // A small status line above the label, e.g. Open now.
-                if (kicker != null)
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 15, color: _aqua),
+                const SizedBox(width: 6),
+              ],
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // A small status line above the label, e.g. Open now.
+                  if (kicker != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xff1f9d55),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _T(
+                          kicker,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .5,
+                            color: Color(0xb3061a2e),
+                          ),
+                        ),
+                      ],
+                    ),
+                  // The arrow sits on the label's line, not centred on both.
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xff1f9d55),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
                       _T(
-                        kicker,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .5,
-                          color: Color(0xb3061a2e),
+                        title,
+                        style: TextStyle(
+                          fontWeight: primary
+                              ? FontWeight.w900
+                              : FontWeight.w600,
+                          fontSize: primary ? 21 : 13,
+                          fontStyle: primary
+                              ? FontStyle.italic
+                              : FontStyle.normal,
+                          height: kicker != null ? 1.1 : null,
                         ),
                       ),
+                      if (primary) ...[
+                        const SizedBox(width: 12),
+                        const Icon(Icons.double_arrow_rounded, size: 23),
+                      ],
                     ],
                   ),
-                // The arrow sits on the label's line, not centred on both.
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _T(
-                      title,
-                      style: TextStyle(
-                        fontWeight: primary ? FontWeight.w900 : FontWeight.w600,
-                        fontSize: primary ? 21 : 13,
-                        fontStyle: primary
-                            ? FontStyle.italic
-                            : FontStyle.normal,
-                        height: kicker != null ? 1.1 : null,
-                      ),
-                    ),
-                    if (primary) ...[
-                      const SizedBox(width: 12),
-                      const Icon(Icons.double_arrow_rounded, size: 23),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -1496,4 +1550,160 @@ class _TrophyRoom extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A card raised off the arena like a block: a lit face with a glossy top
+/// edge, a thick darker side below it and a soft shadow on the floor. The
+/// child sits on the face.
+class _Slab extends StatelessWidget {
+  const _Slab({required this.child});
+  final Widget child;
+  static const depth = 3.0;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _SlabPainter(depth),
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: depth),
+      child: child,
+    ),
+  );
+}
+
+class _SlabPainter extends CustomPainter {
+  const _SlabPainter(this.depth);
+  final double depth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final face = Rect.fromLTWH(0, 0, size.width, size.height - depth);
+    final top = _cut.getOuterPath(face);
+    final base = top.shift(Offset(0, depth));
+    // Shadow on the floor, then the block's side.
+    canvas.drawShadow(base, Colors.black, 3, false);
+    final side = Path.combine(PathOperation.union, top, base);
+    canvas.drawPath(
+      side,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff123657), Color(0xff0a1d33)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      base,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .8
+        ..color = const Color(0x264ea8df),
+    );
+    // The face: lighter at the top, as if lit from above.
+    canvas.drawPath(
+      top,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff1b4a72), Color(0xff0f2a48), Color(0xff0a1b31)],
+          stops: [0, .45, 1],
+        ).createShader(face),
+    );
+    // Gloss over the top third and a bright bevel along the upper edge.
+    canvas.save();
+    canvas.clipPath(top);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, face.height * .38),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withAlpha(26), Colors.white.withAlpha(0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, face.height * .38)),
+    );
+    canvas.restore();
+    canvas.drawPath(
+      top,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xcc9fdcff), Color(0x774ea8df), Color(0x334ea8df)],
+        ).createShader(face),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SlabPainter old) => old.depth != depth;
+}
+
+/// The icon for a gear slot. Material has no shoe, so shoes get a drawn
+/// sneaker; the other slots use their Material icon.
+class _GearIcon extends StatelessWidget {
+  const _GearIcon(this.slot, {this.size = 24, this.color});
+  final String slot;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? IconTheme.of(context).color ?? white;
+    if (slot != 'Shoes') {
+      return Icon(_gearIcons[slot], size: size, color: tint);
+    }
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _SneakerPainter(tint)),
+    );
+  }
+}
+
+/// A side-view sneaker on a 24-unit grid: upper with a heel collar and a
+/// toe cap, three lace marks, and a separate sole.
+class _SneakerPainter extends CustomPainter {
+  const _SneakerPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    final fill = Paint()..color = color;
+    final upper = Path()
+      ..moveTo(2.5, 15.5)
+      ..lineTo(2.5, 9.5)
+      ..quadraticBezierTo(2.5, 8, 4, 8)
+      ..lineTo(6.5, 8)
+      ..quadraticBezierTo(7.5, 10, 9.5, 9.6)
+      ..lineTo(10.8, 7)
+      ..quadraticBezierTo(15, 10.5, 19, 11.2)
+      ..quadraticBezierTo(21.8, 11.8, 21.8, 14)
+      ..lineTo(21.8, 15.5)
+      ..close();
+    // The upper, with lace marks cut out of it.
+    final cut = Paint()
+      ..color = const Color(0xff000000)
+      ..blendMode = BlendMode.dstOut
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+    canvas.saveLayer(Offset.zero & const Size(24, 24), Paint());
+    canvas.drawPath(upper, fill);
+    for (final x in [11.6, 13.4, 15.2]) {
+      canvas.drawLine(
+        Offset(x, 9.6 + (x - 11.6) * .35),
+        Offset(x - 1.2, 11.6 + (x - 11.6) * .35),
+        cut,
+      );
+    }
+    canvas.restore();
+    // The sole, a rounded bar under a small gap.
+    canvas.drawRRect(
+      RRect.fromLTRBR(1.8, 16.5, 22.4, 19, const Radius.circular(1.2)),
+      fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SneakerPainter old) => old.color != color;
 }

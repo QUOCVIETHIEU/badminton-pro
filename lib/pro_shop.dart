@@ -27,8 +27,8 @@ extension _Shop on _CareerMenuState {
                   label: _T(k),
                   selected: k == category,
                   showCheckmark: false,
-                  avatar: Icon(
-                    _gearIcons[k],
+                  avatar: _GearIcon(
+                    k,
                     size: 16,
                     color: k == category ? lime : _aqua,
                   ),

@@ -117,6 +117,8 @@ Crowd chants|Khán giả cổ vũ
 Chants and claps in career|Hò reo, vỗ tay trong trận sự nghiệp
 Controls|Điều khiển
 Vibration|Rung
+Remember controls|Nhớ và giữ phím điều khiển
+A released shot and direction stay set until contact|Thả nút vẫn giữ cú đánh và hướng đã chọn tới lúc chạm cầu
 Light buzz when your aim goes out|Rung nhẹ khi hướng đánh đi ra ngoài
 Back|Quay lại
 Rally Court   ·   Sound effects by freesfx.co.uk|Rally Court   ·   Hiệu ứng âm thanh từ freesfx.co.uk
@@ -183,6 +185,29 @@ Upcoming events|Giải đấu sắp tới
 Confirm entry|Xác nhận đăng ký
 Total cost|Tổng chi phí
 Matches to win|Số trận để vô địch
+First steps on court|Bước chân đầu tiên
+Beyond your district|Vượt khỏi quận nhà
+Catch the scout's eye|Lọt vào mắt xanh
+Wear the club colours|Màu áo đội nhà
+Brave beyond your age|Bản lĩnh tuổi trẻ
+The last squad spot|Suất cuối đội trẻ
+No wild card needed|Không cần đặc cách
+The whole city watches|Cả phố dõi theo
+First trip abroad|Lần đầu xuất ngoại
+Find your own answers|Tự tìm lời giải
+From shuttle feeder up|Từ người nhặt cầu
+Through the qualifiers|Vượt qua vòng loại
+Trust your hands|Tin vào đôi tay
+Stay unreadable|Khó đoán như gió
+Patience, shot by shot|Kiên nhẫn từng cầu
+Name on the oldest board|Tên trên bảng vàng
+Every set counts|Mỗi ván đều quý
+Champion of the continent|Vô địch châu lục
+Carry the flag|Người cầm quốc kỳ
+Let every continent know|Cả thế giới biết
+Top of the world|Đỉnh cao thế giới
+Hand over the key|Trao lại chìa khóa
+Gear required|Trang bị cần có
 Withdrawing costs the fee, a fine and ranking points.|Rút lui sẽ mất lệ phí, bị phạt tiền và trừ điểm xếp hạng.
 Withdraw from event|Rút lui khỏi giải
 Fee not refunded|Lệ phí không hoàn
@@ -200,7 +225,7 @@ Results and ranking points|Kết quả và điểm xếp hạng
 Items won at events|Vật phẩm nhận từ giải đấu
 Calendar and season|Lịch thi đấu và mùa giải
 Your player and appearance|Cầu thủ và ngoại hình
-Items you bought|Vật phẩm đã mua
+Every item bought in the store|Mọi vật phẩm đã mua ở cửa hàng
 Training progress|Tiến độ tập luyện
 This cannot be undone. Think it over before you decide.|Không thể hoàn tác. Hãy cân nhắc kỹ trước khi quyết định.
 Delete all data|Xóa toàn bộ dữ liệu
@@ -215,10 +240,11 @@ Will be kept|Được giữ lại
 Nothing|Không có gì
 Save data|Dữ liệu lưu
 Cups, medals, results and event rewards|Cúp, huy chương, kết quả và phần thưởng giải
+Items bought in the store are never deleted|Không xóa vật phẩm đã mua ở cửa hàng
 Everything, back to a fresh install|Mọi thứ, như lúc mới cài đặt
 Reset|Xóa
 Delete|Xóa hết
-Completed|Đã hoàn thành
+Completed|Hoàn thành
 Milestones left|Cột mốc còn lại
 Milestones completed|Cột mốc đã hoàn thành
 Unlock requirements|Điều kiện mở khóa

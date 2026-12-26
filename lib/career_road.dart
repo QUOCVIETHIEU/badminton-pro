@@ -71,8 +71,10 @@ const _metals = [
 
 class CareerRoadMap extends StatefulWidget {
   final Season season;
-  final VoidCallback onHome;
-  const CareerRoadMap(this.season, {super.key, required this.onHome});
+
+  /// The next milestone's button, e.g. Register now or Play match.
+  final Widget Function(int id) action;
+  const CareerRoadMap(this.season, {super.key, required this.action});
   @override
   State<CareerRoadMap> createState() => CareerRoadMapState();
 }
@@ -665,8 +667,9 @@ class CareerRoadMapState extends State<CareerRoadMap>
                         ),
                       ),
                       // Showcase: the cup on a lit stand.
+                      // Room above the cup so it clears the header rule.
                       SizedBox(
-                        height: 58,
+                        height: 66,
                         child: Stack(
                           children: [
                             Positioned.fill(
@@ -708,7 +711,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                             Positioned(
                               left: 0,
                               right: 0,
-                              top: 4,
+                              top: 12,
                               bottom: 6,
                               child: TrophyView(
                                 trophyOf(id),
@@ -861,13 +864,8 @@ class CareerRoadMapState extends State<CareerRoadMap>
             child: next
                 ? SizedBox(
                     height: 62,
-                    // Same button as Home's registration.
-                    child: _hubButton(
-                      'Register now',
-                      widget.onHome,
-                      primary: true,
-                      kicker: 'Open now',
-                    ),
+                    // The same button as the Calendar's next milestone.
+                    child: widget.action(id),
                   )
                 : SizedBox(
                     height: 40,

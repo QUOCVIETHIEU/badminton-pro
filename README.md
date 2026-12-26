@@ -32,7 +32,7 @@ Service goes diagonally from the right on even scores and the left on odd scores
 
 ## Match controls
 
-Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. Release either to lock it until contact. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
+Shots go down the middle by default. Tap left or right to place one return off center, or hold to aim closer to that sideline. The direction and shot rings charge independently. With **Settings → Controls → Remember controls** on, releasing either locks it until contact. The setting is off by default: releasing a button forgets that shot or direction, so hold it until contact. Practice drills always remember. Pressing the same direction again starts a fresh charge. Serves stay diagonal and use the direction charge for width.
 
 Against a smash, drive or fast drop (under 720 ms to the planned contact), tap either direction to target 8 cm inside that sideline immediately. Holding the direction cannot send this defense wide. Shot power still controls depth. With no direction selected, the return stays central.
 

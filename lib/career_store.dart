@@ -161,29 +161,36 @@ class CareerStore {
   /// new profile id.
   Future<String> restart(String owner) async {
     final old = await load(owner);
-    final summaries = [
+    final journal = [
       for (final row in await db.rawQuery(
         'SELECT kind,payload_json FROM journal WHERE owner=?',
         [owner],
       ))
-        (
-          row.str('kind'),
-          (jsonDecode(row.str('payload_json')) as Map)['summary'] as String? ??
-              '',
-          (jsonDecode(row.str('payload_json')) as Map)['reward'] as String? ??
-              '',
-        ),
+        (row.str('kind'), jsonDecode(row.str('payload_json')) as Map),
     ];
-    // Store purchases log "Bought <name>"; event payouts log their reward
-    // as " • <name> ×<qty>".
-    final bought = {
-      for (final (_, summary, _) in summaries)
-        if (summary.startsWith('Bought ')) summary.substring(7),
-    };
+    // A store purchase logs "Bought <name>" and, in newer saves, the item
+    // id. An
+    // event payout logs its reward as " • <name> ×<qty>". Anything that
+    // cannot be matched is kept: a reset may leave a won item, but must
+    // never take a bought one.
+    final purchases = [
+      for (final (kind, payload) in journal)
+        if ((payload['summary'] as String? ?? '').startsWith('Bought '))
+          (kind, payload),
+    ];
+    final boughtNames = <String, int>{};
+    final boughtIds = <String, int>{};
+    for (final (_, payload) in purchases) {
+      final name = (payload['summary'] as String).substring(7);
+      boughtNames[name] = (boughtNames[name] ?? 0) + 1;
+      if (payload['item'] case final String item) {
+        boughtIds[item] = (boughtIds[item] ?? 0) + 1;
+      }
+    }
     final won = <String, int>{};
     final reward = RegExp(r'•\s*(.+?)\s*×(\d+)');
-    for (final (_, _, line) in summaries) {
-      for (final m in reward.allMatches(line)) {
+    for (final (_, payload) in journal) {
+      for (final m in reward.allMatches(payload['reward'] as String? ?? '')) {
         won[m[1]!] = (won[m[1]!] ?? 0) + int.parse(m[2]!);
       }
     }
@@ -221,13 +228,21 @@ class CareerStore {
         });
         for (final row in inventory) {
           final name = row.str('name');
+          final have = row.numAt('qty');
           final drink = row['category'] == 'Drink';
           if (!drink && row.numAt('tier') == 0) continue; // Given anew.
+          final bought = max(
+            boughtNames[name] ?? 0,
+            boughtIds[row.str('item')] ?? 0,
+          );
+          // Drinks: take back the won bottles, but never go below the
+          // bottles bought (the player may have drunk the won ones first).
+          // Gear: only an item known to be won and never bought goes.
           final qty = drink
-              ? max(0, row.numAt('qty') - (won[name] ?? 0))
-              : (won.containsKey(name) && !bought.contains(name))
+              ? min(have, max(have - (won[name] ?? 0), bought))
+              : won.containsKey(name) && bought == 0
               ? 0
-              : row.numAt('qty');
+              : have;
           await t.rawInsert(
             'INSERT OR REPLACE INTO inventory(owner,item,qty,equipped) VALUES(?,?,?,NULL)',
             [fresh, row['item'], qty],
@@ -245,14 +260,16 @@ class CareerStore {
         }
         // Keep the purchase records, so a later reset still knows them.
         var n = 0;
-        for (final (kind, summary, _) in summaries) {
-          if (!summary.startsWith('Bought ')) continue;
+        for (final (kind, payload) in purchases) {
           await t.insert('journal', {
             'owner': fresh,
             'token': 'carry/${n++}',
             'week_no': 1,
             'kind': kind,
-            'payload_json': jsonEncode({'summary': summary}),
+            'payload_json': jsonEncode({
+              'summary': payload['summary'],
+              if (payload['item'] != null) 'item': payload['item'],
+            }),
           });
         }
         await t.delete('profile', where: 'id=?', whereArgs: [owner]);
@@ -711,8 +728,9 @@ class Season {
   int cost(RowData e) => e.numAt('entry') + e.numAt('travel');
   Future<void> action(
     String kind,
-    Future<String> Function(Transaction) run,
-  ) async {
+    Future<String> Function(Transaction) run, {
+    Map<String, Object?> Function()? extra,
+  }) async {
     await db.transaction((t) async {
       final n = await t.rawUpdate(
         'UPDATE profile SET revision=revision+1 WHERE id=? AND revision=?',
@@ -729,6 +747,7 @@ class Season {
           'summary': summary,
           if (kind == 'Match' || kind == 'Simulated match')
             'opponentId': rival['id'],
+          ...?extra?.call(),
         }),
       });
     });
@@ -755,29 +774,37 @@ class Season {
     );
   }
 
-  Future<void> purchase(RowData i) => action(i.str('category'), (t) async {
+  Future<void> purchase(RowData i) {
     final drink = i['category'] == 'Drink';
-    if (event != null && !drink) {
-      throw StateError('Equipment locked during competition');
-    }
     final buy = drink || i['owned'] == 0;
-    if (buy) {
-      if (money < i.numAt('price')) throw StateError('Insufficient funds');
-      await cash(t, -i.numAt('price'), 'Purchase');
-      await give(t, i.str('id'), 1);
-    }
-    if (!drink) {
-      await t.rawUpdate(
-        'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
-        [id, i['category']],
-      );
-      await t.rawUpdate(
-        'UPDATE inventory SET equipped=? WHERE owner=? AND item=?',
-        [i['category'], id, i['id']],
-      );
-    }
-    return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
-  });
+    // The item id marks a real purchase, so a tournament reset never takes
+    // it away, even if the catalog renames the item later.
+    return action(
+      i.str('category'),
+      extra: () => buy ? {'item': i['id']} : {},
+      (t) async {
+        if (event != null && !drink) {
+          throw StateError('Equipment locked during competition');
+        }
+        if (buy) {
+          if (money < i.numAt('price')) throw StateError('Insufficient funds');
+          await cash(t, -i.numAt('price'), 'Purchase');
+          await give(t, i.str('id'), 1);
+        }
+        if (!drink) {
+          await t.rawUpdate(
+            'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
+            [id, i['category']],
+          );
+          await t.rawUpdate(
+            'UPDATE inventory SET equipped=? WHERE owner=? AND item=?',
+            [i['category'], id, i['id']],
+          );
+        }
+        return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
+      },
+    );
+  }
 
   /// A week working at the club for \$35. The planner uses it for weeks
   /// without an open event.

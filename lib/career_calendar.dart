@@ -384,15 +384,18 @@ List<Widget> _milestoneHeader({
                 color: pillColor,
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text(
-                _tr(pill).toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .6,
-                  color: navy,
-                ),
-              ),
+              // A locked milestone shows just a padlock.
+              child: pill == 'Locked'
+                  ? const Icon(Icons.lock_rounded, size: 11, color: navy)
+                  : Text(
+                      _tr(pill).toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .6,
+                        color: navy,
+                      ),
+                    ),
             ),
             const SizedBox(height: 3),
             Text.rich(
@@ -447,6 +450,33 @@ List<Widget> _milestoneHeader({
 
 /// First milestone of the Super Grand Slam row, the road's last stretch.
 const _grandSlam = 16;
+
+/// Each milestone has its own short motto, drawn from its story: four
+/// words in Vietnamese, shown above the event name.
+String _slogan(int id) => const [
+  'First steps on court',
+  'Beyond your district',
+  "Catch the scout's eye",
+  'Wear the club colours',
+  'Brave beyond your age',
+  'The last squad spot',
+  'No wild card needed',
+  'The whole city watches',
+  'First trip abroad',
+  'Find your own answers',
+  'From shuttle feeder up',
+  'Through the qualifiers',
+  'Trust your hands',
+  'Stay unreadable',
+  'Patience, shot by shot',
+  'Name on the oldest board',
+  'Every set counts',
+  'Champion of the continent',
+  'Carry the flag',
+  'Let every continent know',
+  'Top of the world',
+  'Hand over the key',
+][id - 1];
 
 /// Act of milestone [id], 0 to 4.
 int _actOf(int id) =>
@@ -806,6 +836,39 @@ Widget _showcase(Trophy t, double height, {bool dim = false}) => SizedBox(
   ),
 );
 
+/// The next milestone's one button, shared by the Calendar and the Road
+/// card: play or continue the entered event, register, go back to the
+/// event under way, or fix what is missing.
+Widget _milestoneButton(_CareerMenuState menu, Season s, int id) {
+  final e = s.roadEvents[id - 1]!;
+  final active = s.event?['id'] == e['id'];
+  final busy = s.event != null && !active;
+  final missing = s
+      .requirements(e)
+      .where((c) => c.key != 'chapter' && c.failure != null)
+      .toList();
+  final fix = missing.firstOrNull;
+  return active
+      ? _hubButton(
+          menu.saved == null ? 'Play match' : 'Continue match',
+          () => menu.play(s),
+          primary: true,
+        )
+      : busy
+      ? _hubButton('Back to competition', () => menu.prepareFor('home'))
+      : missing.isEmpty
+      ? _hubButton(
+          'Register now',
+          () => menu._enter(s, e),
+          primary: true,
+          kicker: 'Open now',
+        )
+      // Missing gear or money: the button goes where to fix it.
+      : fix != null
+      ? _hubButton(_prepLabel(fix.key), () => menu.prepareFor(fix.key))
+      : _hubButton('Not eligible', null);
+}
+
 /// One milestone of the road: its event, cup, costs and what unlocks it.
 class _Milestone extends StatelessWidget {
   const _Milestone({
@@ -847,7 +910,6 @@ class _Milestone extends StatelessWidget {
     final act = max(0, _acts.indexWhere((a) => id >= a.first && id <= a.last));
     final metal = _metals[act];
     final trophy = Trophy.of(e.str('id'), e.str('tier'));
-    const rule = Color(0x264ea8df);
     final target = _goals[row['target']] ?? 'Win the title';
     final aim = won
         ? 'You won this title'
@@ -863,109 +925,164 @@ class _Milestone extends StatelessWidget {
         ? metal[0]
         : _muted;
 
-    Widget stat(String label, String value, {Color color = white}) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _T(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              style: const TextStyle(fontSize: 9.5, color: _muted),
-            ),
-            const SizedBox(height: 1),
-            Text(
-              value,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w900,
-                color: color,
+    // One figure: icon, small label, big value.
+    Widget figure(IconData icon, String label, String value, Color color) =>
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _T(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      style: const TextStyle(fontSize: 9.5, color: _muted),
+                    ),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        color: color == _gold ? _gold : white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
+          ),
+        );
+    String money(int v) => v == 0 ? _tr('Free') : '\$$v';
+    // What it costs on a cool panel, what it pays on a gold band.
+    Widget band(List<Widget> figures, Color color) => Container(
+      margin: const EdgeInsets.symmetric(horizontal: 9),
+      padding: const EdgeInsets.fromLTRB(9, 5, 6, 5),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(
+          colors: [color.withAlpha(40), color.withAlpha(8)],
+        ),
+        shape: BeveledRectangleBorder(
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(7),
+            bottomRight: Radius.circular(7),
+          ),
+          side: BorderSide(color: color.withAlpha(80)),
+        ),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            figures[0],
+            VerticalDivider(width: 14, color: color.withAlpha(60)),
+            figures[1],
           ],
         ),
       ),
     );
-    String money(int v) => v == 0 ? _tr('Free') : '\$$v';
-
-    // Costs and rewards, always on the card.
-    final costs = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 9),
-      decoration: BoxDecoration(
-        color: const Color(0x330a1626),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: rule),
-      ),
-      child: Column(
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                stat('Entry fee', money(e.numAt('entry'))),
-                const VerticalDivider(width: 1, color: rule),
-                stat('Travel cost', money(e.numAt('travel'))),
-              ],
-            ),
+    final costs = Column(
+      children: [
+        band([
+          figure(
+            Icons.confirmation_number_rounded,
+            'Entry fee',
+            money(e.numAt('entry')),
+            _aqua,
           ),
-          const Divider(height: 1, color: rule),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                stat('Prize', '\$${e['prize']}', color: _gold),
-                const VerticalDivider(width: 1, color: rule),
-                stat('Milestone bonus', '\$${row['bonus']}', color: _gold),
-              ],
-            ),
+          figure(
+            Icons.flight_takeoff_rounded,
+            'Travel cost',
+            money(e.numAt('travel')),
+            _aqua,
           ),
-        ],
-      ),
+        ], const Color(0xff4ea8df)),
+        const SizedBox(height: 5),
+        band([
+          figure(Icons.emoji_events_rounded, 'Prize', '\$${e['prize']}', _gold),
+          figure(
+            Icons.workspace_premium_rounded,
+            'Milestone bonus',
+            '+\$${row['bonus']}',
+            _gold,
+          ),
+        ], _gold),
+      ],
     );
-
-    // Each condition as a chip: what the player has / what it needs.
-    Widget chip(({String key, String value, String? failure}) c) {
+    // Gear the event asks for, one tile per slot: what tier it needs and
+    // whether the player has it. The milestone order and the money are
+    // shown elsewhere on the card, so they are not repeated here.
+    final gear = checks
+        .where((c) => const ['racket', 'shoes', 'kit'].contains(c.key))
+        .toList();
+    Widget gearTile(({String key, String value, String? failure}) c) {
       final ok = c.failure == null;
       final color = ok ? lime : amber;
-      final (icon, label) = switch (c.key) {
-        'chapter' => (Icons.emoji_events_rounded, 'Win milestone ${c.value}'),
-        'racket' => (Icons.sports_tennis_rounded, 'Racket ${c.value}'),
-        'shoes' => (Icons.directions_run_rounded, 'Shoes ${c.value}'),
-        'kit' => (Icons.checkroom_rounded, 'Kit ${c.value}'),
-        'fee' => (Icons.payments_rounded, 'Fee ${c.value}'),
-        _ => (Icons.rule_rounded, '${c.key} ${c.value}'),
+      final need = c.value.split('/').last.trim();
+      // The store's slot names, which also pick the icon.
+      final label = switch (c.key) {
+        'racket' => 'Racket',
+        'shoes' => 'Shoes',
+        _ => 'Kit',
       };
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-        decoration: BoxDecoration(
-          color: color.withAlpha(22),
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: color.withAlpha(90)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(ok ? icon : Icons.lock_rounded, size: 11, color: color),
-            const SizedBox(width: 4),
-            Text(
-              _tr(label.replaceAll(' / ', '/')),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: ok ? _ice : amber,
-              ),
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 4, 5, 4),
+          decoration: BoxDecoration(
+            color: color.withAlpha(18),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: color.withAlpha(70)),
+          ),
+          // Shrinks to fit, so three tiles share a narrow card.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _GearIcon(label, size: 14, color: color),
+                const SizedBox(width: 5),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _T(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 8.5, color: _muted),
+                    ),
+                    Text(
+                      '${_tr('Tier')} $need',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                        color: ok ? white : amber,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 5),
+                Icon(
+                  ok ? Icons.check_circle_rounded : Icons.lock_rounded,
+                  size: 11,
+                  color: color,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
-    final showChecks = !won && !active && !allowed && checks.isNotEmpty;
+    final showChecks = !won && !active && !allowed && gear.isNotEmpty;
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -989,61 +1106,82 @@ class _Milestone extends StatelessWidget {
               ? metal[0]
               : const Color(0xff5d7088),
         ),
-        _showcase(trophy, 48, dim: locked),
+        const SizedBox(height: 8),
+        // The cup in a square case on the left; level and name on the right.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Column(
+          child: Row(
             children: [
-              _T(
-                e.str('name'),
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.12,
-                  fontWeight: FontWeight.w900,
-                  fontStyle: FontStyle.italic,
-                  color: locked ? _ice : white,
-                ),
-              ),
-              const SizedBox(height: 1),
-              _T(
-                _tierLabel(e.str('tier')),
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontStyle: FontStyle.italic,
-                  color: metal[0].withAlpha(200),
-                ),
-              ),
-              const SizedBox(height: 5),
-              // What this milestone asks of the player.
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: aimColor.withAlpha(24),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: aimColor.withAlpha(80)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      won ? Icons.emoji_events_rounded : Icons.flag_rounded,
-                      size: 12,
-                      color: aimColor,
+                width: 58,
+                height: 58,
+                decoration: ShapeDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      metal[1].withAlpha(locked ? 26 : 60),
+                      const Color(0x660a1626),
+                    ],
+                  ),
+                  shape: BeveledRectangleBorder(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(9),
+                      bottomRight: Radius.circular(9),
                     ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: _T(
-                        aim,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: aimColor == _muted ? _ice : aimColor,
+                    side: BorderSide(
+                      color: metal[0].withAlpha(locked ? 60 : 130),
+                    ),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(4, 5, 4, 2),
+                child: _showcase(trophy, 51, dim: locked),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        // A light motto line: a short metal dash and
+                        // small spaced text, no box.
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 1.5,
+                              color: metal[0].withAlpha(locked ? 110 : 220),
+                            ),
+                            const SizedBox(width: 5),
+                            _T(
+                              _slogan(id).toUpperCase(),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 7.5,
+                                fontWeight: FontWeight.w800,
+                                fontStyle: FontStyle.italic,
+                                letterSpacing: 1.1,
+                                color: metal[0].withAlpha(locked ? 150 : 255),
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _T(
+                      e.str('name'),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.12,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        color: locked ? _ice : white,
                       ),
                     ),
                   ],
@@ -1056,32 +1194,42 @@ class _Milestone extends StatelessWidget {
         costs,
         if (showChecks) ...[
           const SizedBox(height: 7),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+          // Its own group: a titled panel of gear tiles.
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+            decoration: BoxDecoration(
+              color: const Color(0x330a1626),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (gear.any((c) => c.failure != null) ? amber : _muted)
+                    .withAlpha(60),
+              ),
+            ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _T(
-                  next ? 'MISSING REQUIREMENTS' : 'UNLOCK REQUIREMENTS',
-                  style: TextStyle(
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.3,
-                    color: next ? amber : _muted,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 4,
-                  runSpacing: 4,
+                Row(
                   children: [
-                    for (final c in [
-                      ...missing,
-                      ...checks.where((c) => c.failure == null),
-                    ])
-                      chip(c),
+                    Icon(
+                      Icons.shield_rounded,
+                      size: 11,
+                      color: next ? amber : _muted,
+                    ),
+                    const SizedBox(width: 4),
+                    _T(
+                      'GEAR REQUIRED',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.3,
+                        color: next ? amber : _muted,
+                      ),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 5),
+                Row(spacing: 5, children: [for (final c in gear) gearTile(c)]),
               ],
             ),
           ),
@@ -1098,41 +1246,48 @@ class _Milestone extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 8),
+        // Last: what this milestone asks of the player.
+        Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: aimColor.withAlpha(24),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: aimColor.withAlpha(80)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  won ? Icons.emoji_events_rounded : Icons.flag_rounded,
+                  size: 12,
+                  color: aimColor,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: _T(
+                    aim,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: aimColor == _muted ? _ice : aimColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
       ],
     );
 
     // Only the next milestone has a button; the rest say what they need.
-    final fix = missing.where((c) => c.key != 'chapter').firstOrNull;
-    final Widget? footer = !next
-        ? null
-        : SizedBox(
-            child: active
-                ? _hubButton(
-                    menu.saved == null ? 'Play match' : 'Continue match',
-                    () => menu.play(s),
-                    primary: true,
-                  )
-                : allowed
-                ? _hubButton(
-                    'Register now',
-                    () => menu._enter(s, e),
-                    primary: true,
-                    kicker: 'Open now',
-                  )
-                : busy
-                ? _hubButton(
-                    'Back to competition',
-                    () => menu.prepareFor('home'),
-                  )
-                // Missing gear or money: the button goes where to fix it.
-                : fix != null
-                ? _hubButton(
-                    _prepLabel(fix.key),
-                    () => menu.prepareFor(fix.key),
-                  )
-                : _hubButton('Not eligible', null),
-          );
+    final Widget? footer = next ? _milestoneButton(menu, s, id) : null;
     return _fixtureFrame(
       edge: next
           ? tint.withAlpha(200)

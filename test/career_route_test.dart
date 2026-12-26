@@ -1,5 +1,6 @@
 // Drives the real career store through every chapter with a bot that
 // wins every match the player controls. It reports where the road stalls.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
@@ -380,10 +381,55 @@ void main() {
       var s = await store.load(id);
       // Buy and equip a tier 1 racket, then play the first milestone.
       final racket = s.items.firstWhere(
-        (i) => i['category'] == 'Racket' && i['tier'] == 1,
+        (i) =>
+            i['category'] == 'Racket' &&
+            i['tier'] == 1 &&
+            i['id'] != s.goalEvent!['first_item'],
       );
       await s.purchase(racket);
+      // Buy three bottles; the first purchase looks like an old save that
+      // logged only the name.
+      final drink = s.items.firstWhere((i) => i['id'] == 'D0');
+      for (var n = 0; n < 3; n++) {
+        s = await store.load(id);
+        await s.purchase(drink);
+      }
+      final logged = await store.db.rawQuery(
+        "SELECT rowid,payload_json FROM journal WHERE owner=? AND payload_json LIKE '%Bought Citrus%' ORDER BY rowid",
+        [id],
+      );
+      expect(logged, hasLength(3));
+      expect(jsonDecode(logged.first.str('payload_json'))['item'], 'D0');
+      await store.db.update(
+        'journal',
+        {
+          'payload_json': jsonEncode({'summary': 'Bought Citrus Boost'}),
+        },
+        where: 'rowid=?',
+        whereArgs: [logged.first['rowid']],
+      );
+      // Four bottles won at an event, all drunk before the reset.
+      await store.db.insert('journal', {
+        'owner': id,
+        'token': 'test/won',
+        'week_no': 1,
+        'kind': 'Tournament',
+        'payload_json': jsonEncode({
+          'summary': 'Test',
+          'reward': ' • Citrus Boost ×4',
+        }),
+      });
+      await store.db.rawUpdate(
+        "UPDATE inventory SET qty=qty+4 WHERE owner=? AND item='D0'",
+        [id],
+      );
       s = await store.load(id);
+      for (var n = 0; n < 4; n++) {
+        expect(await s.consumeDrink('D0'), isTrue);
+      }
+      s = await store.load(id);
+      final bottles = s.items.firstWhere((i) => i['id'] == 'D0')['owned'];
+      expect(bottles, 5, reason: '2 welcome + 3 bought');
       await s.enter(s.goalEvent!);
       s = await store.load(id);
       while (s.event != null) {
@@ -391,6 +437,17 @@ void main() {
         s = await store.load(id);
       }
       expect(s.chapter, 1);
+      expect(
+        s.items.where(
+          (i) =>
+              i['category'] != 'Drink' &&
+              i['tier'] != 0 &&
+              i['id'] != racket['id'] &&
+              i.numAt('owned') > 0,
+        ),
+        isNotEmpty,
+        reason: 'the milestone gave a gear reward to take back',
+      );
       final money = s.money;
       final fresh = await store.restart(id);
       expect(await store.profiles(), hasLength(1));
@@ -408,6 +465,20 @@ void main() {
       );
       expect(s.p['racket'], 1, reason: 'and stays equipped');
       expect(
+        s.items.firstWhere((i) => i['id'] == 'D0')['owned'],
+        greaterThanOrEqualTo(3),
+        reason: 'bought bottles stay even when the won ones were drunk',
+      );
+      // The milestone's gear reward goes; bought gear and starter gear stay.
+      for (final item in s.items) {
+        if (item['category'] == 'Drink' || item['tier'] == 0) continue;
+        expect(
+          item['owned'],
+          item['id'] == racket['id'] ? 1 : 0,
+          reason: '${item['name']}',
+        );
+      }
+      expect(
         (await store.db.rawQuery("SELECT count(*) n FROM entry WHERE owner=?", [
           fresh,
         ])).single['n'],
@@ -417,6 +488,10 @@ void main() {
       final again = await store.restart(fresh);
       s = await store.load(again);
       expect(s.items.firstWhere((i) => i['id'] == racket['id'])['owned'], 1);
+      expect(
+        s.items.firstWhere((i) => i['id'] == 'D0')['owned'],
+        greaterThanOrEqualTo(3),
+      );
       // Deleting everything leaves a fresh save with no players.
       await CareerStore.wipe(store);
       store = await CareerStore.open();

@@ -34,6 +34,10 @@ class _Practice extends Match {
     if (marks.length == 5) marks = '';
     feed();
   }
+  // Drills teach release-to-lock power, so they always remember.
+  @override
+  bool get keepInputs => true;
+
   final bool weekly;
   final VoidCallback updated;
   final Season owner;
