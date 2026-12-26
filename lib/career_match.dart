@@ -481,13 +481,8 @@ class _CareerMatch extends Match {
     super.selectAim(direction);
   }
 
-  // Replays follow the logged release, whatever the setting is now.
-  @override
-  bool get keepInputs => restoring || super.keepInputs;
-
   @override
   void release(Object input, {bool cancel = false}) {
-    cancel = cancel || !keepInputs;
     if (_aimPointer == input || _holding == input) {
       logInput('up', input, cancel);
     }

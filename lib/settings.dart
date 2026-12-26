@@ -3,10 +3,6 @@ part of 'main.dart';
 /// Device-wide preferences, loaded once at start-up and saved on change.
 abstract final class _Prefs {
   static bool sound = true, haptics = true, pointBanner = true;
-
-  /// Keep a released shot and direction until contact. Off by default:
-  /// releasing a button then forgets it.
-  static bool rememberInputs = false;
   static double hud = 1;
   static const hudSizes = [.88, 1.0, 1.12];
 
@@ -16,7 +12,6 @@ abstract final class _Prefs {
       sound = await p.getBool('sound_enabled') ?? true;
       haptics = await p.getBool('haptics') ?? true;
       pointBanner = await p.getBool('point_banner') ?? true;
-      rememberInputs = await p.getBool('remember_inputs') ?? false;
       hud = await p.getDouble('hud_size') ?? 1;
       _CareerMatch.crowdMuted = await p.getBool('crowd_muted') ?? false;
     } catch (error) {
@@ -37,11 +32,6 @@ abstract final class _Prefs {
   static set hapticsOn(bool v) {
     haptics = v;
     _save((p) => p.setBool('haptics', v));
-  }
-
-  static set rememberOn(bool v) {
-    rememberInputs = v;
-    _save((p) => p.setBool('remember_inputs', v));
   }
 
   static set bannerOn(bool v) {
@@ -439,13 +429,6 @@ class _SettingsPageState extends State<_SettingsPage> {
             'Light buzz when your aim goes out',
             _Prefs.haptics,
             (v) => _Prefs.hapticsOn = v,
-          ),
-          _toggle(
-            Icons.touch_app_rounded,
-            'Remember controls',
-            'A released shot and direction stay set until contact',
-            _Prefs.rememberInputs,
-            (v) => _Prefs.rememberOn = v,
           ),
         ],
         false,

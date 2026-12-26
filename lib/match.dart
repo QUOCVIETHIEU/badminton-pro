@@ -544,12 +544,7 @@ class Match {
     }
   }
 
-  /// Whether a released shot or direction stays set until contact. When
-  /// off, letting go of a button forgets it.
-  bool get keepInputs => _Prefs.rememberInputs;
-
   void release(Object input, {bool cancel = false}) {
-    cancel = cancel || !keepInputs;
     if (input == _aimPointer) {
       _aimLocked = aimCharge;
       _aimPointer = null;

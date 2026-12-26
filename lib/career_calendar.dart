@@ -451,32 +451,16 @@ List<Widget> _milestoneHeader({
 /// First milestone of the Super Grand Slam row, the road's last stretch.
 const _grandSlam = 16;
 
-/// Each milestone has its own short motto, drawn from its story: four
-/// words in Vietnamese, shown above the event name.
-String _slogan(int id) => const [
-  'First steps on court',
-  'Beyond your district',
-  "Catch the scout's eye",
-  'Wear the club colours',
-  'Brave beyond your age',
-  'The last squad spot',
-  'No wild card needed',
-  'The whole city watches',
-  'First trip abroad',
-  'Find your own answers',
-  'From shuttle feeder up',
-  'Through the qualifiers',
-  'Trust your hands',
-  'Stay unreadable',
-  'Patience, shot by shot',
-  'Name on the oldest board',
-  'Every set counts',
-  'Champion of the continent',
-  'Carry the flag',
-  'Let every continent know',
-  'Top of the world',
-  'Hand over the key',
-][id - 1];
+/// Each stage of the road has its own four-word motto, shown on its cards.
+String _slogan(int id) => id >= _grandSlam
+    ? 'Write your legend'
+    : const [
+        'Test yourself',
+        'Prove your mettle',
+        'Wear the flag',
+        'Rise beyond borders',
+        'Take on the world',
+      ][_actOf(id)];
 
 /// Act of milestone [id], 0 to 4.
 int _actOf(int id) =>
@@ -1024,58 +1008,60 @@ class _Milestone extends StatelessWidget {
         .toList();
     Widget gearTile(({String key, String value, String? failure}) c) {
       final ok = c.failure == null;
-      final color = ok ? lime : amber;
-      final need = c.value.split('/').last.trim();
-      // The store's slot names, which also pick the icon.
-      final label = switch (c.key) {
-        'racket' => 'Racket',
-        'shoes' => 'Shoes',
-        _ => 'Kit',
-      };
+      final need = int.tryParse(c.value.split('/').last.trim()) ?? 1;
+      final slot = _gearCategory[c.key]!;
+      // Each slot keeps its own colour; the corner says owned or not.
+      final color = _slotColors[slot]!;
       return Expanded(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 4, 5, 4),
-          decoration: BoxDecoration(
-            color: color.withAlpha(18),
+        child: Material(
+          color: color.withAlpha(ok ? 14 : 26),
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: color.withAlpha(70)),
+            side: BorderSide(color: color.withAlpha(ok ? 60 : 130)),
           ),
-          // Shrinks to fit, so three tiles share a narrow card.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _GearIcon(label, size: 14, color: color),
-                const SizedBox(width: 5),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _showGearNeed(context, menu, s, slot, need, e),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 5, 4),
+              // Shrinks to fit, so three tiles share a narrow card.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _T(
-                      label,
-                      maxLines: 1,
-                      style: const TextStyle(fontSize: 8.5, color: _muted),
+                    _GearIcon(slot, size: 15, color: color),
+                    const SizedBox(width: 5),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _T(
+                          slot,
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 8.5, color: _muted),
+                        ),
+                        Text(
+                          '${_tr('Tier')} $need+',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.15,
+                            fontWeight: FontWeight.w900,
+                            color: ok ? white : color,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${_tr('Tier')} $need',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.15,
-                        fontWeight: FontWeight.w900,
-                        color: ok ? white : amber,
-                      ),
+                    const SizedBox(width: 5),
+                    Icon(
+                      ok ? Icons.check_circle_rounded : Icons.lock_rounded,
+                      size: 11,
+                      color: ok ? lime : color,
                     ),
                   ],
                 ),
-                const SizedBox(width: 5),
-                Icon(
-                  ok ? Icons.check_circle_rounded : Icons.lock_rounded,
-                  size: 11,
-                  color: color,
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1332,5 +1318,249 @@ class _Notice extends StatelessWidget {
       ),
     ),
     footer: SizedBox(height: 40, child: _hubButton(action, onTap)),
+  );
+}
+
+/// One colour per gear slot, used where a card lists the gear it needs.
+const _slotColors = {
+  'Racket': Color(0xff4fc3ff),
+  'Shoes': Color(0xffff9f43),
+  'Kit': Color(0xffc08bff),
+};
+
+/// What exactly to buy for a gear requirement: the items of [slot] at
+/// [tier] or above, owned ones first, then the cheapest. Each row buys or
+/// equips on the spot; the footer opens the store at that slot.
+Future<void> _showGearNeed(
+  BuildContext context,
+  _CareerMenuState menu,
+  Season s,
+  String slot,
+  int tier,
+  RowData event,
+) {
+  final accent = _slotColors[slot]!;
+  int owned(RowData i) => i.numAt('owned') > 0 ? 0 : 1;
+  final items =
+      s.items
+          .where((i) => i['category'] == slot && i.numAt('tier') >= tier)
+          .toList()
+        ..sort(
+          (a, b) => owned(a) != owned(b)
+              ? owned(a) - owned(b)
+              : a.numAt('tier') != b.numAt('tier')
+              ? a.numAt('tier') - b.numAt('tier')
+              : a.numAt('price') - b.numAt('price'),
+        );
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: _tr('Close'),
+    barrierColor: const Color(0xd9020811),
+    transitionDuration: const Duration(milliseconds: 240),
+    transitionBuilder: (_, a, _, child) => FadeTransition(
+      opacity: a,
+      child: ScaleTransition(
+        scale: Tween(
+          begin: .9,
+          end: 1.0,
+        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+        child: child,
+      ),
+    ),
+    pageBuilder: (ctx, _, _) {
+      void close() => Navigator.pop(ctx);
+      Widget row(RowData item) {
+        final has = item.numAt('owned') > 0;
+        final wearing = item['equipped'] != null;
+        final price = item.numAt('price');
+        final locked = s.event != null || (!has && s.money < price);
+        return Container(
+          height: 50,
+          padding: const EdgeInsets.fromLTRB(4, 3, 6, 3),
+          decoration: BoxDecoration(
+            color: accent.withAlpha(has ? 26 : 12),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: accent.withAlpha(has ? 120 : 50)),
+          ),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 44,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ProductMesh(
+                      slot,
+                      _outfit(s, preview: item)[slot]!,
+                      accent,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.str('name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                    _T(
+                      '${_tr('Tier')} ${item['tier']}   ·   ${_itemStats(item)}',
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 10, color: accent),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 34,
+                child: wearing
+                    ? _hubButton('Equipped', null)
+                    : _hubButton(
+                        has ? 'Equip' : "Buy  \$$price",
+                        locked
+                            ? null
+                            : () {
+                                close();
+                                menu.change(() => s.purchase(item));
+                              },
+                        primary: true,
+                      ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return SafeArea(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: 520,
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                decoration: ShapeDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xff143456), Color(0xff081527)],
+                  ),
+                  shape: BeveledRectangleBorder(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(16),
+                      bottomRight: Radius.circular(16),
+                    ),
+                    side: BorderSide(color: accent.withAlpha(200), width: 1.5),
+                  ),
+                  shadows: [
+                    BoxShadow(color: accent.withAlpha(60), blurRadius: 28),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: ShapeDecoration(
+                            color: accent.withAlpha(40),
+                            shape: BeveledRectangleBorder(
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(8),
+                                bottomRight: Radius.circular(8),
+                              ),
+                              side: BorderSide(color: accent),
+                            ),
+                          ),
+                          child: Center(
+                            child: _GearIcon(slot, size: 22, color: accent),
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _T(
+                                'GEAR REQUIRED',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.4,
+                                  color: accent,
+                                ),
+                              ),
+                              Text(
+                                '${_tr(slot)} · ${_tr('Tier')} $tier+',
+                                style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w900,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                              Text(
+                                '${_tr('Needed for')} ${_tr(event.str('name'))}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: _muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _tr('Close'),
+                          onPressed: close,
+                          icon: const Icon(Icons.close_rounded, color: _ice),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    // The cheapest few that qualify; the store has the rest.
+                    for (final (i, item) in items.take(4).indexed) ...[
+                      if (i > 0) const SizedBox(height: 5),
+                      row(item),
+                    ],
+                    if (s.event != null) ...[
+                      const SizedBox(height: 6),
+                      _T(
+                        'Equipment locked during competition',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 11, color: _muted),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 38,
+                      child: _hubButton('Open store', () {
+                        close();
+                        menu.prepareFor(slot.toLowerCase());
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
