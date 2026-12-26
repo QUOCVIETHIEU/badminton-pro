@@ -31,11 +31,11 @@ class _Ruling {
 // Reuse each projected official between visible changes of gaze or signal.
 // A camera resize or a singles/doubles switch invalidates the projection.
 class _OfficialPictures {
-  final _images = <CourtLine?, (Record, ui.Picture)>{};
+  final _images = <Object?, (Record, ui.Picture)>{};
 
   void draw(
     Canvas canvas,
-    CourtLine? line,
+    Object? line,
     Record pose,
     void Function(Canvas) draw,
   ) {
@@ -61,41 +61,62 @@ extension _Officials on Arena {
   static const _size = .67;
   static const _aisle = (3.5 + CourtCamera.sideStand) / 2;
 
-  // The attendant and spare shuttles belong to the static court layer.
-  // They never receive a line call or participate in scoring.
+  // The attendant and spare shuttles sit beside the court on the far side
+  // from the chair. At the end of a match the attendant shakes each
+  // player's hand, so it is drawn with the moving layer.
   void _shuttleAttendant() {
     const at = P(_aisle, 0);
     const yaw = pi / 2;
-    final body = _OfficialRig(false).pose(0, -.08, _Signal.none, 0, 0);
-    const tray = P(-1.12, .12, 0);
-    body.bone(
-      tray,
-      tray + Body.up * .52,
-      const [
-        (0, .22, .22),
-        (.86, .25, .25),
-        (.87, .255, .255),
-        (1, .255, .255),
-        (1, .01, .01),
-      ],
-      _OfficialRig.navy,
-      segments: 8,
-      paint: (j, _) => j == 2 ? _OfficialRig.trim : _OfficialRig.navy,
+    final near = _officialShake(g, 1, false);
+    final far = _officialShake(g, -1, false);
+    final greeting = max(_Farewell.greet(near), _Farewell.greet(far));
+    final pose = (
+      w,
+      h,
+      _venue.event,
+      greeting > 0 ? near : -1.0,
+      greeting > 0 ? far : -1.0,
     );
-    for (final s in [-1.0, 0.0, 1.0]) {
-      body.shuttlecock(
-        tray + P(.12 * s, .045 * s.abs(), .54),
-        P(.32 * s, 0, 1).unit,
-        size: 1.8,
-      );
-    }
     shadow(project(at), camera.scale(at) * _size * .43, .45, 110);
-    drawBody(
-      c,
-      body,
-      (v) => project(at + v.yaw(yaw) * _size),
-      P(0, -camera.depth, camera.vertical).yaw(-yaw),
-    );
+    g._officialPictures.draw(c, #attendant, pose, (canvas) {
+      final body = _attendant.pose(
+        0,
+        -.08 - .18 * greeting,
+        _Signal.none,
+        0,
+        0,
+        shakeNear: near,
+        shakeFar: far,
+      );
+      const tray = P(-1.12, .12, 0);
+      body.bone(
+        tray,
+        tray + Body.up * .52,
+        const [
+          (0, .22, .22),
+          (.86, .25, .25),
+          (.87, .255, .255),
+          (1, .255, .255),
+          (1, .01, .01),
+        ],
+        _OfficialRig.navy,
+        segments: 8,
+        paint: (j, _) => j == 2 ? _OfficialRig.trim : _OfficialRig.navy,
+      );
+      for (final s in [-1.0, 0.0, 1.0]) {
+        body.shuttlecock(
+          tray + P(.12 * s, .045 * s.abs(), .54),
+          P(.32 * s, 0, 1).unit,
+          size: 1.8,
+        );
+      }
+      drawBody(
+        canvas,
+        body,
+        (v) => project(at + v.yaw(yaw) * _size),
+        P(0, -camera.depth, camera.vertical).yaw(-yaw),
+      );
+    });
   }
 
   void _officials() {
@@ -119,13 +140,12 @@ extension _Officials on Arena {
           : call == _Signal.none
           ? 0.0
           : ease(.035, .17, t) * (1 - ease(.53, .73, t));
-      final visit = t - _Farewell.chairAt;
-      final shakeTime = chair && g.phase == Phase.over
-          ? (g.doubles && visit >= _Farewell.interval
-                ? visit - _Farewell.interval
-                : visit)
-          : -1.0;
-      final greeting = _Farewell.greet(shakeTime);
+      final shakeNear = chair ? _officialShake(g, 1, true) : -1.0;
+      final shakeFar = chair ? _officialShake(g, -1, true) : -1.0;
+      final greeting = max(
+        _Farewell.greet(shakeNear),
+        _Farewell.greet(shakeFar),
+      );
       final scale = camera.scale(at);
       final toward =
           ((g._closing.isEmpty ? g.ball : const P(-.40, 0, 1.52)) - at).yaw(
@@ -153,7 +173,8 @@ extension _Officials on Arena {
         (nod * 8).round(),
         call,
         signal,
-        greeting > 0 ? shakeTime : -1.0,
+        greeting > 0 ? shakeNear : -1.0,
+        greeting > 0 ? shakeFar : -1.0,
         side,
       );
       // With the chair facing +X, local +X points towards the near end.
@@ -165,7 +186,8 @@ extension _Officials on Arena {
           call,
           signal,
           side,
-          shakeTime: shakeTime,
+          shakeNear: shakeNear,
+          shakeFar: shakeFar,
         );
         final eye = P(0, -camera.depth, camera.vertical).yaw(-yaw);
         drawBody(canvas, body, (v) {
@@ -185,6 +207,7 @@ extension _Officials on Arena {
 
 final _judge = _OfficialRig(false);
 final _chair = _OfficialRig(true);
+final _attendant = _OfficialRig(false);
 
 // Keep the chair, uniform, and seated lower body in one reusable mesh.
 // The head and arms move independently without rebuilding the chair.
@@ -333,7 +356,8 @@ class _OfficialRig {
     _Signal call,
     double signal,
     int side, {
-    double shakeTime = -1,
+    double shakeNear = -1,
+    double shakeFar = -1,
   }) {
     body.points.length = body.normals.length = body.colors.length = base;
     body.faces.length = triangles;
@@ -362,15 +386,31 @@ class _OfficialRig {
               _ => rest,
             };
       var hand = rest.mix(target, signal);
-      if (chief && _Farewell.greet(shakeTime) > 0) {
-        final palm = _umpirePalm(s, shakeTime);
+      // Each hand greets one side: the chair faces the court with the near
+      // side on its +X hand; the attendant faces the other way.
+      final dir = chief ? s : -s;
+      final shakeTime = dir > 0 ? shakeNear : shakeFar;
+      final greeting = _Farewell.greet(shakeTime);
+      if (greeting > 0) {
         const size = _Officials._size;
-        final goal = P(
-          -palm.y / size,
-          (palm.x + 3.80) / size,
-          (palm.z - (1 - size) * chairHeight) / size,
-        );
-        hand = hand.mix(goal, _Farewell.greet(shakeTime));
+        final goal = chief
+            ? (() {
+                final palm = _umpirePalm(dir, shakeTime);
+                return P(
+                  -palm.y / size,
+                  (palm.x + 3.80) / size,
+                  (palm.z - (1 - size) * chairHeight) / size,
+                );
+              })()
+            : (() {
+                final palm = _attendantPalm(dir, shakeTime);
+                return P(
+                  palm.y / size,
+                  (_Officials._aisle - palm.x) / size,
+                  palm.z / size,
+                );
+              })();
+        hand = hand.mix(goal, greeting);
       }
       final elbow = hinge(shoulder, hand, P(.62 * s, -.65, -1), .306, .29);
       body.bone(

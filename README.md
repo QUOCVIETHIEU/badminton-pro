@@ -102,7 +102,7 @@ When you serve, choose Short or Long to start each rally. The bot serves automat
 
 The ring shifts from cyan to lime as power builds and stays visible until contact. The white tick on Clear marks 90%, the last safe power level.
 
-Your player moves automatically. Choose one shot per incoming shuttle. You can change your choice before contact. You can press up to 150 ms before the opponent hits or serves. Earlier shot presses are ignored. You lose the point if you miss or let the shuttle land. The service side changes with the server's score.
+Your player moves automatically. Choose one shot per incoming shuttle. You can change your choice before contact. Shot and direction presses count only after the opponent hits or serves; earlier presses are ignored. On your own serve you can choose the direction first. You lose the point if you miss or let the shuttle land. The service side changes with the server's score.
 
 ## Court and defense
 

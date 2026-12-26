@@ -401,12 +401,12 @@ List<Widget> _milestoneHeader({
             Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(
-                    text: '${_tr('Milestone').toUpperCase()} ',
-                    style: const TextStyle(
-                      fontSize: 8,
-                      letterSpacing: 1,
-                      color: _muted,
+                  // A flag stands for "milestone", to keep the header short.
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 3),
+                      child: Icon(Icons.flag_rounded, size: 12, color: _muted),
                     ),
                   ),
                   TextSpan(
@@ -561,6 +561,7 @@ Widget _fixtureFrame({
   required Color edge,
   required Widget body,
   Widget? footer,
+  Widget? note,
   bool focus = false,
   int level = 0,
   List<Color>? metal,
@@ -612,11 +613,12 @@ Widget _fixtureFrame({
             ),
             if (footer != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                padding: EdgeInsets.fromLTRB(8, 6, 8, note == null ? 8 : 7),
                 child: footer,
               )
-            else
+            else if (note == null)
               const SizedBox(height: 8),
+            ?note,
           ],
         ),
       ],
@@ -1232,43 +1234,7 @@ class _Milestone extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        // Last: what this milestone asks of the player.
-        Center(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: aimColor.withAlpha(24),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: aimColor.withAlpha(80)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  won ? Icons.emoji_events_rounded : Icons.flag_rounded,
-                  size: 12,
-                  color: aimColor,
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: _T(
-                    aim,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: aimColor == _muted ? _ice : aimColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
       ],
     );
 
@@ -1285,6 +1251,49 @@ class _Milestone extends StatelessWidget {
       metal: metal,
       body: body,
       footer: footer,
+      note: _hint(won, aim, aimColor),
+    );
+  }
+
+  /// The card's footer: a hint that tells the player what this milestone
+  /// leads to, set apart from the facts above it.
+  Widget _hint(bool won, String aim, Color color) {
+    final text = color == _muted ? _ice : color;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color.withAlpha(34), color.withAlpha(10)],
+        ),
+        border: Border(top: BorderSide(color: color.withAlpha(70))),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            won ? Icons.emoji_events_rounded : Icons.sports_score_rounded,
+            size: 11,
+            color: text,
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: _T(
+                aim,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                  fontStyle: FontStyle.italic,
+                  color: text,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

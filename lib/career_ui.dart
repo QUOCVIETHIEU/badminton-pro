@@ -1130,7 +1130,7 @@ class _CareerMenuState extends State<CareerMenu> {
                   for (final (i, label, icon) in [
                     (6, 'Tour map', Icons.map_rounded),
                     (1, 'Calendar', Icons.calendar_month),
-                    (7, 'Completed', Icons.task_alt_rounded),
+                    (7, 'Completed', Icons.military_tech_rounded),
                     (5, 'Journal', Icons.emoji_events_rounded),
                   ])
                     _subNav(label, icon, tab == i, () => go(i)),
@@ -1246,7 +1246,12 @@ class _CareerMenuState extends State<CareerMenu> {
             fontSize: 12.5,
           ),
         ),
-        icon: Icon(icon, size: 14, color: on ? _aqua : null),
+        icon: Icon(
+          icon,
+          // The medal glyph is narrow, so it is drawn larger to match.
+          size: icon == Icons.military_tech_rounded ? 18 : 14,
+          color: on ? _aqua : null,
+        ),
         label: _T(title),
         onPressed: tap,
       );

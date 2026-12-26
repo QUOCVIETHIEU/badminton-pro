@@ -672,19 +672,14 @@ class Match {
   bool get live => phase == Phase.rally;
   bool missed = false;
   bool get canReturn => live && receiver == me && !missed;
-  static const _inputLead = .15;
-  bool get canBuffer {
-    if (phase == Phase.ready) {
-      return serviceReceiver == me &&
-          pendingServe != null &&
-          serviceTime >= -_inputLead;
-    }
-    return live &&
-        receiver?.dir == -1 &&
-        !missed &&
-        !flight!.fault &&
-        remaining <= _inputLead;
-  }
+  // No early presses: a shot or direction counts only once the opponent
+  // has struck the shuttle (or served) and it is the player's to return.
+  bool get canBuffer => false;
+
+  // Direction is taken on the player's own serve or once the opponent has
+  // hit, never in advance.
+  bool get _canAim =>
+      canReturn || _canCallSmash || (phase == Phase.ready && server == me);
 
   Shot? get requested => !live || missed || flight!.fault
       ? null
@@ -854,13 +849,13 @@ class Match {
   // Direction and stroke use independent pointers. The most recent
   // direction stays locked until contact, even if the shot is queued later.
   void selectAim(double direction) {
-    if (paused || phase == Phase.point || setFinished) return;
+    if (paused || phase == Phase.point || setFinished || !_canAim) return;
     clearAim();
     aim = direction;
   }
 
   void pressAim(double direction, Object input) {
-    if (paused || phase == Phase.point || setFinished) return;
+    if (paused || phase == Phase.point || setFinished || !_canAim) return;
     _aimPointer = input;
     _aimStart = clock;
     _aimWarned = false;

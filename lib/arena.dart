@@ -87,12 +87,13 @@ class Arena extends CustomPainter {
         }
       }
       _officials();
+      _shuttleAttendant();
+      _kitBags();
       players();
       return;
     }
     _stands();
     _court();
-    _shuttleAttendant();
   }
 
   void _court() {

@@ -659,7 +659,7 @@ National junior|Trẻ quốc gia
 Intercontinental|Liên lục địa
 Won|Đã vô địch
 You won this title|Bạn đã vô địch giải này
-Win the title to unlock milestone|Vô địch để mở cột mốc
+Win the title to unlock milestone|Vô địch để mở khóa cột mốc
 Win the title to finish the road|Vô địch để hoàn thành hành trình
 Milestone bonus|Thưởng cột mốc
 Go to registration|Tới đăng ký
