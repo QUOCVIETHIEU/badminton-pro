@@ -255,42 +255,13 @@ extension _Hub on _CareerMenuState {
                       ),
                     ),
                   ),
+                  // The round as a badge, with the live score if any.
+                  if (active != null) _roundBadge(s.round, saved),
                 ],
               ),
             ),
             if (active != null) ...[
               _slot(14, _heading(active.str('name'), 30)),
-              Expanded(
-                flex: 10,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _fit(
-                        _T(
-                          s.round,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _ice,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (saved != null)
-                      Flexible(
-                        child: _fit(
-                          Text(
-                            "${saved!['a']}  –  ${saved!['b']}",
-                            style: const TextStyle(
-                              color: lime,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 4),
               Expanded(flex: 22, child: _athleteBanner(context, s, s.rival)),
               const SizedBox(height: 4),
@@ -302,6 +273,7 @@ extension _Hub on _CareerMenuState {
                   primary: true,
                 ),
               ),
+              const SizedBox(height: 4),
               Expanded(
                 flex: 14,
                 child: Row(
@@ -994,6 +966,41 @@ Widget _trainButton(
   );
 }
 
+/// A small lime badge naming the round, and the live score when a match
+/// was left half played.
+Widget _roundBadge(String round, RowData? saved) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+  decoration: BoxDecoration(
+    color: lime,
+    borderRadius: BorderRadius.circular(4),
+  ),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _T(
+        round.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 8.5,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .6,
+          color: navy,
+        ),
+      ),
+      if (saved != null) ...[
+        const SizedBox(width: 5),
+        Text(
+          "${saved['a']}–${saved['b']}",
+          style: const TextStyle(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w900,
+            color: navy,
+          ),
+        ),
+      ],
+    ],
+  ),
+);
+
 /// The line above a play button: which round, and against whom.
 String _matchKicker(Season s) => '${s.round}  ·  vs ${s.rival['alias']}';
 
@@ -1026,7 +1033,7 @@ Widget _hubButton(
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 4.0),
+          padding: EdgeInsets.only(bottom: primary ? 4 : 0),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1316,67 +1323,16 @@ class _HistoryState extends State<_History> {
         return const Center(child: CircularProgressIndicator());
       }
       final list = snap.data!;
-      final titles = list.where((r) => r['result'] == 'WIN').length;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          Expanded(flex: 10, child: _TrophyRoom(widget.s, list)),
-          Expanded(flex: 11, child: _archive(ctx, list, titles)),
-        ],
-      );
-    },
-  );
-
-  Widget _archive(
-    BuildContext ctx,
-    List<RowData> list,
-    int titles,
-  ) => ListView.builder(
-    itemCount: list.length + 1,
-    itemBuilder: (_, i) {
-      if (i == 0) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              _heading('Tournament archive'),
-              _caption(
-                'TITLES  $titles    /    ${widget.s.chapter} / $_lastChapter MILESTONES',
-                _gold,
-              ),
-              if (list.isEmpty) const _T('Your first tournament awaits.'),
-            ],
-          ),
-        );
-      }
-      final r = list[i - 1], week = r.numAt('week_no');
-      final win = r['result'] == 'WIN';
+      // Two clear parts: the cups of the road, then the Super Grand Slam.
       return Padding(
-        padding: const EdgeInsets.only(bottom: 7),
-        child: Material(
-          shape: _cut,
-          color: win ? const Color(0xff3e3827) : _panel,
-          child: ListTile(
-            onTap: () async {
-              final draw = await widget.s.archivedDraw(week);
-              if (ctx.mounted) _broadcast(ctx, widget.s, r, archive: draw);
-            },
-            leading: Icon(
-              win ? Icons.emoji_events : Icons.sports_tennis,
-              color: win ? _gold : _aqua,
-            ),
-            title: _T(
-              "${r['name']}    /    ${_place(r['result'])}",
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            subtitle: _T(
-              "Year ${(week - 1) ~/ 52 + 1}  ·  Week ${(week - 1) % 52 + 1}${r['payload_json'] == null ? '' : '    ${_payout(r, showPrize: true)}'}",
-            ),
-            trailing: const Icon(Icons.account_tree_outlined, color: _aqua),
-          ),
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Expanded(flex: 13, child: _RoadCups(widget.s, list)),
+            Expanded(flex: 10, child: _TrophyRoom(widget.s, list)),
+          ],
         ),
       );
     },
@@ -1424,135 +1380,299 @@ class _TrophyRoom extends StatelessWidget {
             name ?? road?.str('name') ?? '',
             won.isEmpty ? null : (won.first - 1) ~/ 52 + 1,
             milestone,
+            road == null
+                ? Trophy.of('', 'World')
+                : Trophy.of(road.str('id'), road.str('tier')),
           );
         }(),
     ];
     final count = cups.where((c) => c.$2 != null).length;
     final legend = count == cups.length;
-    Widget cup((String, int?, int) c) {
-      final (name, year, milestone) = c;
-      final won = year != null;
-      return Container(
-        padding: const EdgeInsets.fromLTRB(6, 8, 6, 7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: won
-                ? [const Color(0x55ffcf64), const Color(0x22ffcf64)]
-                : [const Color(0x33193d5c), const Color(0x22081627)],
-          ),
-          border: Border.all(
-            color: won ? _gold.withAlpha(200) : const Color(0x334ea8df),
-          ),
-          boxShadow: won
-              ? [BoxShadow(color: _gold.withAlpha(60), blurRadius: 10)]
-              : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.emoji_events_rounded,
-              size: 30,
-              color: won ? _gold : Colors.white.withAlpha(40),
-            ),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 28,
-              child: Center(
-                child: _T(
-                  name,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                    color: won ? white : _muted,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 3),
-            _T(
-              won ? 'Year $year' : 'Milestone $milestone',
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w800,
-                color: won ? _gold : const Color(0x99acbfd4),
-              ),
-            ),
-          ],
+    return _cabinet(
+      gold: legend,
+      icon: Icons.workspace_premium_rounded,
+      title: 'Super Grand Slam',
+      count: '$count / ${cups.length}',
+      footer: legend
+          ? 'LEGEND  ·  Super Grand Slam Champion'
+          : 'Legend collection',
+      rows: [cups.sublist(0, 4), cups.sublist(4)],
+      perRow: 4,
+      tile: (c) {
+        final (name, year, milestone, trophy) = c;
+        return _cupTile(
+          trophy,
+          name,
+          year != null ? 'Year $year' : 'Milestone $milestone',
+          year != null,
+          won: year != null,
+        );
+      },
+    );
+  }
+}
+
+/// The road's cups before the Super Grand Slam, one column per act: won,
+/// best result so far, or still ahead. A tap opens that event's last draw.
+class _RoadCups extends StatelessWidget {
+  const _RoadCups(this.s, this.results);
+  final Season s;
+  final List<RowData> results;
+
+  static const _order = ['WIN', 'F', 'BRONZE', 'SF', 'QF', 'GROUP', 'QUAL'];
+
+  @override
+  Widget build(BuildContext context) {
+    var won = 0;
+    final tiles = <Widget>[];
+    for (var id = 1; id < _grandSlam; id++) {
+      final e = id - 1 < s.roadEvents.length ? s.roadEvents[id - 1] : null;
+      if (e == null) continue;
+      final played = results.where((r) => r['event_id'] == e['id']).toList();
+      RowData? best;
+      for (final r in played) {
+        final rank = _order.indexOf(r['result']);
+        if (rank >= 0 &&
+            (best == null || rank < _order.indexOf(best['result']))) {
+          best = r;
+        }
+      }
+      final win = best?['result'] == 'WIN';
+      if (win) won++;
+      final first = played
+          .where((r) => r['result'] == 'WIN')
+          .map((r) => r.numAt('week_no'))
+          .fold<int?>(null, (m, w) => m == null ? w : min(m, w));
+      final act = max(
+        0,
+        _acts.indexWhere((a) => id >= a.first && id <= a.last),
+      );
+      tiles.add(
+        _cupTile(
+          Trophy.of(e.str('id'), e.str('tier')),
+          e.str('name'),
+          win
+              ? 'Year ${(first! - 1) ~/ 52 + 1}'
+              : best != null
+              ? _place(best['result'])
+              : 'Milestone $id',
+          win,
+          won: win,
+          played: best != null,
+          tag: (_acts[act].numeral, _metals[act][0]),
         ),
       );
     }
+    // Milestone order, five to a row, so the road reads left to right.
+    return _cabinet<Widget>(
+      gold: false,
+      icon: Icons.emoji_events_rounded,
+      title: 'Titles conquered',
+      count: '$won / ${tiles.length}',
+      rows: [
+        for (var i = 0; i < tiles.length; i += 5)
+          tiles.sublist(i, min(i + 5, tiles.length)),
+      ],
+      perRow: 5,
+      tile: (t) => t,
+    );
+  }
+}
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: ShapeDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xf7183656), Color(0xf209172b)],
-          ),
-          shape: _cut.copyWith(
-            side: BorderSide(color: legend ? _gold : const Color(0x554ea8df)),
+/// One cup in a cabinet: the 3D cup, its event and a status line. It
+/// fills the slot it is given and scales its content to fit.
+Widget _cupTile(
+  Trophy trophy,
+  String name,
+  String status,
+  bool gold, {
+  required bool won,
+  bool played = false,
+  (String, Color)? tag,
+}) => Stack(
+  fit: StackFit.expand,
+  children: [
+    Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: won
+              ? [const Color(0x55ffcf64), const Color(0x22ffcf64)]
+              : [const Color(0x33193d5c), const Color(0x22081627)],
+        ),
+        border: Border.all(
+          color: won ? _gold.withAlpha(200) : const Color(0x334ea8df),
+        ),
+        boxShadow: won
+            ? [BoxShadow(color: _gold.withAlpha(60), blurRadius: 10)]
+            : null,
+      ),
+      child: FittedBox(
+        child: SizedBox(
+          width: 96,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 38,
+                height: 40,
+                child: TrophyView(trophy, dim: !won),
+              ),
+              const SizedBox(height: 3),
+              SizedBox(
+                height: 27,
+                child: Center(
+                  child: _T(
+                    name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: won ? white : _muted,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              _T(
+                status,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: won
+                      ? _gold
+                      : played
+                      ? _aqua
+                      : const Color(0x99acbfd4),
+                ),
+              ),
+            ],
           ),
         ),
-        child: _fit(
-          SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 9,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.workspace_premium_rounded, color: _gold),
-                    const SizedBox(width: 6),
-                    Expanded(child: _caption('SUPER GRAND SLAM', _gold)),
-                    Text(
-                      '$count / ${cups.length}',
-                      style: const TextStyle(
-                        color: white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-                for (final row in [cups.sublist(0, 4), cups.sublist(4)])
-                  Row(
-                    spacing: 7,
-                    children: [
-                      for (final c in row) Expanded(child: cup(c)),
-                      if (row.length < 4) const Spacer(),
-                    ],
-                  ),
-                _T(
-                  legend
-                      ? 'LEGEND  ·  Super Grand Slam Champion'
-                      : 'Win every cup once to become a Legend',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: legend ? 13 : 11.5,
-                    fontWeight: legend ? FontWeight.w900 : FontWeight.w600,
-                    color: legend ? _gold : _muted,
-                  ),
-                ),
-              ],
+      ),
+    ),
+    // The act this cup belongs to, in that act's metal.
+    if (tag != null)
+      Positioned(
+        left: 4,
+        top: 4,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          decoration: BoxDecoration(
+            color: tag.$2.withAlpha(60),
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: tag.$2.withAlpha(150), width: .8),
+          ),
+          child: Text(
+            tag.$1,
+            style: TextStyle(
+              fontSize: 7.5,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+              color: tag.$2,
             ),
           ),
         ),
       ),
-    );
-  }
+  ],
+);
+
+/// A trophy cabinet panel: a heading with a count, rows of tiles and an
+/// optional footer line. Tiles share
+/// the panel evenly, so it neither scrolls nor leaves empty margins.
+Widget _cabinet<C>({
+  required bool gold,
+  required IconData icon,
+  required String title,
+  required String count,
+  Widget? action,
+  String? footer,
+  List<List<C>> rows = const [],
+  int perRow = 4,
+  Widget Function(C)? tile,
+}) {
+  return Container(
+    padding: const EdgeInsets.all(12),
+    decoration: ShapeDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xf7183656), Color(0xf209172b)],
+      ),
+      shape: _cut.copyWith(
+        side: BorderSide(color: gold ? _gold : const Color(0x554ea8df)),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        SizedBox(
+          height: 26,
+          child: Row(
+            children: [
+              Icon(icon, color: _gold, size: 20),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _fit(_caption(title.toUpperCase(), _gold)),
+                ),
+              ),
+              ?action,
+              const SizedBox(width: 10),
+              Text(
+                count,
+                style: const TextStyle(
+                  color: white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Column(
+            spacing: 7,
+            children: [
+              for (final row in rows)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 7,
+                    children: [
+                      for (final c in row) Expanded(child: tile!(c)),
+                      for (var i = row.length; i < perRow; i++) const Spacer(),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (footer != null)
+          Center(
+            child: _fit(
+              _T(
+                footer,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: gold ? 13 : 11.5,
+                  fontWeight: gold ? FontWeight.w900 : FontWeight.w600,
+                  color: gold ? _gold : _muted,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// A card raised off the arena like a block: a lit face with a glossy top
@@ -1709,4 +1829,993 @@ class _SneakerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SneakerPainter old) => old.color != color;
+}
+
+/// The world ranking: the player's own standing and the world's top three
+/// on the left, the full table on the right, opened at the player's row.
+class _Rankings extends StatefulWidget {
+  const _Rankings(this.s);
+  final Season s;
+  @override
+  State<_Rankings> createState() => _RankingsState();
+}
+
+class _RankingsState extends State<_Rankings> {
+  static const _rowHeight = 38.0;
+  final scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Open the table with the player's own row in view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!scroll.hasClients) return;
+      final i = _table.indexWhere((r) => r['athlete'] == 'SELF');
+      if (i < 0) return;
+      final target =
+          i * _rowHeight - scroll.position.viewportDimension / 2 + _rowHeight;
+      scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
+    });
+  }
+
+  List<RowData> get _table => widget.s.table;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Widget _row(RowData r, int i) {
+    final self = r['athlete'] == 'SELF';
+    final rank = r.numAt('rank');
+    return InkWell(
+      onTap: () => _profile(context, widget.s, r),
+      child: Container(
+        height: _rowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: self
+              ? lime.withAlpha(34)
+              : i.isEven
+              ? const Color(0x14ffffff)
+              : Colors.transparent,
+          border: Border(
+            left: BorderSide(color: self ? lime : Colors.transparent, width: 3),
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox(width: 40, child: Center(child: _placeBadge(rank))),
+            const SizedBox(width: 8),
+            Text(_flag(r.str('nation')), style: const TextStyle(fontSize: 15)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                r.str('name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: self ? FontWeight.w900 : FontWeight.w700,
+                  color: self ? lime : white,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 84,
+              child: Text(
+                _grouped(r.numAt('points')),
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                  color: self ? lime : _ice,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _goldLeaf = [Color(0xfffff3c4), _gold, Color(0xffb07a22)];
+
+  /// The honour board: the player's rank in gold leaf, then the podium.
+  Widget _honour(
+    BuildContext context,
+    int rank,
+    RowData? me,
+    int? gap,
+    List<RowData> table,
+  ) {
+    final s = widget.s;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: ShapeDecoration(
+        gradient: const RadialGradient(
+          center: Alignment(0, -1.1),
+          radius: 1.25,
+          colors: [Color(0xff2c3a45), Color(0xf2152a44), Color(0xf709172b)],
+          stops: [0, .45, 1],
+        ),
+        shape: _cut.copyWith(side: BorderSide(color: _gold.withAlpha(150))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.leaderboard_rounded, color: _gold, size: 17),
+              const SizedBox(width: 6),
+              Expanded(child: _fit(_caption('WORLD RANKING', _gold))),
+              Flexible(
+                child: _fit(
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _gold.withAlpha(110)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        _T(
+                          'Career best',
+                          style: const TextStyle(fontSize: 9, color: _muted),
+                        ),
+                        Text(
+                          "#${s.p['best_rank']}",
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: _gold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // The rank in gold leaf, the name engraved beside it.
+          Expanded(
+            flex: 5,
+            child: _fit(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: _goldLeaf,
+                      stops: [.05, .55, 1],
+                    ).createShader(r),
+                    child: Text(
+                      '#$rank',
+                      style: TextStyle(
+                        fontSize: 54,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        color: white,
+                        letterSpacing: -1,
+                        height: 1.05,
+                        shadows: [
+                          Shadow(color: _gold.withAlpha(90), blurRadius: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(width: 1.5, height: 40, color: _gold.withAlpha(90)),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _flag(s.p.str('nation')),
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      Text(
+                        s.p.str('display_name').toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2,
+                          color: white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Row(
+            spacing: 6,
+            children: [
+              _rankStat(
+                'Current points',
+                _grouped(me?.numAt('points') ?? 0),
+                _ice,
+              ),
+              if (gap != null)
+                _rankStat(
+                  'Points to reach #${rank - 1}',
+                  '+${_grouped(gap)}',
+                  lime,
+                )
+              else
+                _rankStat('Career best', "#${s.p['best_rank']}", _gold),
+            ],
+          ),
+          // A gilded rule naming the podium.
+          Padding(
+            padding: const EdgeInsets.only(top: 9, bottom: 2),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 1,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.transparent, _gold.withAlpha(150)],
+                      ),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.diamond_rounded,
+                  size: 8,
+                  color: _gold.withAlpha(200),
+                ),
+                Flexible(
+                  flex: 3,
+                  child: _fit(_caption('TOP 3 IN THE WORLD', _gold)),
+                ),
+                Icon(
+                  Icons.diamond_rounded,
+                  size: 8,
+                  color: _gold.withAlpha(200),
+                ),
+                Expanded(
+                  child: Container(
+                    height: 1,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [_gold.withAlpha(150), Colors.transparent],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 7,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final pillar = box.maxHeight * .42;
+                final top = box.maxHeight - pillar - 2;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 5,
+                  children: [
+                    for (final (place, rise) in [(2, .7), (1, 1.0), (3, .48)])
+                      if (table.length >= place)
+                        Expanded(
+                          flex: place == 1 ? 12 : 10,
+                          child: _step(
+                            context,
+                            table[place - 1],
+                            place,
+                            top,
+                            pillar * rise,
+                          ),
+                        ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One podium step: the player above, the numbered block below.
+  Widget _step(
+    BuildContext context,
+    RowData r,
+    int place,
+    double top,
+    double height,
+  ) {
+    final medal = _rankMedals[place - 1];
+    final light = Color.lerp(medal, white, .45)!;
+    return InkWell(
+      onTap: () => _profile(context, widget.s, r),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          SizedBox(
+            height: top,
+            child: FittedBox(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: 100,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Every step keeps the crown's room so all scale alike.
+                    Icon(
+                      Icons.emoji_events_rounded,
+                      color: place == 1 ? _gold : Colors.transparent,
+                      size: 18,
+                    ),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xff0b1a2e),
+                        border: Border.all(color: medal, width: 2),
+                        boxShadow: [
+                          BoxShadow(color: medal.withAlpha(90), blurRadius: 10),
+                        ],
+                      ),
+                      child: Text(
+                        _flag(r.str('nation')),
+                        style: const TextStyle(fontSize: 17),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      r.str('name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: white,
+                      ),
+                    ),
+                    Text(
+                      _grouped(r.numAt('points')),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: light.withAlpha(200),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Container(
+            height: height,
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.only(top: 3),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(6),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [medal.withAlpha(170), medal.withAlpha(20)],
+              ),
+              border: Border(top: BorderSide(color: light, width: 2)),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(6),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [white.withAlpha(45), Colors.transparent],
+                stops: const [0, .45],
+              ),
+            ),
+            child: FittedBox(
+              child: Text(
+                '$place',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                  color: white,
+                  shadows: [Shadow(color: medal, blurRadius: 8)],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final table = _table;
+    final i = table.indexWhere((r) => r['athlete'] == 'SELF');
+    final me = i < 0 ? null : table[i];
+    final rank = me == null ? s.p.numAt('world_rank') : me.numAt('rank');
+    final above = i > 0 ? table[i - 1] : null;
+    final gap = me == null || above == null
+        ? null
+        : above.numAt('points') - me.numAt('points');
+    Widget head(
+      String text, {
+      double? width,
+      TextAlign align = TextAlign.start,
+    }) {
+      final t = _T(
+        text.toUpperCase(),
+        textAlign: align,
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.1,
+          color: _muted,
+        ),
+      );
+      return width == null
+          ? Expanded(child: t)
+          : SizedBox(width: width, child: t);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          // The player's standing, then the world's top three on a podium.
+          Expanded(flex: 9, child: _honour(context, rank, me, gap, table)),
+          // The full table.
+          Expanded(
+            flex: 14,
+            child: _rankPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 0, 14, 6),
+                    child: Row(
+                      children: [
+                        head('#', width: 48),
+                        const SizedBox(width: 31),
+                        head('Player'),
+                        head('Points', width: 84, align: TextAlign.end),
+                      ],
+                    ),
+                  ),
+                  Container(height: 1, color: const Color(0x334ea8df)),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scroll,
+                      itemExtent: _rowHeight,
+                      itemCount: table.length,
+                      itemBuilder: (_, i) => _row(table[i], i),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _rankMedals = [_gold, Color(0xffd7e2ec), Color(0xffe09a5f)];
+
+Widget _rankPanel({
+  required Widget child,
+  Color edge = const Color(0x554ea8df),
+}) => Container(
+  padding: const EdgeInsets.all(12),
+  decoration: ShapeDecoration(
+    gradient: const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xf7183656), Color(0xf209172b)],
+    ),
+    shape: _cut.copyWith(side: BorderSide(color: edge)),
+  ),
+  child: child,
+);
+
+Widget _rankStat(String label, String value, Color color) => Expanded(
+  child: Container(
+    padding: const EdgeInsets.fromLTRB(9, 5, 8, 6),
+    decoration: ShapeDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [color.withAlpha(36), color.withAlpha(6)],
+      ),
+      shape: BeveledRectangleBorder(
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(7),
+          bottomRight: Radius.circular(7),
+        ),
+        side: BorderSide(color: color.withAlpha(80)),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _fit(_T(label, style: const TextStyle(fontSize: 9.5, color: _muted))),
+        _fit(
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
+/// The rank as a badge: medal colours for the top three.
+Widget _placeBadge(int rank, {double size = 26}) {
+  final medal = rank >= 1 && rank <= 3 ? _rankMedals[rank - 1] : null;
+  return Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: medal == null
+          ? null
+          : RadialGradient(colors: [Color.lerp(medal, white, .35)!, medal]),
+      border: medal == null ? null : Border.all(color: white.withAlpha(120)),
+    ),
+    child: Text(
+      rank == 0 ? '–' : '$rank',
+      style: TextStyle(
+        fontSize: rank >= 100 ? size * .38 : size * .46,
+        fontWeight: FontWeight.w900,
+        fontStyle: FontStyle.italic,
+        color: medal == null ? _ice : navy,
+      ),
+    ),
+  );
+}
+
+/// One player's run in the event in progress.
+class _Run {
+  _Run(this.p);
+  final RowData p;
+  int won = 0, lost = 0, sets = 0, reached = 0;
+  String? out;
+  bool champion = false;
+  bool get self => p['id'] == 'SELF';
+}
+
+/// The standings of the event being played: everyone in its draw, the
+/// players still in first, then the rest by how far they went.
+class _EventStandings extends StatelessWidget {
+  const _EventStandings(this.s);
+  final Season s;
+  static const _rowHeight = 38.0;
+
+  List<_Run> _runs() {
+    final b = s.draw;
+    final runs = <String, _Run>{};
+    _Run run(RowData p) => runs.putIfAbsent(p.str('id'), () => _Run(p));
+    run(s.self);
+    for (final g in b['groups'] as List? ?? []) {
+      for (final m in g) {
+        run(m as RowData);
+      }
+    }
+    final played = (b['rounds'] as List? ?? []).cast<RowData>();
+    for (final (i, r) in played.indexed) {
+      for (final m in (r['matches'] as List).cast<RowData>()) {
+        final sets = [
+          for (final x in m['sets'] as List)
+            ((x as List)[0] as int, x[1] as int),
+        ];
+        if (sets.isEmpty || m['a'] == null || m['b'] == null) continue;
+        final a = run(m['a']), c = run(m['b']);
+        final first = sets.where((x) => x.$1 > x.$2).length > sets.length ~/ 2;
+        final winner = first ? a : c, loser = first ? c : a;
+        for (final (x, y) in sets) {
+          a.sets += (x - y).sign;
+          c.sets -= (x - y).sign;
+        }
+        winner.won++;
+        loser.lost++;
+        a.reached = c.reached = i + 1;
+        if (r['stage'] != 'Group') loser.out = _roundTitle(r);
+        if (r['stage'] == 'Knockout' && r.numAt('n') == 2) {
+          winner.champion = true;
+        }
+      }
+    }
+    // Waiting for their next match: one round further than played.
+    final waiting = [
+      s.self,
+      ...b['field'] as List? ?? [],
+      if (b['stage'] == 'Qualifier') ...b['bench'] as List? ?? [],
+    ].cast<RowData>();
+    for (final p in waiting) {
+      final r = run(p);
+      if (r.out == null) r.reached = played.length + 1;
+    }
+    // After the groups, whoever did not go through is out in the groups.
+    if (b['stage'] != 'Group' && (b['groups'] as List? ?? []).isNotEmpty) {
+      final through = {
+        for (final r in played.where((r) => r['stage'] != 'Group'))
+          for (final m in r['matches'] as List) ...[
+            (m['a'] as RowData?)?['id'],
+            (m['b'] as RowData?)?['id'],
+          ],
+        for (final p in waiting) p['id'],
+      };
+      for (final r in runs.values) {
+        if (!through.contains(r.p['id'])) r.out ??= 'Group stage';
+      }
+    }
+    final world = {for (final r in s.table) r['athlete']: r.numAt('rank')};
+    int rank(_Run r) => world[r.p['id']] ?? 9999;
+    return runs.values.toList()..sort((a, b) {
+      for (final v in [
+        (b.champion ? 1 : 0) - (a.champion ? 1 : 0),
+        (a.out == null ? 0 : 1) - (b.out == null ? 0 : 1),
+        b.reached - a.reached,
+        b.won - a.won,
+        b.sets - a.sets,
+      ]) {
+        if (v != 0) return v;
+      }
+      return rank(a) - rank(b);
+    });
+  }
+
+  Widget _status(_Run r) {
+    final (icon, label, color) = r.champion
+        ? (Icons.emoji_events_rounded, 'Champion', _gold)
+        : r.out == null
+        ? (Icons.play_arrow_rounded, 'In competition', lime)
+        : (Icons.close_rounded, r.out!, _muted);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      spacing: 4,
+      children: [
+        Icon(icon, size: 14, color: color),
+        Flexible(
+          child: _T(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, _Run r, int i) {
+    final self = r.self;
+    final athlete = s.table.where((t) => t['athlete'] == r.p['id']);
+    return InkWell(
+      onTap: athlete.isEmpty ? null : () => _profile(context, s, athlete.first),
+      child: Container(
+        height: _rowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: self
+              ? lime.withAlpha(34)
+              : i.isEven
+              ? const Color(0x14ffffff)
+              : Colors.transparent,
+          border: Border(
+            left: BorderSide(color: self ? lime : Colors.transparent, width: 3),
+          ),
+        ),
+        child: Opacity(
+          opacity: r.out == null || self ? 1 : .6,
+          child: Row(
+            children: [
+              SizedBox(width: 40, child: Center(child: _placeBadge(i + 1))),
+              const SizedBox(width: 8),
+              Text(
+                _flag(r.p.str('nation')),
+                style: const TextStyle(fontSize: 15),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  r.p.str('alias'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: self ? FontWeight.w900 : FontWeight.w700,
+                    color: self ? lime : white,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 54,
+                child: Text(
+                  '${r.won}–${r.lost}',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: self ? lime : _ice,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 50,
+                child: Text(
+                  r.sets > 0 ? '+${r.sets}' : '${r.sets}',
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 12, color: _muted),
+                ),
+              ),
+              SizedBox(width: 128, child: _status(r)),
+              const SizedBox(width: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = s.event;
+    if (e == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            const Icon(Icons.emoji_events_outlined, color: _aqua, size: 30),
+            _T(
+              'No event in progress',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: _ice,
+              ),
+            ),
+            _T(
+              'Enter an event from the calendar to see its standings here.',
+              style: const TextStyle(fontSize: 12, color: _muted),
+            ),
+          ],
+        ),
+      );
+    }
+    final runs = _runs();
+    final at = runs.indexWhere((r) => r.self);
+    final me = runs[at];
+    final left = runs.where((r) => r.out == null).length;
+    Widget head(String text, {double? width, TextAlign? align}) {
+      final t = _T(
+        text.toUpperCase(),
+        textAlign: align ?? (width == null ? TextAlign.start : TextAlign.end),
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.1,
+          color: _muted,
+        ),
+      );
+      return width == null
+          ? Expanded(child: t)
+          : SizedBox(width: width, child: t);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          // The event and the player's place in it.
+          Expanded(
+            flex: 9,
+            child: _rankPanel(
+              edge: lime.withAlpha(150),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.emoji_events_rounded,
+                        color: _aqua,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(child: _fit(_caption('IN COMPETITION', _aqua))),
+                      _roundBadge(s.round, null),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  _fit(_heading(e.str('name'), 20)),
+                  Expanded(
+                    child: _fit(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '#${at + 1}',
+                            style: const TextStyle(
+                              fontSize: 52,
+                              fontWeight: FontWeight.w900,
+                              fontStyle: FontStyle.italic,
+                              color: white,
+                              letterSpacing: -1,
+                            ),
+                          ),
+                          Text(
+                            ' / ${runs.length}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: _muted,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${_flag(s.p.str('nation'))}  ${s.p.str('display_name')}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: lime,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      _rankStat('Won–lost', '${me.won}–${me.lost}', _ice),
+                      _rankStat(
+                        'Sets',
+                        me.sets > 0 ? '+${me.sets}' : '${me.sets}',
+                        _aqua,
+                      ),
+                      _rankStat('Players left', '$left', lime),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // The next match, opening the full draw.
+                  InkWell(
+                    onTap: () => _broadcast(context, s, e),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0x66061120),
+                        border: Border.all(color: const Color(0x404ea8df)),
+                      ),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          const Icon(
+                            Icons.account_tree_outlined,
+                            color: _aqua,
+                            size: 16,
+                          ),
+                          Expanded(
+                            child: _fit(
+                              Row(
+                                spacing: 6,
+                                children: [
+                                  _T(
+                                    'Next opponent',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: _muted,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_flag(s.rival.str('nation'))} ${s.rival.str('alias')}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      color: white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          _T(
+                            'Draw',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: _aqua,
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: _aqua,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Everyone in the draw.
+          Expanded(
+            flex: 14,
+            child: _rankPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 0, 14, 6),
+                    child: Row(
+                      children: [
+                        head('#', width: 40, align: TextAlign.center),
+                        const SizedBox(width: 39),
+                        head('Player'),
+                        head('W–L', width: 54),
+                        head('Sets', width: 50),
+                        head('Status', width: 128),
+                      ],
+                    ),
+                  ),
+                  Container(height: 1, color: const Color(0x334ea8df)),
+                  Expanded(
+                    child: ListView.builder(
+                      itemExtent: _rowHeight,
+                      itemCount: runs.length,
+                      itemBuilder: (context, i) => _row(context, runs[i], i),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

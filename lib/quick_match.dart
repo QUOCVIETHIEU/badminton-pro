@@ -81,7 +81,11 @@ class _QuickSetup extends StatelessWidget {
             child: _box([
               Row(
                 children: [
-                  const Icon(Icons.bolt, color: lime, size: 32),
+                  const Icon(
+                    Icons.sports_esports_rounded,
+                    color: lime,
+                    size: 32,
+                  ),
                   _heading('QUICK MATCH', 27),
                   const Spacer(),
                   _caption('OFFLINE', _aqua),

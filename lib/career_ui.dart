@@ -557,7 +557,9 @@ class _CareerMenuState extends State<CareerMenu> {
                                       builder: (_) => const Game(),
                                     ),
                                   ),
-                                  icon: const Icon(Icons.bolt),
+                                  icon: const Icon(
+                                    Icons.sports_esports_rounded,
+                                  ),
                                   label: const _T('Quick Match'),
                                 ),
                               ] else if (_roadPages.contains(tab)) ...[
@@ -576,13 +578,31 @@ class _CareerMenuState extends State<CareerMenu> {
                                   ),
                                 ),
                                 Expanded(child: _navigation()),
+                              ] else if (_rankPages.contains(tab)) ...[
+                                // Rankings, like Road: title, its pages and
+                                // the arrow back to the main menu.
+                                const Icon(
+                                  Icons.leaderboard_rounded,
+                                  color: lime,
+                                ),
+                                const SizedBox(width: 8),
+                                _heading('Rankings', 21),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 6),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Color(0x99d4ff3f),
+                                    size: 22,
+                                  ),
+                                ),
+                                Expanded(child: _navigation()),
                               ] else ...[
                                 Expanded(child: _navigation()),
                                 const SizedBox(width: 8),
                                 _moneyChip(s.money),
                                 const SizedBox(width: 8),
                                 _headerIcon(
-                                  Icons.bolt,
+                                  Icons.sports_esports_rounded,
                                   _tr('Quick Match'),
                                   () => Navigator.push(
                                     context,
@@ -594,7 +614,9 @@ class _CareerMenuState extends State<CareerMenu> {
                                 ),
                                 const SizedBox(width: 6),
                               ],
-                              if (!_roadPages.contains(tab) || s == null)
+                              if (!_roadPages.contains(tab) &&
+                                      !_rankPages.contains(tab) ||
+                                  s == null)
                                 _headerIcon(
                                   Icons.settings_rounded,
                                   _tr('Settings'),
@@ -1164,8 +1186,16 @@ class _CareerMenuState extends State<CareerMenu> {
   // Inside the career road the header holds its own pages; the back arrow
   // returns to the main menu.
   static const _roadPages = {6, 1, 7, 5};
+  // Rankings has two pages: the world ranking and the event in progress.
+  static const _rankPages = {4, 8};
 
   Widget _navigation() {
+    if (_rankPages.contains(tab)) {
+      return _tray([
+        (4, 'World ranking', Icons.public_rounded),
+        (8, 'Event standings', Icons.emoji_events_rounded),
+      ]);
+    }
     if (_roadPages.contains(tab)) {
       // Road's pages sit together in one small tray, a level below the
       // title, rather than as top-level tabs.
@@ -1198,9 +1228,11 @@ class _CareerMenuState extends State<CareerMenu> {
         ),
       );
     }
+    // The Road tab owns its sub-pages; Rankings stands alone.
     final section = switch (tab) {
       0 => 0,
       2 || 3 => 3,
+      4 => 4,
       _ => 6,
     };
     return SingleChildScrollView(
@@ -1286,6 +1318,31 @@ class _CareerMenuState extends State<CareerMenu> {
   );
 
   /// A page inside Road's tray: smaller than a main tab.
+  /// A page's sub-pages in one small tray, as Road and Rankings use.
+  Widget _tray(List<(int, String, IconData)> pages) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: ShapeDecoration(
+            color: const Color(0x99061120),
+            shape: _cut.copyWith(
+              side: const BorderSide(color: Color(0x404ea8df)),
+            ),
+          ),
+          child: Row(
+            spacing: 2,
+            children: [
+              for (final (i, label, icon) in pages)
+                _subNav(label, icon, tab == i, () => go(i)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _subNav(String title, IconData icon, bool on, VoidCallback tap) =>
       TextButton.icon(
         style: TextButton.styleFrom(
@@ -1354,24 +1411,8 @@ class _CareerMenuState extends State<CareerMenu> {
               season: s,
               done: true,
             ),
-            4 => ListView.builder(
-              itemCount: s.table.length,
-              itemBuilder: (_, i) {
-                final r = s.table[i];
-                return ListTile(
-                  onTap: () => _profile(context, s, r),
-                  tileColor: r['athlete'] == 'SELF'
-                      ? const Color(0xff12617a)
-                      : i.isEven
-                      ? _panel
-                      : navy,
-                  leading: _caption("#${r['rank']}"),
-                  title: Text("${_flag(r.str('nation'))}   ${r['name']}"),
-                  subtitle: _T("Race  ${r['race']}"),
-                  trailing: _T("${r['points']} pts"),
-                );
-              },
-            ),
+            4 => _Rankings(s),
+            8 => _EventStandings(s),
 
             6 => CareerRoadMap(
               s,

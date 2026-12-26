@@ -332,166 +332,381 @@ void _broadcast(
   }
   int mode = b.isEmpty ? 1 : 0,
       selected = active ? min(current, rounds.length - 1) : 0;
-  Widget person(RowData? p, {bool end = false, bool winner = false}) {
+  // One player's line in a match card: flag, name, rank and set points.
+  Widget line(RowData? p, List sets, int side, bool won) {
     if (p == null) {
-      return const Center(
-        child: Text('—', style: TextStyle(color: _muted)),
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text('—', style: TextStyle(color: _muted)),
+        ),
       );
     }
     final self = p['id'] == 'SELF';
-    return Material(
-      color: self
-          ? lime
-          : winner
-          ? _aqua
-          : _ice,
-      child: InkWell(
-        onTap: () => _profile(context, s, p),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          child: Row(
-            textDirection: end ? TextDirection.rtl : TextDirection.ltr,
-            children: [
-              Text(
-                _flag(p.str('nation')),
-                style: const TextStyle(fontSize: 19),
+    final done = sets.isNotEmpty;
+    final color = self
+        ? lime
+        : done && !won
+        ? _muted
+        : white;
+    return InkWell(
+      onTap: () => _profile(context, s, p),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          children: [
+            Text(_flag(p.str('nation')), style: const TextStyle(fontSize: 14)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                p.str('alias'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: won || self ? FontWeight.w900 : FontWeight.w700,
+                  color: color,
+                ),
               ),
-              const SizedBox(width: 5),
-              Expanded(
+            ),
+            if (p['rank'] != null && !p.str('id').startsWith('guest-'))
+              Padding(
+                padding: const EdgeInsets.only(left: 4, right: 6),
                 child: Text(
-                  p.str('alias'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: end ? TextAlign.end : TextAlign.start,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: navy,
-                    fontSize: 13,
+                  '#${p['rank']}',
+                  style: const TextStyle(fontSize: 9.5, color: _muted),
+                ),
+              ),
+            if (won)
+              const Icon(Icons.play_arrow_rounded, size: 12, color: lime),
+            for (final v in sets)
+              SizedBox(
+                width: 20,
+                child: Text(
+                  '${v[side]}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: v[side] > v[1 - side]
+                        ? FontWeight.w900
+                        : FontWeight.w500,
+                    color: v[side] > v[1 - side] ? white : _muted,
                   ),
                 ),
               ),
-              if (p['rank'] != null && !p.str('id').startsWith('guest-'))
-                Text(
-                  " #${p['rank']}",
-                  style: const TextStyle(color: navy, fontSize: 10),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget game(RowData m, bool tree) {
+  const cardWidth = 236.0, cardHeight = 76.0;
+  // A match as a small card: a label strip, then the two players.
+  Widget card(RowData m, String label, [double width = cardWidth]) {
     final sets = m['sets'] as List;
     final a = sets.where((v) => v[0] > v[1]).length, z = sets.length - a;
-    if (tree) {
-      return Column(
-        children: [
-          for (int i = 0; i < 2; i++)
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: person(
-                      m[i == 0 ? 'a' : 'b'],
-                      winner: i == 0 ? a > z : z > a,
-                    ),
-                  ),
-                  Container(
-                    width: 26,
-                    alignment: Alignment.center,
-                    color: _panel,
-                    child: Text(sets.isEmpty ? '–' : '${i == 0 ? a : z}'),
-                  ),
-                ],
-              ),
-            ),
+    final mine =
+        (m['a'] as RowData?)?['id'] == 'SELF' ||
+        (m['b'] as RowData?)?['id'] == 'SELF';
+    final live = m['live'] as String?;
+    final edge = mine
+        ? lime
+        : live != null
+        ? _aqua
+        : const Color(0xff2c5679);
+    return Container(
+      width: width,
+      height: cardHeight,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(const Color(0xff16304d), edge, mine ? .12 : 0)!,
+            const Color(0xff0b1a2e),
+          ],
+        ),
+        shape: _chip.copyWith(
+          side: BorderSide(color: edge.withAlpha(mine ? 210 : 150)),
+        ),
+        shadows: [
+          if (mine) BoxShadow(color: lime.withAlpha(50), blurRadius: 12),
         ],
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 42,
+          Container(
+            height: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            color: edge.withAlpha(mine ? 46 : 26),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: person(m['a'], winner: a > z)),
-                Container(
-                  width: 74,
-                  color: _panel,
-                  alignment: Alignment.center,
-                  child: Text(
-                    m['live'] ?? (sets.isEmpty ? 'VS' : '$a – $z'),
-                    style: const TextStyle(
-                      color: lime,
-                      fontSize: 17,
+                Expanded(
+                  child: _T(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 8.5,
                       fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2,
+                      color: mine ? lime : _muted,
                     ),
                   ),
                 ),
-                Expanded(child: person(m['b'], end: true, winner: z > a)),
+                if (live != null) ...[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xffff5468),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    live,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: _aqua,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (sets.isNotEmpty)
-            Container(
-              alignment: Alignment.center,
-              color: const Color(0xff27415d),
-              padding: const EdgeInsets.all(4),
-              child: Text(sets.map((v) => v.join('–')).join('     ')),
-            ),
+          Expanded(child: line(m['a'], sets, 0, sets.isNotEmpty && a > z)),
+          Container(height: 1, color: const Color(0x1a8fc8ff)),
+          Expanded(child: line(m['b'], sets, 1, sets.isNotEmpty && z > a)),
         ],
       ),
     );
   }
 
   Widget tree(List<RowData> stages) {
-    const w = 224.0, step = 258.0;
-    final h = stages.first.numAt('n') * 42.0;
-    return InteractiveViewer(
-      key: ValueKey(mode),
-      constrained: false,
-      minScale: .2,
-      maxScale: 1.8,
-      child: SizedBox(
-        width: step * stages.length,
-        height: h + 38,
-        child: Stack(
-          children: [
-            for (final (i, r) in stages.indexed) ...[
-              Positioned(
-                left: i * step,
-                top: 4,
-                child: _caption(_roundTitle(r)),
-              ),
-              for (final (j, m) in (r['matches'] as List).indexed) ...[
-                Positioned(
-                  left: i * step,
-                  top: 34 + h * (2 * j + 1) / r.numAt('n') - 34,
-                  width: w,
-                  height: 68,
-                  child: game(m, true),
-                ),
-                if (i + 1 < stages.length && j.isEven)
-                  Positioned(
-                    left: i * step + w,
-                    top: 34 + h * (2 * j + 1) / r.numAt('n'),
-                    width: 34,
-                    height: h * 2 / r.numAt('n'),
-                    child: const CustomPaint(painter: _LinkPainter()),
-                  ),
+    const link = 44.0, pad = 6.0, side = 16.0;
+    final h = stages.first.numAt('n') / 2 * (cardHeight + 12);
+    // The draw fills the screen: scaled to its height, the cards widened
+    // to its width. A long draw still pans sideways.
+    return LayoutBuilder(
+      builder: (_, c) {
+        final k = min(1.35, (c.maxHeight - 2 * pad) / h);
+        final w =
+            (((c.maxWidth - 2 * side) / k - link * (stages.length - 1)) /
+                    stages.length)
+                .clamp(cardWidth, 360.0);
+        final width = w * stages.length + link * (stages.length - 1);
+        final dx = max(side, (c.maxWidth - width * k) / 2);
+        return InteractiveViewer(
+          key: ValueKey(mode),
+          constrained: false,
+          minScale: k,
+          maxScale: 2,
+          transformationController: TransformationController(
+            Matrix4.translationValues(dx, pad, 0)..scaleByDouble(k, k, 1, 1),
+          ),
+          child: SizedBox(
+            width: width,
+            height: h,
+            child: Stack(
+              children: [
+                for (final (i, r) in stages.indexed)
+                  for (final (j, m) in (r['matches'] as List).indexed) ...[
+                    Positioned(
+                      left: i * (w + link),
+                      top: h * (2 * j + 1) / r.numAt('n') - cardHeight / 2,
+                      width: w,
+                      height: cardHeight,
+                      // With no column headings, each card names its round.
+                      child: card(
+                        m,
+                        r.numAt('n') == 2
+                            ? _roundTitle(r)
+                            : '${_roundTitle(r)} · ${j + 1}',
+                        w,
+                      ),
+                    ),
+                    if (i + 1 < stages.length && j.isEven)
+                      Positioned(
+                        left: i * (w + link) + w,
+                        top: h * (2 * j + 1) / r.numAt('n'),
+                        width: link,
+                        height: h * 2 / r.numAt('n'),
+                        child: const CustomPaint(painter: _LinkPainter()),
+                      ),
+                  ],
               ],
-            ],
-          ],
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
+
+  // Cards fill even columns, as many rows as fit; more columns scroll
+  // sideways. Few columns stretch their cards to use the width.
+  Widget columns(List<Widget Function(double)> cards) => LayoutBuilder(
+    builder: (_, c) {
+      const gap = 8.0, runGap = 12.0, pad = 14.0;
+      final fit = max(
+        1,
+        ((c.maxHeight - 12 + gap) / (cardHeight + gap)).floor(),
+      );
+      final cols = max(1, (cards.length / fit).ceil());
+      final rows = max(1, (cards.length / cols).ceil());
+      final width = ((c.maxWidth - 2 * pad - runGap * (cols - 1)) / cols).clamp(
+        cardWidth,
+        330.0,
+      );
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(pad, 4, pad, 8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: c.maxWidth - 2 * pad),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: runGap,
+            children: [
+              for (var col = 0; col < cols; col++)
+                Column(
+                  spacing: gap,
+                  children: [
+                    for (
+                      var i = col * rows;
+                      i < min(cards.length, (col + 1) * rows);
+                      i++
+                    )
+                      cards[i](width),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  // One group: its standings in a card.
+  Widget group(int i, List g) => Container(
+    width: 260,
+    margin: const EdgeInsets.only(right: 12),
+    clipBehavior: Clip.antiAlias,
+    decoration: ShapeDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xff16304d), Color(0xff0b1a2e)],
+      ),
+      shape: _chip.copyWith(side: const BorderSide(color: Color(0xff2c5679))),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          color: const Color(0x1a2c5679),
+          child: Row(
+            children: [
+              Expanded(
+                child: _T(
+                  'Group ${String.fromCharCode(65 + i)}'.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                    color: lime,
+                  ),
+                ),
+              ),
+              for (final h in ['W', 'Set Δ', 'Pts Δ'])
+                SizedBox(
+                  width: 38,
+                  child: Text(
+                    h,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 9, color: _muted),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        for (final (k, p) in Season.standings(g).indexed)
+          SizedBox(
+            height: 34,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    '${k + 1}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: k < 2 ? lime : _muted,
+                    ),
+                  ),
+                ),
+                Expanded(child: line(p, const [], 0, false)),
+                for (final v in [p['wins'], p['diff'], p['points']])
+                  SizedBox(
+                    width: 38,
+                    child: Text(
+                      '$v',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  // A tab of the page: an icon and a word, lit when chosen.
+  Widget tab(String title, IconData icon, bool on, VoidCallback onTap) =>
+      Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Material(
+          color: on ? lime : const Color(0x33173553),
+          shape: _chip.copyWith(
+            side: BorderSide(color: on ? lime : const Color(0x554ea8df)),
+          ),
+          child: InkWell(
+            customBorder: _chip,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 14, color: on ? navy : _aqua),
+                  const SizedBox(width: 6),
+                  _T(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      color: on ? navy : _ice,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   showDialog<void>(
     context: context,
@@ -509,131 +724,203 @@ void _broadcast(
                           results.length ~/ 2
                       ? 'a'
                       : 'b'];
-            return CustomPaint(
-              painter: const _Stadium(),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const SizedBox(width: 12),
-                      Expanded(child: _heading(e.str('name'), 20)),
-                      if (champ != null)
-                        Flexible(
-                          child: TextButton.icon(
-                            onPressed: () => _profile(ctx, s, champ),
-                            icon: const Icon(Icons.emoji_events, color: lime),
-                            label: Text(
-                              champ['alias'],
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+            final matches = (r['matches'] as List).cast<RowData>();
+            return Material(
+              type: MaterialType.transparency,
+              child: CustomPaint(
+                painter: const _Stadium(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Top bar: the event, its champion, the tabs and close.
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xfa081324), Color(0xf00b1a2e)],
                         ),
-                      const CloseButton(),
-                    ],
-                  ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final (i, title) in [
-                          'Order of play',
-                          'Draw',
-                          'Groups',
-                          'Qualifier',
-                        ].indexed)
-                          if (i < 2 ||
-                              i == 2 && groups.isNotEmpty ||
-                              i == 3 && qualifiers.isNotEmpty)
-                            _cta(
-                              title,
-                              () => update(() => mode = i),
-                              primary: mode == i,
-                            ),
-                      ],
-                    ),
-                  ),
-                  if (mode == 0)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                        border: Border(
+                          bottom: BorderSide(color: Color(0x334ea8df)),
+                        ),
+                      ),
                       child: Row(
                         children: [
-                          for (final (i, v) in rounds.indexed)
-                            TextButton(
-                              onPressed: () => update(() => selected = i),
-                              child: _caption(
-                                _roundTitle(v),
-                                selected == i ? lime : _muted,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _caption(_tierLabel(e.str('tier')), _aqua),
+                                _T(
+                                  e.str('name'),
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w900,
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (champ != null)
+                            Flexible(
+                              child: TextButton.icon(
+                                onPressed: () => _profile(ctx, s, champ),
+                                icon: const Icon(
+                                  Icons.emoji_events,
+                                  color: _gold,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  champ['alias'],
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _gold,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
                             ),
+                          for (final (i, title, icon) in [
+                            (0, 'Order of play', Icons.view_week_rounded),
+                            (1, 'Draw', Icons.account_tree_rounded),
+                            (2, 'Groups', Icons.grid_view_rounded),
+                            (3, 'Qualifier', Icons.filter_alt_rounded),
+                          ])
+                            if (i < 2 ||
+                                i == 2 && groups.isNotEmpty ||
+                                i == 3 && qualifiers.isNotEmpty)
+                              tab(
+                                title,
+                                icon,
+                                mode == i,
+                                () => update(() => mode = i),
+                              ),
+                          const SizedBox(width: 4),
+                          const CloseButton(),
                         ],
                       ),
                     ),
-                  if (mode == 0 && e['tier'] == 'Nations')
-                    _caption('TEAM SCORE'),
-                  if (b.isEmpty)
-                    _T(
-                      e['format'] == 'KO'
-                          ? 'Draw opens after entry'
-                          : 'Group stage before knockout • Draw opens after entry',
-                    ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: switch (mode) {
-                        1 => tree(ko),
-                        3 => tree(qualifiers),
-                        2 => ListView(
+                    // The rounds, as a strip of steps.
+                    if (mode == 0)
+                      SizedBox(
+                        height: 32,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           children: [
-                            for (final (i, g) in groups.indexed) ...[
-                              _caption(
-                                'Group ${String.fromCharCode(65 + i)}   /   W   •   SET Δ   •   PTS Δ',
-                              ),
-                              for (final p in (Season.standings(g)))
-                                SizedBox(
-                                  height: 40,
+                            for (final (i, v) in rounds.indexed)
+                              InkWell(
+                                onTap: () => update(() => selected = i),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: selected == i
+                                            ? lime
+                                            : const Color(0x224ea8df),
+                                        width: selected == i ? 2.5 : 1,
+                                      ),
+                                    ),
+                                  ),
                                   child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Expanded(child: person(p)),
-                                      SizedBox(
-                                        width: 140,
-                                        child: Center(
-                                          child: Text(
-                                            "${p['wins']}      ${p['diff']}      ${p['points']}",
+                                      if (active && i == current) ...[
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: const BoxDecoration(
+                                            color: lime,
+                                            shape: BoxShape.circle,
                                           ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                      ],
+                                      _T(
+                                        _roundTitle(v),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                          fontStyle: FontStyle.italic,
+                                          color: selected == i
+                                              ? lime
+                                              : i < current
+                                              ? _muted
+                                              : _ice,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              const SizedBox(height: 10),
-                            ],
+                              ),
                           ],
                         ),
-                        _ => ListView(
+                      ),
+                    if (mode == 0 && e['tier'] == 'Nations')
+                      Center(child: _caption('TEAM SCORE')),
+                    if (b.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Center(
+                          child: _T(
+                            e['format'] == 'KO'
+                                ? 'Draw opens after entry'
+                                : 'Group stage before knockout • Draw opens after entry',
+                            style: const TextStyle(fontSize: 11, color: _muted),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: switch (mode) {
+                        1 => tree(ko),
+                        3 => tree(qualifiers),
+                        2 => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final (i, g) in groups.indexed) group(i, g),
+                            ],
+                          ),
+                        ),
+                        _ => KeyedSubtree(
                           key: ValueKey(selected),
-                          children: [
+                          child: columns([
                             if (legacyCount > 0 && selected == 0)
                               for (final line in [
                                 ...(b['results'] as List).take(legacyCount),
                                 ...?b['history'],
                               ])
-                                _T('$line'),
-                            for (final (j, m)
-                                in (r['matches'] as List).indexed) ...[
-                              if (r['stage'] == 'Group' && j.isEven)
-                                _caption(
-                                  'Group ${String.fromCharCode(65 + j ~/ 2)}',
+                                (w) => SizedBox(
+                                  width: w,
+                                  child: _T(
+                                    '$line',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
                                 ),
-                              game(m, false),
-                            ],
-                          ],
+                            for (final (j, m) in matches.indexed)
+                              (w) => card(
+                                m,
+                                r['stage'] == 'Group'
+                                    ? 'Group ${String.fromCharCode(65 + j ~/ 2)}'
+                                    : 'Match ${j + 1}',
+                                w,
+                              ),
+                          ]),
                         ),
                       },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -642,6 +929,14 @@ void _broadcast(
     ),
   );
 }
+
+/// Small cut corners for the cards and tabs of the draw page.
+const _chip = BeveledRectangleBorder(
+  borderRadius: BorderRadius.only(
+    topLeft: Radius.circular(8),
+    bottomRight: Radius.circular(8),
+  ),
+);
 
 class _LinkPainter extends CustomPainter {
   const _LinkPainter();

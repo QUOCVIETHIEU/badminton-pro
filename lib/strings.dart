@@ -133,8 +133,20 @@ No event is available to enter this week. Check the full schedule for requiremen
 This week|Tuần này
 Completed chapters|Mốc đã hoàn thành
 World ranking|Hạng thế giới
+Player|Tay vợt
 Invitation|Suất mời
 Season race|Xếp hạng mùa giải
+Event standings|Xếp hạng giải đấu
+Top 3 in the world|Top 3 thế giới
+Points to reach|Điểm cần để lên
+Current points|Điểm hiện tại
+No event in progress|Chưa có giải đang thi đấu
+Enter an event from the calendar to see its standings here.|Đăng ký một giải trong lịch thi đấu để xem bảng xếp hạng tại đây.
+Won–lost|Thắng–thua
+W–L|T–B
+Sets|Hiệp
+Players left|Còn lại
+Status|Trạng thái
 Racket tier|Bậc vợt
 Shoes tier|Bậc giày
 Kit tier|Bậc trang phục
@@ -455,6 +467,7 @@ Round of|Vòng
 Draw opens after entry|Sơ đồ sẽ có sau khi đăng ký
 Group stage before knockout|Đấu bảng trước vòng loại trực tiếp
 Tournament archive|Lịch sử giải đấu
+Titles conquered|Danh hiệu đã chinh phục
 View draw|Sơ đồ giải
 Next four weeks|Bốn tuần tới
 Week|Tuần
@@ -665,7 +678,7 @@ Reach world #1|Lên số một thế giới
 Hold #1 for 13 weeks|Giữ ngôi đầu 13 tuần
 Whole road|Toàn bộ
 Pro Tour|Pro Tour
-Win every cup once to become a Legend|Vô địch mỗi cúp một lần để trở thành Huyền thoại
+Legend collection|Bộ sưu tập huyền thoại
 Super Grand Slam|Super Grand Slam
 LEGEND  ·  Super Grand Slam Champion|HUYỀN THOẠI  ·  Nhà vô địch Super Grand Slam
 Local circuit|Địa phương
@@ -794,7 +807,6 @@ beats|thắng
 Depends on set and point difference|Tùy hiệu số ván và điểm
 You are Lv|Bạn đang ở cấp
 Games places go to the top 16 at the cut. You are|Suất đại hội dành cho tốp 16 khi chốt danh sách. Hạng của bạn
-Finals take the top 8 in the Race of that season. A skip past a new season starts the Race at 0.|Tám tay vợt đứng đầu đua điểm dự chung kết mùa. Tua sang mùa mới sẽ đưa điểm đua về 0.
 Games places are fixed at week 26 of a Games year from the world ranking: top 16, at most two per nation. You are|Đại hội chốt suất tuần 26 trong năm tổ chức, lấy tốp 16 thế giới và tối đa hai người mỗi nước. Hạng của bạn
 Top|Tốp
 You are|Bạn đang ở hạng

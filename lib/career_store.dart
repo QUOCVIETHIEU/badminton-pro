@@ -322,11 +322,53 @@ class CareerStore {
           [owner, -48 + i * 5, i, division],
         );
       }
+      await _seedSelf(t, owner, division);
     });
     return owner;
   }
 
+  /// The player starts last, but with points of their own: a little under
+  /// #499, earned like everyone else's over the year before the career.
+  static Future<void> _seedSelf(
+    DatabaseExecutor t,
+    String owner,
+    String division,
+  ) async {
+    final start =
+        (Sqflite.firstIntValue(
+              await t.rawQuery(
+                'SELECT start_points FROM opponent WHERE division=? AND slot=499',
+                [division],
+              ),
+            ) ??
+            0) *
+        97 ~/
+        100;
+    for (int i = 0; i < 10; i++) {
+      await t.rawInsert(
+        "INSERT OR IGNORE INTO result VALUES(?,'SELF',?,NULL,'Seed',?,0)",
+        [owner, -48 + i * 5, start ~/ 10 + (start % 10 > i ? 1 : 0)],
+      );
+    }
+    // Counted like the weekly table: results of the last 52 weeks.
+    await t.rawUpdate(
+      "UPDATE standing SET points=(SELECT coalesce(sum(world),0) FROM result WHERE owner=?1 AND athlete='SELF' AND week_no>(SELECT week_no FROM profile WHERE id=?1)-52) WHERE owner=?1 AND athlete='SELF'",
+      [owner],
+    );
+  }
+
   Future<Season> load(String owner) async {
+    // Careers made before the starting points, still without any points
+    // of their own, get them now.
+    final bare = await db.rawQuery(
+      "SELECT p.division FROM profile p WHERE p.id=? AND NOT EXISTS (SELECT 1 FROM result r WHERE r.owner=p.id AND r.athlete='SELF' AND (r.world>0 OR r.place='Seed'))",
+      [owner],
+    );
+    if (bare.isNotEmpty) {
+      await db.transaction(
+        (t) => _seedSelf(t, owner, bare.single.str('division')),
+      );
+    }
     final player = (await db.rawQuery(
       'SELECT p.*,b.dollars,l.* FROM profile p JOIN balance b ON p.id=b.owner JOIN loadout l ON l.owner=p.id WHERE p.id=?',
       [owner],
@@ -1080,7 +1122,7 @@ class Season {
     return e.str('name');
   });
   Future<List<RowData>> archives() => db.rawQuery(
-    "SELECT x.week_no,e.name,e.draw,e.format,e.tier,x.state,x.result,j.payload_json FROM entry x JOIN event e ON x.event=e.id LEFT JOIN journal j ON j.owner=x.owner AND j.token='settle/'||x.week_no WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
+    "SELECT x.week_no,e.id AS event_id,e.name,e.draw,e.format,e.tier,x.state,x.result,j.payload_json FROM entry x JOIN event e ON x.event=e.id LEFT JOIN journal j ON j.owner=x.owner AND j.token='settle/'||x.week_no WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
     [id],
   );
   Future<RowData> archivedDraw(int forWeek) async {
@@ -1547,12 +1589,14 @@ class Season {
       if (n != 1) throw StateError('Save changed. Please reopen your profile.');
       // Two steps avoid primary key clashes while every row moves one week.
       // Race points only count inside the season they were earned in.
+      // The parking range sits far below the seed results' own negative
+      // weeks, which stay where they are.
       await t.rawUpdate(
-        "UPDATE result SET race=CASE WHEN (week_no-1)/52=week_no/52 THEN race ELSE 0 END, week_no=-(week_no+1) WHERE owner=? AND athlete='SELF' AND week_no>0",
+        "UPDATE result SET race=CASE WHEN (week_no-1)/52=week_no/52 THEN race ELSE 0 END, week_no=-(week_no+1)-1000000 WHERE owner=? AND athlete='SELF' AND week_no>0",
         [id],
       );
       await t.rawUpdate(
-        "UPDATE result SET week_no=-week_no WHERE owner=? AND athlete='SELF' AND week_no<0",
+        "UPDATE result SET week_no=-week_no-1000000 WHERE owner=? AND athlete='SELF' AND week_no<-1000000",
         [id],
       );
       await advance(t, chapter);
@@ -1568,10 +1612,6 @@ class Season {
       if (rank > 16) {
         out.add('Games places go to the top 16 at the cut. You are #$rank.');
       }
-    } else if (e['tier'] == 'Finals') {
-      out.add(
-        'Finals take the top 8 in the Race of that season. A skip past a new season starts the Race at 0.',
-      );
     } else if (e.numAt('max_rank') > 0 && rank > e.numAt('max_rank')) {
       out.add('Top ${e['max_rank']} needed. You are #$rank.');
     }
