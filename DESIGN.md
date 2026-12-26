@@ -43,6 +43,7 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
 ## Match screen
 
 - **English only.** The match screen and every dialog opened from it are always in English, whatever language the menus use (see `_English` and `_sameLanguage`).
+  - Exception: the Quick Match setup is a menu shown over the court. It follows the menu language (`_English(on: false)`), so its text needs Vietnamese lexicon lines.
 - **Keep the court visible.**
   - Overlays are small, compact and elegant.
   - Use dark navy panels at 75–80 % opacity, not clear glass or mirror effects.

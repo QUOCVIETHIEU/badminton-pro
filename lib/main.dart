@@ -653,15 +653,19 @@ class _GameState extends State<Game>
               ),
             ),
             if (_choosing)
-              _QuickSetup(
-                level: g.level,
-                mode: selected,
-                woman: _asWoman,
-                onLevel: (i) => setState(() => g.level = i),
-                onMode: (mode) => setState(() => _selectedMode = mode),
-                onWoman: (value) => setState(() => _asWoman = value),
-                start: _startQuickMatch,
-                exit: exitGame,
+              // A menu, not the match: it follows the menu language.
+              _English(
+                on: false,
+                child: _QuickSetup(
+                  level: g.level,
+                  mode: selected,
+                  woman: _asWoman,
+                  onLevel: (i) => setState(() => g.level = i),
+                  onMode: (mode) => setState(() => _selectedMode = mode),
+                  onWoman: (value) => setState(() => _asWoman = value),
+                  start: _startQuickMatch,
+                  exit: exitGame,
+                ),
               )
             else if (countdown > 0)
               GestureDetector(

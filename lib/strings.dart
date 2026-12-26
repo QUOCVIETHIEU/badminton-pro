@@ -8,9 +8,13 @@ bool get _vi => _language.value == 'auto'
 /// Marks a subtree as English only. The match screen is never translated,
 /// whatever language the menus use.
 class _English extends InheritedWidget {
-  const _English({required super.child});
+  const _English({this.on = true, required super.child});
+
+  /// False marks a menu inside the match screen, such as the Quick Match
+  /// setup, which follows the menu language again.
+  final bool on;
   static bool of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_English>() != null;
+      context.getInheritedWidgetOfExactType<_English>()?.on ?? false;
   @override
   bool updateShouldNotify(_English oldWidget) => false;
 }
@@ -399,6 +403,21 @@ Singles|Đánh đơn
 Men’s|Đôi nam
 Women’s|Đôi nữ
 Mixed|Hỗn hợp
+Doubles|Đánh đôi
+Reflexes|Phản xạ
+Start Match|Bắt đầu trận
+Exhibition · offline|Giao hữu · ngoại tuyến
+Match setup|Thiết lập trận
+Your pair|Cặp của bạn
+CPU|Máy
+Scouting report|Phân tích đối thủ
+Max form|Phong độ tối đa
+100 stamina|100 thể lực
+Mythic gear|Trang bị thần thoại
+Steady rallies and forgiving placement. A good warm-up.|Đánh chắc tay, ít ép góc. Phù hợp để khởi động.
+Quick to the shuttle and ready to punish a short lift.|Di chuyển nhanh, sẵn sàng trừng phạt mọi cú lốp ngắn.
+Sharp reactions, heavy smashes and very few free points.|Phản xạ nhạy, đập cầu uy lực và hiếm khi cho không điểm.
+Tour-level pace. Every weak reply comes back as a winner.|Tốc độ đẳng cấp World Tour. Mọi cú trả yếu đều bị dứt điểm.
 Serve|Giao cầu
 Deep clear|Phông sâu
 Hold Clear, then release before red. Land in the last 1.5 m.|Giữ Phông, thả trước khi chuyển đỏ. Đưa cầu vào 1,5 m cuối sân.
