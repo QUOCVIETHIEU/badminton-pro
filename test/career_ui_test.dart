@@ -21,13 +21,14 @@ void main() {
     () async => Body.loadAthletes(await rootBundle.load('assets/athletes.bin')),
   );
 
-  // Road swaps the header to Tour map, Calendar and Journal; Locker opens
-  // from the Calendar. The back arrow (null) returns to the main menu.
+  // Road swaps the header to Tour map, Calendar and Journal; the back arrow
+  // (null) returns to the main menu. Locker opens from the Store.
   const pages = [
     'Road',
     'Calendar',
-    'Locker',
+    null,
     'Store',
+    'Locker',
     'Rankings',
     'Road',
     'Journal',

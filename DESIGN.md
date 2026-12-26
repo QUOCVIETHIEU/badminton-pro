@@ -8,8 +8,9 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   1. tighten spacing, padding and copy;
   2. split it into tabs or sections;
   3. as a last resort, wrap the body in `FittedBox(fit: BoxFit.scaleDown)`.
+- **Long lists go sideways.** When a list of cards cannot fit, show it as a horizontal rail of full-height cards (the Calendar is the model: the next milestone is the rail's first card and the locked ones follow; won milestones move to Completed). Do not pin a card beside the rail. Milestones unlock in order, so their cards show no weeks or dates, only the unlock requirements. Size cards to fill the row at about 210 px each. Show lime arrow buttons at the edges only while more cards sit off screen, and turn the rail by whole cards so none is left cut off.
 - **Target sizes.** Check every page at 740×360 (the smallest phone), 844×390 and 1280×800.
-- **Safe area.** Keep `SafeArea` so content clears the notch. Do not add more side margin on top of it. Notched devices get 0 extra side padding; other devices get 12 px.
+- **Safe area.** Keep `SafeArea` so content clears the notch. Do not add more side margin on top of it. Notched devices get 0 extra side padding; other devices get 12 px. At the bottom, menus keep only 40% of the home-indicator inset, so pages reach lower while buttons stay clear of the swipe.
 - **Spacing.** Use small fixed gaps between cards (6–10 px) and keep a page's gaps consistent. Make a card bigger by giving it more flex, not more margin.
 - **Show only what matters.** Remove information that does not help the next decision, such as years, weeks or captions that repeat a heading.
 

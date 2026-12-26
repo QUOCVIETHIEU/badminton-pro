@@ -370,7 +370,7 @@ extension _Hub on _CareerMenuState {
                       onTap: () => prepareFor(missing.key),
                       child: _fit(
                         _T(
-                          "${_Fixture.labels[missing.key]}   ${missing.value}  ›",
+                          "${_requirementLabels[missing.key]}   ${missing.value}  ›",
                           style: const TextStyle(color: _gold),
                         ),
                       ),

@@ -129,7 +129,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.only(bottom: 2),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -143,56 +143,6 @@ class CareerRoadMapState extends State<CareerRoadMap>
           ),
         ),
       ],
-    ),
-  );
-
-  /// Compact call to action: label on the left, arrow in a round chip.
-  Widget _register() => Material(
-    shape: _cut.copyWith(side: const BorderSide(color: Color(0xffefffb4))),
-    clipBehavior: Clip.antiAlias,
-    child: Ink(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xffe6ff7a), lime, Color(0xffb9e62c)],
-        ),
-      ),
-      child: InkWell(
-        onTap: widget.onHome,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 7, 7, 7),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _tr('Go to registration'),
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                    color: navy,
-                  ),
-                ),
-              ),
-              Container(
-                width: 26,
-                height: 26,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: navy,
-                ),
-                child: const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 15,
-                  color: lime,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     ),
   );
 
@@ -492,7 +442,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
     final row = s.chapters[id - 1];
     final won = id <= done, next = id == done + 1;
     final a = _acts[actOf(id)];
-    final tint = _metals[actOf(id)][1];
+    final metal = _metals[actOf(id)];
     final e = eventOf(id);
     final accent = next ? lime : (won ? _gold : _muted);
     final goal = won
@@ -500,224 +450,458 @@ class CareerRoadMapState extends State<CareerRoadMap>
         : id == _lastChapter
         ? 'Win the title to finish the road'
         : 'Win the title to unlock milestone ${id + 1}';
+
+    Widget stat(IconData icon, String label, String value) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 11, color: metal[0].withAlpha(200)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _tr(label),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: const TextStyle(fontSize: 10, color: _muted),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 1),
+            Text(
+              value,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w900,
+                color: white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    const rule = Color(0x264ea8df);
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(11, 10, 9, 10),
+      clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xf7183656), Color(0xf209172b)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xf7163352), Color(0xf2091729)],
         ),
         shape: _cut.copyWith(
           side: BorderSide(color: accent.withAlpha(next ? 200 : 110)),
         ),
       ),
-      child: LayoutBuilder(
-        // Spreads over the full height; shrinks only on very short screens.
-        builder: (_, c) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: c.maxWidth,
-            height: max(c.maxHeight, 300),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 14,
-                      margin: const EdgeInsets.only(right: 7),
-                      decoration: BoxDecoration(
-                        color: tint,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        '${_tr('Act')} ${a.numeral}  ·  ${_tr('Milestone')} $id'
-                            .toUpperCase(),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.fade,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                          color: _aqua,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: next ? lime : accent.withAlpha(40),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _tr(
-                          next ? 'Up next' : (won ? 'Won' : 'Locked'),
-                        ).toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .6,
-                          color: next ? navy : accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // Name beside the cup this event awards.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nameOf(id),
-                            maxLines: 2,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              height: 1.12,
-                              fontWeight: FontWeight.w900,
-                              fontStyle: FontStyle.italic,
-                              color: white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _tr(row.str('title')),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontStyle: FontStyle.italic,
-                              color: _muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 48,
-                      height: 64,
-                      child: TrophyView(trophyOf(id), dim: !won && !next),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(
-                        won ? Icons.emoji_events_rounded : Icons.flag_rounded,
-                        size: 14,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _tr(goal),
-                        maxLines: 2,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: accent == _muted ? white : accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                if (e != null) ...[
-                  SizedBox(
-                    height: 42,
-                    child: Row(
-                      spacing: 5,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _eventFact(
-                          Icons.stadium_rounded,
-                          'Event level',
-                          _T(_tierLabel(e.str('tier'))),
-                        ),
-                        _eventFact(
-                          Icons.confirmation_number_rounded,
-                          'Entry fee',
-                          s.cost(e) == 0
-                              ? const _T('Free')
-                              : Text('\$${s.cost(e)}'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  SizedBox(
-                    height: 42,
-                    child: Row(
-                      spacing: 5,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _eventFact(
-                          Icons.emoji_events_rounded,
-                          'Prize',
-                          Text('\$${e['prize']}'),
-                        ),
-                        _eventFact(
-                          Icons.workspace_premium_rounded,
-                          'Milestone bonus',
-                          Text('\$${row['bonus']}'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                if (next)
-                  _register()
-                else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Everything above the button; shrinks only when it cannot fit.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: c.maxWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        won
-                            ? Icons.verified_rounded
-                            : Icons.lock_outline_rounded,
-                        size: 15,
-                        color: accent,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          _tr(
-                            won
-                                ? 'You won this title'
-                                : 'Win the earlier milestones first',
-                          ),
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: _muted, fontSize: 12),
+                      // Header: act plate, act title, status and milestone count.
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(11, 9, 11, 0),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 27,
+                              height: 30,
+                              child: CustomPaint(
+                                painter: _HexPainter(
+                                  fill: metal,
+                                  edge: white.withAlpha(170),
+                                  glow: next ? metal[0] : null,
+                                  selected: false,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    a.numeral,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      fontStyle: FontStyle.italic,
+                                      color: Color(0xff0b1522),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${_tr('Act')} ${a.numeral}'.toUpperCase(),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.6,
+                                      color: metal[0].withAlpha(210),
+                                    ),
+                                  ),
+                                  Text(
+                                    _tr(a.title).toUpperCase(),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w900,
+                                      fontStyle: FontStyle.italic,
+                                      letterSpacing: .4,
+                                      color: white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: next ? lime : accent.withAlpha(40),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    _tr(
+                                      next
+                                          ? 'Up next'
+                                          : (won ? 'Won' : 'Locked'),
+                                    ).toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: .6,
+                                      color: next ? navy : accent,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text:
+                                            '${_tr('Milestone').toUpperCase()} ',
+                                        style: const TextStyle(
+                                          fontSize: 8,
+                                          letterSpacing: 1,
+                                          color: _muted,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: id.toString().padLeft(2, '0'),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontStyle: FontStyle.italic,
+                                          color: white,
+                                        ),
+                                      ),
+                                      const TextSpan(
+                                        text: '/$_lastChapter',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: _muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
+                      // Metal rule fading out under the header.
+                      Container(
+                        height: 1.5,
+                        margin: const EdgeInsets.fromLTRB(11, 7, 11, 0),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              metal[0].withAlpha(200),
+                              metal[1].withAlpha(90),
+                              metal[1].withAlpha(0),
+                            ],
+                            stops: const [0, .45, 1],
+                          ),
+                        ),
+                      ),
+                      // Showcase: the cup on a lit stand.
+                      SizedBox(
+                        height: 58,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: RadialGradient(
+                                    center: const Alignment(0, .35),
+                                    radius: .75,
+                                    colors: [
+                                      metal[1].withAlpha(won || next ? 90 : 40),
+                                      metal[2].withAlpha(0),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 2,
+                              child: Center(
+                                child: Container(
+                                  width: 96,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(48),
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        metal[0].withAlpha(
+                                          won || next ? 70 : 30,
+                                        ),
+                                        metal[1].withAlpha(0),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 4,
+                              bottom: 6,
+                              child: TrophyView(
+                                trophyOf(id),
+                                dim: !won && !next,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          children: [
+                            Text(
+                              nameOf(id),
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                height: 1.12,
+                                fontWeight: FontWeight.w900,
+                                fontStyle: FontStyle.italic,
+                                color: white,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _tr(row.str('title')),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontStyle: FontStyle.italic,
+                                color: _muted,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            // Goal as a quiet chip.
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accent.withAlpha(24),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: accent.withAlpha(70)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    won
+                                        ? Icons.emoji_events_rounded
+                                        : Icons.flag_rounded,
+                                    size: 12,
+                                    color: accent,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      _tr(goal),
+                                      maxLines: 2,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: accent == _muted
+                                            ? white
+                                            : accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (e != null)
+                        Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0x330a1626),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: rule),
+                          ),
+                          child: Column(
+                            children: [
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    stat(
+                                      Icons.stadium_rounded,
+                                      'Event level',
+                                      _tr(_tierLabel(e.str('tier'))),
+                                    ),
+                                    const VerticalDivider(
+                                      width: 1,
+                                      color: rule,
+                                    ),
+                                    stat(
+                                      Icons.confirmation_number_rounded,
+                                      'Entry fee',
+                                      s.cost(e) == 0
+                                          ? _tr('Free')
+                                          : '\$${s.cost(e)}',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(height: 1, color: rule),
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    stat(
+                                      Icons.emoji_events_rounded,
+                                      'Prize',
+                                      '\$${e['prize']}',
+                                    ),
+                                    const VerticalDivider(
+                                      width: 1,
+                                      color: rule,
+                                    ),
+                                    stat(
+                                      Icons.workspace_premium_rounded,
+                                      'Milestone bonus',
+                                      '\$${row['bonus']}',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
-              ],
+                ),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            child: next
+                ? SizedBox(
+                    height: 62,
+                    // Same button as Home's registration.
+                    child: _hubButton(
+                      'Register now',
+                      widget.onHome,
+                      primary: true,
+                      kicker: 'Open now',
+                    ),
+                  )
+                : SizedBox(
+                    height: 40,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          won
+                              ? Icons.verified_rounded
+                              : Icons.lock_outline_rounded,
+                          size: 14,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _tr(
+                              won
+                                  ? 'You won this title'
+                                  : 'Win the earlier milestones first',
+                            ),
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: _muted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }

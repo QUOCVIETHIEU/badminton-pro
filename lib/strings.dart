@@ -180,6 +180,19 @@ Skip|Bỏ qua
 weeks without competing. No prize money or points, and Form drops a star each week. Check eligibility on arrival.|tuần không thi đấu. Bạn không nhận tiền thưởng hay điểm, và Phong độ giảm một sao mỗi tuần. Điều kiện dự giải sẽ được kiểm tra lại khi đến tuần thi đấu.
 All milestones complete|Đã vượt qua mọi cột mốc
 Next milestone|Mục tiêu tiếp theo
+Upcoming events|Giải đấu sắp tới
+Completed|Đã hoàn thành
+Milestones left|Cột mốc còn lại
+Milestones completed|Cột mốc đã hoàn thành
+Unlock requirements|Điều kiện mở khóa
+Win milestone|Vô địch cột mốc
+No milestone completed yet|Chưa hoàn thành cột mốc nào
+You completed the career road|Bạn đã hoàn thành hành trình sự nghiệp
+Required|Bắt buộc
+Next week|Tuần sau
+weeks to go|tuần nữa
+to unlock milestone|để mở cột mốc
+to finish the road|để hoàn thành hành trình
 Milestone cleared|Đã vượt mốc
 Could not load results|Chưa tải được kết quả
 Runner-up|Á quân

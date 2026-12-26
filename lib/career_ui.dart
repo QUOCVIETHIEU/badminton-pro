@@ -58,22 +58,6 @@ Widget _cta(String title, VoidCallback? action, {bool primary = true}) =>
       onPressed: action,
       child: _T(title, textAlign: TextAlign.center),
     );
-Widget _columns(Widget left, Widget right) => LayoutBuilder(
-  builder: (ctx, c) => c.maxWidth < 550
-      ? Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [left, right],
-        )
-      : Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 14,
-          children: [
-            Expanded(flex: 6, child: left),
-            Expanded(flex: 5, child: right),
-          ],
-        ),
-);
 
 class CareerMenu extends StatefulWidget {
   const CareerMenu({super.key});
@@ -320,7 +304,13 @@ class _CareerMenuState extends State<CareerMenu> {
             const RepaintBoundary(
               child: CustomPaint(painter: _Stadium(), isComplex: true),
             ),
+            // Sides and top avoid the notch. The bottom keeps only part of
+            // the home-indicator inset, enough to stay clear of the swipe.
             SafeArea(
+              bottom: false,
+              minimum: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom * .4,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1180),
@@ -378,13 +368,14 @@ class _CareerMenuState extends State<CareerMenu> {
                                 const Icon(Icons.route_rounded, color: lime),
                                 const SizedBox(width: 8),
                                 _heading('Road', 21),
-                                Container(
-                                  width: 1,
-                                  height: 26,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 14,
+                                // A breadcrumb chevron: the pages belong to Road.
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 6),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Color(0x99d4ff3f),
+                                    size: 22,
                                   ),
-                                  color: const Color(0x554ea8df),
                                 ),
                                 Expanded(child: _navigation()),
                               ] else ...[
@@ -974,23 +965,37 @@ class _CareerMenuState extends State<CareerMenu> {
 
   // Inside the career road the header holds its own pages; the back arrow
   // returns to the main menu.
-  static const _roadPages = {6, 1, 5};
+  static const _roadPages = {6, 1, 7, 5};
 
   Widget _navigation() {
     if (_roadPages.contains(tab)) {
+      // Road's pages sit together in one small tray, a level below the
+      // title, rather than as top-level tabs.
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          spacing: 4,
           children: [
-            for (final (i, label, icon) in [
-              (6, 'Tour map', Icons.map_rounded),
-              (1, 'Calendar', Icons.calendar_month),
-              (5, 'Journal', Icons.emoji_events_rounded),
-            ])
-              _nav(label, icon, tab == i, () => go(i)),
-            if (tab == 1)
-              _nav('Locker', Icons.checkroom, false, () => go(2), minor: true),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: ShapeDecoration(
+                color: const Color(0x99061120),
+                shape: _cut.copyWith(
+                  side: const BorderSide(color: Color(0x404ea8df)),
+                ),
+              ),
+              child: Row(
+                spacing: 2,
+                children: [
+                  for (final (i, label, icon) in [
+                    (6, 'Tour map', Icons.map_rounded),
+                    (1, 'Calendar', Icons.calendar_month),
+                    (7, 'Completed', Icons.task_alt_rounded),
+                    (5, 'Journal', Icons.emoji_events_rounded),
+                  ])
+                    _subNav(label, icon, tab == i, () => go(i)),
+                ],
+              ),
+            ),
           ],
         ),
       );
@@ -1089,6 +1094,29 @@ class _CareerMenuState extends State<CareerMenu> {
     ),
   );
 
+  /// A page inside Road's tray: smaller than a main tab.
+  Widget _subNav(String title, IconData icon, bool on, VoidCallback tap) =>
+      TextButton.icon(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          backgroundColor: on ? const Color(0xff1f5f88) : Colors.transparent,
+          foregroundColor: on ? white : _muted,
+          shape: on
+              ? _cut.copyWith(side: const BorderSide(color: Color(0x997fd6ff)))
+              : _cut,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontStyle: FontStyle.italic,
+            fontSize: 12.5,
+          ),
+        ),
+        icon: Icon(icon, size: 14, color: on ? _aqua : null),
+        label: _T(title),
+        onPressed: tap,
+      );
+
   Widget _nav(
     String title,
     IconData icon,
@@ -1124,6 +1152,12 @@ class _CareerMenuState extends State<CareerMenu> {
         Expanded(
           child: switch (tab) {
             1 => _Calendar(key: ValueKey(s.week), menu: this, season: s),
+            7 => _Calendar(
+              key: ValueKey(-s.week),
+              menu: this,
+              season: s,
+              done: true,
+            ),
             4 => ListView.builder(
               itemCount: s.table.length,
               itemBuilder: (_, i) {
