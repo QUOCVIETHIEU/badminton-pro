@@ -349,7 +349,7 @@ class Match {
   bool twoBeatQueued = false;
   bool _botBeat = false;
   // Replays keep the decision rules in force when the rally started.
-  static const _currentTactics = 7;
+  static const _currentTactics = 8;
   bool get _combinedControls => _tacticsVersion >= 6;
   static const driveThreshold = .30;
   // Preserve the physical button for release, cancellation and double taps.
@@ -649,6 +649,7 @@ class Match {
   double? _leaveAt;
   static const _playerDelay = .035, _blockWindup = .060;
   static const _playerBoost = 14.0, _playerSpeed = 7.5;
+  static const _returnReach = 1.32;
   P _base = const P(0, 3.32);
   double _blockBoost = 0;
   P ball = const P(0, 0), target = const P(0, 0);
@@ -759,6 +760,7 @@ class Match {
   bool trickQueued = false;
   bool _trickOffered = false;
   double _nextTrick = 0;
+  bool get _stickyTrick => _tacticsVersion >= 8;
   static const _trickDisplay = .75, _trickHideBeforeContact = .28;
 
   // Use the original return window. A queued smash or double tap can
@@ -769,10 +771,12 @@ class Match {
       !paused &&
       canReturn &&
       !trickQueued &&
-      _trickTimeLeft >= _trickHideBeforeContact - .10;
-  // Keep accepting a touch for 100 ms after the last visible frame.
+      _trickTimeLeft >= (_stickyTrick ? .12 : _trickHideBeforeContact - .10);
+  // Keep the touch target visible for the former 100 ms grace period.
+  // Allow a final frame of input latency after the last painted button.
   bool get trickReady =>
-      _acceptTrick && _trickTimeLeft >= _trickHideBeforeContact;
+      _acceptTrick &&
+      _trickTimeLeft >= _trickHideBeforeContact - (_stickyTrick ? .10 : 0);
 
   void _offerTrick(Flight f) {
     if (_trickOffered ||
@@ -2406,11 +2410,22 @@ class Match {
     }
     if (remaining <= 0 && shot != null && elapsed < f.duration) {
       if (slicing) {
-        // Resolve the swing once at the planned overhead contact, even on
-        // a miss. Never leave a queued pose frozen as the shuttle drops.
-        if ((r.pos - ball.flat).length < 1.05 && ball.z > 1.85) {
+        // Give a committed player slice the same reach as a normal drop.
+        // Keep the command through a late step, only while this shuttle
+        // is still overhead. The CPU and saved rallies keep their timing.
+        final committed = r == me && _stickyTrick;
+        final reach = committed ? _returnReach : 1.05;
+        if ((r.pos - ball.flat).length < reach && ball.z > 1.85) {
           hit(r, shot, false);
           return;
+        }
+        if (committed && ball.z > 1.85 && elapsed < standingTime + .08) {
+          final next = min(standingTime + .08, elapsed + .008);
+          if (f.at(next).z > 1.85) {
+            contactTime = next;
+            target = f.at(next).flat;
+            return;
+          }
         }
         r.swing = -remaining;
         r.strikeOrigin = r.pos;
@@ -2450,7 +2465,7 @@ class Match {
         r.swing = -remaining;
         r.strikeOrigin = r.pos;
         r.served = false;
-      } else if ((r.pos - ball.flat).length < 1.32 && ball.z > .36) {
+      } else if ((r.pos - ball.flat).length < _returnReach && ball.z > .36) {
         hit(r, shot, false);
         return;
       }

@@ -1363,20 +1363,6 @@ class _Disc extends CustomPainter {
             ..close(),
         );
       case _Glyph.trick:
-        if (selected) {
-          c.drawPath(
-            Path()
-              ..moveTo(29, 39)
-              ..lineTo(44, 52)
-              ..lineTo(71, 23),
-            p
-              ..style = PaintingStyle.stroke
-              ..strokeCap = StrokeCap.round
-              ..strokeJoin = StrokeJoin.round
-              ..strokeWidth = 8,
-          );
-          break;
-        }
         // A curling trajectory and a glint at the point of deception.
         c.drawPath(
           Path()
