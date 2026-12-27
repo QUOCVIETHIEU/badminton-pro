@@ -33,6 +33,7 @@ part 'career_road.dart';
 part 'trophy.dart';
 part 'game_dialog.dart';
 part 'career_match.dart';
+part 'pause_dialog.dart';
 part 'first_night.dart';
 part 'doubles.dart';
 part 'court_audio.dart';
@@ -112,6 +113,45 @@ class _GameState extends State<Game>
   late final Match g;
   final sounds = CourtAudio();
   final frames = ValueNotifier<int>(0);
+  final _audienceFrames = ValueNotifier<int>(-1);
+  int _lastPaint = 0;
+  void _paintFrame(int now) {
+    // Fans only need new poses during applause or the final salute.
+    final age = _crowdAge(g);
+    _audienceFrames.value = age >= 0 && age < 1.8 ? (age * 15).floor() : -1;
+    // Keep the clock and inputs live while waiting for the next serve.
+    // Only the breathing pose needs repainting at rest.
+    if (g.phase == Phase.ready &&
+        g.pendingServe == null &&
+        now - _lastPaint < 32000) {
+      return;
+    }
+    _lastPaint = now;
+    frames.value++;
+  }
+
+  // Keep the net paths and other painter caches across HUD charge updates.
+  late Arena _action = Arena._(g, frames, action: true);
+  Widget _courtLayers({Widget? indicator}) {
+    if (_action.layout != g.crowd.layout || _action._venue != g.crowd.venue) {
+      _action = Arena._(g, frames, action: true);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(child: CustomPaint(painter: Arena(g), isComplex: true)),
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: Arena._(g, _audienceFrames, audience: true),
+            isComplex: true,
+          ),
+        ),
+        ?indicator,
+        RepaintBoundary(child: CustomPaint(painter: _action, willChange: true)),
+      ],
+    );
+  }
+
   Object? hud;
   int last = 0;
   static const bottleKey = 'energyBottles';
@@ -272,7 +312,7 @@ class _GameState extends State<Game>
         // Presentation only. Keep the final replay frame and result immutable.
         if (g.elapsed > _Farewell.victoryAt(g.doubles) + 2.6) return;
         if (dt > 0) g.tick(dt);
-        frames.value++;
+        _paintFrame(now);
         return;
       }
       if (match is _CareerMatch) {
@@ -300,7 +340,7 @@ class _GameState extends State<Game>
               defaultTargetPlatform == TargetPlatform.iOS)) {
         HapticFeedback.lightImpact();
       }
-      frames.value++;
+      _paintFrame(now);
       final state = (
         g.phase,
         g.setScores.length,
@@ -346,6 +386,7 @@ class _GameState extends State<Game>
     HardwareKeyboard.instance.removeHandler(key);
     ticker.dispose();
     frames.dispose();
+    _audienceFrames.dispose();
     g.crowd.dispose();
     g._officialPictures.dispose();
     sounds.dispose();
@@ -486,43 +527,32 @@ class _GameState extends State<Game>
       ),
     ),
   );
-  List<Widget> _careerPause(BuildContext context, Season season, bool over) => [
-    _caption(season.event!.str('name').toUpperCase()),
-    _heading(over ? 'Match finished' : 'Paused'),
-    TextButton(
-      onPressed: () => _profile(context, season, season.rival, live: g),
-      child: _T("vs ${season.rival['alias']}"),
-    ),
-    if (saveError != null) const _T('Save failed. Retry before closing.'),
-    if (!over) _cta('Resume', pause),
-    _cta(over ? 'Continue career' : 'Save & exit', exitGame, primary: over),
-  ];
-
-  List<Widget> _quickPause(bool over) => [
-    _caption('QUICK MATCH   /   ${difficulties[g.level].name.toUpperCase()}'),
-    _heading(over ? 'Match finished' : 'Paused'),
-    Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Text(
-        'vs ${_QuickSetup._rivals[g.mode == MatchMode.women]![g.level].name}',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: _aqua, fontWeight: FontWeight.w500),
-      ),
-    ),
-    if (over) _cta('Play again', _startQuickMatch) else _cta('Resume', pause),
-    _cta(
-      kIsWeb ? 'Match setup' : 'Main menu',
-      _leaveQuickMatch,
-      primary: false,
-    ),
-    // Web never opens Settings, where the other builds carry this credit.
-    if (kIsWeb)
-      const Text(
-        'Sound effects by http://www.freesfx.co.uk',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: _muted, fontSize: 11),
-      ),
-  ];
+  Widget _pauseDialog(bool over) {
+    final season = widget.season;
+    if (season != null) {
+      return _PauseDialog(
+        game: g,
+        season: season,
+        kicker: '${season.event!.str('name')}   /   ${season.round}',
+        next: over ? null : 'Resume',
+        onNext: pause,
+        leave: over ? 'Continue career' : 'Save & exit',
+        onLeave: exitGame,
+        error: saveError == null ? null : 'Save failed. Retry before closing.',
+      );
+    }
+    return _PauseDialog(
+      game: g,
+      me: widget.me,
+      kicker: 'Quick match   /   ${difficulties[g.level].name}',
+      next: over ? 'Play again' : 'Resume',
+      onNext: over ? _startQuickMatch : pause,
+      leave: kIsWeb ? 'Match setup' : 'Main menu',
+      onLeave: _leaveQuickMatch,
+      // Web never opens Settings, where the other builds carry this credit.
+      credit: kIsWeb ? 'Sound effects by http://www.freesfx.co.uk' : null,
+    );
+  }
 
   // The match screen is English only, whatever the menus use.
   @override
@@ -556,30 +586,14 @@ class _GameState extends State<Game>
                 animation: frames,
                 builder: (_, child) =>
                     Transform(transform: closingCamera(g, size), child: child),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    RepaintBoundary(
-                      child: CustomPaint(painter: Arena(g), isComplex: true),
-                    ),
-                    RepaintBoundary(
-                      child: CustomPaint(
-                        painter: Arena(g, frames),
-                        willChange: true,
-                      ),
-                    ),
-                  ],
-                ),
+                child: _courtLayers(),
               )
             else ...[
-              RepaintBoundary(
-                child: CustomPaint(painter: Arena(g), isComplex: true),
-              ),
-              // Draw the shuttle over the set indicator during deep clears.
-              if (practice == null && !_choosing)
-                SetIndicator(game: g, scale: scale),
-              RepaintBoundary(
-                child: CustomPaint(painter: Arena(g, frames), willChange: true),
+              _courtLayers(
+                // Draw the shuttle over the set indicator during deep clears.
+                indicator: practice == null && !_choosing
+                    ? SetIndicator(game: g, scale: scale)
+                    : null,
               ),
               if (practice == null && _Prefs.pointBanner)
                 Transform.scale(
@@ -777,16 +791,13 @@ class _GameState extends State<Game>
               )
             else if (g.paused)
               ColoredBox(
-                color: Colors.black54,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: SizedBox(
-                      width: 320,
-                      child: _box(
-                        widget.season == null
-                            ? _quickPause(over)
-                            : _careerPause(context, widget.season!, over),
-                      ),
+                color: const Color(0x99020811),
+                child: SafeArea(
+                  minimum: const EdgeInsets.all(10),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _pauseDialog(over),
                     ),
                   ),
                 ),

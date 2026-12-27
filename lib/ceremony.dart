@@ -264,7 +264,7 @@ Matrix4 closingCamera(Match game, Size size) {
 final _kit = Body(false);
 
 extension _KitBags on Arena {
-  void _kitBags() {
+  void _kitBags(Canvas canvas) {
     final eye = P(0, -camera.depth, camera.vertical);
     for (final dir in const [1, -1]) {
       final spot = _Farewell.bagSpot(dir);
@@ -331,9 +331,15 @@ extension _KitBags on Arena {
         );
       }
       if (lift < 1) {
-        shadow(project(spot), camera.scale(spot) * .36 * (1 - lift), .4, 90);
+        shadow(
+          project(spot),
+          camera.scale(spot) * .36 * (1 - lift),
+          .4,
+          90,
+          canvas: canvas,
+        );
       }
-      drawBody(c, b, project, eye);
+      drawBody(canvas, b, project, eye);
     }
   }
 }

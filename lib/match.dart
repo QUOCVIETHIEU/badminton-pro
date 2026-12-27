@@ -1905,6 +1905,7 @@ class Match {
     double at,
   ) {
     final motion = pose(
+      buildMesh: false,
       blue: p.dir == 1,
       woman: isWoman(receiver!),
       alternate: receiver == rival,
@@ -2192,6 +2193,7 @@ class Match {
   // Test the string bed at the strike instant using the same pose as the renderer.
   bool smashConnects(Player p) {
     final motion = pose(
+      buildMesh: false,
       blue: p.dir == 1,
       time: 0,
       contact: p.localOffset(p.contact - p.pos),

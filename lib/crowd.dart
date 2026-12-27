@@ -65,6 +65,14 @@ const _venues = [
   ),
 ];
 
+double _crowdAge(Match g) {
+  if (g.phase == Phase.over) {
+    final salute = g.elapsed - _Farewell.victoryAt(g.doubles) - .76;
+    if (salute >= 0) return salute;
+  }
+  return g.clock - g.pointAt;
+}
+
 class _Fan {
   final double x, y, scale, phase;
   final int look;
@@ -95,7 +103,7 @@ class _Crowd {
   late int _split;
   late Float32List _left, _right, _leftRects, _rightRects;
   final _brush = Paint()
-    ..color = const Color(0xcaffffff)
+    ..color = const Color(0x78ffffff)
     ..filterQuality = FilterQuality.low;
   void dispose() => _sheet?.dispose();
 

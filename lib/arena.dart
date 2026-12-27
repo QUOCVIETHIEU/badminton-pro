@@ -9,8 +9,14 @@ class Arena extends CustomPainter {
   final Listenable? frames;
   final int layout;
   final _Venue _venue;
-  Arena(this.g, [this.frames])
-    : layout = g.crowd.layout,
+  // Standalone exports use the combined foreground. The live game retains
+  // the audience separately while players and the shuttle move.
+  final bool _audienceOnly, _actionOnly;
+  Arena(Match game, [Listenable? repaint]) : this._(game, repaint);
+  Arena._(this.g, this.frames, {bool audience = false, bool action = false})
+    : _audienceOnly = audience,
+      _actionOnly = action,
+      layout = g.crowd.layout,
       _venue = g.crowd.venue,
       super(repaint: frames);
   late Canvas c;
@@ -80,17 +86,19 @@ class Arena extends CustomPainter {
     camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
       _sampleShuttle();
-      final salute = g.phase == Phase.over
-          ? g.elapsed - _Farewell.victoryAt(g.doubles) - .76
-          : -1.0;
-      g.crowd.paint(
-        c,
-        size,
-        camera,
-        g.clock,
-        salute >= 0 ? salute : g.clock - g.pointAt,
-        salute >= 0 || g.lastPointWon,
-      );
+      if (!_actionOnly) {
+        g.crowd.paint(
+          c,
+          size,
+          camera,
+          g.clock,
+          _crowdAge(g),
+          g.phase == Phase.over &&
+                  g.elapsed >= _Farewell.victoryAt(g.doubles) + .76 ||
+              g.lastPointWon,
+        );
+        if (_audienceOnly) return;
+      }
       if (g case final _Practice training) {
         if (training.drill != _Drill.smash) {
           final clear = training.drill == _Drill.clear;
@@ -110,11 +118,22 @@ class Arena extends CustomPainter {
       }
       _officials();
       _shuttleAttendant();
-      _kitBags();
+      if (g._closing.isEmpty) {
+        g._officialPictures.draw(c, #bags, (
+          w,
+          h,
+          _venue.event,
+          g.doubles,
+        ), _kitBags);
+      } else {
+        _kitBags(c);
+      }
       players();
       return;
     }
     _stands();
+    // Dim the stands and aisle lights once, below the court and officials.
+    c.drawColor(const Color(0x50020916), BlendMode.srcOver);
     _court();
   }
 
@@ -239,7 +258,14 @@ class Arena extends CustomPainter {
     oval(at(0, 0, _socketHeight), scale * .072, scale * .043, navy);
   }
 
-  void shadow(Offset center, double radius, double ratio, int opacity) {
+  void shadow(
+    Offset center,
+    double radius,
+    double ratio,
+    int opacity, {
+    Canvas? canvas,
+  }) {
+    final c = canvas ?? this.c;
     c.save();
     c.translate(center.dx, center.dy);
     c.scale(1, ratio);
@@ -575,6 +601,8 @@ class Arena extends CustomPainter {
 
   @override
   bool shouldRepaint(Arena old) =>
+      old._audienceOnly != _audienceOnly ||
+      old._actionOnly != _actionOnly ||
       old.frames != frames ||
       old.g != g ||
       old.layout != layout ||
@@ -664,7 +692,21 @@ class Arena extends CustomPainter {
       clock: g.clock,
       serve: waiting || (!preparing && p.served),
     );
-    Offset world(P v) => project(p.pos + p.worldOffset(v).yaw(yaw));
+    // Use one rotation per athlete instead of four trig calls per vertex.
+    final cosYaw = cos(yaw), sinYaw = sin(yaw);
+    final lateral = p.lateral;
+    Offset world(P v) {
+      final x = v.x * lateral * athleteScale;
+      final y = v.y * d * athleteScale;
+      return project(
+        P(
+          p.pos.x + (x * cosYaw - y * sinYaw),
+          p.pos.y + (x * sinYaw + y * cosYaw),
+          p.pos.z + v.z * athleteScale,
+        ),
+      );
+    }
+
     for (final foot in motion.feet) {
       final center = foot.flat + const P(0, .055);
       final size = camera.scale(p.pos + p.worldOffset(center));

@@ -109,6 +109,7 @@ Motion pose({
   bool jumpClear = false,
   double wrongStep = 0,
   bool detail = false,
+  bool buildMesh = true,
   bool woman = false,
   bool alternate = false,
   Outfit? outfit,
@@ -123,6 +124,8 @@ Motion pose({
     outfit: outfit,
     lookId: lookId,
   );
+  // Contact forecasts need the joints and racket tip, but no vertices.
+  final mesh = buildMesh ? body : null;
   // Widen the bot's backhand swing around contact, keeping both the
   // preparation boundary and the instant the strings meet the cork fixed.
   final t = !blue && backhand && !serve && shot != Shot.smash
@@ -581,7 +584,7 @@ Motion pose({
       .435,
     );
     feet.add(ankle);
-    body.leg(
+    mesh?.leg(
       hip,
       knee,
       ankle,
@@ -605,7 +608,7 @@ Motion pose({
               (1 - speed),
     );
   }
-  body.torso(
+  mesh?.torso(
     hips,
     chest,
     head,
@@ -672,7 +675,7 @@ Motion pose({
         _upperArm,
         _forearm,
       );
-      body.arm(
+      mesh?.arm(
         shoulder,
         elbow,
         palm,
@@ -683,7 +686,7 @@ Motion pose({
       if (holds) grip = palm;
     }
     final tip = grip + shaft * gripToCenter;
-    body.racket(grip, tip, const P(.54, .85, .06));
+    mesh?.racket(grip, tip, const P(.54, .85, .06));
     return Motion(body, grip, tip, feet, head);
   }
   final balance =
@@ -744,7 +747,7 @@ Motion pose({
         .055 * show,
         .16 * show * (soft ? 1 : -1) + .10 * braceStep,
       );
-  body.arm(
+  mesh?.arm(
     left,
     hinge(
       left,
@@ -1298,7 +1301,7 @@ Motion pose({
       .mix(openFace, lift)
       .mix(guideFace, guideWeight)
       .mix(P(.84 * slice, .72, .09), cut);
-  body.arm(
+  mesh?.arm(
     shoulder,
     elbow,
     wrist,
@@ -1308,7 +1311,7 @@ Motion pose({
         ? stringFace
         : null,
   );
-  body.racket(wrist, tip, stringFace);
-  if (serve && t < 0) body.heldShuttle(serviceCork(t));
+  mesh?.racket(wrist, tip, stringFace);
+  if (serve && t < 0) mesh?.heldShuttle(serviceCork(t));
   return Motion(body, wrist, tip, feet, head);
 }

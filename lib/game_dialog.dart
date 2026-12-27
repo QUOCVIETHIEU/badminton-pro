@@ -806,6 +806,7 @@ class _ConfirmButton extends StatelessWidget {
       customBorder: _shape,
       onTap: onTap,
       child: Stack(
+        alignment: Alignment.center,
         children: [
           Positioned.fill(
             child: IgnorePointer(
