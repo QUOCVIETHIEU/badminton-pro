@@ -280,15 +280,21 @@ extension _Hub on _CareerMenuState {
                   spacing: 5,
                   children: [
                     Expanded(
-                      child: _hubButton(
+                      child: _sideAction(
+                        Icons.account_tree_rounded,
                         'View draw',
+                        s.round,
+                        _aqua,
                         () => _broadcast(context, s, active, saved: saved),
                       ),
                     ),
                     if (canWithdraw)
                       Expanded(
-                        child: _hubButton(
+                        child: _sideAction(
+                          Icons.logout_rounded,
                           'Withdraw',
+                          _withdrawCost(s),
+                          const Color(0xffff8a8a),
                           () => _withdraw(s, active),
                         ),
                       ),
@@ -1003,6 +1009,115 @@ Widget _roundBadge(String round, RowData? saved) => Container(
 
 /// The line above a play button: which round, and against whom.
 String _matchKicker(Season s) => '${s.round}  ·  vs ${s.rival['alias']}';
+
+/// What withdrawing costs, leaving out what is nothing.
+String _withdrawCost(Season s) {
+  final w = s.withdrawal;
+  final parts = [
+    if (w.fine > 0) '-\$${w.fine}',
+    if (w.points > 0) '-${w.points} pts',
+  ];
+  return parts.isEmpty ? 'Free' : parts.join('  ·  ');
+}
+
+/// A secondary action beside the play button: a tinted icon tile, the
+/// label with what it shows or costs beneath, and an arrow, in one tone.
+Widget _sideAction(
+  IconData icon,
+  String title,
+  String detail,
+  Color tone,
+  VoidCallback action,
+) => Padding(
+  padding: const EdgeInsets.only(top: 2),
+  child: Material(
+    shape: _cut.copyWith(side: BorderSide(color: tone.withAlpha(70))),
+    clipBehavior: Clip.antiAlias,
+    color: Colors.transparent,
+    child: Ink(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [tone.withAlpha(38), const Color(0x66091a2e)],
+          stops: const [0, .7],
+        ),
+      ),
+      child: InkWell(
+        onTap: action,
+        splashColor: tone.withAlpha(40),
+        highlightColor: tone.withAlpha(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(13, 4, 6, 4),
+          // One fixed layout for every card, so side by side they scale
+          // alike: same icon, same type, whatever the label's length.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 146,
+              height: 32,
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(9),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [tone.withAlpha(70), tone.withAlpha(25)],
+                      ),
+                      border: Border.all(color: tone.withAlpha(110)),
+                    ),
+                    child: Icon(icon, size: 17, color: tone),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _T(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
+                        ),
+                        _T(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: tone.withAlpha(200),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .3,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: tone.withAlpha(150),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
 
 Widget _hubButton(
   String title,

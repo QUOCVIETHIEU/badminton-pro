@@ -198,9 +198,17 @@ class _QuickSetup extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(7),
-                color: lime,
+                // A soft light blue, so lime stays the colour of the start.
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xffa9e4ff), Color(0xff7cc8f0)],
+                ),
                 boxShadow: [
-                  BoxShadow(color: lime.withAlpha(80), blurRadius: 12),
+                  BoxShadow(
+                    color: const Color(0xff7cc8f0).withAlpha(70),
+                    blurRadius: 12,
+                  ),
                 ],
               ),
             ),
@@ -1175,18 +1183,19 @@ class _QuickSetup extends StatelessWidget {
                   ),
                   // VS, pinned on the seam between the two sides.
                   Positioned(
-                    left: 236 - 19,
-                    top: 352 / 2 - 19,
+                    // Small enough to sit in the 32 gap between the cards.
+                    left: 236 - 13,
+                    top: 352 / 2 - 13,
                     child: Container(
-                      width: 38,
-                      height: 38,
+                      width: 26,
+                      height: 26,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: const Color(0xff0b1a2e),
                         border: Border.all(color: const Color(0x884ea8df)),
                         boxShadow: const [
-                          BoxShadow(color: Color(0x99000000), blurRadius: 10),
+                          BoxShadow(color: Color(0x99000000), blurRadius: 6),
                         ],
                       ),
                       child: ShaderMask(
@@ -1196,7 +1205,7 @@ class _QuickSetup extends StatelessWidget {
                         child: const Text(
                           'VS',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                             fontStyle: FontStyle.italic,
                             color: white,

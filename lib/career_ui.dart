@@ -1253,6 +1253,20 @@ class _CareerMenuState extends State<CareerMenu> {
     );
   }
 
+  static const _moneyStyle = TextStyle(
+    color: white,
+    fontSize: 14,
+    fontWeight: FontWeight.w900,
+    letterSpacing: .4,
+    fontFeatures: [ui.FontFeature.tabularFigures()],
+  );
+
+  /// The width of a six-digit amount in the money chip.
+  static final double _sixDigits = (TextPainter(
+    text: const TextSpan(text: '000000', style: _moneyStyle),
+    textDirection: TextDirection.ltr,
+  )..layout()).width.ceilToDouble();
+
   Widget _moneyChip(int money) => Container(
     height: 32,
     padding: const EdgeInsets.fromLTRB(6, 0, 11, 0),
@@ -1283,14 +1297,13 @@ class _CareerMenuState extends State<CareerMenu> {
           ),
         ),
         const SizedBox(width: 7),
-        Text(
-          '$money',
-          style: const TextStyle(
-            color: white,
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            letterSpacing: .4,
-            fontFeatures: [ui.FontFeature.tabularFigures()],
+        // Grows with the amount up to six digits; past that the figure
+        // shrinks to stay inside that width.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: _sixDigits),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('$money', style: _moneyStyle),
           ),
         ),
       ],
