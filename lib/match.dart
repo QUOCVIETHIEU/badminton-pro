@@ -348,15 +348,53 @@ class Match {
   Object? _holding;
   bool twoBeatQueued = false;
   bool _botBeat = false;
-  bool _legacyTactics = false;
+  // Replays keep the decision rules in force when the rally started.
+  static const _currentTactics = 7;
+  bool get _combinedControls => _tacticsVersion >= 6;
+  static const driveThreshold = .30;
+  // Preserve the physical button for release, cancellation and double taps.
+  bool get driveQueued =>
+      _combinedControls &&
+      queued == Shot.drop &&
+      !twoBeatQueued &&
+      !trickQueued &&
+      (charge ?? 0) > driveThreshold;
+  double? _killAt;
+  double _nextKillCheck = 0;
+  bool _killQueued = false;
+  bool get netKillReady =>
+      canReturn &&
+      !trickQueued &&
+      queued != Shot.smash &&
+      _killAt != null &&
+      _killAt! >= elapsed + _killPrep;
+  bool get netKillButton => netKillReady || _killQueued;
+  static const _killPrep = .09;
+  bool get _fastRally => _tacticsVersion >= 5;
+  int _tacticsVersion = _currentTactics;
+  bool get _varyDepth => _tacticsVersion >= 4;
+  bool get _legacyTactics => _tacticsVersion == 1;
+  bool get _pressurePlay => _tacticsVersion >= 3;
   double _nextBotBeat = 0;
   double _botSlice = 0, _nextBotSlice = 0;
   // Record actual outcomes, including cancelled jump attacks. The two
   // teams in doubles should never learn from each other's shot history.
-  final _replies = <(Shot, int)>[];
-  final _partnerReplies = <(Shot, int)>[];
-  List<(Shot, int)> _history(Player p) =>
+  final _replies = <(Shot, int, {bool deep})>[];
+  final _partnerReplies = <(Shot, int, {bool deep})>[];
+  List<(Shot, int, {bool deep})> _history(Player p) =>
       p.dir < 0 ? _replies : _partnerReplies;
+
+  // A flat push and a high clear can both pin the same rear corner.
+  // Count the actual landing depth, including shortened defensive lifts.
+  double get _rearWeight {
+    if (!_varyDepth || _replies.isEmpty) return 1;
+    if (_replies.last.deep) {
+      return _replies.length > 1 && _replies[_replies.length - 2].deep
+          ? .12
+          : .38;
+    }
+    return _replies.where((reply) => reply.deep).length >= 2 ? .55 : 1;
+  }
 
   double _variety(Player p, Shot shot) {
     final recent = _history(p);
@@ -474,6 +512,7 @@ class Match {
           ? _locked == _beatClearPower
           : clock - _start >= _jumpClearHold);
   double? get charge {
+    if (_killQueued) return null;
     if (twoBeatQueued) {
       return queued == Shot.clear || jumpClearQueued
           ? _beatClearPower
@@ -516,6 +555,7 @@ class Match {
     // charge clock but wait for the incoming flight to plan the interception.
     final returnNow = canReturn || (shot == Shot.smash && _canCallSmash);
     if (!returnNow && !canBuffer) return;
+    if (shot == Shot.smash && _killQueued) return;
     final doubleTap =
         (shot == Shot.drop || shot == Shot.clear || shot == Shot.smash) &&
         queued == shot &&
@@ -527,6 +567,10 @@ class Match {
     } else {
       if (queued != shot) _clearInput();
       queued = shot;
+    }
+    if (_killQueued) {
+      _holding = input;
+      return;
     }
     twoBeatQueued = doubleTap;
     _lastTap = double.negativeInfinity;
@@ -562,6 +606,7 @@ class Match {
   }
 
   void _clearInput() {
+    _killQueued = false;
     _lastTap = double.negativeInfinity;
     twoBeatQueued = false;
     trickQueued = false;
@@ -653,7 +698,8 @@ class Match {
   }
 
   P initialHeading = const P(0, 0, -1);
-  P get heading {
+  P get heading => _headingAt(elapsed);
+  P _headingAt(double time) {
     final f = flight;
     if (f == null) return const P(0, 0, -1);
     if (!live) {
@@ -662,10 +708,10 @@ class Match {
       final rest = (impact.flat.unit - Body.up * .23).unit;
       final tilt = ball.z * 3;
       return impact.unit
-          .mix((rest + Body.up * tilt).unit, ease(0, .13, elapsed))
+          .mix((rest + Body.up * tilt).unit, ease(0, .13, time))
           .unit;
     }
-    return f.launchHeading(elapsed, initialHeading, _flipTime);
+    return f.launchHeading(time, initialHeading, _flipTime);
   }
 
   Player? receiver;
@@ -684,7 +730,7 @@ class Match {
   Shot? get requested => !live || missed || flight!.fault
       ? null
       : canReturn
-      ? queued
+      ? (driveQueued ? Shot.drive : queued)
       : bot;
   double standingTime = 0;
   static const _minSmashHeight = 2.02;
@@ -703,11 +749,12 @@ class Match {
   }
 
   bool get smashReady =>
+      netKillReady ||
       (canReturn || _canCallSmash) &&
-      !trickQueued &&
-      queued != Shot.smash &&
-      _lastSmash >= 0 &&
-      _smashTime <= _lastSmash;
+          !trickQueued &&
+          queued != Shot.smash &&
+          _lastSmash >= 0 &&
+          _smashTime <= _lastSmash;
 
   bool trickQueued = false;
   bool _trickOffered = false;
@@ -805,6 +852,7 @@ class Match {
     hits = 0;
     missed = false;
     _trickOffered = false;
+    _killAt = null;
     flight = null;
     _incomingSmash = false;
     _botReceivingLift = false;
@@ -882,7 +930,14 @@ class Match {
       }
     } else if (canReturn) {
       if (s == queued && !trickQueued) return;
+      final kill = s == Shot.smash && netKillReady;
+      if (kill) {
+        // Recheck from the current feet before committing the swing.
+        _killAt = _netKillTime(flight!, me, committing: true);
+        if (_killAt == null) return;
+      }
       _clearInput();
+      _killQueued = kill;
       queued = s;
       planContact(s);
     }
@@ -892,6 +947,28 @@ class Match {
   double _placeReply(Shot shot) {
     final skill = _skill;
     final predicted = me.pos.x + me.velocity.x * .17;
+    if (_pressurePlay && shot == Shot.smash) {
+      // A fast straight attack gives less recovery time than a long diagonal.
+      // Jam the racket hip if the defender is already covering that line.
+      final straight = ball.x.sign;
+      final covered = straight * predicted > .75;
+      if (covered && rng.nextDouble() < .38 ||
+          predicted.abs() < .75 && rng.nextDouble() < .20) {
+        return (predicted - .24 * me.lateral).clamp(-2.25, 2.25);
+      }
+      if (!covered && ball.x.abs() > .8 && rng.nextDouble() < .42 * _tactics) {
+        return straight * (sidelines.halfWidth - .48 - .38 * (1 - _tactics));
+      }
+    }
+    // Jam the racket hip during a lateral recovery, especially after
+    // stretching the defender wide. Otherwise play into the open lane.
+    if (_varyDepth &&
+        shot == Shot.drive &&
+        predicted.abs() < 1.6 &&
+        rng.nextDouble() <
+            _tactics * (.14 + .32 * ease(.8, 3, me.velocity.x.abs()))) {
+      return predicted - .24 * me.lateral;
+    }
     // Aim behind a fast recovery only if braking carries them past centre.
     final exposed =
         predicted +
@@ -902,6 +979,15 @@ class Match {
     var side = exposed.abs() < .15 || rng.nextDouble() > skill.accuracy
         ? (rng.nextBool() ? 1 : -1)
         : (exposed > 0 ? -1 : 1);
+    // Catch the first step back to base while the defender is still braking.
+    if (_pressurePlay &&
+        shot != Shot.clear &&
+        me.pos.x * me.velocity.x < 0 &&
+        predicted.abs() < 1.1 &&
+        me.velocity.x.abs() > 1.7 &&
+        rng.nextDouble() < .72 * _tactics) {
+      side = -me.velocity.x.sign.toInt();
+    }
     final repeatedLane =
         _replies.length >= 2 &&
         _replies.last.$2 == side &&
@@ -952,18 +1038,24 @@ class Match {
     final pinned = !doubles && _sideRead.abs() > .34;
     final balanced = spare > .23 && standingTime > .52 && r.rallyEnergy > 14;
     final high = incoming == Shot.clear && q.z > 2.10;
+    final loose =
+        _pressurePlay && !serve && high && !deep && r.rallyEnergy > 12;
     // Slice from a planted stance only. Save the chosen lane through
     // the entire windup so the racket and the outgoing direction agree.
     if (!serve &&
         balanced &&
         high &&
+        !(loose && q.y.abs() < 2.6) &&
         clock >= _nextBotSlice &&
         q.x.abs() < 2.15 &&
         q.y.abs() > 1.4 &&
         f.velocity(standingTime).z < 0 &&
         depth > 2.75 &&
         previous != Shot.drop &&
-        rng.nextDouble() < .08 + .14 * _tactics + (depth > 4 ? .14 : 0)) {
+        rng.nextDouble() <
+            .08 +
+                .14 * _tactics +
+                (depth > 4 ? (_pressurePlay ? .28 : .14) : 0)) {
       final stance = q.flat - r.worldOffset(const P(.31, .36));
       final plant = _liftApproach(r, stance, standingTime - .26);
       if ((plant.pos - stance).length < .25) {
@@ -973,7 +1065,11 @@ class Match {
         return;
       }
     }
-    if (high && r.rallyEnergy > 12 && !(liftedSmash && deep)) {
+    final pressAttack = _fastRally && r.dir < 0 && !serve;
+    // Keep attacking a predictable defensive lift when there is time to
+    // get behind it. The takeoff and racket checks still decide feasibility.
+    final followUp = pressAttack && spare > .25 && r.rallyEnergy > 24;
+    if (high && r.rallyEnergy > 12 && (!(liftedSmash && deep) || followUp)) {
       final chance =
           (_skill.attack +
               (shortLift ? .22 : .07) -
@@ -987,7 +1083,29 @@ class Match {
               : 1.0) *
           (_style == 'Anchor' && hits > 10 ? .8 : 1) *
           _variety(r, Shot.smash);
-      if (rng.nextDouble() < min(shortLift ? .94 : .79, chance)) {
+      // Do not turn down a sitter just to avoid two attacks in a row.
+      var attack = loose
+          ? max(
+              chance,
+              (shortLift ? .64 : .40) + .34 * _tactics - .25 * r.fatigue,
+            )
+          : chance;
+      if (pressAttack) {
+        final bonus = .08 + .10 * _tactics;
+        attack += bonus * (spare < .18 ? .5 : 1);
+        if (followUp && liftedSmash && deep) {
+          attack = max(attack, .24 + .22 * _tactics - .18 * r.fatigue);
+        }
+      }
+      if (rng.nextDouble() <
+          min(
+            loose
+                ? .98
+                : shortLift
+                ? .94
+                : .79,
+            attack,
+          )) {
         bot = Shot.smash;
         return;
       }
@@ -1023,31 +1141,84 @@ class Match {
     final recovery = stretched
         ? 2.2 * ease(.55, .98, r.fatigue) * _beatRead * (1 - back)
         : .0;
-    var clear =
-        recovery +
-        (1 - .75 * punishLift) *
-            (.38 +
-                forward * (1.5 + urgency) +
-                r.fatigue +
-                (stretched ? .9 : 0));
-    var drop =
-        .42 +
-        back * (1.8 + urgency) +
-        .48 * punishLift +
-        (liftedSmash ? .45 : 0);
-    var drive = stretched || q.z < 1.12
-        ? .0
-        : .28 +
-              _tactics * (forward * 1.7 + .15) +
-              .42 * ease(.5, 3, _lastHitter!.velocity.length) +
-              _skill.accuracy * (liftedSmash ? .85 : .30);
-    // Draw the opponent forward, push through the vacant rear court,
-    // then take pace off the next shot as they recover.
-    if (previous == Shot.drop && depth < 3.45) {
-      drive *= 1 + urgency;
-      clear *= 1 + .65 * urgency;
-    } else if (previous == Shot.clear || previous == Shot.drive) {
-      drop *= 1 + urgency * ease(2.7, 4.1, depth);
+    final canDrive = !stretched && q.z >= 1.12;
+    double clear, drop;
+    var drive = 0.0;
+    if (_varyDepth && r.dir < 0) {
+      // Read the recovery once. Multiplying several bonuses for the same
+      // step towards the net used to overwhelm every option but a push.
+      final opponent = _lastHitter!;
+      final approach = opponent.velocity.y * opponent.dir;
+      final closing = ease(.6, 3.5, approach);
+      final retreating = ease(.6, 3.5, -approach);
+      final changingSides = ease(.75, 3.5, opponent.velocity.x.abs());
+      final opening = doubles
+          ? min(forward, 1 - ease(2.6, 4.5, _mate(opponent).pos.y.abs()))
+          : forward;
+      final afterDeep = _replies.lastOrNull?.deep ?? false;
+      final tempo = min(1.4, urgency);
+      clear =
+          recovery +
+          (1 - .55 * punishLift) *
+              (.40 +
+                  .95 * opening +
+                  .45 * closing * tempo +
+                  .45 * r.fatigue +
+                  (stretched ? .78 : 0)) *
+              _rearWeight;
+      drop =
+          .55 +
+          .85 * back +
+          .28 * punishLift +
+          tempo * (.42 * retreating + .34 * changingSides) +
+          (afterDeep ? .46 : 0) +
+          (liftedSmash ? .32 : 0);
+      if (canDrive) {
+        drive =
+            .58 +
+            tempo * (.34 * closing + .44 * changingSides) +
+            (previous == Shot.drop ? .28 : 0) +
+            (liftedSmash ? .42 : 0);
+      }
+    } else {
+      clear =
+          recovery +
+          (1 - .75 * punishLift) *
+              (.38 +
+                  forward * (1.5 + urgency) +
+                  r.fatigue +
+                  (stretched ? .9 : 0));
+      drop =
+          .42 +
+          back * (1.8 + urgency) +
+          .48 * punishLift +
+          (liftedSmash ? .45 : 0);
+      drive = !canDrive
+          ? .0
+          : .28 +
+                _tactics * (forward * 1.7 + .15) +
+                .42 * ease(.5, 3, _lastHitter!.velocity.length) +
+                _skill.accuracy * (liftedSmash ? .85 : .30);
+      // Draw the opponent forward, push through the vacant rear court,
+      // then take pace off the next shot as they recover.
+      if (previous == Shot.drop && depth < 3.45) {
+        drive *= 1 + urgency;
+        clear *= 1 + .65 * urgency;
+      } else if (previous == Shot.clear || previous == Shot.drive) {
+        drop *= 1 + urgency * ease(2.7, 4.1, depth);
+      }
+      if (_pressurePlay) {
+        final towardNet = _lastHitter!.velocity.y * _lastHitter!.dir;
+        final closing = ease(.6, 3.5, towardNet);
+        final retreating = ease(.6, 3.5, -towardNet);
+        clear *= 1 + urgency * (forward + closing);
+        drive *= 1 + urgency * closing;
+        drop *= 1 + urgency * (back + retreating);
+        // Follow a deep push with a short return, or pin a rushing player
+        // behind them again before they can regain their balance.
+        if (depth < 2.5) drop *= 1 - .72 * _tactics;
+        if (depth > 4.5 && !stretched) clear *= 1 - .72 * _tactics;
+      }
     }
     if (_style == 'Retriever') clear *= 1.35;
     if (_style == 'Sculptor' && depth > 3.5) drop *= 1.4;
@@ -1065,6 +1236,9 @@ class Match {
 
   void hit(Player p, Shot s, bool serve) {
     final human = p == me, d = p.dir;
+    final netKill = human && !serve && s == Shot.smash && _killQueued;
+    _killAt = null;
+    _nextKillCheck = .04;
     final other = p.dir == 1 ? cpu : me;
     final opponent = doubles && p.dir == 1 ? cpu : me;
     final late = !serve && (ball.z < 1 || (ball.flat - p.pos).length > 1.12);
@@ -1081,7 +1255,11 @@ class Match {
     if (!twoBeat) p.beat = 0;
     if (!human && twoBeat) _nextBotBeat = clock + 5.5;
     _botBeat = false;
-    var power = human && !serve ? charge : null;
+    var power = netKill
+        ? 1.0
+        : human && !serve
+        ? charge
+        : null;
     // Contact can precede finger-up on a late return. A held shot isn't a flick.
     if (power != null && s == Shot.drop && _holding != null) {
       power = max(weakDrop, power);
@@ -1131,15 +1309,41 @@ class Match {
     final double y;
     if (serve) {
       y = s == Shot.clear ? (doubles ? 5.78 : 6.48) : 2.38;
+    } else if (_pressurePlay && !human && s == Shot.clear) {
+      // Leave room for the rebound of a blocked smash.
+      y = 6.42 + .19 * _tactics - (late ? .16 : 0);
     } else if (twoBeat) {
       y = s == Shot.drop ? .68 : 6.42;
     } else if (trick) {
       y = .94 + .35 * p.fatigue;
+    } else if (netKill) {
+      y = cpu.pos.y.abs() > 2.8 ? 2.42 : 3.85;
     } else if (attacking) {
-      // A short lift allows a steeper angle than a baseline clear.
-      y = 3.15 + .29 * ball.y.abs() + rng.nextDouble() * .68;
+      // Put a net kill down in front of a deep defender. Against a player
+      // already crowding the tape, drive through the space behind them.
+      final kill =
+          _pressurePlay &&
+          p.dir < 0 &&
+          p.jumpWeight == 0 &&
+          ball.y.abs() <= (_fastRally ? 2.6 : 2.2);
+      y = kill && opponent.pos.y.abs() > 2.8
+          ? 2.15 + .55 * rng.nextDouble()
+          : 3.15 + .29 * ball.y.abs() + rng.nextDouble() * .68;
     } else if (!human && s == Shot.drop) {
       y = .76 + .47 * rng.nextDouble() + (late ? .24 : 0);
+    } else if (_varyDepth && !human && d < 0 && s == Shot.drive) {
+      // Go long only if the rear court is open. A flat counter otherwise
+      // targets the defender's hip or cuts across the recovery path.
+      final openRear =
+          opponent.pos.y.abs() < 2.55 &&
+          (!doubles || partner.pos.y.abs() < 3.6);
+      final deepPush = openRear && rng.nextDouble() < .42 * _rearWeight;
+      final body = (x - opponent.pos.x).abs() < .75;
+      y = deepPush
+          ? 6.15
+          : body
+          ? (opponent.pos.y.abs() + .78).clamp(3.2, 4.95)
+          : 3.25 + 1.52 * rng.nextDouble();
     } else if (!human && s == Shot.drive) {
       y = opponent.pos.y.abs() < 3.0
           ? 6.06 + .32 * _tactics
@@ -1164,7 +1368,7 @@ class Match {
     // Keep input thresholds and intentional faults independent of fatigue.
     final tired = p.fatigue;
     final depthLoss = switch (s) {
-      Shot.clear => .38,
+      Shot.clear => _pressurePlay && !human ? .065 : .38,
       Shot.drive => .32,
       Shot.smash => .22,
       Shot.drop => .09,
@@ -1285,6 +1489,17 @@ class Match {
       keepWidth: defendCorner,
       sidelines: sidelines,
     );
+    if (_fastRally && !serve) {
+      // A saved rally must finish at the tempo used by its input log.
+      final oldTempo = _tacticsVersion < 7;
+      f = f.atTempo(switch (s) {
+        Shot.clear => oldTempo ? 1.04 : 1.02,
+        Shot.drive => oldTempo ? 1.05 : 1.02,
+        Shot.smash when p.dir < 0 => oldTempo ? 1.08 : 1.06,
+        Shot.smash => oldTempo ? 1.05 : 1.04,
+        Shot.drop => 1.0,
+      });
+    }
     // Choose the attack before launch. Never bend a live trajectory or
     // inspect the defender's input when deciding where to place it.
     final defense = attacking && !doubles ? _playableSmash(f, clearance) : null;
@@ -1325,7 +1540,11 @@ class Match {
     if (!_legacyTactics && !human && !serve && !f.fault) {
       final recent = _history(p);
       if (recent.length == 3) recent.removeAt(0);
-      recent.add((s, f.to.x.abs() < .8 ? 0 : f.to.x.sign.toInt()));
+      recent.add((
+        s,
+        f.to.x.abs() < .8 ? 0 : f.to.x.sign.toInt(),
+        deep: f.to.y.abs() >= 5.35,
+      ));
     }
     _lastHitter = p;
     final landing = human && block && cpu.stroke == Shot.smash
@@ -1357,7 +1576,11 @@ class Match {
     // A buffered return belongs to this incoming shot only.
     if (human || f.fault) _clearInput();
     delay = human ? max(landing, _skill.reaction) : _playerDelay;
-    if (trick) delay += .135 - .02 * level;
+    if (trick) {
+      delay += _pressurePlay && human
+          ? .215 - .024 * level
+          : .135 - .02 * level;
+    }
     _misstep = _biteUntil = 0;
     final disguised = twoBeat && !f.fault && p.beat >= .12;
     if (disguised) {
@@ -1430,7 +1653,9 @@ class Match {
     }
     if (canReturn) _findSmashWindow(f);
     planContact(requested);
-    info = serve
+    info = netKill
+        ? 'Net Kill'
+        : serve
         ? (s == Shot.clear ? 'Long serve' : 'Short serve')
         : trick
         ? 'Trickshot'
@@ -1460,13 +1685,18 @@ class Match {
         rng.nextDouble() <
         (_legacyTactics
             ? _tactics * _tactics * (.12 + .47 * opening)
+            : _pressurePlay
+            ? min(.98, .22 + _tactics * (.36 + .55 * opening))
             : _tactics * (.19 + .68 * opening));
     final earliest = finish
         ? .335 - .078 * _tactics + .024 * rng.nextDouble()
         : .351 - .018 * _tactics + .015 * rng.nextDouble();
     const maxAttempts = 8;
     for (int attempt = 0; attempt < maxAttempts; attempt++) {
-      final first = max(earliest, f.duration * f.crossing + .02);
+      final first = max(
+        earliest / original.tempo,
+        f.duration * f.crossing + .02,
+      );
       for (double t = first; t < f.duration; t += .012) {
         final q = f.at(t);
         if (q.z > 1.42 || q.y > -.12) continue;
@@ -1498,11 +1728,11 @@ class Match {
       f = Flight(
         original.from,
         original.to.mix(safe, correction),
-        original.duration + .045 * (attempt + 1),
+        original.duration * original.tempo + .045 * (attempt + 1),
         Flight.shuttleDrag,
         clearance,
         sidelines: original.sidelines,
-      );
+      ).atTempo(original.tempo);
     }
     // Bounded fallback for a defender still moving away from the court.
     var t = f.duration;
@@ -1591,7 +1821,8 @@ class Match {
         : (.72 + .23 * _tactics - dropChance) * _variety(receiver!, Shot.drive);
     final clear =
         (stretched ? 1 - dropChance : .28 - .23 * _tactics) *
-        _variety(receiver!, Shot.clear);
+        _variety(receiver!, Shot.clear) *
+        _rearWeight;
     final pick = roll * (drop + drive + clear);
     bot = pick < drop
         ? Shot.drop
@@ -1638,7 +1869,7 @@ class Match {
           : now < delay
           ? runner.pos
           : stance;
-      runner.run(dest, dt, _skill.speed);
+      runner.run(dest, dt, p == me ? _playerSpeed : _skill.speed);
     }
     return runner;
   }
@@ -1711,7 +1942,9 @@ class Match {
     final stance = q.flat - defender.worldOffset(const P(.31, .36));
     if (_botReceivingLift) {
       // Recover after a smash instead of jumping straight into a wide lift.
-      if ((defender.stroke == Shot.smash && flight!.to.x.abs() > 1.75) ||
+      if ((!_fastRally &&
+              defender.stroke == Shot.smash &&
+              flight!.to.x.abs() > 1.75) ||
           flight!.velocity(at).z >= 0 ||
           stance.x.abs() > 2.8 ||
           stance.y.abs() > 6.6) {
@@ -1744,6 +1977,39 @@ class Match {
     return (runner.pos - stance).length < .19 && runner.velocity.length < 1.1;
   }
 
+  // Cut off a floating return above the tape with a short, grounded swing.
+  // Sample the existing flight and verify both the approach and the racket.
+  double? _netKillTime(Flight f, Player r, {bool committing = false}) {
+    final human = r == me;
+    final first = max(
+      f.duration * f.crossing + .02,
+      human
+          ? max(delay, elapsed) + _killPrep + (committing ? 0 : .04)
+          : delay + _quickSwing,
+    );
+    final speed = human ? _playerSpeed : _skill.speed;
+    // A clear's usual intercept is at 2.22 m. Give it time to descend
+    // into standing reach if the player cannot take it at that instant.
+    final last = min(standingTime + (_fastRally ? .13 : .08), f.duration - .01);
+    final reach = _fastRally ? 2.55 : 2.15;
+    final floor = _fastRally ? 1.86 : _minSmashHeight;
+    for (var t = first; t <= last; t += _fastRally ? .008 : .016) {
+      final q = f.at(t);
+      final depth = -q.y * r.dir;
+      if (depth > reach) break;
+      if (depth < .18 || q.z < floor || q.z > 2.26) continue;
+      final stance = q.flat - r.worldOffset(const P(.31, .36));
+      if ((stance - r.pos).length >
+          (t - max(delay, elapsed)) * speed * r.pace + .15) {
+        continue;
+      }
+      final runner = _liftApproach(r, stance, t);
+      if ((runner.pos - stance).length > .18) continue;
+      if (_liftGap(runner, q, Shot.smash, 0, false, t) < .065) return t;
+    }
+    return null;
+  }
+
   // Contacts and reach use court metres and local metres respectively.
   // Apply the same takeoff envelope to both sides and both game modes.
   double _jumpAt(Player player, double height) =>
@@ -1755,6 +2021,40 @@ class Match {
     final defender = receiver!;
     contactTime = standingTime;
     _jumpPower = receiver!.jump;
+    if (_combinedControls &&
+        defender == me &&
+        elapsed == 0 &&
+        shot == null &&
+        !f.fault &&
+        !_incomingSmash &&
+        me.rallyEnergy > 5 &&
+        this is! _Practice) {
+      _killAt = _netKillTime(f, me);
+    }
+    if (defender == me && shot == Shot.smash && _killQueued) {
+      contactTime = _killAt!;
+      _jumpPower = me.jumpWeight = me.beat = 0;
+      me.windup = min(contactTime - elapsed, preparationTime);
+      target = f.at(contactTime).flat;
+      return;
+    }
+    if (_pressurePlay &&
+        defender.dir < 0 &&
+        !_lastHitter!.served &&
+        !f.fault &&
+        !_incomingSmash &&
+        defender.rallyEnergy > 5) {
+      final kill = _netKillTime(f, defender);
+      if (kill != null) {
+        bot = Shot.smash;
+        _botSlice = _jumpPower = defender.beat = 0;
+        _botBeat = false;
+        contactTime = kill;
+        defender.windup = min(kill, preparationTime);
+        target = f.at(kill).flat;
+        return;
+      }
+    }
     if (receiver == me &&
         _blockStance != null &&
         shot != null &&
@@ -1792,8 +2092,23 @@ class Match {
         if (earlier.z > ceiling || earlier.z <= f.at(contactTime).z) break;
         contactTime -= .005;
       }
-      final q = f.at(contactTime);
-      if (!_canJumpAt(q, contactTime)) {
+      var q = f.at(contactTime);
+      var ready = _canJumpAt(q, contactTime);
+      // Missing the apex need not rule out an attack. Try a lower jump
+      // on the descent, with the same plant and contact checks.
+      if (_pressurePlay && !ready && defender.dir < 0) {
+        for (var at = contactTime + .032; at <= standingTime; at += .032) {
+          final lower = f.at(at);
+          if (lower.z < 2.26) break;
+          if (_canJumpAt(lower, at)) {
+            contactTime = at;
+            q = lower;
+            ready = true;
+            break;
+          }
+        }
+      }
+      if (!ready) {
         contactTime = standingTime;
         if (_legacyTactics) {
           bot = _lastHitter!.pos.y.abs() > 3.45 && defender.fatigue < .6
@@ -1981,7 +2296,15 @@ class Match {
     ball = f.at(elapsed);
     _watchOut(dt);
     if (f.net && elapsed >= f.crossing * f.duration) info = 'Net';
-    if (canReturn) _offerTrick(f);
+    if (canReturn) {
+      // Keep the hint in sync with the actual approach, not just the
+      // forecast from launch. Stop searching once the chance is gone.
+      if (_killAt != null && !_killQueued && elapsed >= _nextKillCheck) {
+        _killAt = _netKillTime(f, me);
+        _nextKillCheck = elapsed + .04;
+      }
+      _offerTrick(f);
+    }
     final shot = requested;
     final intercept = f.at(contactTime);
     final overhead = shot == Shot.smash || intercept.z > 1.85;
@@ -2031,7 +2354,7 @@ class Match {
         p.contact = intercept;
         if (shot == Shot.smash) {
           // Aim overhead even for a low feed. Never pull the racket down to it.
-          if (p == me && intercept.z < _minSmashHeight) {
+          if (p == me && !_killQueued && intercept.z < _minSmashHeight) {
             p.contact = P(
               target.x,
               target.y,
@@ -2054,12 +2377,16 @@ class Match {
           me.slice != 0 &&
           !f.fault &&
           elapsed < delay &&
-          elapsed < .14 - .018 * level;
+          elapsed < (_pressurePlay ? .19 - .018 * level : .14 - .018 * level);
       p.run(
         incoming && elapsed < _biteUntil
             ? p.pos + P(0, .46 * _misstep)
             : fooled
-            ? p.pos + P(-me.slice * (.30 - .04 * level), .06)
+            ? p.pos +
+                  P(
+                    -me.slice * ((_pressurePlay ? .52 : .30) - .04 * level),
+                    _pressurePlay ? .22 : .06,
+                  )
             : (incoming && (elapsed < delay || missed)) ||
                   (!incoming && p.swing < recoveryDelay)
             ? p.pos

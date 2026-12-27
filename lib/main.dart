@@ -288,6 +288,7 @@ class _GameState extends State<Game>
           match.step();
           debt -= .008;
         }
+        match.frameRemainder = debt;
         if (before != (g.phase, g.hits, g.pendingServe, match.frame ~/ 125)) {
           save();
         }
@@ -318,6 +319,8 @@ class _GameState extends State<Game>
         g.aimLimit,
         g.canReturn,
         g.smashReady,
+        g.netKillButton,
+        g.driveQueued,
         g.trickReady,
         g.trickQueued,
         g.twoBeatQueued,
@@ -815,7 +818,7 @@ class _GameState extends State<Game>
                           label(
                             mobile
                                 ? 'Hold left or right to aim wider • Red means out'
-                                : '← →   Aim     A   Clear     S   Drop     D   Smash     F   Drive     T   Trickshot',
+                                : '← →   Aim     A   Clear     S   Drop / Drive     D   Smash / Net Kill     F   Drive     T   Trickshot',
                             13,
                             lime,
                           ),

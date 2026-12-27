@@ -16,6 +16,27 @@ class Arena extends CustomPainter {
   late Canvas c;
   late double w, h;
   late CourtCamera camera;
+  late double _flightTime;
+  late P _shuttlePosition;
+
+  // Use the solved arc at display time rather than rounding every frame
+  // down to the last replay step. Stop at a pending strike or landing.
+  void _sampleShuttle() {
+    _flightTime = g.elapsed;
+    _shuttlePosition = g.ball;
+    final match = g;
+    if (match is! _CareerMatch || !match.live || match.frameRemainder <= 0) {
+      return;
+    }
+    final f = match.flight!;
+    final limit = match.requested == null
+        ? f.duration
+        : min(f.duration, match.contactTime);
+    if (limit <= match.elapsed) return;
+    _flightTime = min(limit, match.elapsed + match.frameRemainder);
+    _shuttlePosition = f.at(_flightTime);
+  }
+
   Offset project(P p) {
     final point = camera.project(p);
     return Offset(point.x, point.y);
@@ -58,6 +79,7 @@ class Arena extends CustomPainter {
     final event = _venue.event;
     camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
+      _sampleShuttle();
       final salute = g.phase == Phase.over
           ? g.elapsed - _Farewell.victoryAt(g.doubles) - .76
           : -1.0;
@@ -239,9 +261,9 @@ class Arena extends CustomPainter {
     }
     final showShuttle = g.phase != Phase.ready && g._closing.isEmpty;
     if (showShuttle) {
-      final floor = g.ball.flat;
+      final floor = _shuttlePosition.flat;
       final r = camera.scale(floor);
-      final proximity = 1 - (g.ball.z / 3).clamp(0.0, 1.0);
+      final proximity = 1 - (_shuttlePosition.z / 3).clamp(0.0, 1.0);
       final width = max(2.0, r * (.046 + .023 * (1 - proximity)));
       oval(
         project(floor),
@@ -276,9 +298,12 @@ class Arena extends CustomPainter {
       final swap = mate != null && mate.pos.y > primary.pos.y;
       final first = swap ? mate : primary;
       final second = swap ? primary : mate;
-      var pending = showShuttle && (g.ball.y > 0) == (primary.dir < 0);
+      var pending =
+          showShuttle && (_shuttlePosition.y > 0) == (primary.dir < 0);
       void draw(Player p) {
-        if (pending && g.ball.y > p.pos.y && g.ball.z < 1.75 * athleteScale) {
+        if (pending &&
+            _shuttlePosition.y > p.pos.y &&
+            _shuttlePosition.z < 1.75 * athleteScale) {
           shuttle();
           pending = false;
         }
@@ -474,23 +499,25 @@ class Arena extends CustomPainter {
 
   void shuttle() {
     final f = g.flight!;
-    final scale = camera.scale(g.ball);
+    final scale = camera.scale(_shuttlePosition);
     // One scale for the whole court. Retain perspective on small displays.
     final magnify =
         shuttleScale *
         (5.0 / (camera.scale(const P(0, 0)) * .097)).clamp(1.0, 1.28);
-    final heading = g.heading;
-    final center = g.ball + Body.up * max(0.0, .014 * magnify - g.ball.z);
+    final heading = g._headingAt(_flightTime);
+    final center =
+        _shuttlePosition +
+        Body.up * max(0.0, .014 * magnify - _shuttlePosition.z);
     if (g.live) {
       final hitter = g._lastHitter;
       final trick = hitter != null && hitter.slice != 0;
-      if (trick && g.elapsed < .255) {
-        _sliceFlash(f, hitter.slice * hitter.dir, g.elapsed);
+      if (trick && _flightTime < .255) {
+        _sliceFlash(f, hitter.slice * hitter.dir, _flightTime);
       }
       // Sample the actual flight, with a translucent tapered edge.
-      final speed = f.velocity(g.elapsed).length;
+      final speed = f.velocity(_flightTime).length;
       final span = min(
-        g.elapsed,
+        _flightTime,
         min(trick ? .19 : .157, (trick ? 2.6 : 2.21) / max(1.0, speed)),
       );
       final stroke = Paint()..strokeCap = StrokeCap.round;
@@ -503,10 +530,10 @@ class Arena extends CustomPainter {
         ShotQuality.poor => (const Color(0xffff943e), const Color(0xffffb16b)),
       };
       final width = max(1.72, scale * .0355) * (trick ? 1.35 : 1);
-      var from = project(f.at(g.elapsed - span));
+      var from = project(f.at(_flightTime - span));
       for (int i = 1; i <= 20; i++) {
         final t = i / 20;
-        final to = project(f.at(g.elapsed - span * (1 - t)));
+        final to = project(f.at(_flightTime - span * (1 - t)));
         final thickness = width * (.22 + .78 * t);
         // Near the projected apex the round caps overlap. Fade by screen
         // distance so a slow turn does not flash as a bright stationary dot.
@@ -529,7 +556,7 @@ class Arena extends CustomPainter {
       const P(0, 0),
       heading * -1,
       size: magnify,
-      spin: (g.live ? g.elapsed : f.duration) * 20,
+      spin: (g.live ? _flightTime : f.duration) * 20,
     );
     final cork = camera.project(center);
     // Keep pale feathers legible over the lettering on the end board.
@@ -688,7 +715,7 @@ class Arena extends CustomPainter {
     final height = (width * .082).clamp(1.9, 3.1);
     final centre = Offset(head.dx, max(height, head.dy - scale * .25));
     // Fade locally as the shuttle passes the bar, including on a deep clear.
-    final delta = project(g.ball) - centre;
+    final delta = project(_shuttlePosition) - centre;
     final opacity = g.live
         ? .15 +
               .85 *

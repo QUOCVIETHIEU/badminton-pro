@@ -152,6 +152,7 @@ class Flight {
   final P from, to;
   final double duration, crossing;
   final double _airTime;
+  final double tempo;
   final P? _impact;
   bool get net => _impact != null;
   final Sidelines sidelines;
@@ -165,15 +166,23 @@ class Flight {
   // Launch envelope for the fixed broadcast view, with room for the skirt.
   static double ceiling(double y) => 5.35 - .50 * max(0.0, y);
 
-  Flight._(this.from, P target, this._arc, this.sidelines)
+  Flight._(this.from, P target, this._arc, this.sidelines, [this.tempo = 1])
     : _delta = target - from,
       _impact = target.z > 0 ? target : null,
-      _airTime = _arc.duration,
-      duration = _arc.duration + sqrt(2 * target.z / 9.81),
+      _airTime = _arc.duration / tempo,
+      duration = _arc.duration / tempo + sqrt(2 * target.z / 9.81),
       to = target.z > 0 ? P(target.x, from.y.sign * .17) : target,
       crossing =
           _arc.timeAt(from.y.abs() / max(.000001, (target.y - from.y).abs())) /
           (_arc.duration + sqrt(2 * target.z / 9.81));
+
+  // Retime only a solved, unobstructed arc. The crossing fraction, apex
+  // and landing point stay fixed, and a mesh impact keeps its gravity.
+  Flight atTempo(double factor) {
+    assert(factor > 0);
+    if (net || factor == tempo) return this;
+    return Flight._(from, to, _arc, sidelines, factor);
+  }
 
   factory Flight(
     P from,
@@ -230,7 +239,7 @@ class Flight {
   }
 
   double get _tapeHeight => at(duration * crossing).z;
-  double timeAtProgress(double fraction) => _arc.timeAt(fraction);
+  double timeAtProgress(double fraction) => _arc.timeAt(fraction) / tempo;
 
   P at(double time) {
     if (time <= 0) return from;
@@ -239,7 +248,7 @@ class Flight {
       final dt = time - _airTime;
       return _impact! + (_deltaAfterNet * dt) - Body.up * (4.905 * dt * dt);
     }
-    return _arc.position(from, _delta, time);
+    return _arc.position(from, _delta, time * tempo);
   }
 
   P get _deltaAfterNet => (to - _impact!.flat) * (1 / (duration - _airTime));
@@ -248,7 +257,8 @@ class Flight {
     if (net && time >= _airTime) {
       return _deltaAfterNet - Body.up * (9.81 * (time - _airTime));
     }
-    return _arc.velocity(_delta, time.clamp(.0, _airTime));
+    return _arc.velocity(_delta, (time * tempo).clamp(.0, _arc.duration)) *
+        tempo;
   }
 
   // The cork leads along the actual tangent, including through the apex.

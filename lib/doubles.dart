@@ -120,7 +120,10 @@ extension _Pairs on Match {
           recent.length >= 2 &&
           recent.last.$2 == lane &&
           recent[recent.length - 2].$2 == lane;
-      return min((a.pos - spot).length, (b.pos - spot).length) +
+      final lead = _pressurePlay ? .16 * _tactics : .0;
+      final gapA = (a.pos + a.velocity * lead - spot).length;
+      final gapB = (b.pos + b.velocity * lead - spot).length;
+      return min(gapA, gapB) +
           rng.nextDouble() * (1.7 - _tactics) -
           (repeated ? 1.25 : 0);
     }
@@ -266,7 +269,10 @@ extension _Pairs on Match {
         : incoming == Shot.smash
         ? _skill.block
         : _skill.reaction;
-    if (disguised && r != me && rng.nextDouble() < .65) {
+    if (_pressurePlay && hitter == me && hitter.slice != 0 && !f.fault) {
+      // Use the same false first step as in singles.
+      delay += .215 - .024 * level;
+    } else if (disguised && r != me && rng.nextDouble() < .65) {
       _misstep = (incoming == Shot.drop ? 1 : -1) * hitter.dir.toDouble();
       _biteUntil = .16;
       delay += .12;
@@ -285,7 +291,8 @@ extension _Pairs on Match {
     if (r != me) {
       if (incoming == Shot.smash) {
         final drop = .52 * _variety(r, Shot.drop);
-        final lift = .48 * _variety(r, Shot.clear);
+        final lift =
+            .48 * _variety(r, Shot.clear) * (r.dir < 0 ? _rearWeight : 1);
         bot = rng.nextDouble() * (drop + lift) < drop ? Shot.drop : Shot.clear;
       } else {
         _planReply(incoming, f, serve, false);

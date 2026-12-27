@@ -6,7 +6,19 @@ Color _energyColor(double energy) => energy > 50
     ? const Color(0xffffcc55)
     : const Color(0xffff6654);
 
-enum _Glyph { left, right, clear, drop, smash, trick, pause, sound, mute }
+enum _Glyph {
+  left,
+  right,
+  clear,
+  drop,
+  drive,
+  smash,
+  kill,
+  trick,
+  pause,
+  sound,
+  mute,
+}
 
 /// Top-centre plate: which event and which stage of it is being played.
 /// Two short rows keep it narrow, clear of the umpires on either side.
@@ -702,7 +714,8 @@ class MatchControls extends StatelessWidget {
         Shot? shot,
         double? direction,
       }) => Positioned(
-        key: ValueKey(name),
+        // Keep the pointer listener mounted as Drop changes to Drive.
+        key: ValueKey<Object>(shot ?? name),
         left: left,
         right: right,
         bottom: bottom,
@@ -735,13 +748,19 @@ class MatchControls extends StatelessWidget {
               ? g.aimLimit
               : shot == Shot.clear
               ? Match.longClear
+              : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
+              ? Match.driveThreshold
               : null,
           risky: direction != null ? g.wide : g.risky,
         ),
       );
       Widget stroke(Shot s, _Glyph glyph, double right, double bottom) => key(
         glyph,
-        labels[s.index],
+        glyph == _Glyph.kill
+            ? 'Net Kill'
+            : glyph == _Glyph.drive
+            ? 'Drive'
+            : labels[s.index],
         () {
           if (g.canReturn || (s == Shot.smash && g.smashReady)) g.play(s);
         },
@@ -750,7 +769,11 @@ class MatchControls extends StatelessWidget {
         bottom: bottom + shotBottom,
         hitPadding: shotPadding,
         shot: s,
-        caption: !g.twoBeatQueued || g.queued != s
+        caption: glyph == _Glyph.kill
+            ? 'Net Kill'
+            : glyph == _Glyph.drive
+            ? 'Drive'
+            : !g.twoBeatQueued || g.queued != s
             ? null
             : s != Shot.smash
             ? '2×'
@@ -870,7 +893,13 @@ class MatchControls extends StatelessWidget {
               selected: g.aim == 1,
             ),
             // Serve prompts occupy the same slots as drop and clear.
-            if (!serving) stroke(Shot.drop, _Glyph.drop, lowerPitch, 0),
+            if (!serving)
+              stroke(
+                Shot.drop,
+                g.driveQueued ? _Glyph.drive : _Glyph.drop,
+                lowerPitch,
+                0,
+              ),
             if (!serving) stroke(Shot.clear, _Glyph.clear, 0, 0),
             if (serving && g is _QuickMatch)
               Positioned(
@@ -883,7 +912,12 @@ class MatchControls extends StatelessWidget {
                 ),
               )
             else
-              stroke(Shot.smash, _Glyph.smash, smashRight, upperRow),
+              stroke(
+                Shot.smash,
+                g.netKillButton ? _Glyph.kill : _Glyph.smash,
+                smashRight,
+                upperRow,
+              ),
             if (showTrick)
               key(
                 _Glyph.trick,
@@ -910,7 +944,7 @@ class MatchControls extends StatelessWidget {
                 bottom: raise + upperRow + smashSize + 5,
                 child: IgnorePointer(
                   child: _T(
-                    'SMASH NOW',
+                    g.netKillReady ? 'KILL NOW' : 'SMASH NOW',
                     textAlign: TextAlign.center,
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(
@@ -1023,7 +1057,9 @@ class _PadState extends State<_Pad> {
           padding: EdgeInsets.all(widget.hitPadding),
           child: AnimatedScale(
             alignment:
-                widget.icon == _Glyph.smash || widget.icon == _Glyph.clear
+                widget.icon == _Glyph.smash ||
+                    widget.icon == _Glyph.kill ||
+                    widget.icon == _Glyph.clear
                 ? Alignment.centerRight
                 : Alignment.center,
             scale: down ? (power == null ? .91 : .93 + .07 * power) : 1,
@@ -1261,6 +1297,52 @@ class _Disc extends CustomPainter {
             ..lineTo(3, 19)
             ..lineTo(3, 10)
             ..lineTo(-27, 10)
+            ..close(),
+        );
+      case _Glyph.drive:
+        // Three speed trails, a flared feather skirt and a rounded cork.
+        line(17, 37, 29, 37, 4);
+        line(8, 50, 27, 50, 5);
+        line(17, 63, 29, 63, 4);
+        fill(
+          Path()
+            ..moveTo(70, 38)
+            ..lineTo(70, 62)
+            ..lineTo(40, 73)
+            ..cubicTo(33, 75, 31, 64, 37, 61)
+            ..lineTo(63, 54)
+            ..lineTo(37, 57)
+            ..cubicTo(29, 57, 29, 43, 37, 43)
+            ..lineTo(63, 46)
+            ..lineTo(37, 39)
+            ..cubicTo(31, 36, 33, 25, 40, 27)
+            ..close()
+            ..moveTo(74, 38)
+            ..lineTo(78, 38)
+            ..arcToPoint(
+              const Offset(78, 62),
+              radius: const Radius.circular(12),
+            )
+            ..lineTo(74, 62)
+            ..close(),
+        );
+      case _Glyph.kill:
+        // A steep finishing arrow over the tape.
+        line(14, 52, 42, 52, 5);
+        line(19, 53, 19, 75, 4);
+        line(29, 54, 29, 71, 2);
+        line(39, 54, 39, 71, 2);
+        line(19, 62, 41, 62, 2);
+        line(19, 71, 41, 71, 2);
+        fill(
+          Path()
+            ..moveTo(19, 18)
+            ..quadraticBezierTo(52, 17, 72, 52)
+            ..lineTo(84, 46)
+            ..lineTo(78, 81)
+            ..lineTo(47, 64)
+            ..lineTo(59, 59)
+            ..quadraticBezierTo(49, 34, 19, 18)
             ..close(),
         );
       case _Glyph.drop:

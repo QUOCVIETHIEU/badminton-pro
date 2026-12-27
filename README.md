@@ -42,18 +42,22 @@ For a diagonal return the safe limit rises as the hitter moves from 0.35 m to 0.
 
 | Row | Left button | Right button |
 | --- | --- | --- |
-| Top | Trickshot when available (above Smash on narrow layouts) | Jump smash |
-| Bottom | Drop | Clear |
+| Top | Trickshot when available (above Smash on narrow layouts) | Smash / Net Kill |
+| Bottom | Drop / Drive | Clear |
 
 Hold a shot button or its keyboard key to build power. Release to lock the power shown around the button. If you keep holding, contact locks the power automatically. The ring fills around the selected shot. Clear slows from 80% to 90% so you can release near the baseline. It takes about 0.7 seconds to reach 90%. Red warns of a net or out fault. Serving uses separate Short and Long controls.
 
 | Shot | Quick tap | Longer hold |
 | --- | --- | --- |
-| Drop | Only releasing in under 40 ms before contact hits the net | A normal tap clears the tape. Hold longer for more height and depth |
+| Drop | Only releasing in under 40 ms before contact hits the net | Up to 30% plays Drop. Above the white mark the button changes to Drive |
 | Clear | Shallow arc to midcourt | Deep clear. Above 90% lands out |
 | Smash | Below 32% disguises a drop | Faster, harder smash |
-| Drive (keyboard only) | Short and slower | Fast and deep |
+| Drive (F shortcut) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
+
+When **Net Kill** replaces Smash, tap it once (D on keyboard) to put a high, reachable shuttle down at the net. Aim left or right as usual. The kill uses a short standing swing at full power. No hold is needed.
+
+Hold **Drop** (S) past 30% to play a **Drive**. Releasing locks the stroke and its power. If you keep holding, the power at contact decides the stroke. The separate F shortcut and double-tap feints still work.
 
 Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for a tight drop. Double-tap **Clear** (A twice) to show a net shot and flick the shuttle deep. Release the first tap within 190 ms and start the second within 320 ms of the first, before contact. The **2×** badge confirms the move. Power is preset for that shot. You can still aim or change shots.
 
@@ -118,7 +122,9 @@ To defend a smash, press Drop for a soft block or Clear to lift as the opponent 
 
 After a lift or long serve, the opponent recovers toward the line of attack. Reaction time, movement speed and shuttle position determine the interception point. A stretched defender may block short or lift. A balanced defender can counter with a drive.
 
-The opponent tracks how often you lift after defending a smash and adjusts its recovery depth during the match. A return beyond 5.45 m after a smash prompts a change of pace. Shorter lifts can invite another jump if the opponent can get behind the shuttle, brake and prepare in time. The opponent weighs drops, drives and clears using your position, momentum and its own stamina.
+Rally tempo scales the speed along the solved path by 1.02 for clears and drives, 1.04 for near-side smashes and 1.06 for far-side smashes. Serves, drops and shots into the mesh keep their original timing. A singles smash still has to pass the defensive reach check.
+
+The opponent tracks how often you lift after defending a smash and adjusts its recovery depth. Even a deep lift can invite another jump if the opponent has enough energy and time to plant. A loose return within 2.55 m of the net can invite a standing kill at 1.86–2.26 m above the court. The opponent weighs drops, drives and clears using your momentum and the landing depth of its last three shots.
 
 ## Venues and supporters
 

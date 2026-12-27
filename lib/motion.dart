@@ -345,7 +345,10 @@ Motion pose({
   // Sell the opposite corner with the eyes and chest. Keep the gaze
   // there slightly longer than the shoulders as the wrist reverses.
   final fake = slicing
-      ? slice * ease(-.40, -.17, t) * (1 - ease(-.075, .045, t))
+      ? slice *
+            ease(-.44, -.18, t) *
+            (1 - ease(-.075, .045, t)) *
+            (1 + .38 * (1 - ease(-.085, 0, t)))
       : 0.0;
   final strokeHip = forehandLift
       ? .26 * reachStep
@@ -981,13 +984,13 @@ Motion pose({
   // Show a smash preparation, hold the elbow high, then brush across
   // the cork. Both paths meet the ordinary contact solution at t = 0.
   if (slicing) {
-    final hold = ease(-.32, -.15, t) * (1 - ease(-.068, 0, t));
+    final hold = ease(-.36, -.16, t) * (1 - ease(-.055, 0, t));
     final extend = ease(0, .048, t) * (1 - ease(.048, .125, t));
     final sweep = ease(.028, .155, t) * (1 - ease(.17, .46, t));
     wrist = wrist
         .mix(shoulder + P(.27 - .12 * fake, -.15, .418), hold)
         .mix(shoulder + const P(.08, .43, .35), extend)
-        .mix(shoulder + P(-.38 * slice, .36, -.18), sweep);
+        .mix(shoulder + P(-.46 * slice, .32, -.21), sweep);
   }
   // The first beat stops short of the cork. A drop brakes a full swing,
   // a clear presents a soft face before the late forearm acceleration.
@@ -1171,7 +1174,7 @@ Motion pose({
     }
   }
   if (slicing) {
-    final bluff = ease(-.21, -.095, t) * (1 - ease(-.062, 0, t));
+    final bluff = ease(-.25, -.105, t) * (1 - ease(-.050, 0, t));
     shaft = shaft.mix(P(-.69 * slice, -.64, .39), bluff).unit;
     final brush = ease(0, .068, t) * (1 - ease(.14, .36, t));
     final rollOver = ease(.035, .18, t);

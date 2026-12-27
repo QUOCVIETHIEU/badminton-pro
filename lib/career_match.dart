@@ -4,6 +4,9 @@ part of 'main.dart';
 // integers only. A saved input cannot hold down a button on a new device.
 class _CareerMatch extends Match {
   final Season season;
+  // Display time since the last completed 8 ms replay step. Never saved
+  // or used by the simulation, input windows or contact checks.
+  double frameRemainder = 0;
   final lostPoints = <String>[];
   double _lastLane = 0;
   bool _escaped = false;
@@ -299,7 +302,7 @@ class _CareerMatch extends Match {
       _nextTrick = ai[7];
       if (ai.length >= 10) _base = P(ai[8], ai[9]);
       if (ai.length > 10) _nextBotSlice = ai[10];
-      _legacyTactics = state['tacticsVersion'] == null && saved['frame'] > 0;
+      if (saved['frame'] > 0) _tacticsVersion = state['tacticsVersion'] ?? 1;
       longRally = saved['long'];
     }
     setup();
@@ -371,7 +374,7 @@ class _CareerMatch extends Match {
     commands.clear();
     pointers.clear();
     base = {
-      if (!_legacyTactics) 'tacticsVersion': 2,
+      if (!_legacyTactics) 'tacticsVersion': _tacticsVersion,
       if (!me._legacyDrain) 'energyVersion': 2,
       'openingEnergy': me.rallyEnergy,
       'botOpeningEnergy': cpu.rallyEnergy,
@@ -418,7 +421,7 @@ class _CareerMatch extends Match {
     frame++;
     if (hits > 60) longRally = true;
     if (phase == Phase.ready && before != Phase.ready && !restoring) {
-      _legacyTactics = false;
+      _tacticsVersion = Match._currentTactics;
       startPoint();
     }
   }
