@@ -132,7 +132,7 @@ The opponent tracks how often you lift after defending a smash and adjusts its r
 
 A new match picks one of 100 seating layouts and one of four fictional arenas. Ignite has a red court and amber lightning, Crown pairs emerald with gold, Pacific uses blue wave panels, and Aurora has violet prism lighting. Each arena has a fixed broadcast camera, its own seating blocks and illuminated aisles. Rematches use a different venue. The seating and court stay fixed between sets. The opponent wears gold for contrast.
 
-The crowd uses 100 character designs with five poses each. Supporters applaud a won point or react quietly to a lost point. The game sound toggle covers both reactions.
+A single block of six static spectator rows lines each sideline. Crowd reactions play through audio and can be muted in settings.
 
 Applause uses excerpts from [BigSoundBank #3518](https://bigsoundbank.com/applause-from-40-people-2-s3518.html) (CC0). The shorter reaction adapts [awww 01.wav by tim.kahn](https://freesound.org/people/tim.kahn/sounds/336998/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with trimming, pitch changes, filtering and reflections. [Credits](assets/CREDITS.txt) are bundled with the game.
 

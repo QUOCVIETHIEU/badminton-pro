@@ -1,7 +1,5 @@
 part of 'main.dart';
 
-// All stadium scenery belongs to the retained background layer. Moving
-// spectators leave the same aisle and balcony openings as the architecture.
 extension _VenueArt on Arena {
   _Event get _event => _venue.event;
   Color get _accent => _venue.accent;
@@ -48,45 +46,34 @@ extension _VenueArt on Arena {
       at(x, h),
     ], ink(color));
     final pacific = _event == _Event.pacific;
-    final outer = side < 0 ? .0 : w;
-    c.save();
-    c.clipPath(
-      Path()..addPolygon([
-        at(0, 0),
-        Offset(outer, 0),
-        Offset(outer, h),
-        at(0, h),
-      ], true),
-    );
-    c.drawColor(_dark, BlendMode.src);
-    for (int tier = 0; tier * _Crowd.pitch(0, h) < w / 2; tier++) {
-      final x = .27 + tier * 1.10;
-      if (!_event.gallery(tier)) {
-        ribbon(x, .12, _venue.apron.withAlpha(185));
-        continue;
-      }
-      ribbon(x, 1.10, const Color(0xff040912));
-      ribbon(x + .14, .65, _accent.withAlpha(114));
-      ribbon(x + .09, .055, _light.withAlpha(164));
-      for (int i = 0; i < 35; i++) {
-        final y = i * h / 34;
-        line(
-          at(x + .20, y),
-          at(x + .68, y + h * .012),
-          _light.withAlpha(90),
-          h * .0026,
-        );
-      }
-    }
-    // Recessed stairways, illuminated step edges and a dark entry tunnel.
-    for (final a in _event.aisles) {
-      final y = h * a, step = _Crowd.pitch(y, h);
-      c.drawRect(
-        Rect.fromLTRB(0, y - h * .018, w, y + h * .018),
-        ink(const Color(0xff030816)),
+    // End the first seating block at the lit walkway.
+    const outer = _Crowd.outer;
+    ribbon(.3, outer, _dark);
+    for (var i = 0; i < _Crowd.rows; i++) {
+      ribbon(
+        outer - (i + 1) * _Crowd.spacing,
+        .12,
+        _venue.apron.withAlpha(185),
       );
-      for (double i = .7; i * step < w / 2; i += .59) {
-        final x = at(i, y).dx;
+    }
+    ribbon(outer, .95, const Color(0xff040912));
+    ribbon(outer + .12, .66, _accent.withAlpha(100));
+    ribbon(outer + .08, .055, _light.withAlpha(135));
+    for (int i = 0; i < 34; i++) {
+      final y = i * h / 34;
+      line(
+        at(outer + .15, y),
+        at(outer + .74, y + h * .012),
+        _light.withAlpha(90),
+        h * .0026,
+      );
+    }
+    for (final a in _event.aisles) {
+      final y = h * a;
+      final start = at(.65, y), end = at(outer, y);
+      line(start, end, const Color(0xff030816), h * .036);
+      for (double i = .8; i < outer; i += .59) {
+        final x = at(i, y).dx, step = _Crowd.pitch(y, h);
         c.drawRect(
           Rect.fromCenter(
             center: Offset(x, y),
@@ -98,17 +85,15 @@ extension _VenueArt on Arena {
         if (pacific) continue;
         for (final sign in [-1, 1]) {
           final light = Offset(x, y + sign * h * .012);
-          oval(light, h * .006, h * .005, _light.withAlpha(40));
           line(
             light,
             light + Offset(step * .19, 0),
-            _light.withAlpha(201),
+            _light.withAlpha(180),
             h * .0024,
           );
         }
       }
     }
-    c.restore();
     // Courtside fascia follows the perspective of the rail. Use local
     // screen-space lettering to keep both sides readable at small sizes.
     final rail = at(0, h) - at(0, 0);

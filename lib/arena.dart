@@ -9,14 +9,8 @@ class Arena extends CustomPainter {
   final Listenable? frames;
   final int layout;
   final _Venue _venue;
-  // Standalone exports use the combined foreground. The live game retains
-  // the audience separately while players and the shuttle move.
-  final bool _audienceOnly, _actionOnly;
-  Arena(Match game, [Listenable? repaint]) : this._(game, repaint);
-  Arena._(this.g, this.frames, {bool audience = false, bool action = false})
-    : _audienceOnly = audience,
-      _actionOnly = action,
-      layout = g.crowd.layout,
+  Arena(this.g, [this.frames])
+    : layout = g.crowd.layout,
       _venue = g.crowd.venue,
       super(repaint: frames);
   late Canvas c;
@@ -86,19 +80,6 @@ class Arena extends CustomPainter {
     camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
       _sampleShuttle();
-      if (!_actionOnly) {
-        g.crowd.paint(
-          c,
-          size,
-          camera,
-          g.clock,
-          _crowdAge(g),
-          g.phase == Phase.over &&
-                  g.elapsed >= _Farewell.victoryAt(g.doubles) + .76 ||
-              g.lastPointWon,
-        );
-        if (_audienceOnly) return;
-      }
       if (g case final _Practice training) {
         if (training.drill != _Drill.smash) {
           final clear = training.drill == _Drill.clear;
@@ -132,6 +113,7 @@ class Arena extends CustomPainter {
       return;
     }
     _stands();
+    g.crowd.paint(c, size, camera);
     // Dim the stands and aisle lights once, below the court and officials.
     c.drawColor(const Color(0x50020916), BlendMode.srcOver);
     _court();
@@ -601,8 +583,6 @@ class Arena extends CustomPainter {
 
   @override
   bool shouldRepaint(Arena old) =>
-      old._audienceOnly != _audienceOnly ||
-      old._actionOnly != _actionOnly ||
       old.frames != frames ||
       old.g != g ||
       old.layout != layout ||

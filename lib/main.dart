@@ -113,39 +113,32 @@ class _GameState extends State<Game>
   late final Match g;
   final sounds = CourtAudio();
   final frames = ValueNotifier<int>(0);
-  final _audienceFrames = ValueNotifier<int>(-1);
   int _lastPaint = 0;
   void _paintFrame(int now) {
-    // Fans only need new poses during applause or the final salute.
-    final age = _crowdAge(g);
-    _audienceFrames.value = age >= 0 && age < 1.8 ? (age * 15).floor() : -1;
     // Keep the clock and inputs live while waiting for the next serve.
     // Only the breathing pose needs repainting at rest.
-    if (g.phase == Phase.ready &&
-        g.pendingServe == null &&
-        now - _lastPaint < 32000) {
-      return;
+    if (g.phase == Phase.ready && g.pendingServe == null) {
+      final idle =
+          g.server == g.me &&
+          g._aimPointer == null &&
+          g._holding == null &&
+          g.clock - g.pointAt > PointBanner._show;
+      if (now - _lastPaint < (idle ? 64000 : 32000)) return;
     }
     _lastPaint = now;
     frames.value++;
   }
 
   // Keep the net paths and other painter caches across HUD charge updates.
-  late Arena _action = Arena._(g, frames, action: true);
+  late Arena _action = Arena(g, frames);
   Widget _courtLayers({Widget? indicator}) {
     if (_action.layout != g.crowd.layout || _action._venue != g.crowd.venue) {
-      _action = Arena._(g, frames, action: true);
+      _action = Arena(g, frames);
     }
     return Stack(
       fit: StackFit.expand,
       children: [
         RepaintBoundary(child: CustomPaint(painter: Arena(g), isComplex: true)),
-        RepaintBoundary(
-          child: CustomPaint(
-            painter: Arena._(g, _audienceFrames, audience: true),
-            isComplex: true,
-          ),
-        ),
         ?indicator,
         RepaintBoundary(child: CustomPaint(painter: _action, willChange: true)),
       ],
@@ -158,7 +151,16 @@ class _GameState extends State<Game>
   final inventory = SharedPreferencesAsync();
   bool inventoryReady = false;
   double debt = 0, countdown = 0;
+  void _startTicker() {
+    if (ticker.isActive) return;
+    // A restarted ticker has a fresh time origin. Exclude time spent paused.
+    last = 0;
+    _lastPaint = -64000;
+    ticker.start();
+  }
+
   void freeze() {
+    ticker.stop();
     countdown = 0;
     // Let go of held shots and aim, so nothing keeps charging after a pause.
     for (final key in [g._holding, g._aimPointer].whereType<Object>()) {
@@ -310,7 +312,10 @@ class _GameState extends State<Game>
       final match = g;
       if (g.phase == Phase.over) {
         // Presentation only. Keep the final replay frame and result immutable.
-        if (g.elapsed > _Farewell.victoryAt(g.doubles) + 2.6) return;
+        if (g.elapsed > _Farewell.victoryAt(g.doubles) + 2.6) {
+          ticker.stop();
+          return;
+        }
         if (dt > 0) g.tick(dt);
         _paintFrame(now);
         return;
@@ -367,7 +372,8 @@ class _GameState extends State<Game>
         hud = state;
         setState(() {});
       }
-    })..start();
+    });
+    if (!g.paused) _startTicker();
   }
 
   @override
@@ -386,7 +392,6 @@ class _GameState extends State<Game>
     HardwareKeyboard.instance.removeHandler(key);
     ticker.dispose();
     frames.dispose();
-    _audienceFrames.dispose();
     g.crowd.dispose();
     g._officialPictures.dispose();
     sounds.dispose();
@@ -402,6 +407,7 @@ class _GameState extends State<Game>
       _choosing = false;
       countdown = debt = 0;
       g.paused = false;
+      _startTicker();
     });
   }
 
@@ -420,8 +426,10 @@ class _GameState extends State<Game>
       save();
     } else if (g.phase != Phase.over) {
       countdown = 3;
+      _startTicker();
     } else {
       g.paused = false;
+      _startTicker();
     }
   });
 
@@ -595,7 +603,7 @@ class _GameState extends State<Game>
                     ? SetIndicator(game: g, scale: scale)
                     : null,
               ),
-              if (practice == null && _Prefs.pointBanner)
+              if (practice == null && !g.live && _Prefs.pointBanner)
                 Transform.scale(
                   scale: scale,
                   child: PointBanner(game: g, frames: frames),
@@ -663,6 +671,7 @@ class _GameState extends State<Game>
                                         ? () => setState(() {
                                             debt = 0;
                                             g.reset();
+                                            _startTicker();
                                           })
                                         : exitGame,
                                   ),
@@ -777,6 +786,7 @@ class _GameState extends State<Game>
                               practice.marks = '';
                               practice.feed();
                               practice.paused = false;
+                              _startTicker();
                             });
                           }, primary: !practice.passed),
                         _cta(
