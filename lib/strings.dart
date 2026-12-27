@@ -352,17 +352,9 @@ Match finished|Kết thúc trận
 Retry before closing.|Thử lại trước khi đóng.
 Save & exit|Lưu và thoát
 Main menu|Menu chính
-View players in 3D|Xem tuyển thủ 3D
-Hold to power up • Release to lock power|Giữ để tăng lực • Thả để chốt lực
-Tap the bottle to restore 30 rally energy|Chạm vào bình để hồi 30 năng lượng
-Restore 30 rally energy|Hồi 30 năng lượng
-Hold left or right to aim wider • Red means out|Giữ trái hoặc phải để đánh sát biên • Đỏ là ra ngoài
-Offline • Singles or doubles|Ngoại tuyến • Đơn hoặc đôi
 Play as|Chọn vai
 Woman|Nữ
 Man|Nam
-Resume current match|Tiếp tục trận đấu
-Start new match|Trận đấu mới
 Sound effects|Hiệu ứng âm thanh
 Drag to rotate|Kéo để xoay
 Clear|Phông

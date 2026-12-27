@@ -349,7 +349,7 @@ class Match {
   bool twoBeatQueued = false;
   bool _botBeat = false;
   // Replays keep the decision rules in force when the rally started.
-  static const _currentTactics = 8;
+  static const _currentTactics = 9;
   bool get _combinedControls => _tacticsVersion >= 6;
   static const driveThreshold = .30;
   // Preserve the physical button for release, cancellation and double taps.
@@ -1238,6 +1238,20 @@ class Match {
         : Shot.drive;
   }
 
+  // Pick a landing depth in court metres before launching a player smash.
+  // A high contact close to the tape allows a steeper finish. From the
+  // baseline, aim deeper so the same swing has room to clear the net.
+  double _smashDepth(double x, double power) {
+    final rear = ball.y.abs();
+    final height = ball.z - 2.65;
+    final depth = 1.82 + .57 * rear - .86 * height - 1.20 * (1 - power);
+    // A diagonal covers more horizontal distance for the same depth.
+    // Take a little off the depth without steering the player's aim.
+    final straight = rear + depth;
+    final extra = (P(x, depth) - ball.flat).length - straight;
+    return (depth - .18 * extra).clamp(1.55, 6.25);
+  }
+
   void hit(Player p, Shot s, bool serve) {
     final human = p == me, d = p.dir;
     final netKill = human && !serve && s == Shot.smash && _killQueued;
@@ -1322,6 +1336,8 @@ class Match {
       y = .94 + .35 * p.fatigue;
     } else if (netKill) {
       y = cpu.pos.y.abs() > 2.8 ? 2.42 : 3.85;
+    } else if (human && s == Shot.smash && _tacticsVersion >= 9) {
+      y = _smashDepth(x, power ?? 1);
     } else if (attacking) {
       // Put a net kill down in front of a deep defender. Against a player
       // already crowding the tape, drive through the space behind them.

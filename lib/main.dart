@@ -120,15 +120,9 @@ class _GameState extends State<Game>
   double debt = 0, countdown = 0;
   void freeze() {
     countdown = 0;
-    final match = g;
-    if (match is _CareerMatch) match.lockInputs();
-    if (match is _Practice) {
-      for (final key in [
-        match._holding,
-        match._aimPointer,
-      ].whereType<Object>()) {
-        match.release(key);
-      }
+    // Let go of held shots and aim, so nothing keeps charging after a pause.
+    for (final key in [g._holding, g._aimPointer].whereType<Object>()) {
+      g.release(key);
     }
     g.paused = true;
   }
@@ -338,7 +332,7 @@ class _GameState extends State<Game>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if ((widget.season != null && state == AppLifecycleState.inactive) ||
+    if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       setState(freeze);
@@ -372,30 +366,37 @@ class _GameState extends State<Game>
 
   MatchMode? _selectedMode;
   bool _asWoman = false;
-  Body? preview;
-  double rotation = .32;
-  bool closeUp = false;
   void pause() => setState(() {
     if (_choosing) return;
     if (g case final _Practice m) {
       if (m.paused && (m.done || m.failure != null)) return;
     }
-    if (preview != null) {
-      preview = null;
+    _selectedMode = null;
+    _asWoman = g.mixedWoman;
+    if (leaving) return;
+    if (!g.paused || countdown > 0) {
+      freeze();
+      save();
+    } else if (g.phase != Phase.over) {
+      countdown = 3;
     } else {
-      _selectedMode = null;
-      _asWoman = g.mixedWoman;
-      if (leaving) return;
-      if (!g.paused || countdown > 0) {
-        freeze();
-        save();
-      } else if (widget.season != null && g.phase != Phase.over) {
-        countdown = 3;
-      } else {
-        g.paused = false;
-      }
+      g.paused = false;
     }
   });
+
+  /// Leaves a paused Quick Match. Web has no menu behind the match, so it
+  /// goes back to the setup instead.
+  void _leaveQuickMatch() {
+    if (!kIsWeb) {
+      exitGame();
+      return;
+    }
+    setState(() {
+      g.reset();
+      g.paused = _choosing = true;
+    });
+  }
+
   bool key(KeyEvent event) {
     final k = event.logicalKey;
     if (event is KeyUpEvent) g.release(k);
@@ -465,7 +466,6 @@ class _GameState extends State<Game>
   Widget button(
     Widget child,
     VoidCallback action, {
-    bool active = false,
     double width = 52,
     double height = 48,
   }) => Semantics(
@@ -478,14 +478,52 @@ class _GameState extends State<Game>
         height: height,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? lime : const Color(0xe6112239),
+          color: const Color(0xe6112239),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: active ? lime : Colors.white24),
+          border: Border.all(color: Colors.white24),
         ),
         child: child,
       ),
     ),
   );
+  List<Widget> _careerPause(BuildContext context, Season season, bool over) => [
+    _caption(season.event!.str('name').toUpperCase()),
+    _heading(over ? 'Match finished' : 'Paused'),
+    TextButton(
+      onPressed: () => _profile(context, season, season.rival, live: g),
+      child: _T("vs ${season.rival['alias']}"),
+    ),
+    if (saveError != null) const _T('Save failed. Retry before closing.'),
+    if (!over) _cta('Resume', pause),
+    _cta(over ? 'Continue career' : 'Save & exit', exitGame, primary: over),
+  ];
+
+  List<Widget> _quickPause(bool over) => [
+    _caption('QUICK MATCH   /   ${difficulties[g.level].name.toUpperCase()}'),
+    _heading(over ? 'Match finished' : 'Paused'),
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(
+        'vs ${_QuickSetup._rivals[g.mode == MatchMode.women]![g.level].name}',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: _aqua, fontWeight: FontWeight.w500),
+      ),
+    ),
+    if (over) _cta('Play again', _startQuickMatch) else _cta('Resume', pause),
+    _cta(
+      kIsWeb ? 'Match setup' : 'Main menu',
+      _leaveQuickMatch,
+      primary: false,
+    ),
+    // Web never opens Settings, where the other builds carry this credit.
+    if (kIsWeb)
+      const Text(
+        'Sound effects by http://www.freesfx.co.uk',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: _muted, fontSize: 11),
+      ),
+  ];
+
   // The match screen is English only, whatever the menus use.
   @override
   Widget build(BuildContext context) =>
@@ -493,19 +531,12 @@ class _GameState extends State<Game>
 
   Widget _buildMatch(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final mobile = switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS => true,
-      _ => false,
-    };
     final scale =
         min(1.3, min(size.height / 520, size.width / 960)).clamp(.6, 1.3) *
         _Prefs.hud;
     final over = g.phase == Phase.over;
     final practice = g is _Practice ? g as _Practice : null;
     final selected = _selectedMode ?? g.mode;
-    final changing =
-        selected != g.mode ||
-        (selected == MatchMode.mixed && _asWoman != g.mixedWoman);
     Widget scaled(Widget child, Alignment a) => Align(
       alignment: a,
       child: Transform.scale(scale: scale, alignment: a, child: child),
@@ -744,269 +775,21 @@ class _GameState extends State<Game>
                   ),
                 ),
               )
-            else if (g.paused && widget.season != null)
+            else if (g.paused)
               ColoredBox(
                 color: Colors.black54,
                 child: Center(
                   child: SingleChildScrollView(
                     child: SizedBox(
                       width: 320,
-                      child: _box([
-                        _caption(
-                          widget.season!.event!.str('name').toUpperCase(),
-                        ),
-                        _heading(over ? 'Match finished' : 'Paused'),
-                        TextButton(
-                          onPressed: () => _profile(
-                            context,
-                            widget.season!,
-                            widget.season!.rival,
-                            live: g,
-                          ),
-                          child: _T("vs ${widget.season!.rival['alias']}"),
-                        ),
-                        if (saveError != null)
-                          const _T('Save failed. Retry before closing.'),
-                        if (!over) _cta('Resume', pause),
-                        _cta(
-                          over ? 'Continue career' : 'Save & exit',
-                          exitGame,
-                          primary: over,
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-              )
-            else if (g.paused)
-              ColoredBox(
-                color: Colors.black54,
-                child: Center(
-                  child: FittedBox(
-                    child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: navy,
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          label('Paused', 24),
-                          if (!kIsWeb)
-                            _cta('Main menu', exitGame, primary: false),
-                          const SizedBox(height: 12),
-                          button(
-                            label('View players in 3D', 15),
-                            () => setState(
-                              () => preview = portrait(
-                                true,
-                                woman: g.isWoman(g.me),
-                                outfit: _QuickMatch.outfit,
-                              ),
-                            ),
-                            width: 300,
-                          ),
-                          const SizedBox(height: 12),
-                          label('Hold to power up • Release to lock power', 14),
-                          label(
-                            mobile
-                                ? 'Tap the bottle to restore ${g.bottleRecovery} rally energy'
-                                : 'E   Drink • Restore ${g.bottleRecovery} rally energy',
-                            13,
-                          ),
-                          label(
-                            mobile
-                                ? 'Hold left or right to aim wider • Red means out'
-                                : '← →   Aim     A   Clear     S   Drop / Drive     D   Smash / Net Kill     F   Drive     T   Trickshot',
-                            13,
-                            lime,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (int i = 0; i < difficulties.length; i++)
-                                Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: button(
-                                    label(
-                                      difficulties[i].name,
-                                      15,
-                                      g.level == i ? navy : white,
-                                    ),
-                                    () => setState(() => g.level = i),
-                                    active: g.level == i,
-                                    width: 78,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          label(
-                            'Offline • Singles or doubles',
-                            14,
-                            Colors.white70,
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final mode in MatchMode.values)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  child: button(
-                                    label(
-                                      mode.title,
-                                      14,
-                                      selected == mode ? navy : white,
-                                    ),
-                                    () => setState(() => _selectedMode = mode),
-                                    active: selected == mode,
-                                    width: 99,
-                                    height: 40,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (selected == MatchMode.mixed)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                label('Play as', 14),
-                                for (final woman in [false, true])
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 8,
-                                      top: 6,
-                                    ),
-                                    child: button(
-                                      label(
-                                        woman ? 'Woman' : 'Man',
-                                        14,
-                                        _asWoman == woman ? navy : white,
-                                      ),
-                                      () => setState(() => _asWoman = woman),
-                                      active: _asWoman == woman,
-                                      width: 100,
-                                      height: 36,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          const SizedBox(height: 14),
-                          button(
-                            label(
-                              'Resume current match',
-                              16,
-                              changing ? white : navy,
-                            ),
-                            pause,
-                            active: !changing,
-                            width: 300,
-                          ),
-                          const SizedBox(height: 8),
-                          button(
-                            label(
-                              'Start new match',
-                              15,
-                              changing ? navy : white,
-                            ),
-                            _startQuickMatch,
-                            active: changing,
-                            width: 300,
-                          ),
-                          const SizedBox(height: 10),
-                          label(
-                            'Sound effects • http://www.freesfx.co.uk',
-                            11,
-                            Colors.white70,
-                          ),
-                        ],
+                      child: _box(
+                        widget.season == null
+                            ? _quickPause(over)
+                            : _careerPause(context, widget.season!, over),
                       ),
                     ),
                   ),
                 ),
-              ),
-            if (preview != null)
-              Stack(
-                fit: StackFit.expand,
-                children: [
-                  GestureDetector(
-                    onHorizontalDragUpdate: (event) =>
-                        setState(() => rotation += event.delta.dx * .012),
-                    child: CustomPaint(
-                      painter: Studio(preview!, rotation, closeUp),
-                    ),
-                  ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Stack(
-                        children: [
-                          Align(
-                            alignment: Alignment.topLeft,
-                            child: button(const Icon(Icons.arrow_back), pause),
-                          ),
-                          Align(
-                            alignment: Alignment.topRight,
-                            child: button(
-                              Icon(closeUp ? Icons.zoom_out : Icons.zoom_in),
-                              () => setState(() => closeUp = !closeUp),
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                label('Drag to rotate', 13),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (final blue in [true, false])
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                        ),
-                                        child: button(
-                                          label(
-                                            g.isWoman(blue ? g.me : g.cpu)
-                                                ? (blue ? 'Mai' : 'An')
-                                                : (blue ? 'Minh' : 'Khoa'),
-                                            15,
-                                            preview!.blue == blue
-                                                ? navy
-                                                : white,
-                                          ),
-                                          () => setState(
-                                            () => preview = portrait(
-                                              blue,
-                                              outfit: blue
-                                                  ? _QuickMatch.outfit
-                                                  : null,
-                                              woman: g.isWoman(
-                                                blue ? g.me : g.cpu,
-                                              ),
-                                            ),
-                                          ),
-                                          active: preview!.blue == blue,
-                                          width: 112,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ),
           ],
         ),

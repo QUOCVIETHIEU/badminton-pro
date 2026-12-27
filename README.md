@@ -18,13 +18,13 @@ Select a bot difficulty and match type, then press **Start Match**. When serving
 
 Play best-of-three offline singles or doubles. Win two sets to win the match. The top center shows your sets in blue, the current set, and the opponent’s sets in red. FINAL is played only at 1–1. The winner of a set serves first in the next set after a 2.5-second break.
 
-In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Choose Normal, Hard (default), Pro or Expert before starting or from Pause. Higher levels react sooner, cover more ground and place shots closer to the lines.
+In each set, the first player to 15 wins unless the score reaches 14–14. From there, win by two points or win the deciding rally at 20–20. Choose Normal, Hard (default), Pro or Expert before starting. Higher levels react sooner, cover more ground and place shots closer to the lines.
 
 In singles, the opponent learns your preferred side, return depth and tendency to smash clears throughout a match. Expert shifts its recovery position toward likely returns, keeps the shuttle low against frequent smashers and follows a short drop with a deep push when you step forward. Short lifts and off-balance recoveries invite faster finishes. The opponent reads completed shots and visible movement. A new match resets its memory.
 
 ## Offline doubles
 
-Open Pause and select **Men’s**, **Women’s** or **Mixed**. For Mixed choose **Man** or **Woman** for your own player. Choose **Start new match** to apply the lineup. **Resume current match** keeps the existing match.
+On the Quick Match setup choose doubles and select **Men’s**, **Women’s** or **Mixed**. For Mixed choose **Man** or **Woman** for your own player. To change the lineup or difficulty, leave the match from Pause and start a new one.
 
 You control one blue player. The other blue player and both yellow players are bots. The lime triangle marks the near-side server or receiver. A white triangle identifies your player when your partner takes the shot. Watch for **YOUR SHOT** or **PARTNER**. Your partner handles their own shots and serves automatically. Your own returns still require a button press.
 
@@ -54,6 +54,8 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Smash | Below 32% disguises a drop | Faster, harder smash |
 | Drive (F shortcut) | Short and slower | Fast and deep |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
+
+For a regular smash, high contact near the net gives a steeper, shorter finish. Contact farther back or lower down sends the shuttle deeper. More power adds depth, and a cross-court angle takes a little depth off for the extra lateral travel. Left and right still set the landing lane. Net Kill and double-tap finishes use their own targets.
 
 When **Net Kill** replaces Smash, tap it once (D on keyboard) to put a high, reachable shuttle down at the net. Aim left or right as usual. The kill uses a short standing swing at full power. No hold is needed.
 
@@ -102,7 +104,7 @@ Run `flutter pub get`, then `flutter run -d macos --release`. For a connected ph
 | Drink energy bottle | E |
 | Pause | Esc |
 
-When you serve, choose Short or Long to start each rally. The bot serves automatically about 1.7 seconds after winning a point. Pause freezes its countdown.
+When you serve, choose Short or Long to start each rally. The bot serves automatically about 1.7 seconds after winning a point. Pause freezes its countdown. **Resume** counts down from three in Career and Quick Match. Leaving a Quick Match does not save it.
 
 The ring shifts from cyan to lime as power builds and stays visible until contact. The white tick on Clear marks 90%, the last safe power level.
 
@@ -157,9 +159,7 @@ The current version uses continuous lateral aim and adjusts trajectories to clea
 
 ## 3D players
 
-Open **Pause → View players in 3D**. Choose Minh or Khoa, drag sideways to rotate and tap the magnifier to switch between full-body and close-up views.
-
-Both fictional players use `lib/model.dart`. The viewer uses a detailed mesh. Matches use a lighter mesh with articulated limbs. `lib/mesh_view.dart` projects vertices, computes lighting and sorts triangles by depth using reusable buffers. Intersecting surfaces may show jagged edges.
+The players use `lib/model.dart`. The menus show a detailed mesh. Matches use a lighter mesh with articulated limbs. `lib/mesh_view.dart` projects vertices, computes lighting and sorts triangles by depth using reusable buffers. Intersecting surfaces may show jagged edges.
 
 The face, ears, neck and limbs use adapted MakeHuman geometry. See [sources and regeneration instructions](models/SOURCES.md). The GLB files in `models/` are static meshes with vertex colors and no skeleton or animation clips. Run `dart tool/export.dart` to regenerate them. On macOS, run `dart tool/preview.dart` followed by `sips -s format png /tmp/rally-model.bmp --out models/preview.png` to render multiple angles.
 
