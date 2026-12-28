@@ -835,7 +835,7 @@ class CareerRoadMapState extends State<CareerRoadMap>
                                     stat(
                                       Icons.emoji_events_rounded,
                                       'Prize',
-                                      '\$${e['prize']}',
+                                      usd(e['prize']),
                                     ),
                                     const VerticalDivider(
                                       width: 1,

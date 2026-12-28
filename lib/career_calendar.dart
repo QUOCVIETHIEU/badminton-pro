@@ -1052,7 +1052,7 @@ class _Milestone extends StatelessWidget {
             ],
           ),
         );
-    String money(int v) => v == 0 ? _tr('Free') : '\$$v';
+    String money(int v) => v == 0 ? _tr('Free') : usd(v);
     // What it costs on a cool panel, what it pays on a gold band.
     Widget band(List<Widget> figures, Color color) => Container(
       margin: const EdgeInsets.symmetric(horizontal: 9),
@@ -1097,7 +1097,7 @@ class _Milestone extends StatelessWidget {
         ], const Color(0xff4ea8df)),
         const SizedBox(height: 5),
         band([
-          figure(Icons.emoji_events_rounded, 'Prize', '\$${e['prize']}', _gold),
+          figure(Icons.emoji_events_rounded, 'Prize', usd(e['prize']), _gold),
           figure(
             Icons.workspace_premium_rounded,
             'Milestone bonus',
@@ -1637,7 +1637,7 @@ Future<void> _showGearNeed(
                 child: wearing
                     ? _hubButton('Equipped', null)
                     : _hubButton(
-                        has ? 'Equip' : 'Buy  ${_usd(price)}',
+                        has ? 'Equip' : 'Buy  ${usd(price)}',
                         locked
                             ? null
                             : () {

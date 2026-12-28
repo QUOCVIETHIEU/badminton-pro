@@ -563,6 +563,12 @@ class _Gear {
     }
   }
 
+  /// The points on polished metal, which can sparkle.
+  late final metal = [
+    for (final (i, m) in mats.indexed)
+      if (m.metal > .7 && m.gloss >= .8) i,
+  ];
+
   /// Butt and tip, along the racket.
   late final low = points.map((p) => p.z).reduce(min);
   late final high = points.map((p) => p.z).reduce(max);
@@ -841,13 +847,28 @@ _Gear _craft(_Make make) {
   // Only the flagship carries it there.
   final plain = _mat(look.string, gloss: .4, glow: .06);
   final cross = _mat(look.string2, gloss: .4, glow: .06);
-  _Mat ink(P p, _Mat plain) => !make.flagship
-      ? plain
-      : switch (_markAt((p.z - mid) / .080, p.x / .080)) {
-          true => _mat(0xffffff, gloss: .4, glow: .75),
-          false => _mat(0xd8fe50, gloss: .4, glow: .55),
-          null => plain,
-        };
+  // From tier 4 the strings are dyed in a fade, and Vesper has a crescent on
+  // them.
+  final fade = look.fade;
+  _Mat ink(P p, _Mat plain) {
+    if (make.flagship) {
+      return switch (_markAt((p.z - mid) / .080, p.x / .080)) {
+        true => _mat(0xffffff, gloss: .4, glow: .75),
+        false => _mat(0xd8fe50, gloss: .4, glow: .55),
+        null => plain,
+      };
+    }
+    if (fade == null) return plain;
+    if (make.tier == 6) {
+      final z = p.z - mid, x = p.x;
+      if (sqrt(x * x + z * z) < .058 &&
+          sqrt(pow(x - .022, 2) + pow(z - .014, 2)) > .049) {
+        return _mat(0xffe3d2, gloss: .4, glow: .6);
+      }
+    }
+    final t = ((p.z - mid) / tall + 1) / 2;
+    return _mat(_mixRgb(fade.$1, fade.$2, t), gloss: .4, glow: .14);
+  }
 
   void grommet(P at, P out) {
     g.lift = .005;
@@ -1010,6 +1031,73 @@ _Gear _craft(_Make make) {
     final e = 2 / round(z);
     return thick(z) *
         pow(max(0, 1 - pow(x.abs() / broad(z), e)), 1 / e).toDouble();
+  }
+
+  // ── Jewellery ─────────────────────────────────────────────────────────
+  // From tier 3 a polished collar holds the throat, swept back along its
+  // flanks, and a fine thread winds up the shaft: two crossing ones from
+  // tier 5.
+  if (make.tier >= 3) {
+    g.lift = .0045;
+    double turn(int j) => 2 * pi * j / 40;
+    P at(int i, int j) {
+      final a = turn(j);
+      final from = crown - .0032 - .0085 * pow(cos(a), 2);
+      final p = rod(from + (crown - from) * i / 5, a);
+      return p + P(p.x, p.y * 2, 0).unit * (i == 0 ? .0001 : .0005);
+    }
+
+    g.patch(
+      6,
+      41,
+      at,
+      (_, _) => look.metal,
+      (i) => P(0, 0, crown),
+      normal: (i, j) => smooth(crown - .004, turn(j)),
+    );
+    g.lift = .004;
+    for (final hand in [1, if (make.tier >= 5) -1]) {
+      const from = .0960, to = .1800, pitch = .0140, rows = 145;
+      g.patch(
+        rows,
+        3,
+        (i, j) {
+          final z = from + (to - from) * i / (rows - 1);
+          final a = hand * 2 * pi * (z - from) / pitch + pi / 2;
+          final r = .0037 + (j == 1 ? .0003 : 0);
+          return P(r * cos(a), r * sin(a), z + .00042 * (j - 1));
+        },
+        (_, _) => look.metal,
+        (i) => P(0, 0, from + (to - from) * i / (rows - 1)),
+      );
+    }
+  }
+  // The two top series have a braid of fine metal engraved in the frame.
+  if (make.tier >= 6) {
+    g.lift = .009;
+    for (final side in [-1.0, 1.0]) {
+      for (final face in [-1.0, 1.0]) {
+        for (final strand in [-1, 1]) {
+          const from = .68, to = 1.24, rows = 97;
+          g.patch(
+            rows,
+            2,
+            (i, j) {
+              final t = i / (rows - 1), s = from + (to - from) * t;
+              final a = skin(s, side, (near2.$1, near2.$2 * face));
+              final b = skin(s, side, (near1.$1, near1.$2 * face));
+              final swell = ease(0, .12, t) * ease(0, .12, 1 - t);
+              final across = .5 + .30 * strand * swell * sin(16 * pi * t);
+              return a.mix(b, across) +
+                  (b - a).unit * (.00030 * (j == 0 ? -1 : 1)) +
+                  P(0, .0002 * face, 0);
+            },
+            (_, _) => _mat(look.metal.color, gloss: .8, metal: .5, glow: .3),
+            (i) => rim(from + (to - from) * i / (rows - 1), side),
+          );
+        }
+      }
+    }
   }
 
   g.lift = .005;
@@ -1427,8 +1515,10 @@ void _drawGear(
   _Gear g,
   P Function(P) view,
   P Function(P) turn,
-  Offset Function(P) place,
-) {
+  Offset Function(P) place, {
+  double density = 1,
+  int glints = 0,
+}) {
   final n = g.points.length;
   _gearBuffers.reserve(n, g.faces.length);
   final xy = Float32List.sublistView(_gearBuffers.xy, 0, 2 * n);
@@ -1520,6 +1610,7 @@ void _drawGear(
   );
   final tow =
       (place(const P(0, 0, _Cloth.tow)) - place(const P(0, 0))).distance *
+      density *
       ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
   canvas.drawVertices(
     mesh,
@@ -1527,31 +1618,105 @@ void _drawGear(
     Paint()..shader = _Cloth.shader(tow),
   );
   mesh.dispose();
+  if (glints > 0) _drawGlints(canvas, g, view, turn, place, glints);
 }
 
-/// Draws a showpiece racket to fill [area], with light spilling from the
-/// crystal.
-void _paintRacket(
+/// Stars of light on the polished metal, where it throws a lamp straight
+/// back. They come and go as the racket turns.
+void _drawGlints(
+  Canvas canvas,
+  _Gear g,
+  P Function(P) view,
+  P Function(P) turn,
+  Offset Function(P) place,
+  int count,
+) {
+  final found = <(double, int)>[];
+  for (final i in g.metal) {
+    final v = turn(g.normals[i]);
+    if (v.y < .25) continue;
+    final shine = _studioLight(2 * v.y * v.x, 2 * v.y * v.z);
+    if (shine > .96) found.add((shine, i));
+  }
+  found.sort((a, b) => b.$1.compareTo(a.$1));
+  final set = <Offset>[];
+  final apart = (place(const P(0, 0, .09)) - place(const P(0, 0))).distance;
+  final size = (apart * .20).clamp(5.0, 26.0);
+  for (final (shine, i) in found) {
+    if (set.length == count) break;
+    final at = place(view(g.points[i]));
+    if (set.any((o) => (o - at).distance < apart)) continue;
+    set.add(at);
+    final power = ease(.96, 1.16, shine);
+    if (power < .05) continue;
+    final long = size * (.45 + .55 * power);
+    canvas.drawCircle(
+      at,
+      long * .8,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = ui.Gradient.radial(at, long * .8, [
+          Color(0xff000000 | g.mats[i].color).withValues(alpha: .55 * power),
+          const Color(0x00000000),
+        ]),
+    );
+    canvas.drawPath(
+      Path()..addPolygon([
+        for (var k = 0; k < 8; k++)
+          at +
+              Offset.fromDirection(
+                k * pi / 4 + .2,
+                k.isOdd ? long * .07 : long * (k % 4 == 0 ? .7 : 1),
+              ),
+      ], true),
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..color = white.withValues(alpha: .35 + .6 * power),
+    );
+  }
+}
+
+/// Draws a showpiece racket to fill [area], leaning by [roll], or as suits
+/// the area best without one. Tells where the middle of its head went and how
+/// many pixels a metre takes.
+(Offset head, double metre) _paintRacket(
   Canvas canvas,
   _Gear g,
   Finish finish,
   Rect area, {
   double spin = 0,
   double tilt = .12,
-  double roll = 0,
+  double? roll,
+  double density = 1,
+  int glints = 0,
 }) {
-  final view = _gearView(spin, tilt, roll);
-  // Fit the racket face on, so it keeps its size while it turns.
-  final still = _gearView(0, tilt, roll);
-  Rect? box;
-  for (final p in g.points) {
-    final q = still(p);
-    final at = Rect.fromLTWH(q.x, -q.z, 0, 0);
-    box = box?.expandToInclude(at) ?? at;
+  (Rect, double) fit(double roll) {
+    // Fit the racket face on, so it keeps its size while it turns.
+    final still = _gearView(0, tilt, roll);
+    var left = double.infinity, top = left, right = -left, low = -left;
+    for (final p in g.points) {
+      final q = still(p);
+      left = min(left, q.x);
+      right = max(right, q.x);
+      top = min(top, -q.z);
+      low = max(low, -q.z);
+    }
+    final box = Rect.fromLTRB(left, top, right, low);
+    return (box, min(area.width / box.width, area.height / box.height));
   }
-  final scale = min(area.width / box!.width, area.height / box.height);
-  Offset place(P p) => area.center + (Offset(p.x, -p.z) - box!.center) * scale;
-  _drawGear(canvas, g, view, view, place);
+
+  var lean = roll ?? .5;
+  var (box, scale) = fit(lean);
+  if (roll == null) {
+    for (var k = 1; k <= 9; k++) {
+      final (b, s) = fit(.5 + .08 * k);
+      if (s > scale) (lean, box, scale) = (.5 + .08 * k, b, s);
+    }
+  }
+  final view = _gearView(spin, tilt, lean);
+  Offset place(P p) => area.center + (Offset(p.x, -p.z) - box.center) * scale;
+  _drawGear(canvas, g, view, view, place, density: density, glints: glints);
+  return (place(view(const P(0, 0, .430))), scale);
 }
 
 /// How the racket is held up to the viewer: where its own axes point, as
@@ -1730,7 +1895,15 @@ class _RacketStage extends CustomPainter {
     final scale = fit(gear, pose, size) * zoom;
     Offset place(P p) =>
         middle + pan + (Offset(p.x, -p.z) - box.center) * scale;
-    _drawGear(canvas, gear, pose.call, pose.call, place);
+    final tier = _Make.of(finish)?.tier ?? 0;
+    _drawGear(
+      canvas,
+      gear,
+      pose.call,
+      pose.call,
+      place,
+      glints: const [0, 1, 1, 2, 3, 4, 5, 6][tier],
+    );
     canvas.restore();
   }
 
@@ -2366,7 +2539,7 @@ class _RacketViewerState extends State<_RacketViewer>
                         ? const _T('Equipped', style: strong)
                         : item.numAt('owned') > 0
                         ? const _T('In your locker', style: strong)
-                        : Text(_usd(item.numAt('price')), style: strong),
+                        : Text(usd(item.numAt('price')), style: strong),
                   ],
                 ),
                 Row(

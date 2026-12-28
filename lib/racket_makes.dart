@@ -25,6 +25,7 @@ class _Look {
     this.lines = const [],
     this.ink = 0xf2f7ff,
     this.plate = false,
+    this.fade,
     int? string2,
     _Mat? grip2,
     _Mat? cone,
@@ -59,6 +60,9 @@ class _Look {
   /// dark enamel plate to stand out.
   final int ink;
   final bool plate;
+
+  /// The strings from the throat to the tip, when they are dyed in a fade.
+  final (int, int)? fade;
 
   /// Mains and crosses.
   final int string, string2;
@@ -486,6 +490,7 @@ class _Make {
         accent: pale,
         plate: true,
         string: 0xa9ddf7,
+        fade: (0xe6f7ff, 0x4aa4ee),
         grip: _wrap(0x072a78),
         grip2: _wrap(0x2f9ae6),
         gripEdge: _hair(0x8fdcff),
@@ -508,6 +513,7 @@ class _Make {
         ink: 0x0d55b0,
         plate: true,
         string: 0xd8f0fb,
+        fade: (0xc4ebff, 0xffffff),
         grip: _wrap(0xf0f8fc),
         grip2: _wrap(0xa9dcf5),
         gripEdge: _hair(0x45b4f0),
@@ -524,6 +530,7 @@ class _Make {
         metal: silver,
         accent: pale,
         string: 0xd8f0fb,
+        fade: (0x3f98e8, 0xeefaff),
         string2: 0x6cc2f2,
         grip: _wrap(0xe2f3fb),
         grip2: _wrap(0x1668c4),
@@ -553,6 +560,7 @@ class _Make {
         cone: _shine(0x54473c),
         ink: 0xffd98a,
         string: 0xe9b86a,
+        fade: (0xff8a2a, 0xffdf9a),
         grip: _wrap(0x2a201b),
         gripEdge: _hair(_gold),
       ),
@@ -570,6 +578,7 @@ class _Make {
         ink: 0x3a2412,
         plate: true,
         string: 0xf3e0b8,
+        fade: (0xe0a850, 0xfff3d8),
         grip: _wrap(0x6b4526),
         gripEdge: _hair(0xf0cf8a),
       ),
@@ -595,6 +604,7 @@ class _Make {
         plate: true,
         ink: 0xfff3dc,
         string: 0xffbb55,
+        fade: (0xff3d14, 0xffc857),
         string2: 0xff7a2e,
         grip: _wrap(0x9c1d0c),
         grip2: _wrap(0x241a16),
@@ -619,6 +629,7 @@ class _Make {
         cone: _shine(0x4a3f73),
         ink: 0xffd2c2,
         string: 0xa98cf5,
+        fade: (0x7f5cf0, 0xc9a4ff),
         grip: _wrap(0x6d4ad2),
         grip2: _wrap(0x33207a),
         gripEdge: _hair(_rose),
@@ -637,6 +648,7 @@ class _Make {
         ink: 0x4a2a98,
         plate: true,
         string: 0xe0d4ff,
+        fade: (0xb394ff, 0xf6ecff),
         grip: _wrap(0xe2d6fb),
         grip2: _wrap(0xcdbdf2),
         gripEdge: _hair(_rose),
@@ -662,6 +674,7 @@ class _Make {
         cone: rose,
         plate: true,
         string: 0xb79aff,
+        fade: (0xff8fbe, 0x8a5cf5),
         string2: 0xff9fc8,
         grip: _wrap(0x45269a),
         grip2: _wrap(0xe07fae),

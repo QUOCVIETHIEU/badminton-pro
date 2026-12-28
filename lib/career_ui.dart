@@ -323,7 +323,7 @@ class _CareerMenuState extends State<CareerMenu> {
         (
           Icons.payments_rounded,
           'Total cost',
-          cost == 0 ? 'Free' : '-\$$cost',
+          cost == 0 ? 'Free' : '-${usd(cost)}',
           cost == 0 ? lime : const Color(0xffffbf68),
         ),
         (
@@ -335,7 +335,7 @@ class _CareerMenuState extends State<CareerMenu> {
         (
           Icons.emoji_events_rounded,
           'Prize',
-          bonus > 0 ? '\$${e['prize']} + \$$bonus' : '\$${e['prize']}',
+          bonus > 0 ? '${usd(e['prize'])} + ${usd(bonus)}' : usd(e['prize']),
           _gold,
         ),
         if (points > 0)
@@ -372,7 +372,7 @@ class _CareerMenuState extends State<CareerMenu> {
           '#${s.p['world_rank']}',
           _aqua,
         ),
-        (Icons.savings_rounded, 'Money on hand', '\$${s.money}', lime),
+        (Icons.savings_rounded, 'Money on hand', usd(s.money), lime),
       ],
       lose: const [
         'Road milestones',
@@ -1296,7 +1296,7 @@ class _CareerMenuState extends State<CareerMenu> {
 
   /// The width of a six-digit amount in the money chip.
   static final double _sixDigits = (TextPainter(
-    text: const TextSpan(text: '000000', style: _moneyStyle),
+    text: const TextSpan(text: '000,000', style: _moneyStyle),
     textDirection: TextDirection.ltr,
   )..layout()).width.ceilToDouble();
 
@@ -1336,7 +1336,7 @@ class _CareerMenuState extends State<CareerMenu> {
           constraints: BoxConstraints(maxWidth: _sixDigits),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('$money', style: _moneyStyle),
+            child: Text(parted(money), style: _moneyStyle),
           ),
         ),
       ],

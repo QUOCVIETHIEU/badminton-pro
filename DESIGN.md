@@ -14,6 +14,7 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
 - **One brand mark.** The mark is QH: six blades spin into a ring round an H, and the lime blade strikes out as the tail of the Q (`_BrandMark`, with the name `_BrandLogo`, in `lib/brand.dart`; SVGs in `design/`). Use it wherever the app or its gear shows a brand. No gemstones on gear.
 - **Gear keeps real proportions.** Rackets: frame about 7 mm across and 10 mm deep, 7 mm shaft, and a slim throat that flares to about 21 mm toward the head. Shaft and throat are one solid, continuous rod with no step or seam (never an open, split throat: that is a tennis racket), and the throat mark stays clear of the frame when the racket tilts. The viewer keeps all its figures on one card at the top left: the player's figures before and after, the name, then rows that all read name, bar, amount, change. It has a single control bar at the bottom right, on a solid dark track: the quick views as a segmented control with a silver segment that glides, then turning, zoom and reset.
 - **The store sells only premium rackets.** Prices run from $750 to $3,650 in seven series, in two classes: Premium (tiers 1-4) and Ultra premium (5-7). Never add a budget racket; the tier 0 Yard is the club's loan and is not for sale. Every one for sale has names on the frame and the full QH mark on throat and butt.
+- **Money has its thousands parted.** Write every amount with `usd()` or `parted()`: $1,234, never $1234.
 - **Every racket is recognisable from afar.** Each series tells one story in material, build, strings, metal and grip, never just another tint of the same racket. `_Look` in `racket_makes.dart` holds it.
   - Mica: white jade, pearl and deep green.
   - Kite: two faces, navy and orange, front against back or left against right.
@@ -32,6 +33,12 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   - Comet: leather, saddle stitched.
   - Vesper: silk crossed as on a sword hilt over a starry base, with rose gold studs.
   - Solstice: ray skin bound in gold wire with gold collars.
+- **Metalwork grows with the tier.** From tier 3 a polished collar cradles the mark on the throat and a fine metal thread winds up the shaft (two crossing ones from tier 5). From tier 4 the strings are dyed in a fade. Tiers 6 and 7 have a metal braid engraved in the frame, and a motif on the strings: Vesper a crescent, Solstice the mark. Polished metal sparkles as the racket turns, more often on higher tiers; the stars must sit on the metal.
+- **A racket's card is its display case.** `_RacketCard` shows the class before a word is read. The scene behind the racket tells its series' story (marble, two skies, blade cuts, glacier, lava, moonrise, eclipse).
+  - Frame: silver for tiers 1-4, gold for 5 and 7, rose gold for 6. It gets thicker, with a second rule from 3 and a stepped corner from 5.
+  - Seven pips show the tier. From tier 5 the name is in metal and a gleam crosses the card now and then (off with reduced motion).
+  - A price out of reach stands on dark glass edged in the class metal, never on a grey button.
+  - Cards are painted once and kept as pictures, so the shelf slides smoothly.
 - **Carbon shows its grain.** Shaft and throat of every racket for sale are woven carbon, dyed to suit (`_carbon`, `_dyed`). Frames may be painted, forged or starred through `_Grain`. On a light throat the mark sits on a dark enamel plate. Never fake carbon with a flat dark colour.
 - **Settings use tabs.** Group settings by feature: a rail of tabs on the left (Language, Display, Sound, Controls, Save data) and one panel on the right with the open group. Both fill the screen to the bottom: the tabs share the rail height and the credits sit at the foot of the panel. The Save data tab and panel are tinted red. Do not stack every group on one page.
 - **Target sizes.** Check every page at 740×360 (the smallest phone), 844×390 and 1280×800.

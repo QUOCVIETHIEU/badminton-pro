@@ -200,6 +200,15 @@ class Route {
 }
 
 void main() {
+  test('Money has its thousands parted', () {
+    expect([0, 100, 1234, 999999, 1234567].map(usd), [
+      '\$0',
+      '\$100',
+      '\$1,234',
+      '\$999,999',
+      '\$1,234,567',
+    ]);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;

@@ -5,6 +5,13 @@ import 'package:sqflite/sqflite.dart';
 
 part 'career_draw.dart';
 
+/// A number with its thousands parted, as in 1,234.
+String parted(int n) =>
+    '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+/// An amount in dollars, as in \$1,234.
+String usd(int n) => '\$${parted(n)}';
+
 typedef RowData = Map<String, dynamic>;
 
 extension Fields on RowData {
@@ -749,8 +756,8 @@ class Season {
     if (fee > 0) {
       yield (
         key: 'fee',
-        value: '\$$money / \$$fee',
-        failure: money < fee ? 'Need \$$fee' : null,
+        value: '${usd(money)} / ${usd(fee)}',
+        failure: money < fee ? 'Need ${usd(fee)}' : null,
       );
     }
   }
@@ -1467,7 +1474,7 @@ class Season {
       id,
       week,
     ]);
-    return '$summary  +\$$money';
+    return '$summary  +${usd(money)}';
   });
 
   /// What leaving the current event costs: the fee already paid is gone, a
@@ -1518,7 +1525,7 @@ class Season {
       week,
     ]);
     await advance(t, chapter);
-    return "${e['name']}  ·  Withdrew  -\$${cost.fine}  -${cost.points} pts";
+    return "${e['name']}  ·  Withdrew  -${usd(cost.fine)}  -${cost.points} pts";
   });
 
   /// Before the last group match, what each result of the player's match
@@ -1620,7 +1627,7 @@ class Season {
         out.add('Equip $k tier ${e[k]}+ before you play.');
       }
     }
-    if (money < cost(e)) out.add('Entry and travel cost \$${cost(e)}.');
+    if (money < cost(e)) out.add('Entry and travel cost ${usd(cost(e))}.');
     return out;
   }
 
@@ -1701,7 +1708,7 @@ class Season {
       if (item['category'] != 'Drink' && item.numAt('owned') > 0) {
         final refund = (item.numAt('price') * .25).round();
         await cash(t, refund, 'Duplicate');
-        reward = ' • Duplicate +\$$refund';
+        reward = ' • Duplicate +${usd(refund)}';
       } else {
         await give(t, code, qty);
         reward = " • ${item['name']} ×$qty";
@@ -1718,7 +1725,7 @@ class Season {
           ? points
           : 0,
     });
-    var msg = "${e['name']}  ·  $place  +\$$amount$reward  +$points pts";
+    var msg = "${e['name']}  ·  $place  +${usd(amount)}$reward  +$points pts";
     if (points > 0) {
       final drop = week + 52;
       msg += '  ·  drops Y${(drop - 1) ~/ 52 + 1} W${(drop - 1) % 52 + 1}';

@@ -10,10 +10,6 @@ Color _rarityColor(Object? rarity) => switch (rarity) {
   _ => _ice,
 };
 
-/// A price in dollars with its thousands parted, as in \$3,650.
-String _usd(int n) =>
-    '\$${'$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}';
-
 /// The Store's classes of gear: the tiers grouped into three filter tabs.
 enum _Grade {
   basic('Basic', 0, 2, _ice),
@@ -168,16 +164,64 @@ extension _Shop on _CareerMenuState {
     final finish = _outfit(s, preview: item)[category]!;
     // Phones: less padding, so the item keeps most of the card.
     final tight = MediaQuery.sizeOf(context).height < 500;
+    final racket = category == 'Racket';
+    final note =
+        "${owned ? '   ×${item['owned']}' : ''}"
+        "${frozen && buy ? '   ${usd(item.numAt('price'))}' : ''}";
+    final button = FilledButton(
+      style: racket
+          ? _RacketCard.buttonStyle(item.numAt('tier').toInt())
+          : FilledButton.styleFrom(
+              shape: _cut,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              backgroundColor: lime,
+              foregroundColor: navy,
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontStyle: FontStyle.italic,
+                fontSize: 14,
+              ),
+            ),
+      onPressed: locked ? null : () => change(() => s.purchase(item)),
+      // One line always: a long price shrinks instead of wrapping.
+      child: _fit(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            if (frozen) const Icon(Icons.lock_rounded, size: 14, color: _gold),
+            _T(
+              frozen
+                  ? 'Locked for the event'
+                  : wearing
+                  ? 'Equipped'
+                  : buy
+                  ? 'Buy  ${usd(item.numAt('price'))}'
+                  : 'Equip',
+              style: frozen
+                  ? const TextStyle(color: _gold, fontSize: 12.5)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+    if (racket) {
+      return _RacketCard(
+        key: ValueKey(item.str('name')),
+        item: item,
+        finish: finish,
+        color: accent,
+        note: note,
+        open: () => _tryItem(s, item),
+        button: button,
+        tight: tight,
+      );
+    }
     return _box(
       [
-        _fit(
-          _caption(
-            "T${item['tier']}   /   ${item['rarity']}"
-            "${owned ? '   ×${item['owned']}' : ''}"
-            "${frozen && buy ? '   ${_usd(item.numAt('price'))}' : ''}",
-            accent,
-          ),
-        ),
+        _fit(_caption("T${item['tier']}   /   ${item['rarity']}$note", accent)),
         Expanded(
           child: InkWell(
             onTap: drink ? null : () => _tryItem(s, item),
@@ -217,47 +261,7 @@ extension _Shop on _CareerMenuState {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        SizedBox(
-          height: tight ? 36 : 44,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              shape: _cut,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: lime,
-              foregroundColor: navy,
-              textStyle: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-                fontSize: 14,
-              ),
-            ),
-            onPressed: locked ? null : () => change(() => s.purchase(item)),
-            // One line always: a long price shrinks instead of wrapping.
-            child: _fit(
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  if (frozen)
-                    const Icon(Icons.lock_rounded, size: 14, color: _gold),
-                  _T(
-                    frozen
-                        ? 'Locked for the event'
-                        : wearing
-                        ? 'Equipped'
-                        : buy
-                        ? 'Buy  ${_usd(item.numAt('price'))}'
-                        : 'Equip',
-                    style: frozen
-                        ? const TextStyle(color: _gold, fontSize: 12.5)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        SizedBox(height: tight ? 36 : 44, child: button),
       ],
       color: Color.lerp(_panel, accent, .12)!,
       pad: tight ? 11 : 16,
@@ -346,17 +350,10 @@ class _ProductMesh extends CustomPainter {
   final Finish finish;
   final Color accent;
   _ProductMesh(this.category, this.finish, this.accent);
-  Body _build(bool tall) {
+  Body _build() {
     final b = Body(true, detail: true, outfit: {category: finish});
     const zero = P(0, 0);
     switch (category) {
-      case 'Racket':
-        // A tall card stands the racket up, so it fills the height.
-        b.racket(
-          zero,
-          tall ? const P(-.25, 0, .33) : const P(-.37, 0, .19),
-          const P(0, 1, 0),
-        );
       case 'Shoes':
         b.shoeMesh(zero, 1, 1, 1.08, 0);
       case 'Kit':
@@ -417,8 +414,8 @@ class _ProductMesh extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final art = category == 'Racket' ? _Gear.racket(finish) : null;
-    if (art != null) {
+    if (category == 'Racket') {
+      // The small tiles; the Store shows rackets in a [_RacketCard].
       canvas.drawRect(
         rect,
         Paint()
@@ -427,19 +424,17 @@ class _ProductMesh extends CustomPainter {
             radius: .66,
           ).createShader(rect),
       );
-      final wide = size.width > size.height * 1.15;
       _paintRacket(
         canvas,
-        art,
+        _Gear.closeUp(finish),
         finish,
         rect.deflate(size.shortestSide * .05),
         spin: .30,
-        roll: wide ? 1.12 : .72,
       );
       return;
     }
-    final b = _build(size.height > size.width * 1.15);
-    final turn = category == 'Racket' ? -.16 : .28;
+    final b = _build();
+    const turn = .28;
     final tilt = category == 'Shoes' ? .34 : .16;
     Offset project(P p) {
       final a = p.yaw(turn);

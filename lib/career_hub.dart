@@ -331,7 +331,7 @@ extension _Hub on _CareerMenuState {
                       _eventFact(
                         Icons.emoji_events_rounded,
                         'Prize',
-                        Text('\$${e['prize']}'),
+                        Text(usd(e['prize'])),
                       ),
                     ],
                   ),
@@ -426,7 +426,7 @@ extension _Hub on _CareerMenuState {
               _heading(row.str('name')),
               _caption(_place(row['result']).toUpperCase(), _gold),
               _T(
-                "+\$${now.money - old.money}   ·   World #${old.p['world_rank']} → #${now.p['world_rank']}",
+                "+${usd(now.money - old.money)}   ·   World #${old.p['world_rank']} → #${now.p['world_rank']}",
               ),
               if (row['payload_json'] != null) _T(_payout(row)),
               if (now.chapter > old.chapter)
@@ -449,7 +449,7 @@ extension _Hub on _CareerMenuState {
 String _payout(RowData e, {bool showPrize = false}) {
   final data = jsonDecode(e.str('payload_json')) as RowData;
   if (data['points'] == null) return data.str('summary');
-  final prize = showPrize ? "+\$${data['prize']}  ·  " : '';
+  final prize = showPrize ? "+${usd(data['prize'])}  ·  " : '';
   return "$prize+${data['points']} pts ${data['reward'] ?? ''}";
 }
 
