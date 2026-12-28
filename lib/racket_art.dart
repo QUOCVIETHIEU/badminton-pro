@@ -1,15 +1,20 @@
 part of 'main.dart';
 
+/// What shows under the lacquer: nothing, woven tows, pressed carbon chips
+/// veined with gold, a night sky; and on grips a punched tape, stitched hide
+/// or the pearled skin of a ray.
+enum _Grain { none, twill, forged, stars, punched, hide, ray }
+
 /// How a gear surface takes light: its colour, how sharply it reflects the
-/// studio lamps, how metallic the reflection is, how much it glows and
-/// whether the carbon cloth shows in it. A [pearl] is the colour paint shifts to
-/// where it curves away.
+/// studio lamps, how metallic the reflection is, how much it glows and which
+/// grain shows in it. A [pearl] is the colour paint shifts to where it curves
+/// away.
 typedef _Mat = ({
   int color,
   double gloss,
   double metal,
   double glow,
-  bool cloth,
+  _Grain grain,
   int? pearl,
 });
 
@@ -18,32 +23,69 @@ _Mat _mat(
   double gloss = .25,
   double metal = 0,
   double glow = 0,
-  bool cloth = false,
+  _Grain grain = _Grain.none,
   int? pearl,
 }) => (
   color: color,
   gloss: gloss,
   metal: metal,
   glow: glow,
-  cloth: cloth,
+  grain: grain,
   pearl: pearl,
 );
 
-/// Bare carbon in the tint of [base], under clear lacquer. Every racket's
-/// unpainted parts use it, so they all show the same woven cloth.
-_Mat _carbon(int base, {double gloss = 1}) =>
-    _mat(_mixRgb(base, 0x7d90ae, .38), gloss: gloss, metal: .25, cloth: true);
+extension on _Mat {
+  /// The same material with a [grain].
+  _Mat on(_Grain grain, {double? gloss}) => _mat(
+    color,
+    gloss: gloss ?? this.gloss,
+    metal: metal,
+    glow: glow,
+    grain: grain,
+    pearl: pearl,
+  );
 
-/// The cloth itself: a two by two twill, multiplied into the lit colours.
-/// Texture coordinates count in tows, the flat ribbons it is woven from.
+  /// The same paint or metal with a gentler shine.
+  _Mat get soft => _mat(
+    color,
+    gloss: gloss * .5,
+    metal: metal * .85,
+    glow: glow * .5,
+    grain: grain,
+    pearl: pearl,
+  );
+}
+
+/// Bare woven carbon in the tint of [base], under clear lacquer.
+_Mat _carbon(int base) => _mat(
+  _mixRgb(base, 0x7d90ae, .38),
+  gloss: 1,
+  metal: .25,
+  grain: _Grain.twill,
+);
+
+/// The grains, multiplied into the lit colours. One strip holds them side by
+/// side: it repeats along a part, and white bands between the grains leave
+/// paint untouched.
 abstract final class _Cloth {
-  /// The width of a tow in metres.
+  /// The unit of the strip: the width of a carbon tow in metres.
   static const tow = .0009;
 
-  /// The pattern repeats every four tows. The strip repeats along a part and
-  /// is [wide] tows across; a white margin past it leaves paint untouched.
-  static const repeat = 4, wide = 40, margin = 4;
-  static const bare = Offset(2, wide + margin / 2);
+  /// The weave repeats every four tows, the strip every [long].
+  static const repeat = 4, long = 32, wide = 184;
+  static const bare = Offset(2, 42);
+
+  static const _bands = {
+    _Grain.twill: Rect.fromLTWH(0, 0, long + .0, 40),
+    _Grain.forged: Rect.fromLTWH(0, 44, long + .0, 24),
+    _Grain.stars: Rect.fromLTWH(0, 72, long + .0, 24),
+    _Grain.punched: Rect.fromLTWH(0, 100, long + .0, 24),
+    _Grain.hide: Rect.fromLTWH(0, 128, long + .0, 24),
+    _Grain.ray: Rect.fromLTWH(0, 156, long + .0, 24),
+  };
+
+  /// The middle line of a grain on the strip.
+  static double middle(_Grain grain) => _bands[grain]!.center.dy;
 
   static final _shaders = <int, ui.ImageShader>{};
 
@@ -51,20 +93,53 @@ abstract final class _Cloth {
   /// calm even tone rather than a shimmer.
   static ui.ImageShader shader(double pixels) {
     var fine = 1;
-    while (fine < 32 && fine < pixels) {
+    while (fine < 16 && fine < pixels) {
       fine *= 2;
     }
-    return _shaders.putIfAbsent(fine, () => _weave(fine));
+    return _shaders.putIfAbsent(fine, () => _draw(fine));
   }
 
-  static ui.ImageShader _weave(int fine) {
+  static ui.ImageShader _draw(int fine) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(fine.toDouble());
     canvas.drawRect(
-      Rect.fromLTWH(0, 0, repeat + .0, wide + margin + .0),
+      Rect.fromLTWH(0, 0, long + .0, wide + .0),
       Paint()..color = white,
     );
-    canvas.clipRect(Rect.fromLTWH(0, 0, repeat + .0, wide + .0));
+    for (final MapEntry(key: grain, value: band) in _bands.entries) {
+      canvas
+        ..save()
+        ..clipRect(band);
+      switch (grain) {
+        case _Grain.forged:
+          _forge(canvas, band);
+        case _Grain.stars:
+          _scatter(canvas, band);
+        case _Grain.punched:
+          _punch(canvas, band);
+        case _Grain.hide:
+          _tan(canvas, band);
+        case _Grain.ray:
+          _pearl(canvas, band);
+        default:
+          _weave(canvas, band, fine);
+      }
+      canvas.restore();
+    }
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(long * fine, wide * fine);
+    picture.dispose();
+    return ui.ImageShader(
+      image,
+      TileMode.repeated,
+      TileMode.clamp,
+      Matrix4.diagonal3Values(1 / fine, 1 / fine, 1).storage,
+      filterQuality: FilterQuality.low,
+    );
+  }
+
+  /// A two by two twill.
+  static void _weave(Canvas canvas, Rect band, int fine) {
     // Each tow passes over two and under two, one step on from the last. The
     // two directions catch the light differently, brightest where they crest.
     void float(Rect at, bool along, int crest, int dip) {
@@ -87,44 +162,211 @@ abstract final class _Cloth {
       );
     }
 
-    for (var y = -2; y < wide; y++) {
-      for (var x = -2; x < repeat; x++) {
+    for (var y = -2; y < band.height; y++) {
+      for (var x = -2; x < long; x++) {
         final step = (x + y) % repeat;
         if (step == 0) {
-          float(
-            Rect.fromLTWH(x + .0, y + .0, 2, 1),
-            true,
-            0xffffffff,
-            0xffb4b4b4,
-          );
+          final at = Rect.fromLTWH(x + .0, y + .0, 2, 1);
+          float(at, true, 0xffffffff, 0xffb4b4b4);
         }
         if (step == 2) {
-          float(
-            Rect.fromLTWH(x + .0, y - 1.0, 1, 2),
-            false,
-            0xff828282,
-            0xff545454,
-          );
+          final at = Rect.fromLTWH(x + .0, y - 1.0, 1, 2);
+          float(at, false, 0xff828282, 0xff545454);
         }
       }
     }
     // From afar the weave melts into one tone, and names on it stay clear.
     if (fine < 4) {
       canvas.drawRect(
-        Rect.fromLTWH(0, 0, repeat + .0, wide + .0),
+        band,
         Paint()..color = Color(fine == 1 ? 0xd0989898 : 0x80989898),
       );
     }
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(repeat * fine, (wide + margin) * fine);
-    picture.dispose();
-    return ui.ImageShader(
-      image,
-      TileMode.repeated,
-      TileMode.clamp,
-      Matrix4.diagonal3Values(1 / fine, 1 / fine, 1).storage,
-      filterQuality: FilterQuality.low,
+  }
+
+  /// Chips of carbon pressed at all angles, with gold run into the cracks.
+  static void _forge(Canvas canvas, Rect band) {
+    final dice = Random(11);
+    canvas.drawRect(band, Paint()..color = const Color(0xff2c2a2b));
+    for (var n = 0; n < 420; n++) {
+      final turn = dice.nextDouble() * pi, size = 1.1 + dice.nextDouble() * 2;
+      final at = Offset(
+        dice.nextDouble() * long,
+        band.top + dice.nextDouble() * band.height,
+      );
+      final corners = [
+        for (var k = 0; k < 5; k++)
+          Offset.fromDirection(
+            turn + k * 2 * pi / 5 + dice.nextDouble() * .8,
+            size * (k.isEven ? 1.0 : .55),
+          ),
+      ];
+      // Each chip mirrors the lamps its own way.
+      final bright = pow(dice.nextDouble(), 1.9) * .72 + .16;
+      Color grey(double v) =>
+          Color.from(alpha: 1, red: v, green: v * .97, blue: v * .95);
+      for (final wrap in [-long, 0, long]) {
+        final o = at + Offset(wrap + .0, 0);
+        canvas.drawPath(
+          Path()..addPolygon([for (final c in corners) o + c], true),
+          Paint()
+            ..shader = ui.Gradient.linear(
+              o - Offset.fromDirection(turn, size),
+              o + Offset.fromDirection(turn, size),
+              [grey(bright), grey(bright * .5)],
+            ),
+        );
+      }
+    }
+    for (var n = 0; n < 9; n++) {
+      var at = Offset(n * long / 9, band.top + dice.nextDouble() * 24);
+      var way = dice.nextDouble() * 2 * pi;
+      final path = [at];
+      for (var k = 0; k < 7; k++) {
+        way += (dice.nextDouble() - .5) * 1.7;
+        at += Offset.fromDirection(way, 1 + dice.nextDouble() * 1.8);
+        path.add(at);
+      }
+      for (final wrap in [-long, 0, long]) {
+        final line = Path()
+          ..addPolygon([for (final p in path) p + Offset(wrap + .0, 0)], false);
+        for (final (width, color) in [
+          (.95, 0x55ff7a10),
+          (.42, 0xffe9992a),
+          (.16, 0xfffff0b8),
+        ]) {
+          canvas.drawPath(
+            line,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = width
+              ..color = Color(color),
+          );
+        }
+      }
+    }
+  }
+
+  /// Tape with rows of small holes.
+  static void _punch(Canvas canvas, Rect band) {
+    for (var y = 0; y < band.height; y += 2) {
+      for (var x = 0; x <= long; x += 2) {
+        final o = Offset(x + (y % 4 == 0 ? 0 : 1), band.top + y + 1);
+        canvas
+          ..drawCircle(
+            o + const Offset(.08, .10),
+            .46,
+            Paint()..color = const Color(0xffffffff),
+          )
+          ..drawCircle(o, .40, Paint()..color = const Color(0xff4a4a4a));
+      }
+    }
+  }
+
+  /// Leather: soft uneven pebbles parted by darker creases.
+  static void _tan(Canvas canvas, Rect band) {
+    final dice = Random(3);
+    canvas.drawRect(band, Paint()..color = const Color(0xff8a8a8a));
+    for (var n = 0; n < 900; n++) {
+      final size = .45 + dice.nextDouble() * .55;
+      final at = Offset(
+        dice.nextDouble() * long,
+        band.top + dice.nextDouble() * band.height,
+      );
+      final v = .72 + .28 * dice.nextDouble();
+      for (final wrap in [-long, 0, long]) {
+        final o = at + Offset(wrap + .0, 0);
+        final box = Rect.fromCenter(
+          center: o,
+          width: size * 2.2,
+          height: size * 1.6,
+        );
+        canvas.drawOval(
+          box,
+          Paint()
+            ..shader = ui.Gradient.radial(o, size * 1.15, [
+              Color.from(alpha: 1, red: v, green: v, blue: v),
+              const Color(0xff8a8a8a),
+            ]),
+        );
+      }
+    }
+  }
+
+  /// Ray skin: close round pearls, with a row of large ones down the middle.
+  static void _pearl(Canvas canvas, Rect band) {
+    canvas.drawRect(band, Paint()..color = const Color(0xff4c4c4c));
+    void bead(Offset o, double size) => canvas.drawCircle(
+      o,
+      size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          o - Offset(size * .25, size * .3),
+          size * 1.2,
+          const [Color(0xffffffff), Color(0xffb8b8b8), Color(0xff5a5a5a)],
+          const [0, .55, 1],
+        ),
     );
+    for (var y = 0; y <= band.height; y++) {
+      for (var x = 0; x <= long; x++) {
+        bead(Offset(x + (y.isEven ? 0 : .5), band.top + y), .50);
+      }
+    }
+    for (var x = 0; x <= long; x += 4) {
+      bead(Offset(x + .0, band.center.dy), 1.35);
+    }
+  }
+
+  /// A violet night with drifts of light and stars of every size.
+  static void _scatter(Canvas canvas, Rect band) {
+    final dice = Random(5);
+    canvas.drawRect(band, Paint()..color = const Color(0xff24145c));
+    void at(void Function(Offset o) draw) {
+      final o = Offset(
+        dice.nextDouble() * long,
+        band.top + dice.nextDouble() * band.height,
+      );
+      for (final wrap in [-long, 0, long]) {
+        draw(o + Offset(wrap + .0, 0));
+      }
+    }
+
+    for (var n = 0; n < 16; n++) {
+      final color = Color([0x885a35c8, 0x7a120a38, 0x66a8439c][n % 3]);
+      final size = 3 + dice.nextDouble() * 4;
+      at(
+        (o) => canvas.drawCircle(
+          o,
+          size,
+          Paint()
+            ..shader = ui.Gradient.radial(o, size, [
+              color,
+              color.withValues(alpha: 0),
+            ]),
+        ),
+      );
+    }
+    for (var n = 0; n < 230; n++) {
+      final size = .07 + .30 * pow(dice.nextDouble(), 5).toDouble();
+      final paint = Paint()
+        ..color = Color(
+          n % 5 == 0 ? 0xffffd0c0 : 0xffffffff,
+        ).withValues(alpha: .55 + .45 * dice.nextDouble());
+      at((o) {
+        canvas.drawCircle(o, size, paint);
+        if (size < .2) return;
+        // The brightest have four rays.
+        final long = size * 4.2, thin = size * .3;
+        canvas.drawPath(
+          Path()..addPolygon([
+            for (var k = 0; k < 8; k++)
+              o + Offset.fromDirection(k * pi / 4, k.isEven ? long : thin),
+          ], true),
+          paint,
+        );
+      });
+    }
   }
 }
 
@@ -186,7 +428,9 @@ class _Gear {
       }
     }
     P p(int i, int j) => points[start + i * cols + j];
-    if (mats[start].cloth) {
+    final grain = mats[start].grain;
+    if (grain != _Grain.none) {
+      final centre = _Cloth.middle(grain);
       // Laid along the middle of the patch, measured on its surface.
       var length = along;
       for (var i = 0; i < rows; i++) {
@@ -205,7 +449,7 @@ class _Gear {
           cloth.add(
             Offset(
               length / _Cloth.tow,
-              _Cloth.wide / 2 + (r / _Cloth.tow - span / 2) * fit,
+              centre + (r / _Cloth.tow - span / 2) * fit,
             ),
           );
         }
@@ -412,7 +656,7 @@ _Gear _craft(_Make make) {
 
   g.lift = .004;
   // Colour blocks along the frame; each cut slants across the facets.
-  final cuts = make.cuts;
+  final look = make.look, cuts = look.cuts;
   // How far across the wedge each corner sits, for the slanted cuts.
   const slant = [0.0, .023, .049, .065, .065, .049, .023, 0.0];
   for (final side in [-1.0, 1.0]) {
@@ -420,7 +664,7 @@ _Gear _craft(_Make make) {
       final steps = max(2, ((cuts[b + 1] - cuts[b]) / .034).ceil() + 1);
       double cut(int n, int corner) => n == 0 || n == cuts.length - 1
           ? cuts[n]
-          : cuts[n] + slant[corner] * make.slant;
+          : cuts[n] + slant[corner] * look.slant;
       for (var e = 0; e < section.length; e++) {
         double s(int i, int j) {
           final c = (e + j) % section.length, t = i / (steps - 1);
@@ -431,8 +675,10 @@ _Gear _craft(_Make make) {
           steps,
           2,
           (i, j) => skin(s(i, j), side, section[(e + j) % section.length]),
-          (i, _) => make.paint(b, e, i, steps),
+          (i, j) => look.paint(b, s(i, j), side, e),
           (i) => rim(s(i, 0), side),
+          // No two facets show the same stretch of the grain.
+          along: tall * cuts[b] + .0067 * e + (side > 0 ? .0131 : 0),
           normal: !make.tube
               ? null
               : (i, j) {
@@ -493,7 +739,7 @@ _Gear _craft(_Make make) {
     return min(.74, .54684 / length);
   }
 
-  final (near1, near2) = (section[1], section[2]);
+  final (near1, near2) = make.lettered;
   for (final (side, face, word) in [
     if (!make.loan) ...[
       (1.0, 1.0, make.series),
@@ -527,12 +773,17 @@ _Gear _craft(_Make make) {
         final (u1, v1) = path[i + 1];
         final a = on(u0, v0), b = on(u1, v1);
         final way = (b - a).unit * .00042;
-        final off = way.cross(P(0, face, 0));
+        final flat =
+            (skin(2, side, (near1.$1, near1.$2 * face)) -
+                    skin(2, side, (near2.$1, near2.$2 * face)))
+                .cross(rim(2.01, side) - rim(2, side))
+                .unit;
+        final off = way.cross(flat);
         g.patch(
           2,
           2,
           (i, j) => (i == 0 ? a - way : b + way) + off * (j == 0 ? -1 : 1),
-          (_, _) => _mat(0xf2f7ff, gloss: .3, glow: .35),
+          (_, _) => _mat(look.ink, gloss: .3, glow: .35),
           (_) => (a + b) * .5 - P(0, .01 * face, 0),
         );
       }
@@ -541,7 +792,7 @@ _Gear _craft(_Make make) {
   }
 
   // Lines inlaid along the front and back, drawn out to a point.
-  for (final (from, to, across, half, m) in make.stripes) {
+  for (final (from, to, across, half, m) in look.lines) {
     for (final side in [-1.0, 1.0]) {
       for (final face in [-1.0, 1.0]) {
         const rows = 24;
@@ -587,13 +838,14 @@ _Gear _craft(_Make make) {
   const mainGap = .0081, crossGap = .0104;
   // The brand mark inked on the strings, the same way up as the inlay: the
   // blades in lime and the H in white, so the two stay apart on the grid.
-  // Only the top class carries it there.
-  final plain = _mat(make.string, gloss: .4);
-  _Mat ink(P p) => !make.ultra
+  // Only the flagship carries it there.
+  final plain = _mat(look.string, gloss: .4, glow: .06);
+  final cross = _mat(look.string2, gloss: .4, glow: .06);
+  _Mat ink(P p, _Mat plain) => !make.flagship
       ? plain
       : switch (_markAt((p.z - mid) / .080, p.x / .080)) {
           true => _mat(0xffffff, gloss: .4, glow: .75),
-          false => _mat(make.trim, gloss: .4, glow: .55),
+          false => _mat(0xd8fe50, gloss: .4, glow: .55),
           null => plain,
         };
 
@@ -620,7 +872,7 @@ _Gear _craft(_Make make) {
       return P(x, .00055 * cos(pi * ((z - mid) / crossGap + m)), z);
     }
 
-    g.tube(rows, at, .00052, (i) => ink(at(i)), sides: 4);
+    g.tube(rows, at, .00052, (i) => ink(at(i), plain), sides: 4);
     grommet(top, const P(0, 0, 1));
     grommet(low, const P(0, 0, -1));
   }
@@ -636,7 +888,7 @@ _Gear _craft(_Make make) {
       return P(x, -.00055 * cos(pi * (n + c - (crosses - 1) / 2)), z);
     }
 
-    g.tube(rows, at, .00052, (i) => ink(at(i)), sides: 4);
+    g.tube(rows, at, .00052, (i) => ink(at(i), cross), sides: 4);
     for (final side in [-1.0, 1.0]) {
       grommet(P(side * half, 0, z), P(side, 0, 0));
     }
@@ -648,12 +900,16 @@ _Gear _craft(_Make make) {
   // the frame's outer wall, following its curve.
   const foot = .076, bloom = .262, waist = .250;
   double joint(double x) =>
-      rim(solve(2, pi, (s) => rim(s, 1).x - x.abs()), 1).z - .001;
+      rim(solve(2, pi, (s) => rim(s, 1).x - x.abs()), 1).z - .0026;
   final crown = joint(0);
   double flare(double z) => max(.0, (z - waist) / (crown - waist));
   double broad(double z) =>
       .0036 + .0026 * pow(flare(z), 2) + .0043 * pow(flare(z), 5);
-  double thick(double z) => .0036 + .0010 * ease(waist, crown, z);
+  // It thins again at the very end, to run into the frame's outer wall.
+  double thick(double z) =>
+      .0036 +
+      .0010 * ease(waist, crown - .014, z) -
+      .0014 * ease(crown - .010, crown, z);
   // From a circle (1) toward a rounded slab.
   double round(double z) => 1 - .45 * ease(waist, .292, z);
   P rod(double z, double a) {
@@ -700,7 +956,11 @@ _Gear _craft(_Make make) {
             : .0;
         return rod(up(i), turn(j)) + P(0, 0, lean);
       },
-      (_, _) => make.band(b),
+      (i, j) => switch (b) {
+        1 || 3 when !make.loan => look.metal,
+        5 || 7 || 9 when !make.loan => look.accent,
+        _ => look.rod(cos(turn(j)), sin(turn(j)), up(i)),
+      },
       (i) => P(0, 0, up(i)),
       wrap: true,
       normal: (i, j) => smooth(up(i), turn(j)),
@@ -716,7 +976,7 @@ _Gear _craft(_Make make) {
         (.2590, .0049),
         (.2625, .0045),
         (.2632, .0037),
-      ], (_, _) => make.cap)
+      ], (_, _) => look.cone)
       ..lift = .002;
   }
   // From here a coloured blade opens along each flank, growing from a point.
@@ -736,27 +996,49 @@ _Gear _craft(_Make make) {
       rows,
       cols,
       (i, j) => rod(up(i), turn(i, j)),
-      (_, _) => face || make.loan ? make.body : make.blade,
+      (i, j) => face
+          ? look.rod(cos(turn(i, j)), side == 0 ? 1 : -1, up(i))
+          : look.blade,
       (i) => P(0, 0, up(i)),
       normal: (i, j) => smooth(up(i), turn(i, j)),
       along: bloom,
       snug: snug,
     );
   }
+  // How high the throat stands at [x] to the side of the middle.
+  double proud(double x, double z) {
+    final e = 2 / round(z);
+    return thick(z) *
+        pow(max(0, 1 - pow(x.abs() / broad(z), e)), 1 / e).toDouble();
+  }
+
   g.lift = .005;
   // The Rally Court mark inlaid on both faces. It stands upright when the
   // racket lies with its head to the right, like the names on the frame,
   // and stays clear of the frame, which stands prouder than the throat.
   // The loan racket has it printed in one colour, the others inlaid.
   final printed = make.loan;
-  final at = .2940, unit = printed ? .0044 : .0050;
+  const at = .2940;
+  final unit = printed ? .0044 : .0050;
+  const enamel = 0x0b111c;
   for (final front in [1.0, -1.0]) {
-    for (final (:color, :shape) in _markFacets) {
+    for (final (:color, :shape) in [
+      if (look.plate)
+        (
+          color: enamel,
+          shape: [
+            (.0, .0),
+            for (var k = 0; k <= 32; k++)
+              (1.13 * cos(k * pi / 16), 1.13 * sin(k * pi / 16)),
+          ],
+        ),
+      ..._markFacets,
+    ]) {
+      // The plate lies under the whole mark.
+      g.lift = color == enamel ? .0035 : .005;
       P on((double, double) k) {
         final z = at + unit * k.$1, x = unit * k.$2 * front;
-        final e = 2 / round(z);
-        final y = thick(z) * pow(1 - pow(x.abs() / broad(z), e), 1 / e);
-        return P(x, (y + .0002) * front, z);
+        return P(x, (proud(x, z) + .0002) * front, z);
       }
 
       final m = printed
@@ -781,20 +1063,20 @@ _Gear _craft(_Make make) {
   // Cone, coloured ring, wound grip and a flared butt with the mark: cut
   // metal on the better rackets, smooth plastic or lacquer on the others.
   final cut = !make.loan;
-  final sides = cut ? 8 : 28, metal = make.pin ?? make.cap;
+  final sides = cut ? 8 : 28, metal = look.metal;
   g.lathe(
     const [(.0420, .0127), (.0460, .0130), (.0520, .0122)],
-    (_, _) => make.cap,
+    (_, _) => look.cone,
     sides: sides,
     flat: cut,
   );
   g.lathe(const [
     (.0520, .0111),
     (.0545, .0111),
-  ], (_, _) => make.loan ? make.cap : _mat(make.trim, gloss: .5, glow: .35));
+  ], (_, _) => make.loan ? look.cone : _mat(make.trim, gloss: .5, glow: .35));
   g.lathe(
     const [(.0545, .0115), (.0620, .0085), (.0700, .0061), (.0770, .0049)],
-    (b, _) => b == 1 ? make.collar : make.cap,
+    (b, _) => b == 1 ? metal : look.cone,
     sides: sides,
     flat: cut,
   );
@@ -804,35 +1086,7 @@ _Gear _craft(_Make make) {
     (.0795, .0036),
   ], (_, _) => metal);
   g.lift = 0;
-  const low = -.098, high = .0435, pitch = .0165;
-  // One ribbon wound up the handle. Each turn overlaps the one below, with
-  // a coloured edge on the overlap and a soft pillow across its width.
-  const across = [
-    (.0, .0), (.02, .0011), (.12, .0013), (.13, .0010), (.35, .0012), //
-    (.65, .0009), (1.0, .0),
-  ];
-  const perTurn = 28;
-  final turns = (high - low) / pitch;
-  final wound = ((turns + 1) * perTurn).ceil();
-  for (final (from, to, m, other) in [
-    (0, 2, make.gripEdge, make.gripEdge),
-    (2, 6, make.grip, make.grip2),
-  ]) {
-    g.patch(
-      wound + 1,
-      to - from + 1,
-      (i, j) {
-        final (w, lift) = across[from + j];
-        final a = 2 * pi * i / perTurn;
-        final z = (low + pitch * (i / perTurn - 1 + w)).clamp(low, high);
-        // Round with eight soft corners, like a real grip.
-        final r = .0114 + .0003 * cos(8 * a) + lift;
-        return P(r * cos(a), r * .94 * sin(a), z);
-      },
-      (i, _) => (i ~/ perTurn).isEven ? m : other,
-      (i) => P(0, 0, low + pitch * (i / perTurn - .5)),
-    );
-  }
+  _wrapGrip(g, look, make.wrap);
   g.lift = .012;
   g.lathe(
     const [
@@ -842,7 +1096,7 @@ _Gear _craft(_Make make) {
       (-.114, .0143),
       (-.1142, .0134),
     ],
-    (b, _) => b == 0 ? metal : make.cap,
+    (b, _) => b == 0 ? metal : look.cone,
     sides: sides,
     flat: cut,
   );
@@ -858,8 +1112,8 @@ _Gear _craft(_Make make) {
       (-.1160, .0000),
     ],
     (b, _) => switch (b) {
-      0 => make.cap,
-      1 => printed ? make.cap : _mat(make.trim, glow: .4),
+      0 => look.cone,
+      1 => printed ? look.cone : _mat(make.trim, glow: .4),
       2 => metal,
       _ => _mat(0x0d1420, gloss: .35),
     },
@@ -883,7 +1137,265 @@ _Gear _craft(_Make make) {
       );
     }
   }
+  // Faces are drawn with 16-bit indices.
+  assert(g.points.length < 65536, '${make.series} ${g.points.length}');
   return g;
+}
+
+/// Dresses the handle, from its butt cap up to the cone.
+void _wrapGrip(_Gear g, _Look look, _Wrap wrap) {
+  const low = -.098, high = .0435;
+  // Crossing tapes need finer steps to pass over each other cleanly.
+  final perTurn = wrap == _Wrap.crossed ? 48 : 28;
+  // Round with eight soft corners, like a real grip.
+  P round(double a, double z, double lift) {
+    final r = .0114 + .0003 * cos(8 * a) + lift;
+    return P(r * cos(a), r * .94 * sin(a), z);
+  }
+
+  // A tape wound up the handle, clockwise or against it. [across] is its
+  // profile: how far along the pitch, and how high it stands.
+  void tape(
+    double pitch,
+    List<(double, double)> across,
+    _Mat Function(int turn) mat, {
+    double phase = 0,
+    int hand = 1,
+    double Function(double a)? sway,
+  }) {
+    final turns = ((high - low) / pitch + 1) * perTurn;
+    g.patch(
+      turns.ceil() + 1,
+      across.length,
+      (i, j) {
+        final (w, lift) = across[j];
+        final a = 2 * pi * i / perTurn;
+        final z = low + pitch * (i / perTurn - 1 + phase + w);
+        return round(
+          a * hand,
+          z.clamp(low, high),
+          lift + (sway == null ? 0 : sway(a)),
+        );
+      },
+      (i, _) => mat(i ~/ perTurn),
+      (i) => P(0, 0, low + pitch * (i / perTurn - .5 + phase)),
+    );
+  }
+
+  // What lies under an open wrap, laid in four strips that meet: front,
+  // back and sides each show the middle of the skin.
+  void sleeve(_Mat mat, double lift) {
+    const rows = 30, cols = 11;
+    for (var side = 0; side < 4; side++) {
+      double turn(int j) => pi / 2 * (side + j / (cols - 1) - .5);
+      double up(int i) => low + (high - low) * i / (rows - 1);
+      var strip = .0;
+      for (var j = 1; j < cols; j++) {
+        strip += (round(turn(j), 0, lift) - round(turn(j - 1), 0, lift)).length;
+      }
+      g.patch(
+        rows,
+        cols,
+        (i, j) => round(turn(j), up(i), lift),
+        (_, _) => mat,
+        (i) => P(0, 0, up(i)),
+        normal: (_, j) => P(cos(turn(j)), sin(turn(j)), 0),
+        snug: 20 * _Cloth.tow / strip,
+      );
+    }
+  }
+
+  // One flat facet.
+  void facet(P a, P b, P c, _Mat mat) {
+    final n = (b - a).cross(c - a).unit;
+    final out = n.dot(P(a.x, a.y, 0)) < 0 ? n * -1 : n;
+    g.patch(
+      2,
+      2,
+      (i, j) => i == 0 ? a : (j == 0 ? b : c),
+      (_, _) => mat,
+      (_) => const P(0, 0),
+      normal: (_, _) => out,
+    );
+  }
+
+  _Mat turned(int turn) => turn.isEven ? look.grip : look.grip2;
+  const edge = [(.0, .0), (.02, .0011), (.12, .0013)];
+  switch (wrap) {
+    // Smooth tape in wide calm turns with a fine coloured edge.
+    case _Wrap.smooth:
+      tape(.0205, const [
+        (.0, .0),
+        (.02, .0010),
+        (.08, .0012),
+      ], (_) => look.gripEdge);
+      tape(.0205, const [
+        (.08, .0012), (.10, .0009), (.35, .0012), (.65, .0009), (1.0, .0), //
+      ], turned);
+    // Two narrow tapes side by side, each in its own colour.
+    case _Wrap.twin:
+      for (final (phase, mat) in [(.0, look.grip), (.5, look.grip2)]) {
+        tape(
+          .0210,
+          const [(.0, .0), (.01, .0011), (.05, .0012)],
+          (_) => look.gripEdge,
+          phase: phase,
+        );
+        tape(
+          .0210,
+          const [
+            (.05, .0012), (.06, .0009), (.20, .0015), (.36, .0011), (.5, .0), //
+          ],
+          (_) => mat,
+          phase: phase,
+        );
+      }
+    // Punched tape with a raised rib to hook the fingers on.
+    case _Wrap.ribbed:
+      tape(.0165, edge, (_) => look.gripEdge);
+      tape(.0165, const [
+        (.12, .0013),
+        (.13, .0008),
+        (.44, .0008),
+      ], (t) => turned(t).on(_Grain.punched));
+      tape(.0165, const [
+        (.44, .0008), (.48, .0022), (.55, .0027), (.62, .0022), (.66, .0008), //
+      ], turned);
+      tape(.0165, const [
+        (.66, .0008),
+        (.85, .0006),
+        (1.0, .0),
+      ], (t) => turned(t).on(_Grain.punched));
+    // Moulded in cut diamonds, like ice, fading along the handle.
+    case _Wrap.cut:
+      const around = 12, rows = 18;
+      const tall = (high - low) / rows;
+      _Mat fade(double z) {
+        final t = ease(low, high, z);
+        return _mat(
+          _mixRgb(look.grip.color, look.grip2.color, t),
+          gloss: .95,
+          metal: .05,
+        );
+      }
+
+      for (var row = -1; row < rows; row++) {
+        for (var k = 0; k < around; k++) {
+          final a = 2 * pi * (k + (row.isEven ? 0 : .5)) / around;
+          P at(double da, double dz, double lift) => round(
+            a + da * pi / around,
+            (low + tall * (row + 1 + dz)).clamp(low, high),
+            lift,
+          );
+          final top = at(0, 0, .0017), mat = fade(top.z);
+          final ring = [
+            at(0, 1, .0),
+            at(1, 0, .0),
+            at(0, -1, .0),
+            at(-1, 0, .0),
+          ];
+          for (var n = 0; n < 4; n++) {
+            facet(top, ring[n], ring[(n + 1) % 4], mat);
+          }
+        }
+      }
+    // Leather, saddle stitched along every turn.
+    case _Wrap.stitched:
+      const pitch = .0185;
+      tape(pitch, const [
+        (.0, .0), (.02, .0013), (.10, .0016), (.30, .0013), (.60, .0014), //
+        (.85, .0009), (1.0, .0),
+      ], (t) => turned(t).on(_Grain.hide, gloss: .42));
+      const stitches = 15;
+      g.lift = .0008;
+      final thread = look.gripEdge;
+      for (var i = 0; i < ((high - low) / pitch + 1) * stitches; i++) {
+        P on(double t, double w) {
+          final turn = (i + t) / stitches;
+          return round(2 * pi * turn, low + pitch * (turn - 1 + w), .0019);
+        }
+
+        if (on(0, .08).z < low + .001 || on(1, .24).z > high) continue;
+        g.patch(
+          2,
+          3,
+          (r, c) {
+            final p = on(.18 + .50 * r + .13 * c, .09 + .13 * r);
+            return c == 1 ? p + P(p.x, p.y, 0).unit * .0004 : p;
+          },
+          (_, _) => thread,
+          (_) => P(0, 0, on(0, .1).z),
+        );
+      }
+      g.lift = 0;
+    // Silk crossed over the night sky as on a sword hilt, with a stud set in
+    // every opening.
+    case _Wrap.crossed:
+      const pitch = .0260;
+      sleeve(_mat(0xf0e8ff, gloss: .9, glow: .35, grain: _Grain.stars), -.0012);
+      g.lift = .0006;
+      for (final hand in [1, -1]) {
+        for (final phase in [.0, .5]) {
+          tape(
+            pitch,
+            const [
+              (-.105, .0001), (-.092, .0009), (-.045, .0010), (.0, .0013), //
+              (.045, .0010), (.092, .0009), (.105, .0001),
+            ],
+            (_) => hand > 0 ? look.grip : look.grip2,
+            phase: phase,
+            hand: hand,
+            // Over one, under the next.
+            sway: (a) => .0007 * hand * cos(2 * a),
+          );
+        }
+      }
+      for (var n = 0; n < (high - low) / pitch * 4; n++) {
+        for (var k = 0; k < 4; k++) {
+          if ((n + k).isEven) continue;
+          final z = low + pitch * n / 4, a = k * pi / 2;
+          if (z < low + .004 || z > high - .004) continue;
+          final top = round(a, z, .0016);
+          final ring = [
+            for (var c = 0; c < 4; c++)
+              round(
+                a + .20 * sin(c * pi / 2),
+                z + .0031 * cos(c * pi / 2),
+                -.0008,
+              ),
+          ];
+          for (var c = 0; c < 4; c++) {
+            facet(top, ring[c], ring[(c + 1) % 4], look.metal);
+          }
+        }
+      }
+      g.lift = 0;
+    // Ray skin bound with a pair of gold wires and a line of light.
+    case _Wrap.bound:
+      sleeve(look.grip.on(_Grain.ray, gloss: 1.1), .0002);
+      const pitch = .0285;
+      g.lift = .0012;
+      List<(double, double)> wire(double at, double half, double high) => [
+        for (var k = 0; k <= 6; k++)
+          (at - half * cos(k * pi / 6), .0001 + high * sin(k * pi / 6)),
+      ];
+      tape(pitch, wire(.44, .030, .0013), (_) => look.metal);
+      tape(pitch, wire(.50, .022, .0007), (_) => look.gripEdge);
+      tape(pitch, wire(.56, .030, .0013), (_) => look.metal);
+      // Turned collars close it at both ends.
+      g.lift = .002;
+      for (final z in [low + .002, high - .0065]) {
+        g.lathe(
+          [
+            (z, .0112), (z + .0006, .0130), (z + .0018, .0130), //
+            (z + .0024, .0122), (z + .0030, .0130), (z + .0042, .0130),
+            (z + .0048, .0112),
+          ],
+          (b, _) => b == 2 || b == 3 ? look.gripEdge : look.metal,
+          sides: 36,
+        );
+      }
+  }
 }
 
 /// The view of a showpiece: [spin] about the handle, [tilt] toward the

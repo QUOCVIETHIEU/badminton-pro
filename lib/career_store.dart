@@ -41,7 +41,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 8;
+  static const catalogVersion = 9;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //

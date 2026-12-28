@@ -54,7 +54,15 @@ palettes=['334155/E2E8F0','045D67/7FFFD4','203358/FAB55C','711B46/FF92A9','005C9
 racket_prices=[(0,),(830,790,750),(1090,1040,990),(1410,1350,1290),(1790,1720,1650),(2230,2140,2050),(2810,2700,2590),(3650,3470,3290)]
 racket_rarities='Starter Rare Rare Epic Epic Elite Legendary Mythic'.split()
 racket_base=[0,3,4,5,6,7,9,10]
-racket_palettes=['334155/E2E8F0','0A2E36/16E0B8','0F1C3F/FF8A1F','2A0A1C/FF3D8B','06263F/22B8FF','2C0A08/FF3A22','1A1038/9B5CFF','101522/D8FE50']
+# Force, Line, Endure of each series; the store builds its model by these pairs.
+racket_palettes=[('334155/E2E8F0',),
+ ('0B5A4C/6FE3C6','E4EAEC/19CFA9','DFE8E6/2FBF9D'),
+ ('14307A/FF7A1A','FF8A2A/F1ECE2','1B3FA0/FF8F3A'),
+ ('4A0818/FF3D5C','B9C2CC/FF5470','9A0F2E/FF6A80'),
+ ('0A3F86/35C2FF','E6F5FB/6FD0FF','2A9BDC/A8E6FF'),
+ ('23201F/E9B44C','D9B46A/F3D79A','B5280F/FFB21E'),
+ ('241560/EBA58C','CDB8FF/C9A7FF','5A2FB0/FF8FB8'),
+ ('101522/D8FE50','D5DBE2/D8FE4F','15181F/FFD166')]
 for c,(group,shapes,weights,base) in enumerate([
  ('Racket',['Oval','Box','Isometric','Aero'],(3,2,1),100),
  ('Shoes',['Pivot','Glide','Flex','Dash'],(1,2,3),80),
@@ -78,7 +86,7 @@ for c,(group,shapes,weights,base) in enumerate([
             price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
             rarity,palette=rarities[tier],palettes[tier]
             if group=='Racket':
-                price,rarity,palette=racket_prices[tier][v],racket_rarities[tier],racket_palettes[tier]
+                price,rarity,palette=racket_prices[tier][v],racket_rarities[tier],racket_palettes[tier][v]
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
                 tier,rarity,price,*stats,0,shape,palette,['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1,speed])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):

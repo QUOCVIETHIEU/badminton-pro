@@ -1,26 +1,26 @@
 id,category,name,tier,rarity,price,power,accuracy,endurance,recovery,shape,colors,motif,detail,speed
 R00,Racket,Yard Oval,0,Starter,0,1,0,0,0,Oval,334155/E2E8F0,Arc,1,0
-R10,Racket,Mica Box Force,1,Rare,830,4,3,0,0,Box,0A2E36/16E0B8,Arc,4,0
-R11,Racket,Mica Isometric Line,1,Rare,790,3,4,0,0,Isometric,0A2E36/16E0B8,Slash,5,0
-R12,Racket,Mica Aero Endure,1,Rare,750,3,3,0,0,Aero,0A2E36/16E0B8,Orbit,6,0
-R20,Racket,Kite Isometric Force,2,Rare,1090,5,4,0,0,Isometric,0F1C3F/FF8A1F,Arc,7,0
-R21,Racket,Kite Aero Line,2,Rare,1040,4,5,0,0,Aero,0F1C3F/FF8A1F,Slash,8,0
-R22,Racket,Kite Oval Endure,2,Rare,990,4,4,0,0,Oval,0F1C3F/FF8A1F,Orbit,9,0
-R30,Racket,Gale Aero Force,3,Epic,1410,7,5,0,0,Aero,2A0A1C/FF3D8B,Arc,1,0
-R31,Racket,Gale Oval Line,3,Epic,1350,5,7,0,0,Oval,2A0A1C/FF3D8B,Slash,2,0
-R32,Racket,Gale Box Endure,3,Epic,1290,5,5,0,0,Box,2A0A1C/FF3D8B,Orbit,3,0
-R40,Racket,Fjord Oval Force,4,Epic,1790,8,6,0,0,Oval,06263F/22B8FF,Arc,4,0
-R41,Racket,Fjord Box Line,4,Epic,1720,6,8,0,0,Box,06263F/22B8FF,Slash,5,0
-R42,Racket,Fjord Isometric Endure,4,Epic,1650,7,7,0,0,Isometric,06263F/22B8FF,Orbit,6,0
-R50,Racket,Comet Box Force,5,Elite,2230,9,7,0,0,Box,2C0A08/FF3A22,Arc,7,0
-R51,Racket,Comet Isometric Line,5,Elite,2140,7,9,0,0,Isometric,2C0A08/FF3A22,Slash,8,0
-R52,Racket,Comet Aero Endure,5,Elite,2050,8,8,0,0,Aero,2C0A08/FF3A22,Orbit,9,0
-R60,Racket,Vesper Isometric Force,6,Legendary,2810,12,9,0,0,Isometric,1A1038/9B5CFF,Arc,1,0
-R61,Racket,Vesper Aero Line,6,Legendary,2700,9,12,0,0,Aero,1A1038/9B5CFF,Slash,2,0
-R62,Racket,Vesper Oval Endure,6,Legendary,2590,10,10,0,0,Oval,1A1038/9B5CFF,Orbit,3,0
+R10,Racket,Mica Box Force,1,Rare,830,4,3,0,0,Box,0B5A4C/6FE3C6,Arc,4,0
+R11,Racket,Mica Isometric Line,1,Rare,790,3,4,0,0,Isometric,E4EAEC/19CFA9,Slash,5,0
+R12,Racket,Mica Aero Endure,1,Rare,750,3,3,0,0,Aero,DFE8E6/2FBF9D,Orbit,6,0
+R20,Racket,Kite Isometric Force,2,Rare,1090,5,4,0,0,Isometric,14307A/FF7A1A,Arc,7,0
+R21,Racket,Kite Aero Line,2,Rare,1040,4,5,0,0,Aero,FF8A2A/F1ECE2,Slash,8,0
+R22,Racket,Kite Oval Endure,2,Rare,990,4,4,0,0,Oval,1B3FA0/FF8F3A,Orbit,9,0
+R30,Racket,Gale Aero Force,3,Epic,1410,7,5,0,0,Aero,4A0818/FF3D5C,Arc,1,0
+R31,Racket,Gale Oval Line,3,Epic,1350,5,7,0,0,Oval,B9C2CC/FF5470,Slash,2,0
+R32,Racket,Gale Box Endure,3,Epic,1290,5,5,0,0,Box,9A0F2E/FF6A80,Orbit,3,0
+R40,Racket,Fjord Oval Force,4,Epic,1790,8,6,0,0,Oval,0A3F86/35C2FF,Arc,4,0
+R41,Racket,Fjord Box Line,4,Epic,1720,6,8,0,0,Box,E6F5FB/6FD0FF,Slash,5,0
+R42,Racket,Fjord Isometric Endure,4,Epic,1650,7,7,0,0,Isometric,2A9BDC/A8E6FF,Orbit,6,0
+R50,Racket,Comet Box Force,5,Elite,2230,9,7,0,0,Box,23201F/E9B44C,Arc,7,0
+R51,Racket,Comet Isometric Line,5,Elite,2140,7,9,0,0,Isometric,D9B46A/F3D79A,Slash,8,0
+R52,Racket,Comet Aero Endure,5,Elite,2050,8,8,0,0,Aero,B5280F/FFB21E,Orbit,9,0
+R60,Racket,Vesper Isometric Force,6,Legendary,2810,12,9,0,0,Isometric,241560/EBA58C,Arc,1,0
+R61,Racket,Vesper Aero Line,6,Legendary,2700,9,12,0,0,Aero,CDB8FF/C9A7FF,Slash,2,0
+R62,Racket,Vesper Oval Endure,6,Legendary,2590,10,10,0,0,Oval,5A2FB0/FF8FB8,Orbit,3,0
 R70,Racket,Solstice Aero Force,7,Mythic,3650,13,10,0,0,Aero,101522/D8FE50,Arc,4,0
-R71,Racket,Solstice Oval Line,7,Mythic,3470,10,13,0,0,Oval,101522/D8FE50,Slash,5,0
-R72,Racket,Solstice Box Endure,7,Mythic,3290,11,11,0,0,Box,101522/D8FE50,Orbit,6,0
+R71,Racket,Solstice Oval Line,7,Mythic,3470,10,13,0,0,Oval,D5DBE2/D8FE4F,Slash,5,0
+R72,Racket,Solstice Box Endure,7,Mythic,3290,11,11,0,0,Box,15181F/FFD166,Orbit,6,0
 S00,Shoes,Yard Pivot,0,Starter,0,0,0,0,0,Pivot,334155/E2E8F0,Arc,2,0
 S10,Shoes,Mica Glide Force,1,Common,1,0,0,0,0,Glide,045D67/7FFFD4,Arc,5,1
 S11,Shoes,Mica Flex Line,1,Common,1,0,0,0,0,Flex,045D67/7FFFD4,Slash,6,2
