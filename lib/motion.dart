@@ -81,6 +81,7 @@ typedef FarewellPose = ({
   P palm,
   P handAxis,
   double greeting,
+  double bend,
   double look,
   double glance,
   double salute,
@@ -341,6 +342,7 @@ Motion pose({
       .045 * brace -
       squat +
       jump;
+  final pickupBend = farewell?.bend ?? 0.0;
   final hips = P(
     (.065 * lunge + .15 * wide) * side -
         .09 * brace -
@@ -352,7 +354,7 @@ Motion pose({
         .048 * reachStep +
         .115 * arch +
         .055 * wrongStep,
-    hipZ,
+    hipZ - .16 * pickupBend,
   );
   // Sell the opposite corner with the eyes and chest. Keep the gaze
   // there slightly longer than the shoulders as the wrist reverses.
@@ -415,6 +417,7 @@ Motion pose({
   final lean =
       .26 -
       .18 * relaxed +
+      .52 * pickupBend +
       .10 * (farewell?.greeting ?? 0.0) -
       .12 * salute +
       .09 * block +

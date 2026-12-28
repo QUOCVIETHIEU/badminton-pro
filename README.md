@@ -57,9 +57,9 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 
 For a regular smash, high contact near the net gives a steeper, shorter finish. Contact farther back or lower down sends the shuttle deeper. More power adds depth, and a cross-court angle takes a little depth off for the extra lateral travel. Left and right still set the landing lane. Net Kill and double-tap finishes use their own targets.
 
-When **Net Kill** replaces Smash, tap it once (D on keyboard) to put a high, reachable shuttle down at the net. Aim left or right as usual. The kill uses a short standing swing at full power. No hold is needed.
+When **Net Kill** replaces Smash, tap it once (D on keyboard) to put a high, reachable shuttle down at the net. Aim left or right as usual. A high contact close to the tape gives a steeper finish. The target shifts deeper as the defender approaches the net. The kill uses a short standing swing at full power. No hold is needed.
 
-Hold **Drop** (S) past 85% to play a **Drive**. The target ranges from 2.75 m to midcourt (3.35 m from the net). Use Clear to reach the back court. Releasing locks the stroke and its power. If you keep holding, the power at contact decides the stroke. The separate F shortcut and double-tap feints still work.
+Hold **Drop** (S) past 85% to play a **Drive**. The target ranges from 2.75 m to midcourt (3.35 m from the net). High contacts near the net and cross-court drives land shorter at the same power. Use Clear to reach the back court. Releasing locks the stroke and its power. If you keep holding, the power at contact decides the stroke. The separate F shortcut and double-tap feints still work.
 
 Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for a tight drop. Double-tap **Clear** (A twice) to show a net shot and flick the shuttle deep. Release the first tap within 190 ms and start the second within 320 ms of the first, before contact. The **2×** badge confirms the move. Power is preset for that shot. You can still aim or change shots.
 

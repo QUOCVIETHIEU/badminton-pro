@@ -370,17 +370,26 @@ class Match {
   bool twoBeatQueued = false;
   bool _botBeat = false;
   // Replays keep the decision rules in force when the rally started.
-  static const _currentTactics = 14;
+  static const _currentTactics = 15;
   static const _midcourt = 3.35;
   static const _driveStart = 2.75;
   bool get _midcourtDrives => _tacticsVersion >= 14;
 
-  double _driveDepth(double power) {
+  double _driveDepth(double power, P contact, double x) {
     // F also allows light drives below the combined button's threshold.
     if (power <= driveThreshold) {
       return 1.75 + (_driveStart - 1.75) * power / driveThreshold;
     }
     final strength = (power - driveThreshold) / (1 - driveThreshold);
+    if (_tacticsVersion >= 15) {
+      // A high, early contact can be driven down. From farther back
+      // leave more room beyond the tape, especially on a straight drive.
+      final rear = ease(.6, 5.8, contact.y.abs());
+      final high = ease(1.5, 2.85, contact.z);
+      final cross = ease(.3, 4.5, (x - contact.x).abs());
+      final reach = .54 + .46 * rear - .19 * high - .14 * cross;
+      return _driveStart + (_midcourt - _driveStart) * strength * reach;
+    }
     return _driveStart + (_midcourt - _driveStart) * strength;
   }
 
@@ -886,15 +895,19 @@ class Match {
       // Skip the last two strokes and favour a fresh finish over a loop.
       final previous = _recentTricks.lastIndexOf(move);
       if (previous >= 0 && _recentTricks.length - previous <= 2) continue;
-      final depth = _midcourtDrives && move == _Trick.drive
-          ? _midcourt
-          : move.depth;
+      double room(double x) {
+        final depth = _midcourtDrives && move == _Trick.drive
+            ? _driveDepth(1, contact, x)
+            : move.depth;
+        return space(P(x, depth));
+      }
+
       final lane = switch (move) {
         _Trick.slice => -nearSide,
         _Trick.reverse => nearSide,
-        _ => space(P(edge, depth)) > space(P(-edge, depth)) ? 1.0 : -1.0,
+        _ => room(edge) > room(-edge) ? 1.0 : -1.0,
       };
-      final distance = space(P((aim == 0 ? lane : aim) * edge, depth));
+      final distance = room((aim == 0 ? lane : aim) * edge);
       // A flat drive gives the receiver less time than a deep clear.
       final score =
           distance -
@@ -1451,11 +1464,17 @@ class Match {
     } else if (twoBeat) {
       y = s == Shot.drop ? .68 : 6.42;
     } else if (midcourtDrive) {
-      y = _driveDepth(power ?? 1);
+      y = _driveDepth(power ?? 1, ball, x);
     } else if (trick) {
       y = move == null || move == _Trick.slice
           ? .94 + .35 * p.fatigue
           : move.depth;
+    } else if (netKill && _tacticsVersion >= 15) {
+      // Blend between a steep finish and pushing past a close defender.
+      // Avoid switching targets abruptly as the defender crosses 2.8 m.
+      final open = ease(1.6, 4.0, cpu.pos.y.abs());
+      final high = ease(1.86, 2.26, ball.z);
+      y = 3.36 + .46 * ball.y.abs() - .55 * high - 1.38 * open;
     } else if (netKill) {
       y = cpu.pos.y.abs() > 2.8 ? 2.42 : 3.85;
     } else if (human && s == Shot.smash && _tacticsVersion >= 9) {
@@ -1579,6 +1598,14 @@ class Match {
         case Shot.drive:
           time *= 1.34 - .51 * power;
       }
+    }
+    if (midcourtDrive && _tacticsVersion >= 15) {
+      // Take a little hang time off short drives. Low pickups still use
+      // the solver's minimum flight time to clear the tape.
+      final firm = ease(driveThreshold, 1, power ?? 1);
+      final short = 1 - ease(3, 8, dist);
+      time *= 1 - .09 * short * firm;
+      clearance = 1.63 - .035 * firm;
     }
     if (move == _Trick.punch) {
       clearance = 2.12;

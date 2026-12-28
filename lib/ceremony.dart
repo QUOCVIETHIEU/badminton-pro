@@ -57,10 +57,11 @@ class _Farewell {
   /// Each side's kit bag, by the side of the court where that side ends
   /// its round of the officials.
   static P bagSpot(int dir) =>
-      dir > 0 ? const P(-3.84, -2.7) : const P(3.84, 2.7);
+      dir > 0 ? const P(-3.90, -2.7) : const P(3.90, 2.7);
 
-  static const deck = .54;
-  static P bottleSpot(int dir) => bagSpot(dir) + P(.09 * dir, -.57 * dir, deck);
+  static const deck = .38;
+  static P bottleSpot(int dir) =>
+      bagSpot(dir) + P(.045 * dir, -.445 * dir, deck);
   static P bagCentre(int dir) => bagSpot(dir) + const P(0, 0, deck + .115);
 
   // Cubic easing at each stop, with a constant-speed middle section.
@@ -152,12 +153,14 @@ class _Farewell {
       palm += P(0, -.20, .61) * (1 - atNet);
     }
     var reach = greeting;
+    var bend = 0.0;
     // Pick up: reach down to the bag, then carry it at the side in the
     // free (right) hand.
     if (!winner) {
       final pick = arrive + .15;
       final down = ease(pick, pick + .45, t);
       lift = ease(pick + .45, pick + .85, t);
+      bend = down * (1 - lift);
       final free = p.leftHanded ? -1.0 : 1.0;
       final low = p.localOffset((pickup - p.pos).yaw(-yaw));
       final hold = P(free * .31, .08, .96);
@@ -176,7 +179,11 @@ class _Farewell {
       palm: palm,
       handAxis: p.localOffset(axis.yaw(-yaw)).unit,
       greeting: greeting,
-      look: (chair ? .42 : -.52) * max(turnA, turnB) - .11 * greeting,
+      bend: bend,
+      look:
+          (chair ? .42 : -.52) * max(turnA, turnB) -
+          .11 * greeting -
+          .22 * bend,
       glance: (chair ? .28 : -.11) * p.lateral * max(turnA, turnB),
       salute: winner ? ease(0, .43, victory) : 0.0,
       pump: winner
@@ -381,33 +388,33 @@ extension _KitBags on Arena {
       }
 
       // Recessed base, powder-coated panels and a raised aluminium lip.
-      panel(-.34, -.87, .34, .81, 0, const Color(0x94010710));
-      box(-.25, -.72, .25, .72, 0, .08, navy, navy, navy);
+      panel(-.24, -.61, .24, .59, 0, const Color(0x94010710));
+      box(-.17, -.51, .17, .51, 0, .08, navy, navy, navy);
       box(
-        -.30,
-        -.78,
-        .30,
-        .78,
+        -.21,
+        -.56,
+        .21,
+        .56,
         .075,
         deck,
         const Color(0xff243650),
         const Color(0xff344c66),
         const Color(0xff879cb2),
       );
-      for (final z in [.105, .46]) {
-        line(at(-.30, -.78, z), at(.30, -.78, z), accent, scale * .018);
-        line(at(.30, -.78, z), at(.30, .78, z), accent, scale * .018);
+      for (final z in [.09, .32]) {
+        line(at(-.21, -.56, z), at(.21, -.56, z), accent, scale * .013);
+        line(at(.21, -.56, z), at(.21, .56, z), accent, scale * .013);
       }
-      line(at(-.12, -.78, .33), at(.12, -.78, .33), navy, scale * .065);
+      line(at(-.09, -.56, .23), at(.09, -.56, .23), navy, scale * .046);
       line(
-        at(-.11, -.78, .35),
-        at(.11, -.78, .35),
+        at(-.08, -.56, .25),
+        at(.08, -.56, .25),
         const Color(0xff71879c),
         scale * .012,
       );
-      panel(-.27, -.75, .27, .75, deck, navy);
-      for (final y in [-.39, .39]) {
-        panel(-.27, y - .012, .27, y + .012, deck, const Color(0xff748da7));
+      panel(-.19, -.54, .19, .54, deck, navy);
+      for (final y in [-.345, .345]) {
+        panel(-.19, y - .012, .19, y + .012, deck, const Color(0xff748da7));
       }
       final socket = _Farewell.bottleSpot(dir);
       oval(
@@ -424,41 +431,41 @@ extension _KitBags on Arena {
       );
 
       // Folded terry towel with a striped hem over the court-side edge.
-      final y = .57 * dir;
+      final y = .445 * dir;
       box(
-        -.20,
-        y - .145,
-        .31,
-        y + .145,
+        -.15,
+        y - .09,
+        .22,
+        y + .09,
         deck,
         deck + .064,
         const Color(0xffb0c5d6),
         white,
         white,
       );
-      for (final x in [-.145, -.11]) {
-        panel(x, y - .145, x + .017, y + .145, deck + .064, accent);
+      for (final x in [-.09, -.065]) {
+        panel(x, y - .09, x + .017, y + .09, deck + .064, accent);
         line(
-          at(x, y - .145, deck),
-          at(x, y - .145, deck + .064),
+          at(x, y - .09, deck),
+          at(x, y - .09, deck + .064),
           accent,
           scale * .017,
         );
       }
       Offset cloth(double u, double v) => at(
-        .315 + .012 * cos(u * 48),
+        .225 + .012 * cos(u * 48),
         y + u,
         deck + .064 - v + .008 * sin(u * 37),
       );
       for (var i = 0; i < 8; i++) {
-        final a = (i - 4) * .036, b = a + .036;
+        final a = (i - 4) * .0225, b = a + .0225;
         path([
           cloth(a, 0),
           cloth(b, 0),
-          cloth(b, .34),
-          cloth(a, .34),
+          cloth(b, .245),
+          cloth(a, .245),
         ], ink(i % 3 == 0 ? const Color(0xffb8cedd) : const Color(0xffdcecf6)));
-        for (final v in [.265, .301]) {
+        for (final v in [.18, .209]) {
           line(cloth(a, v), cloth(b, v), accent, scale * .016);
         }
       }
@@ -495,8 +502,8 @@ extension _KitBags on Arena {
       final centre = resting.mix(held, lift);
       final along = const P(0, 1, 0).mix(const P(.35, .94, 0), lift).unit;
       b.bone(
-        centre - along * .34,
-        centre + along * .34,
+        centre - along * .315,
+        centre + along * .315,
         const [
           (0, .001, .001),
           (.003, .105, .075),
@@ -520,7 +527,7 @@ extension _KitBags on Arena {
       }
       if (!packed) {
         // A spare racket on top of the bag, head towards the court.
-        final grip = resting + P(side * .10, -.275, .135);
+        final grip = resting + P(side * .084, -.253, .135);
         b.racket(grip, grip + P(-side * .055, .40, -.01).unit * .415, Body.up);
       }
       final socket = _Farewell.bottleSpot(dir);
