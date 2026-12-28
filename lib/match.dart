@@ -711,6 +711,42 @@ class Match {
   }
 
   double _flipTime = .04;
+  // When a late runner really gets to the shuttle, after the planned contact.
+  // Only the drawing uses it: the swing then meets the cork where it is hit
+  // instead of ending early and jumping there.
+  double? _lateStrike;
+  double _nextStrikeCheck = 0;
+  double get swingIn => (_lateStrike ?? contactTime) - elapsed;
+
+  /// Runs [p] on to [dest] with the steps of [tick] and finds the instant the
+  /// return is played. Null when it is on time, or out of reach for good.
+  double? _findLateStrike(Flight f, Player p, P dest) {
+    final runner = Player(p.dir)
+      ..prepareForecast(p)
+      .._legacyDrain = p._legacyDrain
+      ..effortScale = p.effortScale
+      ..speedScale = p.speedScale;
+    // The step due now comes first, as this is asked before it is taken.
+    for (var t = elapsed; t < f.duration; t += .008) {
+      runner.run(
+        t < _biteUntil
+            ? _falseStep(runner.pos)
+            : t < delay
+            ? runner.pos
+            : dest,
+        .008,
+        p == me ? _playerSpeed : _skill.speed,
+      );
+      if (t < contactTime) continue;
+      final q = f.at(t);
+      if (q.z <= .36) return null;
+      if ((runner.pos - q.flat).length < _returnReach) {
+        return t < contactTime + .008 ? null : t;
+      }
+    }
+    return null;
+  }
+
   P? _blockStance;
   double? _leaveAt;
   static const _playerDelay = .035, _blockWindup = .060;
@@ -1714,6 +1750,8 @@ class Match {
     flight = f;
     elapsed = 0;
     missed = false;
+    _lateStrike = null;
+    _nextStrikeCheck = 0;
     if (!_legacyTactics && !human && !serve && !f.fault) {
       final recent = _history(p);
       if (recent.length == 3) recent.removeAt(0);
@@ -2197,6 +2235,8 @@ class Match {
   void planContact(Shot? shot) {
     final f = flight!;
     final defender = receiver!;
+    _lateStrike = null;
+    _nextStrikeCheck = 0;
     contactTime = standingTime;
     _jumpPower = receiver!.jump;
     if (_combinedControls &&
@@ -2530,7 +2570,16 @@ class Match {
             : backhand;
         p.slice = slicing ? (p == me ? _sliceSide() : _botSlice * p.dir) : 0;
         p.stroke = shot;
-        p.contact = intercept;
+        if (shot != Shot.smash &&
+            !blocking &&
+            !slicing &&
+            !missed &&
+            !(_botReceivingLift && p != me) &&
+            elapsed >= _nextStrikeCheck) {
+          _lateStrike = _findLateStrike(f, p, dest);
+          _nextStrikeCheck = elapsed + .04;
+        }
+        p.contact = _lateStrike == null ? intercept : f.at(_lateStrike!);
         if (shot == Shot.smash) {
           // Aim overhead even for a low feed. Never pull the racket down to it.
           if (p == me && !_killQueued && intercept.z < _minSmashHeight) {

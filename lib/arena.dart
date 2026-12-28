@@ -775,7 +775,7 @@ class Arena extends CustomPainter {
       time: waiting
           ? g.serviceTime
           : preparing
-          ? p.preparationClock(g.remaining)
+          ? p.preparationClock(g.swingIn)
           : p.swing,
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
