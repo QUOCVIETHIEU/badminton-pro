@@ -2,13 +2,15 @@ part of 'main.dart';
 
 /// How a gear surface takes light: its colour, how sharply it reflects the
 /// studio lamps, how metallic the reflection is, how much it glows and
-/// whether the carbon cloth shows in it.
+/// whether the carbon cloth shows in it. A [pearl] is the colour paint shifts to
+/// where it curves away.
 typedef _Mat = ({
   int color,
   double gloss,
   double metal,
   double glow,
   bool cloth,
+  int? pearl,
 });
 
 _Mat _mat(
@@ -17,7 +19,15 @@ _Mat _mat(
   double metal = 0,
   double glow = 0,
   bool cloth = false,
-}) => (color: color, gloss: gloss, metal: metal, glow: glow, cloth: cloth);
+  int? pearl,
+}) => (
+  color: color,
+  gloss: gloss,
+  metal: metal,
+  glow: glow,
+  cloth: cloth,
+  pearl: pearl,
+);
 
 /// Bare carbon in the tint of [base], under clear lacquer. Every racket's
 /// unpainted parts use it, so they all show the same woven cloth.
@@ -353,31 +363,29 @@ class _Gear {
 
   /// The showpiece mesh of a racket, or null for designs that still use
   /// the simple one.
-  static _Gear? racket(Finish f) => _made.putIfAbsent(
-    f,
-    () => f.shape == 'Aero' && f.base == 0x101522 ? _solstice(f) : null,
-  );
+  static _Gear? racket(Finish f) => _made.putIfAbsent(f, () {
+    final make = _Make.of(f);
+    return make == null ? null : _craft(make);
+  });
 }
 
-/// Solstice Aero Force: a black carbon blade with lime armour, gold pins
-/// and the brand mark in the throat. Metres, handle at the origin, the long
-/// axis up and the face toward positive y.
-_Gear _solstice(Finish f) {
+/// Builds a racket of any make. Metres, handle at the origin, the long axis
+/// up and the face toward positive y.
+_Gear _craft(_Make make) {
   final g = _Gear();
   // Proportions of a real frame: 675 mm long with a 250 by 200 mm head, a
   // slim grip and a long shaft.
-  const mid = .430, tall = .125, wide = .0975;
-  final lime = f.trim, black = f.base;
-  final carbon = _carbon(black), matte = _carbon(black, gloss: .5);
-  final armour = _mat(lime, gloss: .95, metal: .1);
-  final gold = _mat(0xe9b44c, gloss: 1, metal: .9);
-  final steel = _mat(0x8f9db2, gloss: 1, metal: .95);
-  final gun = _mat(0x3a4457, gloss: 1, metal: .85);
+  const mid = .430, tall = .125;
+  final (wide, shoulder, hip) = make.head;
+  final section = make.section;
 
   // ── Head ──────────────────────────────────────────────────────────────
   // s runs from the tip (0) round to the throat (pi), on either side.
   P rim(double s, double side) {
-    final x = cos(s), y = sin(s) * side;
+    // Pushing the diagonals out squares the oval up.
+    final push =
+        1 + (cos(s) > 0 ? shoulder : hip) * pow(sin(2 * s), 2).toDouble();
+    final x = cos(s) * push, y = sin(s) * side * push;
     return P(
       wide * y * (1 + .03 * x),
       0,
@@ -389,68 +397,30 @@ _Gear _solstice(Finish f) {
   double depth(double s) =>
       1 + .12 * ease(1.75, 2.75, s) - .10 * (1 - ease(.2, 1.1, s));
   double chord(double s) => 1 + .12 * ease(2.0, 2.9, s) + .08 * sin(s) * sin(s);
-  // Eight facets of the wedge: (outward, forward), sharp on the outside.
-  // A real frame is about 7 mm across and 10 mm deep.
-  const h = .0037, d = .0050;
-  const section = [
-    (h, .0011),
-    (h * .30, d),
-    (-h * .62, d * .94),
-    (-h, .0022),
-    (-h, -.0022),
-    (-h * .62, -d * .94),
-    (h * .30, -d),
-    (h, -.0011),
-  ];
-  P skin(double s, double side, (double, double) k) {
+  // Outward in the plane of the head.
+  P outward(double s, double side) {
     final at = rim(s, side);
     final ahead = rim(s + .01, side) - rim(s - .01, side);
-    // Outward in the plane of the head.
-    var out = P(ahead.z, 0, -ahead.x).unit;
-    if (out.dot(at - const P(0, 0, mid)) < 0) out = out * -1;
-    return at + out * (k.$1 * chord(s)) + P(0, k.$2 * depth(s), 0);
+    final out = P(ahead.z, 0, -ahead.x).unit;
+    return out.dot(at - const P(0, 0, mid)) < 0 ? out * -1 : out;
   }
+
+  P skin(double s, double side, (double, double) k) =>
+      rim(s, side) +
+      outward(s, side) * (k.$1 * chord(s)) +
+      P(0, k.$2 * depth(s), 0);
 
   g.lift = .004;
   // Colour blocks along the frame; each cut slants across the facets.
-  const cuts = [
-    0.0, .50, .56, .60, 1.16, 1.20, 1.25, 1.29, 1.34, 1.38, 1.41, //
-    2.30, 2.36, 2.82, pi,
-  ];
-  _Mat paint(int block, int facet, int step, int col) {
-    final face = facet == 1 || facet == 5;
-    final outer = facet == 0 || facet == 6;
-    final edge = facet == 7;
-    final inner = facet == 2 || facet == 3 || facet == 4;
-    return switch (block) {
-      0 => facet == 3 ? matte : (face || outer || edge ? matte : carbon),
-      1 => gold,
-      2 => carbon,
-      3 => inner ? carbon : armour,
-      5 || 7 || 9 => inner ? carbon : armour,
-      4 || 6 || 8 => carbon,
-      10 => edge ? gold : carbon,
-      11 => gold,
-      12 =>
-        inner || edge
-            ? carbon
-            : _mat(
-                _mixRgb(lime, black, .85 * ease(0, 13, step.toDouble())),
-                gloss: .7,
-                metal: .15,
-                glow: .08,
-              ),
-      _ => carbon,
-    };
-  }
-
+  final cuts = make.cuts;
   // How far across the wedge each corner sits, for the slanted cuts.
   const slant = [0.0, .023, .049, .065, .065, .049, .023, 0.0];
   for (final side in [-1.0, 1.0]) {
     for (var b = 0; b + 1 < cuts.length; b++) {
       final steps = max(2, ((cuts[b + 1] - cuts[b]) / .034).ceil() + 1);
-      double cut(int n, int corner) =>
-          n == 0 || n == cuts.length - 1 ? cuts[n] : cuts[n] + slant[corner];
+      double cut(int n, int corner) => n == 0 || n == cuts.length - 1
+          ? cuts[n]
+          : cuts[n] + slant[corner] * make.slant;
       for (var e = 0; e < section.length; e++) {
         double s(int i, int j) {
           final c = (e + j) % section.length, t = i / (steps - 1);
@@ -461,8 +431,16 @@ _Gear _solstice(Finish f) {
           steps,
           2,
           (i, j) => skin(s(i, j), side, section[(e + j) % section.length]),
-          (i, j) => paint(b, e, i, j),
+          (i, _) => make.paint(b, e, i, steps),
           (i) => rim(s(i, 0), side),
+          normal: !make.tube
+              ? null
+              : (i, j) {
+                  final (x, y) = section[(e + j) % section.length];
+                  return (outward(s(i, j), side) * (x / .0037) +
+                          P(0, y / .0050, 0))
+                      .unit;
+                },
         );
       }
     }
@@ -472,6 +450,20 @@ _Gear _solstice(Finish f) {
   // reading toward the tip so the head stays balanced. Strokes
   // are drawn on a unit letter box and laid on the flat facet.
   const script = {
+    'G': [(1.0, 1.0), (.0, 1.0), (.0, .0), (1.0, .0), (1.0, .5), (.5, .5)],
+    'K': [(.0, .0), (.0, 1.0), (.0, .45), (1.0, 1.0), (.3, .62), (1.0, .0)],
+    'J': [(1.0, 1.0), (1.0, .0), (.0, .0), (.0, .4)],
+    'D': [(.0, .0), (.0, 1.0), (.75, 1.0), (1.0, .75), (1.0, .0), (.0, .0)],
+    'M': [(.0, .0), (.0, 1.0), (.5, .45), (1.0, 1.0), (1.0, .0)],
+    'N': [(.0, .0), (.0, 1.0), (1.0, .0), (1.0, 1.0)],
+    'V': [(.0, 1.0), (.5, .0), (1.0, 1.0)],
+    'P': [(.0, .0), (.0, 1.0), (1.0, 1.0), (1.0, .45), (.0, .45)],
+    'B': [
+      (.0, .0), (.0, 1.0), (.85, 1.0), (.85, .55), (.0, .55), (1.0, .55), //
+      (1.0, .0), (.0, .0),
+    ],
+    'X': [(.0, .0), (1.0, 1.0), (.5, .5), (.0, 1.0), (1.0, .0)],
+    'U': [(.0, 1.0), (.0, .0), (1.0, .0), (1.0, 1.0)],
     'S': [(1.0, 1.0), (.0, 1.0), (.0, .5), (1.0, .5), (1.0, .0), (.0, .0)],
     'O': [(.0, .0), (.0, 1.0), (1.0, 1.0), (1.0, .0), (.0, .0)],
     'L': [(.0, 1.0), (.0, .0), (1.0, .0)],
@@ -492,12 +484,25 @@ _Gear _solstice(Finish f) {
     ],
   };
   g.lift = .009;
-  for (final (side, face, word, size) in [
-    (1.0, 1.0, 'SOLSTICE', .74),
-    (-1.0, 1.0, 'AERO FORCE', .62),
-    (-1.0, -1.0, 'SOLSTICE', .74),
-    (1.0, -1.0, 'AERO FORCE', .62),
+  // A long name is set smaller, to end before the next colour.
+  double fitted(String word) {
+    var length = .0;
+    for (final l in word.split('')) {
+      if (l != ' ') length += l == 'I' ? .036 : .098;
+    }
+    return min(.74, .54684 / length);
+  }
+
+  final (near1, near2) = (section[1], section[2]);
+  for (final (side, face, word) in [
+    if (!make.loan) ...[
+      (1.0, 1.0, make.series),
+      (-1.0, 1.0, make.model),
+      (-1.0, -1.0, make.series),
+      (1.0, -1.0, make.model),
+    ],
   ]) {
+    final size = fitted(word);
     // The top of the letters points away from the head on the first side
     // and into it on the other: the same way up across the racket.
     final outward = side == face;
@@ -510,8 +515,8 @@ _Gear _solstice(Finish f) {
       P on(double u, double v) {
         // A lean of the letters matches the slashes.
         final s = pen - (.062 * u + .018 * v) * size;
-        final a = skin(s, side, (h * .30, d * face));
-        final b = skin(s, side, (-h * .62, d * .94 * face));
+        final a = skin(s, side, (near1.$1, near1.$2 * face));
+        final b = skin(s, side, (near2.$1, near2.$2 * face));
         final up = outward ? v : 1 - v;
         return b.mix(a, .14 + .72 * up) + P(0, .00025 * face, 0);
       }
@@ -535,6 +540,30 @@ _Gear _solstice(Finish f) {
     }
   }
 
+  // Lines inlaid along the front and back, drawn out to a point.
+  for (final (from, to, across, half, m) in make.stripes) {
+    for (final side in [-1.0, 1.0]) {
+      for (final face in [-1.0, 1.0]) {
+        const rows = 24;
+        g.patch(
+          rows,
+          2,
+          (i, j) {
+            final t = i / (rows - 1), s = from + (to - from) * t;
+            final a = skin(s, side, (near2.$1, near2.$2 * face));
+            final b = skin(s, side, (near1.$1, near1.$2 * face));
+            final width = half * ease(0, .5, t) * ease(0, .08, 1 - t);
+            return a.mix(b, across) +
+                (b - a).unit * (width * (j == 0 ? -1 : 1)) +
+                P(0, .0002 * face, 0);
+          },
+          (_, _) => m,
+          (i) => rim(from + (to - from) * i / (rows - 1), side),
+        );
+      }
+    }
+  }
+
   // ── Strings ───────────────────────────────────────────────────────────
   // Where the frame crosses a given width or height, by bisection.
   double solve(double low, double high, double Function(double) f) {
@@ -548,7 +577,7 @@ _Gear _solstice(Finish f) {
 
   g.lift = 0;
   // Strings stop at the inner wall, so none shows through the frame.
-  P wall(double s, double side) => skin(s, side, (-h * .92, 0));
+  P wall(double s, double side) => skin(s, side, (section[3].$1 * .92, 0));
   final widest = solve(
     .8,
     2.2,
@@ -558,11 +587,15 @@ _Gear _solstice(Finish f) {
   const mainGap = .0081, crossGap = .0104;
   // The brand mark inked on the strings, the same way up as the inlay: the
   // blades in lime and the H in white, so the two stay apart on the grid.
-  _Mat ink(P p) => switch (_markAt((p.z - mid) / .080, p.x / .080)) {
-    true => _mat(0xffffff, gloss: .4, glow: .75),
-    false => _mat(lime, gloss: .4, glow: .55),
-    null => _mat(0x8797a8, gloss: .4),
-  };
+  // Only the top class carries it there.
+  final plain = _mat(make.string, gloss: .4);
+  _Mat ink(P p) => !make.ultra
+      ? plain
+      : switch (_markAt((p.z - mid) / .080, p.x / .080)) {
+          true => _mat(0xffffff, gloss: .4, glow: .75),
+          false => _mat(make.trim, gloss: .4, glow: .55),
+          null => plain,
+        };
 
   void grommet(P at, P out) {
     g.lift = .005;
@@ -663,22 +696,30 @@ _Gear _solstice(Finish f) {
         final lean =
             b >= 5 && b <= 10 && !(b == 10 && i == rows - 1) ||
                 b == 4 && i == rows - 1
-            ? .0022 * cos(turn(j))
+            ? make.lean * cos(turn(j))
             : .0;
         return rod(up(i), turn(j)) + P(0, 0, lean);
       },
-      (_, _) => switch (b) {
-        1 || 3 => gold,
-        5 || 7 || 9 => armour,
-        _ => carbon,
-      },
+      (_, _) => make.band(b),
       (i) => P(0, 0, up(i)),
       wrap: true,
       normal: (i, j) => smooth(up(i), turn(j)),
       along: bands[b],
     );
   }
-  // From here a lime blade opens along each flank, growing from a point.
+  if (make.loan) {
+    g
+      ..lift = .004
+      ..lathe(const [
+        (.2360, .0037),
+        (.2375, .0047),
+        (.2590, .0049),
+        (.2625, .0045),
+        (.2632, .0037),
+      ], (_, _) => make.cap)
+      ..lift = .002;
+  }
+  // From here a coloured blade opens along each flank, growing from a point.
   double blade(double z) => .62 * ease(bloom, .300, z);
   for (var side = 0; side < 4; side++) {
     // Front, left flank, back, right flank.
@@ -695,7 +736,7 @@ _Gear _solstice(Finish f) {
       rows,
       cols,
       (i, j) => rod(up(i), turn(i, j)),
-      (_, _) => face ? carbon : _mat(lime, gloss: .8, metal: .15, glow: .1),
+      (_, _) => face || make.loan ? make.body : make.blade,
       (i) => P(0, 0, up(i)),
       normal: (i, j) => smooth(up(i), turn(i, j)),
       along: bloom,
@@ -706,7 +747,9 @@ _Gear _solstice(Finish f) {
   // The Rally Court mark inlaid on both faces. It stands upright when the
   // racket lies with its head to the right, like the names on the frame,
   // and stays clear of the frame, which stands prouder than the throat.
-  const at = .2940, unit = .0050;
+  // The loan racket has it printed in one colour, the others inlaid.
+  final printed = make.loan;
+  final at = .2940, unit = printed ? .0044 : .0050;
   for (final front in [1.0, -1.0]) {
     for (final (:color, :shape) in _markFacets) {
       P on((double, double) k) {
@@ -716,14 +759,16 @@ _Gear _solstice(Finish f) {
         return P(x, (y + .0002) * front, z);
       }
 
-      final m = _mat(color, gloss: .8, metal: .15, glow: .22);
+      final m = printed
+          ? _mat(make.trim, gloss: .25, glow: .05)
+          : _mat(color, gloss: .8, metal: .15, glow: .22);
       for (var i = 1; i + 1 < shape.length; i++) {
         g.patch(
           2,
           2,
           (r, c) => on(shape[r == 0 ? 0 : i + c]),
           (_, _) => m,
-          (_) => const P(0, 0, at),
+          (_) => P(0, 0, at),
         );
       }
     }
@@ -733,32 +778,35 @@ _Gear _solstice(Finish f) {
   g
     ..lift = .012
     ..section = .16;
-  // Machined cone, lime ring, wound grip and a flared butt with the sun.
+  // Cone, coloured ring, wound grip and a flared butt with the mark: cut
+  // metal on the better rackets, smooth plastic or lacquer on the others.
+  final cut = !make.loan;
+  final sides = cut ? 8 : 28, metal = make.pin ?? make.cap;
   g.lathe(
     const [(.0420, .0127), (.0460, .0130), (.0520, .0122)],
-    (_, _) => gun,
-    sides: 8,
-    flat: true,
+    (_, _) => make.cap,
+    sides: sides,
+    flat: cut,
   );
   g.lathe(const [
     (.0520, .0111),
     (.0545, .0111),
-  ], (_, _) => _mat(lime, gloss: .5, glow: .35));
+  ], (_, _) => make.loan ? make.cap : _mat(make.trim, gloss: .5, glow: .35));
   g.lathe(
     const [(.0545, .0115), (.0620, .0085), (.0700, .0061), (.0770, .0049)],
-    (b, _) => b == 1 ? steel : gun,
-    sides: 8,
-    flat: true,
+    (b, _) => b == 1 ? make.collar : make.cap,
+    sides: sides,
+    flat: cut,
   );
   g.lathe(const [
     (.0770, .0049),
     (.0785, .0043),
     (.0795, .0036),
-  ], (_, _) => gold);
+  ], (_, _) => metal);
   g.lift = 0;
   const low = -.098, high = .0435, pitch = .0165;
   // One ribbon wound up the handle. Each turn overlaps the one below, with
-  // a lime edge on the overlap and a soft pillow across its width.
+  // a coloured edge on the overlap and a soft pillow across its width.
   const across = [
     (.0, .0), (.02, .0011), (.12, .0013), (.13, .0010), (.35, .0012), //
     (.65, .0009), (1.0, .0),
@@ -766,9 +814,9 @@ _Gear _solstice(Finish f) {
   const perTurn = 28;
   final turns = (high - low) / pitch;
   final wound = ((turns + 1) * perTurn).ceil();
-  for (final (from, to, m) in [
-    (0, 2, _mat(lime, gloss: .3, glow: .15)),
-    (2, 6, _mat(0x232c3d, gloss: .22)),
+  for (final (from, to, m, other) in [
+    (0, 2, make.gripEdge, make.gripEdge),
+    (2, 6, make.grip, make.grip2),
   ]) {
     g.patch(
       wound + 1,
@@ -781,7 +829,7 @@ _Gear _solstice(Finish f) {
         final r = .0114 + .0003 * cos(8 * a) + lift;
         return P(r * cos(a), r * .94 * sin(a), z);
       },
-      (_, _) => m,
+      (i, _) => (i ~/ perTurn).isEven ? m : other,
       (i) => P(0, 0, low + pitch * (i / perTurn - .5)),
     );
   }
@@ -794,11 +842,11 @@ _Gear _solstice(Finish f) {
       (-.114, .0143),
       (-.1142, .0134),
     ],
-    (b, _) => b == 0 ? gold : gun,
-    sides: 8,
-    flat: true,
+    (b, _) => b == 0 ? metal : make.cap,
+    sides: sides,
+    flat: cut,
   );
-  // The end plate: a lime ring, a gold one and a black disc with the mark.
+  // The end plate: a coloured ring, a metal one and a black disc with the mark.
   // Nothing can stand before it when it shows, so it sorts well in front.
   g.lift = .020;
   g.lathe(
@@ -810,9 +858,9 @@ _Gear _solstice(Finish f) {
       (-.1160, .0000),
     ],
     (b, _) => switch (b) {
-      0 => gun,
-      1 => _mat(lime, glow: .4),
-      2 => gold,
+      0 => make.cap,
+      1 => printed ? make.cap : _mat(make.trim, glow: .4),
+      2 => metal,
       _ => _mat(0x0d1420, gloss: .35),
     },
     sides: 32,
@@ -822,7 +870,9 @@ _Gear _solstice(Finish f) {
     // Seen from below the butt, upright when the racket lies as the inlay
     // on the throat reads.
     P on((double, double) k) => P(.0087 * k.$2, .0087 * k.$1, -.1162);
-    final m = _mat(color, gloss: .5, glow: .3);
+    final m = printed
+        ? _mat(make.trim, gloss: .2, glow: .1)
+        : _mat(color, gloss: .5, glow: .3);
     for (var i = 1; i + 1 < shape.length; i++) {
       g.patch(
         2,
@@ -886,8 +936,11 @@ void _drawGear(
         .34 + .72 * max(.0, v.dot(key)) + .20 * max(.0, v.dot(fill));
     final rimLight = pow(1 - facing, 3) * .30;
     final body = diffuse * (1 - .72 * m.metal) + m.glow;
+    final color = m.pearl == null
+        ? m.color
+        : _mixRgb(m.color, m.pearl!, ease(.05, .62, 1 - facing));
     int channel(int shift, double tint) {
-      final c = ((m.color >> shift) & 255) / 255;
+      final c = ((color >> shift) & 255) / 255;
       final mirror = (1 - m.metal) * .55 + c * m.metal * 1.25;
       return (255 *
               (c * body +
@@ -1801,7 +1854,7 @@ class _RacketViewerState extends State<_RacketViewer>
                         ? const _T('Equipped', style: strong)
                         : item.numAt('owned') > 0
                         ? const _T('In your locker', style: strong)
-                        : Text('\$${item['price']}', style: strong),
+                        : Text(_usd(item.numAt('price')), style: strong),
                   ],
                 ),
                 Row(

@@ -48,6 +48,13 @@ items=[]
 series=['Yard','Mica','Kite','Gale','Fjord','Comet','Vesper','Solstice']
 rarities='Starter Common Uncommon Rare Epic Elite Legendary Mythic'.split()
 palettes=['334155/E2E8F0','045D67/7FFFD4','203358/FAB55C','711B46/FF92A9','005C95/A3EEFF','8F290D/FFDB66','251954/DAB6FF','101522/D8FE50']
+# The store sells no budget rackets: seven series from $750 to $3,650, each a
+# step up in materials (see lib/racket_makes.dart). Prices by variant: Force,
+# Line, Endure, so a series ends with its Force. Tier 0 is the club's loan.
+racket_prices=[(0,),(830,790,750),(1090,1040,990),(1410,1350,1290),(1790,1720,1650),(2230,2140,2050),(2810,2700,2590),(3650,3470,3290)]
+racket_rarities='Starter Rare Rare Epic Epic Elite Legendary Mythic'.split()
+racket_base=[0,3,4,5,6,7,9,10]
+racket_palettes=['334155/E2E8F0','0A2E36/16E0B8','0F1C3F/FF8A1F','2A0A1C/FF3D8B','06263F/22B8FF','2C0A08/FF3A22','1A1038/9B5CFF','101522/D8FE50']
 for c,(group,shapes,weights,base) in enumerate([
  ('Racket',['Oval','Box','Isometric','Aero'],(3,2,1),100),
  ('Shoes',['Pivot','Glide','Flex','Dash'],(1,2,3),80),
@@ -58,6 +65,7 @@ for c,(group,shapes,weights,base) in enumerate([
             base=tier*3//2
             power=accuracy=stamina=speed=0
             if group=='Racket':
+                base=racket_base[tier]
                 power=base+(1+tier//3 if v==0 else tier//4 if v==2 else 0)
                 accuracy=base+(1+tier//3 if v==1 else tier//4 if v==2 else 0)
             elif group=='Shoes':
@@ -68,8 +76,11 @@ for c,(group,shapes,weights,base) in enumerate([
             key='RSKA'[c]+str(tier)+str(v)
             shape=shapes[(tier+v)%4]
             price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
+            rarity,palette=rarities[tier],palettes[tier]
+            if group=='Racket':
+                price,rarity,palette=racket_prices[tier][v],racket_rarities[tier],racket_palettes[tier]
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
-                tier,rarities[tier],price,*stats,0,shape,palettes[tier],['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1,speed])
+                tier,rarity,price,*stats,0,shape,palette,['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1,speed])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
     items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)
@@ -78,24 +89,24 @@ write(DATA/'items.csv','id category name tier rarity price power accuracy endura
 # federation event. Each tier keeps the id prefix it had in older catalogs so
 # saved entries keep pointing at the same kind of event; new tiers take new
 # prefixes. Columns: key, id prefix, unlock chapter (completed), rank ceiling,
-# min R/S/K/A gear, fee, travel, champion dollars, champion points, draw,
+# min R/S/K/A gear (the club's loan racket serves until the National Open), fee, travel, champion dollars, champion points, draw,
 # qualifier field MS/WS. Strength of item rewards follows the list order.
 tiers=[
 # Act I, local.
 ('Club',0,0,0,'0000',0,0,40,0,8,0,0),
-('District',1,1,0,'1000',5,0,85,0,16,0,0),
-('Province',2,2,0,'1100',10,5,160,150,16,0,0),
+('District',1,1,0,'0000',5,0,85,0,16,0,0),
+('Province',2,2,0,'0100',10,5,160,150,16,0,0),
 # Act II, national juniors.
-('ClubNationals',18,3,0,'1100',12,5,220,250,16,0,0),
-('JuniorU17',19,4,0,'1110',15,10,280,300,32,0,0),
-('JuniorU19',20,5,0,'1110',15,10,340,350,32,0,0),
+('ClubNationals',18,3,0,'0100',12,5,220,250,16,0,0),
+('JuniorU17',19,4,0,'0110',15,10,280,300,32,0,0),
+('JuniorU19',20,5,0,'0110',15,10,340,350,32,0,0),
 # Act III, national seniors.
-('National',3,6,0,'2111',15,10,400,500,32,0,0),
-('NationalGames',21,7,0,'2211',0,15,460,600,32,0,0),
+('National',3,6,0,'1111',15,10,400,500,32,0,0),
+('NationalGames',21,7,0,'1211',0,15,460,600,32,0,0),
 # Act IV, international challengers.
-('Future',5,8,0,'2221',20,25,520,1700,32,0,0),
+('Future',5,8,0,'1221',20,25,520,1700,32,0,0),
 ('Series',6,9,400,'2222',30,35,600,2500,32,0,0),
-('Challenge',7,10,260,'3222',40,55,720,4000,32,0,0),
+('Challenge',7,10,260,'2222',40,55,720,4000,32,0,0),
 # Act V, Pro Tour and the majors.
 ('Lift100',8,11,160,'3322',55,80,900,5500,32,16,8),
 ('Lift300',9,12,95,'3332',85,120,1150,7000,32,16,8),
@@ -104,7 +115,7 @@ tiers=[
 ('Crown',12,15,40,'5544',220,300,2800,12000,32,0,0),
 ('Finals',16,16,16,'5544',0,200,3200,12000,8,0,0),
 ('Continental',13,17,40,'5554',30,200,3400,12000,32,0,0),
-('Intercontinental',22,19,32,'5554',0,250,3600,12000,32,0,0),
+('Intercontinental',22,19,32,'6554',0,250,3600,12000,32,0,0),
 ('World',15,20,64,'6555',0,250,4000,14500,64,0,0),
 ('Games',17,21,16,'6655',0,0,5500,14500,32,0,0)]
 TIER={t[0]:n for n,t in enumerate(tiers)}
@@ -119,6 +130,8 @@ def add(kind,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1,eid=None):
     num=sum(e[1]==kind and e[6]==zone for e in events) if zone.startswith('N:') else sum(e[1]==kind and not e[6].startswith('N:') for e in events)
     eid=eid or f'T{prefix:02}-{num+1:02}'
     item=('RSKA'[(num+order)%4]+str(min(7,order//3+1))+str(num%3))
+    # A racket is a prize only at the majors; before those it is bought.
+    if item[0]=='R' and order<15: item='SKA'[num%3]+item[1:]
     # Entry follows the world ranking. The level, accessory and fitness
     # columns are kept for older saves and are 0.
     events.append([eid,kind,name,week,period,offset,zone,fmt,draw,qm,qw,chapter,0,rank,*map(int,gear[:3]),0,0,fee,travel,

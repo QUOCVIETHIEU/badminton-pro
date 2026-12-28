@@ -1637,7 +1637,7 @@ Future<void> _showGearNeed(
                 child: wearing
                     ? _hubButton('Equipped', null)
                     : _hubButton(
-                        has ? 'Equip' : "Buy  \$$price",
+                        has ? 'Equip' : 'Buy  ${_usd(price)}',
                         locked
                             ? null
                             : () {

@@ -340,6 +340,7 @@ All gear|Tất cả
 Basic|Phổ thông
 Advanced|Nâng cao
 Premium|Cao cấp
+Ultra premium|Siêu cao cấp
 Zoom in|Phóng to
 Zoom out|Thu nhỏ
 Reset view|Về ban đầu

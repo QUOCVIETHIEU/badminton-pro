@@ -386,6 +386,14 @@ void main() {
             i['tier'] == 1 &&
             i['id'] != s.goalEvent!['first_item'],
       );
+      await store.db.insert('ledger', {
+        'owner': id,
+        'token': 'Gift/1',
+        'amount': 1000,
+        'reason': 'Gift',
+        'week_no': s.week,
+      });
+      s = await store.load(id);
       await s.purchase(racket);
       // Buy three bottles; the first purchase looks like an old save that
       // logged only the name.

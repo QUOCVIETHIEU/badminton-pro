@@ -31,6 +31,7 @@ part 'countries.dart';
 part 'career_hub.dart';
 part 'pro_shop.dart';
 part 'racket_art.dart';
+part 'racket_makes.dart';
 part 'career_calendar.dart';
 part 'career_road.dart';
 part 'trophy.dart';

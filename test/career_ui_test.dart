@@ -89,15 +89,25 @@ void main() {
         await settle();
         await tester.pump(const Duration(seconds: 1));
         if (title == 'Store') {
-          for (final cat in ['Shoes', 'Kit', 'Accessory', 'Drink', 'Racket']) {
+          // The class tabs narrow the rail, which shows four cards at once.
+          const classes = {
+            'Shoes': ['Basic', 'Advanced', 'Premium', 'All gear'],
+            'Kit': <String>[],
+            'Accessory': <String>[],
+            'Drink': <String>[],
+            'Racket': ['Premium', 'Ultra premium', 'All gear'],
+          };
+          for (final MapEntry(key: cat, value: grades) in classes.entries) {
             await press(find.widgetWithText(TextButton, cat));
             await settle();
+            for (final grade in grades) {
+              await press(find.widgetWithText(TextButton, grade));
+              await settle();
+            }
           }
-          // The class tabs narrow the rail, which shows four cards at once.
-          for (final grade in ['Basic', 'Advanced', 'Premium', 'All gear']) {
-            await press(find.widgetWithText(TextButton, grade));
-            await settle();
-          }
+          // The club's loan racket is not for sale; the cheapest is $750.
+          expect(find.text('Yard Oval'), findsNothing);
+          expect(find.textContaining(r'$750'), findsOneWidget);
           Finder arrow(IconData icon) => find.widgetWithIcon(InkWell, icon);
           expect(arrow(Icons.chevron_left_rounded), findsNothing);
           await press(arrow(Icons.chevron_right_rounded));

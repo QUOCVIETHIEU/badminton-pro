@@ -10,13 +10,24 @@ Color _rarityColor(Object? rarity) => switch (rarity) {
   _ => _ice,
 };
 
+/// A price in dollars with its thousands parted, as in \$3,650.
+String _usd(int n) =>
+    '\$${'$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}';
+
 /// The Store's classes of gear: the tiers grouped into three filter tabs.
 enum _Grade {
   basic('Basic', 0, 2, _ice),
   advanced('Advanced', 3, 4, _aqua),
-  premium('Premium', 5, 7, _gold);
+  premium('Premium', 5, 7, _gold),
+  // Rackets start where the others end, so they have two classes of their own.
+  fine('Premium', 1, 4, _aqua),
+  ultra('Ultra premium', 5, 7, _gold);
 
   const _Grade(this.label, this.low, this.high, this.color);
+  static List<_Grade> of(String category) => category == 'Racket'
+      ? const [fine, ultra]
+      : const [basic, advanced, premium];
+
   final String label;
   final int low, high;
   final Color color;
@@ -29,11 +40,19 @@ extension _Shop on _CareerMenuState {
     final owned = tab == 2;
     final all = s.items
         .where(
-          (i) => i['category'] == category && (!owned || i.numAt('owned') > 0),
+          // The club's loan racket is never for sale.
+          (i) =>
+              i['category'] == category &&
+              (owned
+                  ? i.numAt('owned') > 0
+                  : category != 'Racket' || i.numAt('tier') > 0),
         )
         .toList();
     // A class with nothing in it falls back to all gear.
-    final chosen = all.any((i) => grade?.holds(i) ?? false) ? grade : null;
+    final grades = _Grade.of(category);
+    final chosen = grades.contains(grade) && all.any((i) => grade!.holds(i))
+        ? grade
+        : null;
     final list = [
       for (final i in all)
         if (chosen?.holds(i) ?? true) i,
@@ -48,7 +67,7 @@ extension _Shop on _CareerMenuState {
             child: Row(
               children: [
                 _gradeTab(null, chosen == null, all.length),
-                for (final g in _Grade.values)
+                for (final g in grades)
                   _gradeTab(g, chosen == g, all.where(g.holds).length),
                 const SizedBox(width: 10),
                 Expanded(child: _shopNote(s)),
@@ -155,7 +174,7 @@ extension _Shop on _CareerMenuState {
           _caption(
             "T${item['tier']}   /   ${item['rarity']}"
             "${owned ? '   ×${item['owned']}' : ''}"
-            "${frozen && buy ? '   \$${item['price']}' : ''}",
+            "${frozen && buy ? '   ${_usd(item.numAt('price'))}' : ''}",
             accent,
           ),
         ),
@@ -228,7 +247,7 @@ extension _Shop on _CareerMenuState {
                         : wearing
                         ? 'Equipped'
                         : buy
-                        ? "Buy  \$${item['price']}"
+                        ? 'Buy  ${_usd(item.numAt('price'))}'
                         : 'Equip',
                     style: frozen
                         ? const TextStyle(color: _gold, fontSize: 12.5)
