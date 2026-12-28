@@ -268,6 +268,88 @@ class Body {
     }
   }
 
+  // The arena depth-sorts the two offered hands together during contact.
+  ({P wrist, P axis, double curl})? offeredHand;
+
+  static P gripOffset(P axis, double side) =>
+      axis.cross(up).unit * (.022 * side) - axis * .068;
+
+  // The wrist is the end of the forearm. Build the hand beyond it, with
+  // the thumb uppermost when offered and the fingers closing into the palm.
+  void openHand(P wrist, P forward, double side, int tone, double curl) {
+    final axis = forward.unit;
+    final lateral = axis.flat.length < .02
+        ? const P(1, 0)
+        : axis.cross(up).unit;
+    final thumb = lateral.cross(axis);
+    final inside = lateral * -side;
+    const rings = [
+      (-.025, .010, .010),
+      (-.015, .022, .022),
+      (-.005, .024, .024),
+      (.014, .030, .027),
+      (.042, .037, .024),
+      (.068, .042, .021),
+      (.083, .040, .017),
+      (.091, .035, .013),
+      (.094, .026, .004),
+    ];
+    surface(12, rings.length, (i, angle) {
+      final (length, width, thickness) = rings[i];
+      return wrist +
+          axis * length +
+          thumb * (width * cos(angle)) +
+          lateral * (thickness * sin(angle));
+    }, (_, _) => tone);
+
+    // A continuous tapered surface avoids gaps at the bent knuckles.
+    void digit(P root, P joint, P tip, double radius) {
+      final first = (joint - root).unit, last = (tip - joint).unit;
+      final middle = (first + last).unit;
+      final normal = first.cross(last);
+      final across = normal.length > .001 ? normal.unit : thumb;
+      final centres = [
+        root,
+        joint - first * .005,
+        joint,
+        joint + last * .005,
+        tip - last * radius * .65,
+        tip,
+      ];
+      final axes = [first, first, middle, last, last, last];
+      const profile = [1.0, .97, 1.0, .94, .80, .21];
+      surface(7, centres.length, (i, angle) {
+        final tangent = axes[i].cross(across);
+        return centres[i] +
+            (across * cos(angle) + tangent * sin(angle)) *
+                (radius * profile[i]);
+      }, (_, _) => tone);
+    }
+
+    const lengths = [.074, .082, .076, .060];
+    for (int i = 0; i < 4; i++) {
+      final offset = .030 - i * .020;
+      final root = wrist + axis * (i == 3 ? .074 : .081) + thumb * offset;
+      final bend = .10 + (.58 + .04 * i) * curl;
+      final joint =
+          root +
+          (axis * cos(bend) + inside * sin(bend)) * (lengths[i] * .53) +
+          thumb * (offset * .19 * (1 - curl));
+      final hook = 2.90 * bend;
+      final tip =
+          joint + (axis * cos(hook) + inside * sin(hook)) * (lengths[i] * .47);
+      digit(root, joint, tip, i == 3 ? .0086 : .0096);
+    }
+    final base = wrist + axis * .026 + thumb * .022 + inside * .007;
+    final joint = base + axis * .025 + thumb * .025 + inside * .013;
+    digit(
+      base,
+      joint,
+      joint + axis * .023 + inside * .028 - thumb * (.010 * curl),
+      .014,
+    );
+  }
+
   void arm(
     P shoulder,
     P elbow,
@@ -275,6 +357,10 @@ class Body {
     int d, {
     int side = 1,
     P? gripAxis,
+    P? handAxis,
+    double curl = 0,
+    bool showGrip = false,
+    bool joinHands = false,
     P? thumbFace,
     double pinch = 0,
   }) {
@@ -315,7 +401,16 @@ class Body {
       (.91, .028, .03),
       (1, .026, .026),
     ], skin);
-    wristwear(elbow, wrist, side);
+    wristwear(elbow, wrist, side, closing: handAxis != null || showGrip);
+    if (handAxis != null) {
+      oval(wrist, .027, .027, .027, skin, segments: 10);
+      if (joinHands) {
+        offeredHand = (wrist: wrist, axis: handAxis, curl: curl);
+      } else {
+        openHand(wrist, handAxis, side.toDouble(), skin, curl);
+      }
+      return;
+    }
     if (gripAxis != null) {
       // The grip passes through the palm. Wrap the fingers about the shaft
       // in the plane of the forearm, including during wrist rotation.
@@ -345,7 +440,7 @@ class Body {
           return;
         }
       }
-      if (detail) {
+      if (detail || showGrip) {
         final forearm = (wrist - elbow).unit;
         final across = gripAxis.cross(forearm);
         final side = across.length > .01
@@ -388,7 +483,7 @@ class Body {
     }
   }
 
-  void wristwear(P elbow, P wrist, int side) {
+  void wristwear(P elbow, P wrist, int side, {bool closing = false}) {
     final accessory = outfit?['Accessory'];
     if (accessory == null || side == 1) {
       final rings = switch (accessory?.shape) {
@@ -424,9 +519,17 @@ class Body {
       bone(
         elbow,
         wrist,
-        rings,
+        closing
+            ? [
+                (rings.first.$1 - .006, .029, .029),
+                for (final (t, w, h) in rings) (t, w + .005, h + .005),
+                (rings.last.$1 + .006, .025, .025),
+              ]
+            : rings,
         snow,
+        segments: closing ? 18 : null,
         paint: (j, t) {
+          if (closing) j = (j - 1).clamp(0, rings.length - 1);
           if (accessory == null) return j == 1 ? kit : snow;
           final trim = accessory.shape == 'Tape'
               ? (j + sin(t) * .65).round().isEven

@@ -18,6 +18,23 @@ class Arena extends CustomPainter {
   late CourtCamera camera;
   late double _flightTime;
   late P _shuttlePosition;
+  Body? _clasp;
+
+  // Both participants use their physical right hand, even left-handed
+  // racket players. Merge just those hands in court space so fingers
+  // behind the other palm are occluded, independent of character order.
+  void _offer(Body body, P Function(P) toCourt, double scale, int color) {
+    final hand = body.offeredHand;
+    if (hand == null) return;
+    final mesh = _clasp ??= Body(false);
+    final wrist = toCourt(hand.wrist);
+    final axis = toCourt(hand.wrist + hand.axis) - wrist;
+    final start = mesh.points.length;
+    mesh.openHand(const P(0, 0), axis, 1, color, hand.curl);
+    for (int i = start; i < mesh.points.length; i++) {
+      mesh.points[i] = wrist + mesh.points[i] * scale;
+    }
+  }
 
   // Use the solved arc at display time rather than rounding every frame
   // down to the last replay step. Stop at a pending strike or landing.
@@ -110,6 +127,10 @@ class Arena extends CustomPainter {
         _kitBags(c);
       }
       players();
+      if (_clasp case final hands?) {
+        drawBody(c, hands, project, P(0, -camera.depth, camera.vertical));
+        _clasp = null;
+      }
       return;
     }
     _stands();
@@ -117,6 +138,7 @@ class Arena extends CustomPainter {
     // Dim the stands and aisle lights once, below the court and officials.
     c.drawColor(const Color(0x50020916), BlendMode.srcOver);
     _court();
+    _kitStations();
   }
 
   void _court() {
@@ -673,6 +695,14 @@ class Arena extends CustomPainter {
       clock: g.clock,
       serve: waiting || (!preparing && p.served),
     );
+    if (motion.body.offeredHand != null) {
+      _offer(
+        motion.body,
+        (v) => p.pos + p.worldOffset(v).yaw(yaw),
+        athleteScale,
+        motion.body.skin,
+      );
+    }
     // Use one rotation per athlete instead of four trig calls per vertex.
     final cosYaw = cos(yaw), sinYaw = sin(yaw);
     final lateral = p.lateral;

@@ -15,7 +15,7 @@ class _Farewell {
   double yaw = 0;
   FarewellPose? gesture;
 
-  /// How far the kit is lifted off the floor, 0 to 1, and where the hand
+  /// How far the kit is lifted off the tray, 0 to 1, and where the hand
   /// holding it is. Only a loser picks anything up.
   double lift = 0;
   P carry = const P(0, 0);
@@ -47,17 +47,21 @@ class _Farewell {
 
   // Where a visitor stands: just behind the official's hand, offering the
   // right hand, so the body sits a little to the left of the palm.
-  static P _umpireStand(double d) => P(-3.43 - .15 * d, -.64 * d);
+  static P _umpireStand(double d) => P(-3.29 - .15 * d, -.77 * d);
   // The attendant is met at an angle from the court side, so the near
   // player does not hide the attendant from the camera.
   static P _attendantStand(double d) =>
-      d > 0 ? const P(3.32, -.47) : const P(3.56, .61);
-  static double _attendantYaw(double d) => -.5236 * d;
+      d > 0 ? const P(3.05, -.48) : const P(3.18, .60);
+  static double _attendantYaw(double d) => -.97 * d;
 
   /// Each side's kit bag, by the side of the court where that side ends
   /// its round of the officials.
   static P bagSpot(int dir) =>
       dir > 0 ? const P(-3.84, -2.7) : const P(3.84, 2.7);
+
+  static const deck = .54;
+  static P bottleSpot(int dir) => bagSpot(dir) + P(.09 * dir, -.57 * dir, deck);
+  static P bagCentre(int dir) => bagSpot(dir) + const P(0, 0, deck + .115);
 
   // Cubic easing at each stop, with a constant-speed middle section.
   static double travel(double t, double start, double end) {
@@ -71,16 +75,15 @@ class _Farewell {
   void update(Player p, double t, double dt, bool doubles, bool winner) {
     final d = p.dir.toDouble();
     final late = second ? _gap(doubles) : 0.0;
-    final net = P(lane - .17 * d, -.45 * d);
+    final net = P(lane - .17 * d, -.475 * d);
     final first = umpireFirst(p.dir);
     final spotA = first ? _umpireStand(d) : _attendantStand(d);
     final spotB = first ? _attendantStand(d) : _umpireStand(d);
     final atA = firstAt + late, atB = secondAt(doubles) + late;
-    final bag = bagSpot(p.dir);
-    final side = bag.x.sign;
-    // The loser stands by the bag, facing it; a doubles partner a step
-    // further back.
-    final kit = P(bag.x - side * .62, bag.y - (second ? .62 * d : 0));
+    final pickup = second
+        ? bottleSpot(p.dir) + const P(0, 0, .20)
+        : bagCentre(p.dir) + const P(0, 0, .20);
+    final kit = P(pickup.x + .49 * d, pickup.y - .15 * d);
     final podium = P(doubles ? (second ? -1.03 : .86) : 0, -2.52 * d);
     final start = netAt - min(2.76, max(1.35, (origin - net).length / 2.6));
     final finish = victoryAt(doubles);
@@ -91,7 +94,8 @@ class _Farewell {
       p.pos = origin.mix(net, travel(t, start, netAt));
     } else if (t < atA + _shakeLength) {
       final path = travel(t, netAt + _shakeLength, atA);
-      p.pos = net.mix(spotA, path) + P(0, -d * .35 * sin(pi * path));
+      final detour = doubles && (second == first) ? .95 : .35;
+      p.pos = net.mix(spotA, path) + P(0, -d * detour * sin(pi * path));
     } else if (t < leave) {
       // Across the court on their own side, bowing into the court so the
       // two crossing players never brush the net posts.
@@ -111,11 +115,13 @@ class _Farewell {
         (1 - ease(at + _shakeLength, at + _shakeLength + .21, t));
     final turnA = stop(atA), turnB = stop(atB);
     final turn = max(stop(netAt), max(turnA, turnB));
-    // Face the net at the net and the chair; face the attendant at an angle.
-    final visitYaw = (turnA >= turnB) == first ? 0.0 : _attendantYaw(d);
-    final faceCamera = ease(finish + .23, finish + .85, t);
+    // Turn shoulders and gaze toward the seated host before offering a hand.
+    final chair = (turnA >= turnB) == first;
+    final visitYaw = chair ? .47 * d : _attendantYaw(d);
+    final turnAt = winner ? finish + .23 : arrive + .84;
+    final faceCamera = ease(turnAt, turnAt + .62, t);
     // The loser turns to the bag on arrival.
-    final toBag = bag - kit;
+    final toBag = pickup - kit;
     final bagYaw = atan2(-toBag.x * d, toBag.y * d);
     final faceBag = winner
         ? 0.0
@@ -135,9 +141,17 @@ class _Farewell {
         ? palmAt(first, t - atA)
         : shakeB > 0
         ? palmAt(!first, t - atB)
-        : P(lane, -d * .018, 1.635 + shake(t - netAt));
+        : P(lane, 0, 1.68 + shake(t - netAt));
+    final greeting = max(atNet, max(shakeA, shakeB));
+    final axis = shakeA > 0 || shakeB > 0
+        ? _visitorAxis(d, shakeA > 0 ? first : !first)
+        : P(-.68 * d, .73 * d).unit;
     var palm = p.localOffset((hand - p.pos).yaw(-yaw));
-    var reach = max(atNet, max(shakeA, shakeB));
+    if (atNet > 0) {
+      // Clear the tape before reaching forward. The offset vanishes at grip.
+      palm += P(0, -.20, .61) * (1 - atNet);
+    }
+    var reach = greeting;
     // Pick up: reach down to the bag, then carry it at the side in the
     // free (right) hand.
     if (!winner) {
@@ -145,8 +159,8 @@ class _Farewell {
       final down = ease(pick, pick + .45, t);
       lift = ease(pick + .45, pick + .85, t);
       final free = p.leftHanded ? -1.0 : 1.0;
-      final low = P(free * .16, .40, .40);
-      final hold = P(free * .25, .05, .90);
+      final low = p.localOffset((pickup - p.pos).yaw(-yaw));
+      final hold = P(free * .31, .08, .96);
       if (down > 0) {
         palm = low.mix(hold, lift);
         reach = down;
@@ -160,6 +174,10 @@ class _Farewell {
       transfer: ease(1.12, 1.88, t),
       reach: reach,
       palm: palm,
+      handAxis: p.localOffset(axis.yaw(-yaw)).unit,
+      greeting: greeting,
+      look: (chair ? .42 : -.52) * max(turnA, turnB) - .11 * greeting,
+      glance: (chair ? .28 : -.11) * p.lateral * max(turnA, turnB),
       salute: winner ? ease(0, .43, victory) : 0.0,
       pump: winner
           ? sin(2 * pi * victory / .68) *
@@ -170,23 +188,67 @@ class _Farewell {
   }
 }
 
+// Opposing hands share an approach axis in court coordinates.
+P _visitorAxis(double dir, bool chair) =>
+    (chair ? P(-.86, .50 * dir, .32) : P(.68, .74 * dir, -.28)).unit;
+
 // Same palm anchor for the seated umpire and the visiting player.
 P _umpirePalm(double dir, double time) =>
     P(-3.44, -dir * .28, 1.70 + _Farewell.shake(time));
 
 // The shuttle attendant sits low, so the handshake meets lower down.
 P _attendantPalm(double dir, double time) =>
-    P(3.58, -dir * .30, .92 + _Farewell.shake(time));
+    P(3.51, -dir * .26, .97 + _Farewell.shake(time));
 
-/// How long into a visit the official on [umpire]'s seat is shaking the
-/// hand of side [dir], or -1 outside the closing sequence. In doubles the
-/// second partner follows one interval later.
-double _officialShake(Match g, int dir, bool umpire) {
-  if (g.phase != Phase.over || g._closing.isEmpty) return -1;
-  final visit = g.elapsed - _Farewell.visitAt(dir, umpire, g.doubles);
-  return g.doubles && visit >= _Farewell.interval
-      ? visit - _Farewell.interval
-      : visit;
+// Turn before offering the hand, then keep eye contact through release.
+// Use the actual walking order, including the second partner in doubles.
+typedef _Welcome = ({
+  double time,
+  double dir,
+  double turn,
+  double look,
+  double pitch,
+});
+
+_Welcome? _welcome(Match g, bool chair, P seat, double yaw) {
+  if (g.phase != Phase.over || g._closing.isEmpty) return null;
+  for (final entry in g._closing.entries) {
+    final p = entry.key;
+    final start =
+        _Farewell.visitAt(p.dir, chair, g.doubles) +
+        (entry.value.second ? _Farewell.interval : 0);
+    final t = g.elapsed - start;
+    if (t <= -.46 || t >= 1.32) continue;
+    final second = entry.value.second;
+    final groupTime = t + (second ? _Farewell.interval : 0);
+    final last = g.doubles ? _Farewell.interval : .0;
+    final turn =
+        ease(-.46, .05, groupTime) *
+        (1 - ease(last + .81, last + 1.32, groupTime));
+    var target = p.pos;
+    if (g.doubles) {
+      // Both visitors are on the same side. Lead the next handshake with
+      // the eyes while the first player is stepping away.
+      final next = ease(.94, _Farewell.interval, groupTime);
+      if (second != (next >= .5)) continue;
+      final other = g._mate(p).pos;
+      target = second ? other.mix(p.pos, next) : p.pos.mix(other, next);
+    }
+    final toward = (target - seat).yaw(-yaw);
+    final look = atan2(-toward.x, max(.18, toward.y - .10)).clamp(-1.26, 1.26);
+    final pitch = atan2(
+      chair ? -.28 : .63,
+      max(.50, toward.length),
+    ).clamp(-.34, .63);
+    return (
+      time: t,
+      dir: p.dir.toDouble(),
+      turn: turn,
+      look: look,
+      pitch: pitch,
+    );
+  }
+  return null;
 }
 
 extension _FinalSequence on Match {
@@ -234,8 +296,6 @@ Matrix4 closingCamera(Match game, Size size) {
   final net = ease(.65, 3.35, t) * (1 - ease(visits, visits + 1.6, t));
   final officials =
       ease(visits, visits + 1.6, t) * (1 - ease(done, done + 2.2, t));
-  final zoom = 1 + (doubles ? .84 : 1.18) * net + .55 * officials;
-  final close = (zoom - 1) / (doubles ? .84 : 1.18);
   final event = game.crowd.venue.event;
   final camera = CourtCamera(
     size.width,
@@ -243,7 +303,12 @@ Matrix4 closingCamera(Match game, Size size) {
     distance: event.distance,
     pitch: event.pitch,
   );
-  final focus = camera.project(P(-.42 * net, 0, 1.03));
+  // Frame the greetings tightly while keeping both chairs inside the shot.
+  final span = 9.15 * camera.scale(const P(0, -.55, 2.2));
+  final seatsZoom = (size.width / span).clamp(1.0, 2.35);
+  final zoom = 1 + (doubles ? .84 : 1.18) * net + (seatsZoom - 1) * officials;
+  final close = net + officials;
+  final focus = camera.project(P(doubles ? 0 : -.42 * net, 0, 1.03));
   double shift(double extent, double pos, double fraction) =>
       ((extent * fraction - pos) * zoom * close.clamp(0.0, 1.0) -
               extent * .5 * (zoom - 1))
@@ -264,6 +329,142 @@ Matrix4 closingCamera(Match game, Size size) {
 final _kit = Body(false);
 
 extension _KitBags on Arena {
+  // The cabinets and towels stay on the static court layer during pickup.
+  void _kitStations() {
+    const deck = _Farewell.deck;
+    for (final dir in const [1, -1]) {
+      final spot = _Farewell.bagSpot(dir);
+      final scale = camera.scale(spot);
+      final accent = dir > 0
+          ? const Color(0xff4baefa)
+          : const Color(0xffffc24b);
+      // Local x points in toward the court on either sideline.
+      Offset at(double x, double y, double z) =>
+          project(spot + P(dir * x, y, z));
+      void panel(
+        double x,
+        double y,
+        double right,
+        double end,
+        double z,
+        Color color,
+      ) => path([
+        at(x, y, z),
+        at(right, y, z),
+        at(right, end, z),
+        at(x, end, z),
+      ], ink(color));
+      void box(
+        double x,
+        double y,
+        double right,
+        double end,
+        double base,
+        double top,
+        Color front,
+        Color side,
+        Color lid,
+      ) {
+        path([
+          at(x, y, base),
+          at(right, y, base),
+          at(right, y, top),
+          at(x, y, top),
+        ], ink(front));
+        path([
+          at(right, y, base),
+          at(right, end, base),
+          at(right, end, top),
+          at(right, y, top),
+        ], ink(side));
+        panel(x, y, right, end, top, lid);
+      }
+
+      // Recessed base, powder-coated panels and a raised aluminium lip.
+      panel(-.34, -.87, .34, .81, 0, const Color(0x94010710));
+      box(-.25, -.72, .25, .72, 0, .08, navy, navy, navy);
+      box(
+        -.30,
+        -.78,
+        .30,
+        .78,
+        .075,
+        deck,
+        const Color(0xff243650),
+        const Color(0xff344c66),
+        const Color(0xff879cb2),
+      );
+      for (final z in [.105, .46]) {
+        line(at(-.30, -.78, z), at(.30, -.78, z), accent, scale * .018);
+        line(at(.30, -.78, z), at(.30, .78, z), accent, scale * .018);
+      }
+      line(at(-.12, -.78, .33), at(.12, -.78, .33), navy, scale * .065);
+      line(
+        at(-.11, -.78, .35),
+        at(.11, -.78, .35),
+        const Color(0xff71879c),
+        scale * .012,
+      );
+      panel(-.27, -.75, .27, .75, deck, navy);
+      for (final y in [-.39, .39]) {
+        panel(-.27, y - .012, .27, y + .012, deck, const Color(0xff748da7));
+      }
+      final socket = _Farewell.bottleSpot(dir);
+      oval(
+        project(socket),
+        scale * .105,
+        scale * .077,
+        const Color(0xff667f93),
+      );
+      oval(
+        project(socket),
+        scale * .087,
+        scale * .064,
+        const Color(0xff030e19),
+      );
+
+      // Folded terry towel with a striped hem over the court-side edge.
+      final y = .57 * dir;
+      box(
+        -.20,
+        y - .145,
+        .31,
+        y + .145,
+        deck,
+        deck + .064,
+        const Color(0xffb0c5d6),
+        white,
+        white,
+      );
+      for (final x in [-.145, -.11]) {
+        panel(x, y - .145, x + .017, y + .145, deck + .064, accent);
+        line(
+          at(x, y - .145, deck),
+          at(x, y - .145, deck + .064),
+          accent,
+          scale * .017,
+        );
+      }
+      Offset cloth(double u, double v) => at(
+        .315 + .012 * cos(u * 48),
+        y + u,
+        deck + .064 - v + .008 * sin(u * 37),
+      );
+      for (var i = 0; i < 8; i++) {
+        final a = (i - 4) * .036, b = a + .036;
+        path([
+          cloth(a, 0),
+          cloth(b, 0),
+          cloth(b, .34),
+          cloth(a, .34),
+        ], ink(i % 3 == 0 ? const Color(0xffb8cedd) : const Color(0xffdcecf6)));
+        for (final v in [.265, .301]) {
+          line(cloth(a, v), cloth(b, v), accent, scale * .016);
+        }
+      }
+    }
+  }
+
   void _kitBags(Canvas canvas) {
     final eye = P(0, -camera.depth, camera.vertical);
     for (final dir in const [1, -1]) {
@@ -289,52 +490,66 @@ extension _KitBags on Arena {
       final main = dir > 0 ? 0x1d4f91 : 0xc99a2e;
       final trim = dir > 0 ? 0xd6ff3f : 0x1a2433;
       // The bag lies along the sideline, then hangs from the hand.
-      final floor = spot + const P(0, 0, .15);
-      final held = (bagger?.carry ?? floor) + const P(0, 0, -.20);
-      final centre = floor.mix(held, lift);
+      final resting = _Farewell.bagCentre(dir);
+      final held = (bagger?.carry ?? resting) + const P(0, 0, -.20);
+      final centre = resting.mix(held, lift);
       final along = const P(0, 1, 0).mix(const P(.35, .94, 0), lift).unit;
       b.bone(
         centre - along * .34,
         centre + along * .34,
         const [
-          (0, .02, .02),
-          (.05, .15, .10),
+          (0, .001, .001),
+          (.003, .105, .075),
+          (.075, .15, .10),
+          (.14, .156, .105),
           (.5, .17, .115),
-          (.95, .15, .10),
-          (1, .02, .02),
+          (.86, .156, .105),
+          (.925, .15, .10),
+          (.997, .105, .075),
+          (1, .001, .001),
         ],
         main,
         segments: 10,
-        paint: (j, _) => j == 0 || j == 4 ? trim : main,
+        paint: (j, _) => j == 2 || j == 6 ? trim : main,
       );
-      b.strip(
-        centre - along * .18 + const P(0, 0, .13),
-        centre + along * .18 + const P(0, 0, .13),
-        .016,
-        trim,
-      );
+      for (final sign in [-1, 1]) {
+        final end = centre + along * (.17 * sign) + const P(0, 0, .10);
+        final loop = centre + along * (.06 * sign) + const P(0, 0, .20);
+        b.strip(end, loop, .014, trim);
+        b.strip(loop, centre + const P(0, 0, .20), .018, trim);
+      }
       if (!packed) {
         // A spare racket on top of the bag, head towards the court.
-        final grip = spot + P(side * .02, -.30, .30);
-        b.racket(grip, grip + P(-side * .12, .40, -.02).unit * .415, Body.up);
+        final grip = resting + P(side * .10, -.275, .135);
+        b.racket(grip, grip + P(-side * .055, .40, -.01).unit * .415, Body.up);
       }
+      final socket = _Farewell.bottleSpot(dir);
       final bottleAt = bottler == null
-          ? spot + P(-side * .30, .30, 0)
-          : bottler.carry + const P(0, 0, -.13);
-      if (bottler != null || !packed || g.doubles) {
-        b.strip(bottleAt, bottleAt + const P(0, 0, .22), .036, 0x45c6ff);
-        b.strip(
-          bottleAt + const P(0, 0, .22),
-          bottleAt + const P(0, 0, .26),
-          .022,
-          0xf2f6f6,
-        );
-      }
+          ? socket
+          : socket.mix(bottler.carry + const P(0, 0, -.20), bottler.lift);
+      b.bone(
+        bottleAt,
+        bottleAt + const P(0, 0, .30),
+        const [
+          (0, .05, .05),
+          (.05, .058, .058),
+          (.35, .058, .058),
+          (.57, .058, .058),
+          (.77, .058, .058),
+          (.86, .033, .033),
+          (.90, .037, .037),
+          (.997, .037, .037),
+          (1, .001, .001),
+        ],
+        0x219ac8,
+        segments: 10,
+        paint: (j, _) => j >= 6 || j == 2 ? 0xe6faff : 0x219ac8,
+      );
       if (lift < 1) {
         shadow(
-          project(spot),
-          camera.scale(spot) * .36 * (1 - lift),
-          .4,
+          project(resting - const P(0, 0, .115)),
+          camera.scale(resting) * .21 * (1 - lift),
+          1.32,
           90,
           canvas: canvas,
         );

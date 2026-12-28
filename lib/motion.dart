@@ -79,6 +79,10 @@ typedef FarewellPose = ({
   double transfer,
   double reach,
   P palm,
+  P handAxis,
+  double greeting,
+  double look,
+  double glance,
   double salute,
   double pump,
 });
@@ -410,7 +414,8 @@ Motion pose({
       : -.19 * lunge * side;
   final lean =
       .26 -
-      .18 * relaxed -
+      .18 * relaxed +
+      .10 * (farewell?.greeting ?? 0.0) -
       .12 * salute +
       .09 * block +
       .18 * receiving -
@@ -628,16 +633,18 @@ Motion pose({
         .115 * serving +
         watchPitch +
         .33 * salute +
-        .12 * (farewell?.reach ?? 0.0) +
+        (farewell?.look ?? 0.0) +
         .18 * cheer -
         .26 * pump,
-    headYaw: noLook
-        ? .78 * slice * engage * (1 - ease(.07, .26, t))
-        : slicing
-        ? .66 * slice * engage * (1 - ease(.025, .20, t))
-        : rear
-        ? 1.48 * shoulderTurn - .72 * unwindBackhand
-        : .58 * pivot * lungeScale + watchYaw - .22 * cheer,
+    headYaw:
+        farewell?.glance ??
+        (noLook
+            ? .78 * slice * engage * (1 - ease(.07, .26, t))
+            : slicing
+            ? .66 * slice * engage * (1 - ease(.025, .20, t))
+            : rear
+            ? 1.48 * shoulderTurn - .72 * unwindBackhand
+            : .58 * pivot * lungeScale + watchYaw - .22 * cheer),
   );
   final left = chest - across * .202;
   if (farewell != null) {
@@ -647,11 +654,9 @@ Motion pose({
     final pass = f.leftHanded ? 0.0 : f.transfer;
     final together = 1 - (2 * pass - 1).abs();
     final gripSide = pass < .5 ? 1 : -1;
-    final shaft = const P(
-      .24,
-      .34,
-      .91,
-    ).unit.mix(P(.46 * (1 - 2 * pass), .55, -.82), relaxed).unit;
+    final shaft = const P(.24, .34, .91).unit
+        .mix(P(.46 * (1 - 2 * pass), .55 - .94 * f.greeting, -.82), relaxed)
+        .unit;
     final exchange = chest + const P(0, .35, -.26);
     late P grip;
     for (final side in [-1, 1]) {
@@ -666,7 +671,8 @@ Motion pose({
       var palm = shoulder + P(.10 * side, .12 + swingArm, -.50 + .045 * speed);
       palm = palm.mix(exchange + P(.024 * side, 0, 0), together);
       if (!holds) {
-        palm = palm.mix(f.palm, f.reach);
+        final offset = Body.gripOffset(f.handAxis, side.toDouble());
+        palm = palm.mix(f.palm + offset * f.greeting, f.reach);
         palm = palm.mix(
           shoulder + P(.16 * side, .17, .403 + .125 * f.pump),
           f.salute,
@@ -678,7 +684,7 @@ Motion pose({
       final elbow = hinge(
         shoulder,
         palm,
-        P(.48 * side, -.57, -1),
+        P((.48 + .52 * f.greeting) * side, -.57 + .49 * f.greeting, -1),
         _upperArm,
         _forearm,
       );
@@ -689,6 +695,13 @@ Motion pose({
         1,
         side: side,
         gripAxis: holds ? shaft : null,
+        handAxis: holds
+            ? null
+            : (palm - elbow).unit.mix(f.handAxis, f.greeting),
+        joinHands: f.greeting > .65,
+        curl:
+            .24 + .64 * (f.reach - f.greeting) + .73 * ease(.83, 1, f.greeting),
+        showGrip: holds,
       );
       if (holds) grip = palm;
     }

@@ -37,8 +37,13 @@ class _OfficialPictures {
     Canvas canvas,
     Object? line,
     Record pose,
-    void Function(Canvas) draw,
-  ) {
+    void Function(Canvas) draw, {
+    bool moving = false,
+  }) {
+    if (moving) {
+      draw(canvas);
+      return;
+    }
     var entry = _images[line];
     if (entry == null || entry.$1 != pose) {
       entry?.$2.dispose();
@@ -67,27 +72,19 @@ extension _Officials on Arena {
   void _shuttleAttendant() {
     const at = P(_aisle, 0);
     const yaw = pi / 2;
-    final near = _officialShake(g, 1, false);
-    final far = _officialShake(g, -1, false);
-    final greeting = max(_Farewell.greet(near), _Farewell.greet(far));
-    final pose = (
-      w,
-      h,
-      _venue.event,
-      greeting > 0 ? near : -1.0,
-      greeting > 0 ? far : -1.0,
-    );
+    final visit = _welcome(g, false, at, yaw);
+    final pose = (w, h, _venue.event, visit);
     shadow(project(at), camera.scale(at) * _size * .43, .45, 110);
     g._officialPictures.draw(c, #attendant, pose, (canvas) {
-      final body = _attendant.pose(
-        0,
-        -.08 - .18 * greeting,
-        _Signal.none,
-        0,
-        0,
-        shakeNear: near,
-        shakeFar: far,
-      );
+      final body = _attendant.pose(0, -.08, _Signal.none, 0, 0, visit: visit);
+      if (visit != null && body.offeredHand != null) {
+        _offer(
+          body,
+          (v) => at + v.yaw(yaw) * _size,
+          _OfficialRig.handScale(_Farewell.greet(visit.time)),
+          _OfficialRig.skin,
+        );
+      }
       const tray = P(-1.12, .12, 0);
       body.bone(
         tray,
@@ -116,7 +113,7 @@ extension _Officials on Arena {
         (v) => project(at + v.yaw(yaw) * _size),
         P(0, -camera.depth, camera.vertical).yaw(-yaw),
       );
-    });
+    }, moving: visit != null);
   }
 
   void _officials() {
@@ -140,12 +137,7 @@ extension _Officials on Arena {
           : call == _Signal.none
           ? 0.0
           : ease(.035, .17, t) * (1 - ease(.53, .73, t));
-      final shakeNear = chair ? _officialShake(g, 1, true) : -1.0;
-      final shakeFar = chair ? _officialShake(g, -1, true) : -1.0;
-      final greeting = max(
-        _Farewell.greet(shakeNear),
-        _Farewell.greet(shakeFar),
-      );
+      final visit = chair ? _welcome(g, true, at, yaw) : null;
       final scale = camera.scale(at);
       final toward =
           ((g._closing.isEmpty ? g.ball : const P(-.40, 0, 1.52)) - at).yaw(
@@ -173,28 +165,29 @@ extension _Officials on Arena {
         (nod * 8).round(),
         call,
         signal,
-        greeting > 0 ? shakeNear : -1.0,
-        greeting > 0 ? shakeFar : -1.0,
+        visit,
         side,
       );
       // With the chair facing +X, local +X points towards the near end.
       shadow(project(at), scale * size * .43, .45, 110);
       g._officialPictures.draw(c, line, pose, (canvas) {
-        final body = rig.pose(
-          look,
-          nod - .22 * greeting,
-          call,
-          signal,
-          side,
-          shakeNear: shakeNear,
-          shakeFar: shakeFar,
-        );
+        final body = rig.pose(look, nod, call, signal, side, visit: visit);
         final eye = P(0, -camera.depth, camera.vertical).yaw(-yaw);
-        drawBody(canvas, body, (v) {
+        P toCourt(P v) {
           final local = P(v.x * size, v.y * size, rigHeight(v.z, chair));
-          return project(at + local.yaw(yaw));
-        }, eye);
-      });
+          return at + local.yaw(yaw);
+        }
+
+        if (visit != null && body.offeredHand != null) {
+          _offer(
+            body,
+            toCourt,
+            _OfficialRig.handScale(_Farewell.greet(visit.time)),
+            _OfficialRig.skin,
+          );
+        }
+        drawBody(canvas, body, (v) => project(toCourt(v)), eye);
+      }, moving: visit != null);
     }
 
     seat(P(-width, back), pi, CourtLine.left);
@@ -206,23 +199,31 @@ extension _Officials on Arena {
 }
 
 final _judge = _OfficialRig(false);
-final _chair = _OfficialRig(true);
-final _attendant = _OfficialRig(false);
+final _chair = _OfficialRig(true, greets: true);
+final _attendant = _OfficialRig(false, greets: true);
 
 // Keep the chair, uniform, and seated lower body in one reusable mesh.
 // The head and arms move independently without rebuilding the chair.
 class _OfficialRig {
   static const chairHeight = 1.54;
+  static double handScale(double offer) =>
+      _Officials._size + .17 * ease(.65, 1, offer);
   static const navy = 0x162841, steel = 0x93afc5, trim = 0x53cfe1;
   static const ivory = 0xf2f6f6, trousers = 0x263653, skin = 0xd9956c;
   final bool chief;
+  final bool greets;
   final body = Body(false);
   final head = Body(false);
   late final int base, triangles;
   late final P chest;
+  late final int torsoStart;
+  late final List<P> shirt, shirtNormals;
+  bool leaning = false;
+  late final List<P> smileOffsets;
+
   late final P headOrigin = chest + const P(0, .044, .207);
   late final double seat;
-  _OfficialRig(this.chief) {
+  _OfficialRig(this.chief, {this.greets = false}) {
     seat = chief ? chairHeight : .47;
     chest = P(0, .085, seat + .56);
     head.face(const P(0, 0), 1);
@@ -230,6 +231,23 @@ class _OfficialRig {
       head.oval(const P(.102, 0, .005), .032, .052, .061, navy);
       head.strip(const P(.12, 0, 0), const P(.06, .149, -.055), .009, navy);
     }
+    // Precompute the raised cheeks and lifted lip corners in face space.
+    smileOffsets = head.points.map((p) {
+      if (p.y < .052 || p.z > .024 || p.z < -.11) return const P(0, 0);
+      final side = p.x.abs();
+      final cheek =
+          ease(.008, .04, side) *
+          (1 - ease(.05, .082, side)) *
+          (1 - ease(.008, .049, (p.z + .032).abs()));
+      final lip =
+          (1 - ease(.022, .047, side)) *
+          (1 - ease(.008, .031, (p.z + .072).abs()));
+      return P(
+        .18 * p.x * lip,
+        .004 * cheek,
+        .008 * cheek + .012 * lip * ease(.003, .027, side),
+      );
+    }).toList();
     for (final s in [-1.0, 1.0]) {
       for (final d in [-1.0, 1.0]) {
         body.strip(
@@ -311,6 +329,7 @@ class _OfficialRig {
     }
     body.oval(P(0, 0, seat - .012), .32, .255, .064, navy, segments: 8);
     body.oval(P(0, -.22, seat + .265), .276, .067, .20, navy, segments: 8);
+    torsoStart = body.points.length;
     body.bone(
       P(0, 0, seat),
       chest,
@@ -331,6 +350,8 @@ class _OfficialRig {
       chief ? ivory : trim,
     );
     body.strip(chest, chest + const P(0, .03, .18), .065, skin);
+    shirt = body.points.sublist(torsoStart);
+    shirtNormals = body.normals.sublist(torsoStart);
     if (chief) {
       body.bone(
         P(-.18, .405, seat + .245),
@@ -356,11 +377,39 @@ class _OfficialRig {
     _Signal call,
     double signal,
     int side, {
-    double shakeNear = -1,
-    double shakeFar = -1,
+    _Welcome? visit,
   }) {
     body.points.length = body.normals.length = body.colors.length = base;
     body.faces.length = triangles;
+    body.offeredHand = null;
+    final t = visit?.time ?? -1;
+    final greeting = _Farewell.greet(t);
+    final smile = ease(-.24, .19, t) * (1 - ease(.80, 1.16, t));
+    final bow = ease(.13, .39, t) * (1 - ease(.39, .69, t));
+    final turn = visit?.turn ?? .0;
+    if (visit != null) {
+      yaw += (visit.look - yaw) * turn;
+      pitch += (visit.pitch - pitch) * turn - .14 * bow;
+    }
+    final twist = yaw * .52 * turn;
+    final lean = P(
+      0,
+      .072 * turn + .067 * greeting,
+      -.034 * greeting - .022 * bow,
+    ).yaw(yaw);
+    // Twist the shirt above the belt. Always start with the neutral vertices.
+    if (visit != null || leaning) {
+      for (int i = 0; i < shirt.length; i++) {
+        final v = shirt[i];
+        final weight = ease(seat, chest.z, v.z);
+        body.points[torsoStart + i] =
+            chest + (v - chest).yaw(twist * weight) + lean * weight;
+        body.normals[torsoStart + i] = shirtNormals[i].yaw(twist * weight);
+      }
+      leaning = visit != null;
+    }
+    final origin =
+        headOrigin + lean + (const P(0, .044).yaw(twist) - const P(0, .044));
     final cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch);
     P rotate(P p) {
       final y = p.y * cp - p.z * sp;
@@ -368,15 +417,41 @@ class _OfficialRig {
     }
 
     for (int i = 0; i < head.points.length; i++) {
-      body.points.add(headOrigin + rotate(head.points[i]));
+      final local = head.points[i];
+      body.points.add(
+        origin + rotate(smile > 0 ? local + smileOffsets[i] * smile : local),
+      );
       body.normals.add(rotate(head.normals[i]));
     }
     body.colors.addAll(head.colors);
     for (final (a, b, c) in head.faces) {
       body.faces.add((base + a, base + b, base + c));
     }
+    if (smile > 0) {
+      // Keep both lip edges continuous as the cheeks lift. The central
+      // highlight narrows to nothing before the corners of the mouth.
+      body.surface(
+        10,
+        13,
+        (i, angle) {
+          final u = (i - 6) / 6;
+          final arch = u * u;
+          final height = (.0065 - .005 * arch) * smile;
+          return origin +
+              rotate(
+                P(
+                  .032 * u,
+                  .110 - .014 * arch + .0045 * smile * cos(angle),
+                  -.074 + .014 * arch * smile + height * sin(angle),
+                ),
+              );
+        },
+        (i, angle) =>
+            i >= 2 && i <= 10 && cos(angle) > .65 ? 0xffe3cc : 0x853f33,
+      );
+    }
     for (final s in [-1.0, 1.0]) {
-      final shoulder = chest + P(.20 * s, 0, -.025);
+      final shoulder = chest + lean + P(.20 * s, 0, -.025).yaw(twist);
       final rest = P(.12 * s, .39, seat + (chief ? .30 : .13));
       final target = chief
           ? (s == side ? shoulder + P(.48 * s, .32, .032) : rest)
@@ -386,33 +461,35 @@ class _OfficialRig {
               _ => rest,
             };
       var hand = rest.mix(target, signal);
-      // Each hand greets one side: the chair faces the court with the near
-      // side on its +X hand; the attendant faces the other way.
-      final dir = chief ? s : -s;
-      final shakeTime = dir > 0 ? shakeNear : shakeFar;
-      final greeting = _Farewell.greet(shakeTime);
-      if (greeting > 0) {
-        const size = _Officials._size;
-        final goal = chief
-            ? (() {
-                final palm = _umpirePalm(dir, shakeTime);
-                return P(
-                  -palm.y / size,
-                  (palm.x + 3.80) / size,
-                  (palm.z - (1 - size) * chairHeight) / size,
-                );
-              })()
-            : (() {
-                final palm = _attendantPalm(dir, shakeTime);
-                return P(
-                  palm.y / size,
-                  (_Officials._aisle - palm.x) / size,
-                  palm.z / size,
-                );
-              })();
-        hand = hand.mix(goal, greeting);
+      if (s < 0 && visit != null) {
+        hand = hand.mix(P(-.17, .33, seat + (chief ? .31 : .13)), turn);
       }
-      final elbow = hinge(shoulder, hand, P(.62 * s, -.65, -1), .306, .29);
+      // Offer the right hand to either visitor. Convert the same contact
+      // point and approach axis used by the player's arm to seated space.
+      final offer = s > 0 ? greeting : .0;
+      var axis = const P(0, 1);
+      if (visit != null && offer > 0) {
+        const size = _Officials._size;
+        final palm = chief
+            ? _umpirePalm(visit.dir, t)
+            : _attendantPalm(visit.dir, t);
+        final origin = chief
+            ? const P(-3.80, 0, (1 - size) * chairHeight)
+            : const P(_Officials._aisle, 0);
+        final angle = chief ? pi / 2 : -pi / 2;
+        final goal = (palm - origin).yaw(angle) * (1 / size);
+        axis = _visitorAxis(visit.dir, chief).yaw(angle) * -1;
+        final wrist =
+            goal + Body.gripOffset(axis, 1) * (handScale(offer) / size);
+        hand = hand.mix(wrist, offer);
+      }
+      final elbow = hinge(
+        shoulder,
+        hand,
+        P(.62 * s, -.65, -1).yaw(twist),
+        .306,
+        .29,
+      );
       body.bone(
         shoulder,
         elbow,
@@ -434,6 +511,17 @@ class _OfficialRig {
         skin,
         segments: 8,
       );
+      if (greets) {
+        final forward = (hand - elbow).unit.mix(axis, offer);
+        final curl = .24 + .73 * ease(.83, 1, offer);
+        body.oval(hand, .033, .033, .033, skin, segments: 10);
+        if (offer > .65) {
+          body.offeredHand = (wrist: hand, axis: forward, curl: curl);
+        } else {
+          body.openHand(hand, forward, s, skin, curl);
+        }
+        continue;
+      }
       final pointing = call == _Signal.inside && s == side;
       final fingers =
           hand +
