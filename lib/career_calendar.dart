@@ -228,54 +228,6 @@ class _CalendarState extends State<_Calendar> {
             child: FractionallySizedBox(widthFactor: 2 / 3, child: cards.last),
           );
         }
-        Widget arrow(int direction) => Align(
-          alignment: direction < 0
-              ? Alignment.centerLeft
-              : Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Material(
-              color: const Color(0xee0d2136),
-              shape: _cut.copyWith(side: const BorderSide(color: lime)),
-              elevation: 6,
-              shadowColor: Colors.black,
-              child: InkWell(
-                customBorder: _cut,
-                onTap: () => slide(direction),
-                child: SizedBox(
-                  width: 32,
-                  height: 52,
-                  child: Icon(
-                    direction < 0
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
-                    color: lime,
-                    size: 28,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        // A soft fade where more cards sit off screen.
-        Widget fade(bool left) => Positioned(
-          top: 0,
-          bottom: 0,
-          left: left ? 0 : null,
-          right: left ? null : 0,
-          width: 42,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: left ? Alignment.centerLeft : Alignment.centerRight,
-                  end: left ? Alignment.centerRight : Alignment.centerLeft,
-                  colors: const [Color(0xcc06121f), Color(0x0006121f)],
-                ),
-              ),
-            ),
-          ),
-        );
         return NotificationListener<ScrollMetricsNotification>(
           onNotification: (n) => track(n.metrics),
           child: NotificationListener<ScrollNotification>(
@@ -291,8 +243,8 @@ class _CalendarState extends State<_Calendar> {
                   itemBuilder: (_, i) =>
                       SizedBox(width: width, child: cards[i]),
                 ),
-                if (before > 1) ...[fade(true), arrow(-1)],
-                if (after > 1) ...[fade(false), arrow(1)],
+                if (before > 1) ..._railEdge(-1, slide),
+                if (after > 1) ..._railEdge(1, slide),
               ],
             ),
           ),
@@ -312,6 +264,57 @@ class _CalendarState extends State<_Calendar> {
       ),
     );
   }
+}
+
+/// One edge of a card rail while more cards sit off screen on that side:
+/// a soft fade and the lime arrow that turns the rail. Goes in a [Stack].
+List<Widget> _railEdge(int direction, ValueChanged<int> slide) {
+  final left = direction < 0;
+  return [
+    Positioned(
+      top: 0,
+      bottom: 0,
+      left: left ? 0 : null,
+      right: left ? null : 0,
+      width: 42,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: left ? Alignment.centerLeft : Alignment.centerRight,
+              end: left ? Alignment.centerRight : Alignment.centerLeft,
+              colors: const [Color(0xcc06121f), Color(0x0006121f)],
+            ),
+          ),
+        ),
+      ),
+    ),
+    Align(
+      alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Material(
+          color: const Color(0xee0d2136),
+          shape: _cut.copyWith(side: const BorderSide(color: lime)),
+          elevation: 6,
+          shadowColor: Colors.black,
+          child: InkWell(
+            customBorder: _cut,
+            onTap: () => slide(direction),
+            child: SizedBox(
+              width: 32,
+              height: 52,
+              child: Icon(
+                left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                color: lime,
+                size: 28,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ];
 }
 
 /// Header of the milestone card: the act plate, the act and the count,

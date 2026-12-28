@@ -319,6 +319,29 @@ World rank|Hạng thế giới
 Purse|Tiền
 Milestones|Cột mốc
 Enter a name to begin|Nhập tên để bắt đầu
+Full|Cả cây
+Front|Mặt trước
+Side|Cạnh bên
+Head|Đầu vợt
+Throat|Cổ vợt
+Grip|Cán vợt
+Smash and clear speed|Tốc độ đập và phông cầu
+Control on late shots|Kiểm soát khi đánh muộn
+Play style|Lối chơi
+Attacking|Tấn công
+Precise|Chính xác
+In your locker|Đã có trong tủ
+vs racket in use|so với vợt đang dùng
+Stop turning|Dừng tự xoay
+Turn by itself|Tự xoay
+owned|đang có
+All gear|Tất cả
+Basic|Phổ thông
+Advanced|Nâng cao
+Premium|Cao cấp
+Zoom in|Phóng to
+Zoom out|Thu nhỏ
+Reset view|Về ban đầu
 Drag to rotate|Kéo để xoay
 Full body|Toàn thân
 Close-up|Cận cảnh
@@ -780,6 +803,7 @@ Need|Cần
 Top 8 in Race needed|Cần vào tốp 8 đua điểm
 Save changed. Please reopen your profile.|Bản lưu đã thay đổi. Vui lòng mở lại hồ sơ.
 Equipment locked during competition|Trang bị bị khóa khi đang thi đấu
+Locked for the event|Khóa khi thi đấu
 Cannot use this item|Không thể dùng vật phẩm này
 Used|Đã dùng
 Insufficient funds|Không đủ tiền

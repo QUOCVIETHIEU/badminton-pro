@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -9 128 128">
+  <title>Rally Court mark</title>
+  <polygon points="16,6 82,6 71,22 30,22" fill="#0b1c2e" stroke="#0b1c2e" stroke-width=".5"/>
+  <polygon points="82,6 98,24 76,29 71,22" fill="#1b3147" stroke="#1b3147" stroke-width=".5"/>
+  <polygon points="98,24 90,45 72,38 76,29" fill="#2b465f" stroke="#2b465f" stroke-width=".5"/>
+  <polygon points="90,45 60,57 38,56 72,38" fill="#3b5a76" stroke="#3b5a76" stroke-width=".5"/>
+  <polygon points="38,56 60,57 102,102 76,97" fill="#0b1c2e" stroke="#0b1c2e" stroke-width=".5"/>
+  <polygon points="22,30 31,30 18,66 -2,104 8,66" fill="#9ccb16" stroke="#9ccb16" stroke-width=".5"/>
+  <polygon points="31,30 40,30 28,66 -2,104 18,66" fill="#79a30a" stroke="#79a30a" stroke-width=".5"/>
+</svg>

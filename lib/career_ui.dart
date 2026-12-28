@@ -20,8 +20,13 @@ Widget _heading(String text, [double size = 24]) => _T(
     letterSpacing: -.6,
   ),
 );
-Widget _box(List<Widget> children, {Color color = _panel}) => Container(
-  padding: const EdgeInsets.all(16),
+Widget _box(
+  List<Widget> children, {
+  Color color = _panel,
+  double pad = 16,
+  double gap = 9,
+}) => Container(
+  padding: EdgeInsets.all(pad),
   decoration: ShapeDecoration(
     gradient: LinearGradient(
       begin: Alignment.topLeft,
@@ -33,7 +38,7 @@ Widget _box(List<Widget> children, {Color color = _panel}) => Container(
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
-    spacing: 9,
+    spacing: gap,
     children: children,
   ),
 );
@@ -78,6 +83,9 @@ class _CareerMenuState extends State<CareerMenu> {
   String nation = 'VN', division = 'MS', category = 'Racket';
   final name = TextEditingController();
   int tab = 0;
+
+  /// Class of gear the Store shows; null shows them all.
+  _Grade? grade;
   void go(int page, {String? gear}) => setState(() {
     tab = page;
     if (gear != null) category = gear;
@@ -543,12 +551,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                   icon: const Icon(Icons.arrow_back_rounded),
                                 ),
                               if (s == null) ...[
-                                const Icon(
-                                  Icons.sports_tennis_rounded,
-                                  color: lime,
-                                ),
-                                const SizedBox(width: 10),
-                                _caption('RALLY COURT'),
+                                const _BrandLogo(17),
                                 const Spacer(),
                                 TextButton.icon(
                                   onPressed: () => Navigator.push(
@@ -562,13 +565,17 @@ class _CareerMenuState extends State<CareerMenu> {
                                   ),
                                   label: const _T('Quick Match'),
                                 ),
-                              ] else if (_roadPages.contains(tab)) ...[
-                                // Road is its own screen: title, its pages,
-                                // and the arrow back to the main menu.
-                                const Icon(Icons.route_rounded, color: lime),
+                              ] else if (_section case (
+                                final icon,
+                                final title,
+                              )) ...[
+                                // Its own screen: title, its pages, and the
+                                // arrow back to the main menu.
+                                Icon(icon, color: lime),
                                 const SizedBox(width: 8),
-                                _heading('Road', 21),
-                                // A breadcrumb chevron: the pages belong to Road.
+                                _heading(title, 21),
+                                // A breadcrumb chevron: the pages belong to
+                                // the title.
                                 const Padding(
                                   padding: EdgeInsets.symmetric(horizontal: 6),
                                   child: Icon(
@@ -578,24 +585,11 @@ class _CareerMenuState extends State<CareerMenu> {
                                   ),
                                 ),
                                 Expanded(child: _navigation()),
-                              ] else if (_rankPages.contains(tab)) ...[
-                                // Rankings, like Road: title, its pages and
-                                // the arrow back to the main menu.
-                                const Icon(
-                                  Icons.leaderboard_rounded,
-                                  color: lime,
-                                ),
-                                const SizedBox(width: 8),
-                                _heading('Rankings', 21),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 6),
-                                  child: Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Color(0x99d4ff3f),
-                                    size: 22,
-                                  ),
-                                ),
-                                Expanded(child: _navigation()),
+                                if (_shopPages.contains(tab)) ...[
+                                  const SizedBox(width: 8),
+                                  _moneyChip(s.money),
+                                  const SizedBox(width: 4),
+                                ],
                               ] else ...[
                                 Expanded(child: _navigation()),
                                 const SizedBox(width: 8),
@@ -615,9 +609,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                 ),
                                 const SizedBox(width: 6),
                               ],
-                              if (!_roadPages.contains(tab) &&
-                                      !_rankPages.contains(tab) ||
-                                  s == null)
+                              if (_section == null || s == null)
                                 _headerIcon(
                                   Icons.settings_rounded,
                                   _tr('Settings'),
@@ -1152,7 +1144,7 @@ class _CareerMenuState extends State<CareerMenu> {
     spacing: 10,
     children: [
       _fit(_caption('OFFLINE CAREER   /   01')),
-      _fit(_heading('RALLY COURT', 36)),
+      _fit(const _BrandLogo(34)),
       if (slots.length > 1) ...[
         const _T('Choose one player to keep using for your career.'),
         DropdownButton<String>(
@@ -1189,8 +1181,78 @@ class _CareerMenuState extends State<CareerMenu> {
   static const _roadPages = {6, 1, 7, 5};
   // Rankings has two pages: the world ranking and the event in progress.
   static const _rankPages = {4, 8};
+  // The store, and the same shelves showing only what the player owns.
+  static const _shopPages = {3, 2};
+
+  /// The section the open page belongs to, or null on the main menu.
+  (IconData, String)? get _section => _roadPages.contains(tab)
+      ? (Icons.route_rounded, 'Road')
+      : _rankPages.contains(tab)
+      ? (Icons.leaderboard_rounded, 'Rankings')
+      : _shopPages.contains(tab)
+      ? (Icons.shopping_bag_rounded, 'Store')
+      : null;
+
+  /// The store's tray: the locker switch, then a page for each kind of
+  /// gear. On a phone only the open pages keep their icons, so all fit.
+  Widget _shopTray() {
+    final owned = tab == 2;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final roomy = box.maxWidth > 590;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _trayBox([
+              // The locker is its icon alone; the name shows on a long press.
+              IconButton(
+                tooltip: _tr('Locker'),
+                isSelected: owned,
+                onPressed: () => go(owned ? 3 : 2),
+                icon: const Icon(Icons.inventory_2_rounded, size: 16),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(36, 28),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: owned
+                      ? const Color(0xff1f5f88)
+                      : Colors.transparent,
+                  foregroundColor: owned ? _aqua : _muted,
+                  shape: owned
+                      ? _cut.copyWith(
+                          side: const BorderSide(color: Color(0x997fd6ff)),
+                        )
+                      : _cut,
+                ),
+              ),
+              const SizedBox(
+                width: 1,
+                height: 18,
+                child: ColoredBox(color: Color(0x554ea8df)),
+              ),
+              for (final k in _gearIcons.keys)
+                _subNav(
+                  k,
+                  _gearIcons[k]!,
+                  k == category,
+                  () => go(tab, gear: k),
+                  glyph: _GearIcon(
+                    k,
+                    size: 15,
+                    color: k == category ? _aqua : _muted,
+                  ),
+                  compact: !roomy,
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 
   Widget _navigation() {
+    if (_shopPages.contains(tab)) return _shopTray();
     if (_rankPages.contains(tab)) {
       return _tray([
         (4, 'World ranking', Icons.public_rounded),
@@ -1200,42 +1262,13 @@ class _CareerMenuState extends State<CareerMenu> {
     if (_roadPages.contains(tab)) {
       // Road's pages sit together in one small tray, a level below the
       // title, rather than as top-level tabs.
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: ShapeDecoration(
-                color: const Color(0x99061120),
-                shape: _cut.copyWith(
-                  side: const BorderSide(color: Color(0x404ea8df)),
-                ),
-              ),
-              child: Row(
-                spacing: 2,
-                children: [
-                  for (final (i, label, icon) in [
-                    (6, 'Tour map', Icons.map_rounded),
-                    (1, 'Calendar', Icons.calendar_month),
-                    (7, 'Completed', Icons.military_tech_rounded),
-                    (5, 'Journal', Icons.emoji_events_rounded),
-                  ])
-                    _subNav(label, icon, tab == i, () => go(i)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+      return _tray([
+        (6, 'Tour map', Icons.map_rounded),
+        (1, 'Calendar', Icons.calendar_month),
+        (7, 'Completed', Icons.military_tech_rounded),
+        (5, 'Journal', Icons.emoji_events_rounded),
+      ]);
     }
-    // The Road tab owns its sub-pages; Rankings stands alone.
-    final section = switch (tab) {
-      0 => 0,
-      2 || 3 => 3,
-      4 => 4,
-      _ => 6,
-    };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -1245,9 +1278,9 @@ class _CareerMenuState extends State<CareerMenu> {
             (0, 'Home', Icons.person_rounded),
             (6, 'Road', Icons.route_rounded),
             (3, 'Store', Icons.shopping_bag_rounded),
+            (4, 'Rankings', Icons.leaderboard_rounded),
           ])
-            _nav(label, icon, section == i, () => go(i)),
-          _nav('Rankings', Icons.leaderboard_rounded, tab == 4, () => go(4)),
+            _nav(label, icon, tab == i, () => go(i)),
         ],
       ),
     );
@@ -1331,85 +1364,83 @@ class _CareerMenuState extends State<CareerMenu> {
     ),
   );
 
-  /// A page inside Road's tray: smaller than a main tab.
+  Widget _trayBox(List<Widget> pages) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: ShapeDecoration(
+      color: const Color(0x99061120),
+      shape: _cut.copyWith(side: const BorderSide(color: Color(0x404ea8df))),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, spacing: 2, children: pages),
+  );
+
   /// A page's sub-pages in one small tray, as Road and Rankings use.
   Widget _tray(List<(int, String, IconData)> pages) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: ShapeDecoration(
-            color: const Color(0x99061120),
-            shape: _cut.copyWith(
-              side: const BorderSide(color: Color(0x404ea8df)),
-            ),
-          ),
-          child: Row(
-            spacing: 2,
-            children: [
-              for (final (i, label, icon) in pages)
-                _subNav(label, icon, tab == i, () => go(i)),
-            ],
-          ),
-        ),
-      ],
-    ),
+    child: _trayBox([
+      for (final (i, label, icon) in pages)
+        _subNav(label, icon, tab == i, () => go(i)),
+    ]),
   );
 
-  Widget _subNav(String title, IconData icon, bool on, VoidCallback tap) =>
-      TextButton.icon(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 28),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          backgroundColor: on ? const Color(0xff1f5f88) : Colors.transparent,
-          foregroundColor: on ? white : _muted,
-          shape: on
-              ? _cut.copyWith(side: const BorderSide(color: Color(0x997fd6ff)))
-              : _cut,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontStyle: FontStyle.italic,
-            fontSize: 12.5,
-          ),
-        ),
-        icon: Icon(
-          icon,
-          // The medal glyph is narrow, so it is drawn larger to match.
-          size: icon == Icons.military_tech_rounded ? 16 : 14,
-          color: on ? _aqua : null,
-        ),
-        label: _T(title),
-        onPressed: tap,
-      );
-
-  Widget _nav(
+  /// A page inside a tray: smaller than a main tab. When [compact] only the
+  /// open page shows its icon.
+  Widget _subNav(
     String title,
     IconData icon,
     bool on,
     VoidCallback tap, {
-    bool minor = false,
+    Widget? glyph,
+    bool compact = false,
   }) => TextButton.icon(
     style: TextButton.styleFrom(
-      backgroundColor: on ? const Color(0xff1a557b) : Colors.transparent,
+      minimumSize: const Size(0, 28),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: on ? const Color(0xff1f5f88) : Colors.transparent,
       foregroundColor: on ? white : _muted,
-      shadowColor: _aqua,
-      elevation: on ? 3 : 0,
       shape: on
           ? _cut.copyWith(side: const BorderSide(color: Color(0x997fd6ff)))
           : _cut,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      textStyle: TextStyle(
-        fontWeight: FontWeight.w900,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 5),
+      textStyle: const TextStyle(
+        fontWeight: FontWeight.w800,
         fontStyle: FontStyle.italic,
-        fontSize: minor ? 13 : 15,
+        fontSize: 12.5,
       ),
     ),
-    icon: Icon(icon, size: 17),
+    icon: compact && !on
+        ? null
+        : glyph ??
+              Icon(
+                icon,
+                // The medal glyph is narrow, so it is drawn larger to match.
+                size: icon == Icons.military_tech_rounded ? 16 : 14,
+                color: on ? _aqua : null,
+              ),
     label: _T(title),
     onPressed: tap,
   );
+
+  Widget _nav(String title, IconData icon, bool on, VoidCallback tap) =>
+      TextButton.icon(
+        style: TextButton.styleFrom(
+          backgroundColor: on ? const Color(0xff1a557b) : Colors.transparent,
+          foregroundColor: on ? white : _muted,
+          shadowColor: _aqua,
+          elevation: on ? 3 : 0,
+          shape: on
+              ? _cut.copyWith(side: const BorderSide(color: Color(0x997fd6ff)))
+              : _cut,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w900,
+            fontStyle: FontStyle.italic,
+            fontSize: 15,
+          ),
+        ),
+        icon: Icon(icon, size: 17),
+        label: _T(title),
+        onPressed: tap,
+      );
 
   Widget _content(Season s) {
     if (tab == 0) return _home(s);
@@ -1533,6 +1564,27 @@ class _CareerMenuState extends State<CareerMenu> {
 
   void _tryItem(Season s, RowData i) {
     final outfit = _outfit(s, preview: i);
+    if (i['category'] == 'Racket') {
+      final finish = outfit['Racket']!;
+      showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xd9020811),
+        builder: (_) {
+          final all = s.items.where((r) => r['category'] == 'Racket');
+          return _RacketViewer(
+            i,
+            _Gear.closeUp(finish),
+            finish,
+            worn: all.where((r) => r['equipped'] != null).firstOrNull,
+            best: all.fold(
+              0,
+              (m, r) => max(m, max(r.numAt('power'), r.numAt('accuracy'))),
+            ),
+          );
+        },
+      );
+      return;
+    }
     final body = pose(
       blue: true,
       time: 1,

@@ -22,13 +22,15 @@ void main() {
   );
 
   // Road swaps the header to Tour map, Calendar and Journal; the back arrow
-  // (null) returns to the main menu. Locker opens from the Store.
+  // (null) returns to the main menu. The Store swaps it to the Locker and
+  // each kind of gear.
   const pages = [
     'Road',
     'Calendar',
     null,
     'Store',
     'Locker',
+    null,
     'Rankings',
     'Event standings',
     null,
@@ -80,15 +82,27 @@ void main() {
         await press(
           title == null
               ? find.byIcon(Icons.arrow_back_rounded)
+              : title == 'Locker'
+              ? find.byIcon(Icons.inventory_2_rounded)
               : find.widgetWithText(TextButton, title),
         );
         await settle();
         await tester.pump(const Duration(seconds: 1));
         if (title == 'Store') {
           for (final cat in ['Shoes', 'Kit', 'Accessory', 'Drink', 'Racket']) {
-            await press(find.widgetWithText(ChoiceChip, cat));
+            await press(find.widgetWithText(TextButton, cat));
             await settle();
           }
+          // The class tabs narrow the rail, which shows four cards at once.
+          for (final grade in ['Basic', 'Advanced', 'Premium', 'All gear']) {
+            await press(find.widgetWithText(TextButton, grade));
+            await settle();
+          }
+          Finder arrow(IconData icon) => find.widgetWithIcon(InkWell, icon);
+          expect(arrow(Icons.chevron_left_rounded), findsNothing);
+          await press(arrow(Icons.chevron_right_rounded));
+          await settle();
+          expect(arrow(Icons.chevron_left_rounded), findsOneWidget);
         }
       }
       expect(find.textContaining('CAREER ROAD'), findsOneWidget);

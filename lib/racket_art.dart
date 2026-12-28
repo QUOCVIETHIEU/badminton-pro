@@ -1,0 +1,1523 @@
+part of 'main.dart';
+
+/// How a gear surface takes light: its colour, how sharply it reflects the
+/// studio lamps, how metallic the reflection is and how much it glows.
+typedef _Mat = ({int color, double gloss, double metal, double glow});
+
+_Mat _mat(int color, {double gloss = .25, double metal = 0, double glow = 0}) =>
+    (color: color, gloss: gloss, metal: metal, glow: glow);
+
+int _mixRgb(int a, int b, double t) {
+  int c(int s) {
+    final x = (a >> s) & 255, y = (b >> s) & 255;
+    return (x + (y - x) * t).round().clamp(0, 255) << s;
+  }
+
+  return c(16) | c(8) | c(0);
+}
+
+/// A detailed product mesh for the store. It is built once per design and
+/// kept, so a card or a turntable only rotates and lights it.
+class _Gear {
+  final points = <P>[], normals = <P>[];
+  final mats = <_Mat>[];
+  final faces = <Face>[];
+
+  /// Draw order nudge, in metres toward the viewer, for the faces added
+  /// next. Parts set into one another need it: faces are sorted whole.
+  double lift = 0;
+  final lifts = <double>[];
+
+  /// Adds a grid of [rows] by [cols] points. Separate patches never share
+  /// vertices, so colours and bevels meet at a crisp edge. Normals point
+  /// away from [core]. [wrap] smooths across a tube whose last column
+  /// repeats the first.
+  void patch(
+    int rows,
+    int cols,
+    P Function(int i, int j) at,
+    _Mat Function(int i, int j) mat,
+    P Function(int i) core, {
+    bool wrap = false,
+  }) {
+    final start = points.length;
+    for (var i = 0; i < rows; i++) {
+      for (var j = 0; j < cols; j++) {
+        points.add(at(i, j));
+        mats.add(mat(i, j));
+      }
+    }
+    P p(int i, int j) => points[start + i * cols + j];
+    var facing = 0.0;
+    final found = <P>[];
+    for (var i = 0; i < rows; i++) {
+      for (var j = 0; j < cols; j++) {
+        final edge = j == 0 || j == cols - 1;
+        final across = wrap && edge
+            ? p(i, 1) - p(i, cols - 2)
+            : p(i, min(cols - 1, j + 1)) - p(i, max(0, j - 1));
+        final along = p(min(rows - 1, i + 1), j) - p(max(0, i - 1), j);
+        final n = across.cross(along).unit;
+        facing += n.dot(p(i, j) - core(i));
+        found.add(n);
+      }
+    }
+    final flip = facing < 0;
+    normals.addAll(flip ? found.map((n) => n * -1) : found);
+    for (var i = 0; i + 1 < rows; i++) {
+      for (var j = 0; j + 1 < cols; j++) {
+        lifts
+          ..add(lift)
+          ..add(lift);
+        final a = start + i * cols + j, b = a + 1, c = a + cols, d = c + 1;
+        if (flip) {
+          faces
+            ..add((a, c, b))
+            ..add((b, c, d));
+        } else {
+          faces
+            ..add((a, b, c))
+            ..add((b, d, c));
+        }
+      }
+    }
+  }
+
+  /// A smooth round tube along [path].
+  void tube(
+    int rows,
+    P Function(int i) path,
+    double radius,
+    _Mat Function(int i) mat, {
+    int sides = 6,
+  }) => patch(
+    rows,
+    sides + 1,
+    (i, j) {
+      final axis = (path(min(rows - 1, i + 1)) - path(max(0, i - 1))).unit;
+      final u = axis.cross(const P(0, 1, 0)).unit, v = axis.cross(u);
+      final t = 2 * pi * j / sides;
+      return path(i) + u * (radius * cos(t)) + v * (radius * sin(t));
+    },
+    (i, _) => mat(i),
+    path,
+    wrap: true,
+  );
+
+  /// A turned part around the racket's long axis: (height, radius) pairs.
+  /// With [flat] every side is a separate facet, as on a cut metal cap.
+  void lathe(
+    List<(double z, double r)> profile,
+    _Mat Function(int i, int j) mat, {
+    int sides = 28,
+    bool flat = false,
+    double squash = 1,
+  }) {
+    // Each step of the profile is its own band, for hard machined edges.
+    P at((double, double) k, double t) =>
+        P(k.$2 * cos(t), k.$2 * squash * sin(t), k.$1);
+    for (var b = 0; b + 1 < profile.length; b++) {
+      P core(int i) => P(0, 0, (profile[b].$1 + profile[b + 1].$1) / 2);
+      if (flat) {
+        for (var s = 0; s < sides; s++) {
+          patch(
+            2,
+            2,
+            (i, j) => at(profile[b + i], 2 * pi * (s + j + .5) / sides),
+            (_, _) => mat(b, s),
+            core,
+          );
+        }
+      } else {
+        patch(
+          2,
+          sides + 1,
+          (i, j) => at(profile[b + i], 2 * pi * j / sides),
+          (_, j) => mat(b, j),
+          core,
+          wrap: true,
+        );
+      }
+    }
+  }
+
+  /// Butt and tip, along the racket.
+  late final low = points.map((p) => p.z).reduce(min);
+  late final high = points.map((p) => p.z).reduce(max);
+
+  static final _plain = <Finish, _Gear>{};
+
+  /// Any racket for the close look: its showpiece, or else the simple mesh
+  /// the court uses, lit like a product.
+  static _Gear closeUp(Finish f) =>
+      racket(f) ??
+      _plain.putIfAbsent(f, () {
+        final b = Body(
+          true,
+          detail: true,
+          outfit: {'Racket': f},
+        )..racket(const P(0, 0), const P(0, 0, gripToCenter), const P(0, 1, 0));
+        return _Gear()
+          ..points.addAll([
+            // End the shaft just inside its sleeve: running on through it,
+            // the two show through each other up close.
+            for (final p in b.points)
+              (p.z - (gripToCenter - .128)).abs() < 1e-6 &&
+                      (p.flat.length - .005).abs() < 1e-4
+                  ? P(p.x, p.y, p.z - .042)
+                  : p,
+          ])
+          ..normals.addAll(b.normals)
+          ..mats.addAll([for (final c in b.colors) _mat(c, gloss: .7)])
+          ..faces.addAll(b.faces)
+          ..lifts.addAll(List.filled(b.faces.length, 0))
+          // The court mesh leaves the butt open, which shows up close.
+          ..lathe(const [
+            (-.056, .018),
+            (-.0575, .015),
+            (-.058, 0),
+          ], (_, _) => _mat(0x2a3444, gloss: .6));
+      });
+
+  static final _made = <Finish, _Gear?>{};
+
+  /// The showpiece mesh of a racket, or null for designs that still use
+  /// the simple one.
+  static _Gear? racket(Finish f) => _made.putIfAbsent(
+    f,
+    () => f.shape == 'Aero' && f.base == 0x101522 ? _solstice(f) : null,
+  );
+}
+
+/// Solstice Aero Force: a black carbon blade with lime armour, gold pins
+/// and the brand mark in the throat. Metres, handle at the origin, the long
+/// axis up and the face toward positive y.
+_Gear _solstice(Finish f) {
+  final g = _Gear();
+  // Proportions of a real frame: 675 mm long with a 250 by 200 mm head, a
+  // slim grip and a long shaft.
+  const mid = .430, tall = .125, wide = .0975;
+  final lime = f.trim, black = f.base;
+  final carbon = _mat(_mixRgb(black, 0x2c3a52, .35), gloss: 1, metal: .2);
+  final weave = _mat(_mixRgb(black, 0x5a6c88, .42), gloss: .85, metal: .45);
+  final matte = _mat(0x1a2130, gloss: .45);
+  final armour = _mat(lime, gloss: .95, metal: .1);
+  final gold = _mat(0xe9b44c, gloss: 1, metal: .9);
+  final steel = _mat(0x8f9db2, gloss: 1, metal: .95);
+  final gun = _mat(0x3a4457, gloss: 1, metal: .85);
+
+  // ── Head ──────────────────────────────────────────────────────────────
+  // s runs from the tip (0) round to the throat (pi), on either side.
+  P rim(double s, double side) {
+    final x = cos(s), y = sin(s) * side;
+    return P(
+      wide * y * (1 + .03 * x),
+      0,
+      mid + tall * x * (1.10 - .10 * x * x),
+    );
+  }
+
+  // The frame swells into a blade near the throat and thins at the tip.
+  double depth(double s) =>
+      1 + .34 * ease(1.75, 2.75, s) - .10 * (1 - ease(.2, 1.1, s));
+  double chord(double s) => 1 + .30 * ease(2.0, 2.9, s) + .12 * sin(s) * sin(s);
+  // Eight facets of the wedge: (outward, forward), sharp on the outside.
+  const h = .0058, d = .0070;
+  const section = [
+    (h, .0014),
+    (h * .30, d),
+    (-h * .62, d * .94),
+    (-h, .0030),
+    (-h, -.0030),
+    (-h * .62, -d * .94),
+    (h * .30, -d),
+    (h, -.0014),
+  ];
+  P skin(double s, double side, (double, double) k) {
+    final at = rim(s, side);
+    final ahead = rim(s + .01, side) - rim(s - .01, side);
+    // Outward in the plane of the head.
+    var out = P(ahead.z, 0, -ahead.x).unit;
+    if (out.dot(at - const P(0, 0, mid)) < 0) out = out * -1;
+    return at + out * (k.$1 * chord(s)) + P(0, k.$2 * depth(s), 0);
+  }
+
+  g.lift = .004;
+  // Colour blocks along the frame; each cut slants across the facets.
+  const cuts = [
+    0.0, .50, .56, .60, 1.16, 1.20, 1.25, 1.29, 1.34, 1.38, 1.41, //
+    2.30, 2.36, 2.82, pi,
+  ];
+  _Mat paint(int block, int facet, int step, int col) {
+    final face = facet == 1 || facet == 5;
+    final outer = facet == 0 || facet == 6;
+    final edge = facet == 7;
+    final inner = facet == 2 || facet == 3 || facet == 4;
+    return switch (block) {
+      0 => facet == 3 ? matte : (face || outer || edge ? matte : carbon),
+      1 => gold,
+      2 => carbon,
+      3 => inner ? carbon : armour,
+      5 || 7 || 9 => inner ? carbon : armour,
+      4 || 6 || 8 => carbon,
+      10 =>
+        edge
+            ? gold
+            : face
+            ? ((step ~/ 2).isEven ? weave : carbon)
+            : carbon,
+      11 => gold,
+      12 =>
+        inner || edge
+            ? carbon
+            : _mat(
+                _mixRgb(lime, black, .85 * ease(0, 13, step.toDouble())),
+                gloss: .7,
+                metal: .15,
+                glow: .08,
+              ),
+      _ => carbon,
+    };
+  }
+
+  // How far across the wedge each corner sits, for the slanted cuts.
+  const slant = [0.0, .035, .075, .10, .10, .075, .035, 0.0];
+  for (final side in [-1.0, 1.0]) {
+    for (var b = 0; b + 1 < cuts.length; b++) {
+      // The blade closes over the top of the throat.
+      g.lift = b >= 12 ? .010 : .004;
+      final steps = max(2, ((cuts[b + 1] - cuts[b]) / .034).ceil() + 1);
+      double cut(int n, int corner) =>
+          n == 0 || n == cuts.length - 1 ? cuts[n] : cuts[n] + slant[corner];
+      for (var e = 0; e < section.length; e++) {
+        double s(int i, int j) {
+          final c = (e + j) % section.length, t = i / (steps - 1);
+          return cut(b, c) + (cut(b + 1, c) - cut(b, c)) * t;
+        }
+
+        g.patch(
+          steps,
+          2,
+          (i, j) => skin(s(i, j), side, section[(e + j) % section.length]),
+          (i, j) => paint(b, e, i, j),
+          (i) => rim(s(i, 0), side),
+        );
+      }
+    }
+  }
+
+  // The maker's name along one side and the model along the other, both
+  // reading toward the tip so the head stays balanced. Strokes
+  // are drawn on a unit letter box and laid on the flat facet.
+  const script = {
+    'S': [(1.0, 1.0), (.0, 1.0), (.0, .5), (1.0, .5), (1.0, .0), (.0, .0)],
+    'O': [(.0, .0), (.0, 1.0), (1.0, 1.0), (1.0, .0), (.0, .0)],
+    'L': [(.0, 1.0), (.0, .0), (1.0, .0)],
+    'T': [(.0, 1.0), (1.0, 1.0), (.5, 1.0), (.5, .0)],
+    'I': [(.0, .0), (.0, 1.0)],
+    'C': [(1.0, 1.0), (.0, 1.0), (.0, .0), (1.0, .0)],
+    'A': [(.0, .0), (.0, 1.0), (1.0, 1.0), (1.0, .0), (1.0, .5), (.0, .5)],
+    'R': [(.0, .0), (.0, 1.0), (1.0, 1.0), (1.0, .5), (.0, .5), (1.0, .0)],
+    'F': [(1.0, 1.0), (.0, 1.0), (.0, .0), (.0, .5), (.8, .5)],
+    'E': [
+      (1.0, 1.0),
+      (.0, 1.0),
+      (.0, .0),
+      (1.0, .0),
+      (.0, .0),
+      (.0, .5),
+      (.8, .5),
+    ],
+  };
+  g.lift = .009;
+  for (final (side, face, word, size) in [
+    (1.0, 1.0, 'SOLSTICE', 1.0),
+    (-1.0, 1.0, 'AERO FORCE', .80),
+    (-1.0, -1.0, 'SOLSTICE', 1.0),
+    (1.0, -1.0, 'AERO FORCE', .80),
+  ]) {
+    // The top of the letters points away from the head on the first side
+    // and into it on the other: the same way up across the racket.
+    final outward = side == face;
+    var pen = 2.21;
+    for (final letter in word.split('')) {
+      if (letter == ' ') {
+        pen -= .05;
+        continue;
+      }
+      P on(double u, double v) {
+        // A lean of the letters matches the slashes.
+        final s = pen - (.062 * u + .018 * v) * size;
+        final a = skin(s, side, (h * .30, d * face));
+        final b = skin(s, side, (-h * .62, d * .94 * face));
+        final up = outward ? v : 1 - v;
+        return b.mix(a, .20 + .60 * up) + P(0, .00025 * face, 0);
+      }
+
+      final path = script[letter]!;
+      for (var i = 0; i + 1 < path.length; i++) {
+        final (u0, v0) = path[i];
+        final (u1, v1) = path[i + 1];
+        final a = on(u0, v0), b = on(u1, v1);
+        final way = (b - a).unit * .00052;
+        final off = way.cross(P(0, face, 0));
+        g.patch(
+          2,
+          2,
+          (i, j) => (i == 0 ? a - way : b + way) + off * (j == 0 ? -1 : 1),
+          (_, _) => _mat(0xf2f7ff, gloss: .3, glow: .35),
+          (_) => (a + b) * .5 - P(0, .01 * face, 0),
+        );
+      }
+      pen -= (letter == 'I' ? .036 : .098) * size;
+    }
+  }
+
+  // ── Strings ───────────────────────────────────────────────────────────
+  // Where the frame crosses a given width or height, by bisection.
+  double solve(double low, double high, double Function(double) f) {
+    final rising = f(high) > f(low);
+    for (var i = 0; i < 30; i++) {
+      final m = (low + high) / 2;
+      (f(m) < 0) == rising ? low = m : high = m;
+    }
+    return (low + high) / 2;
+  }
+
+  g.lift = 0;
+  // Strings stop at the inner wall, so none shows through the frame.
+  P wall(double s, double side) => skin(s, side, (-h * .92, 0));
+  final widest = solve(
+    .8,
+    2.2,
+    (s) => wall(s + .001, 1).x - wall(s - .001, 1).x,
+  );
+  const mains = 22, crosses = 23;
+  const mainGap = .0081, crossGap = .0104;
+  // The brand mark inked on the strings, the same way up as the inlay: the
+  // blades in lime and the H in white, so the two stay apart on the grid.
+  _Mat ink(P p) => switch (_markAt((p.z - mid) / .080, p.x / .080)) {
+    true => _mat(0xffffff, gloss: .4, glow: .75),
+    false => _mat(lime, gloss: .4, glow: .55),
+    null => _mat(0x8797a8, gloss: .4),
+  };
+
+  void grommet(P at, P out) {
+    g.lift = .005;
+    // A collar standing proud of the inner wall, where the string enters.
+    g.tube(
+      2,
+      (i) => at - out * (.0022 * i),
+      .00125,
+      (_) => _mat(0x2a3344, gloss: .5),
+      sides: 5,
+    );
+    g.lift = 0;
+  }
+
+  for (var m = 0; m < mains; m++) {
+    final x = (m - (mains - 1) / 2) * mainGap;
+    final top = wall(solve(0, widest, (s) => wall(s, 1).x - x.abs()), x.sign);
+    final low = wall(solve(widest, pi, (s) => wall(s, 1).x - x.abs()), x.sign);
+    const rows = 60;
+    P at(int i) {
+      final z = low.z + (top.z - low.z) * i / (rows - 1);
+      return P(x, .00055 * cos(pi * ((z - mid) / crossGap + m)), z);
+    }
+
+    g.tube(rows, at, .00052, (i) => ink(at(i)), sides: 4);
+    grommet(top, const P(0, 0, 1));
+    grommet(low, const P(0, 0, -1));
+  }
+  for (var c = 0; c < crosses; c++) {
+    final z = mid + (c - (crosses - 1) / 2) * crossGap;
+    if ((z - mid).abs() > tall * .92) continue;
+    final s = solve(0, pi, (s) => wall(s, 1).z - z);
+    final half = wall(s, 1).x;
+    const rows = 56;
+    P at(int i) {
+      final x = half * (2 * i / (rows - 1) - 1);
+      final n = x / mainGap + (mains - 1) / 2;
+      return P(x, -.00055 * cos(pi * (n + c - (crosses - 1) / 2)), z);
+    }
+
+    g.tube(rows, at, .00052, (i) => ink(at(i)), sides: 4);
+    for (final side in [-1.0, 1.0]) {
+      grommet(P(side * half, 0, z), P(side, 0, 0));
+    }
+  }
+
+  // ── Throat ────────────────────────────────────────────────────────────
+  // The shaft fans out into the blade: width and depth by height.
+  const neck = .247, crown = .3085;
+  const plate = [
+    (1.0, .25), (.55, 1.0), (-.55, 1.0), (-1.0, .25), //
+    (-1.0, -.25), (-.55, -1.0), (.55, -1.0), (1.0, -.25),
+  ];
+  double fan(double z) {
+    final t = ((z - neck) / (crown - neck)).clamp(.0, 1.0);
+    return .0036 + .0265 * pow(t, 2.3);
+  }
+
+  double thick(double z) => .0036 + .0032 * ease(neck, crown - .012, z);
+  for (var e = 0; e < plate.length; e++) {
+    P corner(double z, int c) {
+      final k = plate[c % plate.length];
+      return P(k.$1 * fan(z), k.$2 * thick(z), z);
+    }
+
+    // Small tiles, so the inlay and the blade sort cleanly against them.
+    const tiles = 7;
+
+    const rows = 22;
+    // Sides carry lime; the broad faces stay carbon behind the mark.
+    final flank = e == 0 || e == 2 || e == 4 || e == 6;
+    g.patch(
+      rows,
+      tiles,
+      (i, j) {
+        final z = neck + (crown - neck) * i / (rows - 1);
+        return corner(z, e).mix(corner(z, e + 1), j / (tiles - 1));
+      },
+      (i, _) => flank
+          ? _mat(
+              _mixRgb(lime, black, 1 - ease(3, 13, i.toDouble())),
+              gloss: .8,
+              metal: .15,
+              glow: .1,
+            )
+          : carbon,
+      (i) => P(0, 0, neck + (crown - neck) * i / (rows - 1)),
+    );
+  }
+  g.lift = .003;
+  // The Rally Court mark inlaid on both faces. It stands upright when the
+  // racket lies with its head to the right, like the names on the frame.
+  const at = .2868, unit = .0058;
+  for (final front in [1.0, -1.0]) {
+    for (final (:color, :shape) in _markFacets) {
+      P on((double, double) k) {
+        final z = at + unit * k.$1;
+        return P(unit * k.$2 * front, (thick(z) + .0002) * front, z);
+      }
+
+      final m = _mat(color, gloss: .8, metal: .15, glow: .22);
+      for (var i = 1; i + 1 < shape.length; i++) {
+        g.patch(
+          2,
+          2,
+          (r, c) => on(shape[r == 0 ? 0 : i + c]),
+          (_, _) => m,
+          (_) => const P(0, 0, at),
+        );
+      }
+    }
+  }
+
+  g.lift = .002;
+  // ── Shaft ─────────────────────────────────────────────────────────────
+  const foot = .076;
+  const bands = [
+    foot, .083, .0845, .090, .0915, .184, .188, .1915, .195, .198, .201, //
+    neck + .004,
+  ];
+  for (var b = 0; b + 1 < bands.length; b++) {
+    final long = bands[b + 1] - bands[b] > .02;
+    final rows = long ? 26 : 2;
+    const sides = 16;
+    g.patch(
+      rows,
+      sides + 1,
+      (i, j) {
+        final a = 2 * pi * j / sides;
+        final z = bands[b] + (bands[b + 1] - bands[b]) * i / (rows - 1);
+        // The slash marks lean round the shaft.
+        final lean = b >= 5 && b <= 10 && !(b == 10 && i == rows - 1)
+            ? .0022 * cos(a)
+            : b == 4 && i == rows - 1
+            ? .0022 * cos(a)
+            : .0;
+        return P(.0036 * cos(a), .0036 * sin(a), z + lean);
+      },
+      (i, j) => switch (b) {
+        1 || 3 => gold,
+        5 || 7 || 9 => armour,
+        _ => long && (i + j).isEven ? weave : carbon,
+      },
+      (i) => P(0, 0, bands[b] + (bands[b + 1] - bands[b]) * i / (rows - 1)),
+      wrap: true,
+    );
+  }
+
+  // ── Handle ────────────────────────────────────────────────────────────
+  g.lift = .012;
+  // Machined cone, lime ring, wound grip and a flared butt with the sun.
+  g.lathe(
+    const [(.0420, .0127), (.0460, .0130), (.0520, .0122)],
+    (_, _) => gun,
+    sides: 8,
+    flat: true,
+  );
+  g.lathe(const [
+    (.0520, .0111),
+    (.0545, .0111),
+  ], (_, _) => _mat(lime, gloss: .5, glow: .35));
+  g.lathe(
+    const [(.0545, .0115), (.0620, .0085), (.0700, .0061), (.0770, .0049)],
+    (b, _) => b == 1 ? steel : gun,
+    sides: 8,
+    flat: true,
+  );
+  g.lathe(const [
+    (.0770, .0049),
+    (.0785, .0043),
+    (.0795, .0036),
+  ], (_, _) => gold);
+  g.lift = 0;
+  const low = -.098, high = .0435, pitch = .0165;
+  // One ribbon wound up the handle. Each turn overlaps the one below, with
+  // a lime edge on the overlap and a soft pillow across its width.
+  const across = [
+    (.0, .0), (.02, .0011), (.12, .0013), (.13, .0010), (.35, .0012), //
+    (.65, .0009), (1.0, .0),
+  ];
+  const perTurn = 28;
+  final turns = (high - low) / pitch;
+  final wound = ((turns + 1) * perTurn).ceil();
+  for (final (from, to, m) in [
+    (0, 2, _mat(lime, gloss: .3, glow: .15)),
+    (2, 6, _mat(0x232c3d, gloss: .22)),
+  ]) {
+    g.patch(
+      wound + 1,
+      to - from + 1,
+      (i, j) {
+        final (w, lift) = across[from + j];
+        final a = 2 * pi * i / perTurn;
+        final z = (low + pitch * (i / perTurn - 1 + w)).clamp(low, high);
+        // Round with eight soft corners, like a real grip.
+        final r = .0114 + .0003 * cos(8 * a) + lift;
+        return P(r * cos(a), r * .94 * sin(a), z);
+      },
+      (_, _) => m,
+      (i) => P(0, 0, low + pitch * (i / perTurn - .5)),
+    );
+  }
+  g.lift = .012;
+  g.lathe(
+    const [(-.097, .0125), (-.101, .0132), (-.110, .0150), (-.114, .0143)],
+    (b, _) => b == 0 ? gold : gun,
+    sides: 8,
+    flat: true,
+  );
+  // The end plate, stepping in to a gold sun.
+  g.lathe(
+    const [(-.114, .0143), (-.1146, .0104), (-.1158, .0097), (-.116, .0000)],
+    (b, _) => b == 2 ? gold : (b == 1 ? _mat(lime, glow: .4) : gun),
+    sides: 24,
+  );
+  return g;
+}
+
+/// The view of a showpiece: [spin] about the handle, [tilt] toward the
+/// viewer, then [roll] in the plane of the screen.
+P Function(P) _gearView(double spin, double tilt, double roll) {
+  final cs = cos(spin), ss = sin(spin);
+  final ct = cos(tilt), st = sin(tilt);
+  final cr = cos(roll), sr = sin(roll);
+  // Result: x right, y toward the viewer, z up.
+  return (p) {
+    final x = -(p.x * cs - p.y * ss), y = p.x * ss + p.y * cs;
+    final v = y * ct - p.z * st, z = y * st + p.z * ct;
+    return P(x * cr + z * sr, v, z * cr - x * sr);
+  };
+}
+
+/// Light from a studio around the product: a soft box overhead, a tall
+/// strip light at each side and a dark floor.
+double _studioLight(double x, double z) {
+  final box = ease(.30, .48, z) * (1 - ease(.80, .97, z));
+  final strip = ease(.52, .66, x.abs()) * (1 - ease(.82, .95, x.abs()));
+  return .10 + .16 * (z + 1) / 2 + .95 * box + .5 * strip;
+}
+
+final _gearBuffers = _MeshBuffers();
+
+void _drawGear(
+  Canvas canvas,
+  _Gear g,
+  P Function(P) view,
+  P Function(P) turn,
+  Offset Function(P) place,
+) {
+  final n = g.points.length;
+  _gearBuffers.reserve(n, g.faces.length);
+  final xy = Float32List.sublistView(_gearBuffers.xy, 0, 2 * n);
+  final colors = Int32List.sublistView(_gearBuffers.shades, 0, n);
+  final depth = _gearBuffers.distances;
+  final key = const P(-.45, .62, .64).unit, fill = const P(.8, .45, -.2).unit;
+  for (var i = 0; i < n; i++) {
+    final p = view(g.points[i]), q = place(p), v = turn(g.normals[i]);
+    xy[2 * i] = q.dx;
+    xy[2 * i + 1] = q.dy;
+    depth[i] = p.y;
+    final m = g.mats[i];
+    // Mirror direction for a viewer straight ahead.
+    final facing = max(.0, v.y);
+    final shine = _studioLight(2 * facing * v.x, 2 * facing * v.z);
+    final diffuse =
+        .34 + .72 * max(.0, v.dot(key)) + .20 * max(.0, v.dot(fill));
+    final rimLight = pow(1 - facing, 3) * .30;
+    final body = diffuse * (1 - .72 * m.metal) + m.glow;
+    int channel(int shift, double tint) {
+      final c = ((m.color >> shift) & 255) / 255;
+      final mirror = (1 - m.metal) * .55 + c * m.metal * 1.25;
+      return (255 *
+              (c * body +
+                  mirror * m.gloss * shine * (m.metal > .5 ? 1.05 : .42) +
+                  rimLight * m.gloss * tint))
+          .round()
+          .clamp(0, 255);
+    }
+
+    colors[i] =
+        0xff000000 |
+        channel(16, .62) << 16 |
+        channel(8, .82) << 8 |
+        channel(0, 1);
+  }
+  // Back to front in tenth-millimetre bins, fine enough for woven strings.
+  final counts = _gearBuffers.counts, bins = _gearBuffers.bins;
+  var size = 0;
+  for (var i = 0; i < g.faces.length; i++) {
+    final (a, b, c) = g.faces[i];
+    final x = xy[2 * a], y = xy[2 * a + 1];
+    final area =
+        (xy[2 * b] - x) * (xy[2 * c + 1] - y) -
+        (xy[2 * b + 1] - y) * (xy[2 * c] - x);
+    if (area >= 0) {
+      bins[i] = -1;
+      continue;
+    }
+    final bin =
+        (4096 +
+                (depth[a] + depth[b] + depth[c]) * (10000 / 3) +
+                g.lifts[i] * 10000)
+            .round()
+            .clamp(0, _MeshBuffers.slots - 1);
+    bins[i] = bin;
+    counts[bin] += 3;
+  }
+  for (var i = 0; i < _MeshBuffers.slots; i++) {
+    final length = counts[i];
+    counts[i] = size;
+    size += length;
+  }
+  final order = Uint16List.sublistView(_gearBuffers.order, 0, size);
+  for (var i = 0; i < g.faces.length; i++) {
+    final bin = bins[i];
+    if (bin < 0) continue;
+    final at = counts[bin];
+    final (a, b, c) = g.faces[i];
+    order[at] = a;
+    order[at + 1] = b;
+    order[at + 2] = c;
+    counts[bin] = at + 3;
+  }
+  final mesh = ui.Vertices.raw(
+    ui.VertexMode.triangles,
+    xy,
+    colors: colors,
+    indices: order,
+  );
+  canvas.drawVertices(mesh, BlendMode.src, Paint()..color = white);
+  mesh.dispose();
+}
+
+/// Draws a showpiece racket to fill [area], with light spilling from the
+/// crystal.
+void _paintRacket(
+  Canvas canvas,
+  _Gear g,
+  Finish finish,
+  Rect area, {
+  double spin = 0,
+  double tilt = .12,
+  double roll = 0,
+}) {
+  final view = _gearView(spin, tilt, roll);
+  // Fit the racket face on, so it keeps its size while it turns.
+  final still = _gearView(0, tilt, roll);
+  Rect? box;
+  for (final p in g.points) {
+    final q = still(p);
+    final at = Rect.fromLTWH(q.x, -q.z, 0, 0);
+    box = box?.expandToInclude(at) ?? at;
+  }
+  final scale = min(area.width / box!.width, area.height / box.height);
+  Offset place(P p) => area.center + (Offset(p.x, -p.z) - box!.center) * scale;
+  _drawGear(canvas, g, view, view, place);
+}
+
+/// How the racket is held up to the viewer: where its own axes point, as
+/// (right, toward the viewer, up). Turning it always follows the finger,
+/// whichever way round it already is.
+class _Pose {
+  const _Pose(this.x, this.y, this.z);
+
+  /// Lying across the screen, tip up to the right.
+  factory _Pose.rest() => _Pose.lying(.12, .10);
+
+  /// Lying the same way, turned by [spin] about the handle.
+  factory _Pose.lying(double spin, double tilt) {
+    final view = _gearView(spin, tilt, 1.28);
+    return _Pose(
+      view(const P(1, 0)),
+      view(const P(0, 1)),
+      view(const P(0, 0, 1)),
+    );
+  }
+  final P x, y, z;
+
+  P call(P p) => x * p.x + y * p.y + z * p.z;
+
+  /// The front follows a drag of [dx] right and [dy] down, in radians.
+  _Pose drag(double dx, double dy) {
+    final ca = cos(dx), sa = sin(dx), cb = cos(dy), sb = sin(dy);
+    P turn(P p) {
+      final right = p.x * ca + p.y * sa, near = p.y * ca - p.x * sa;
+      return P(right, near * cb + p.z * sb, p.z * cb - near * sb);
+    }
+
+    return _Pose(turn(x), turn(y), turn(z));
+  }
+
+  /// Rolls the racket about its own handle.
+  _Pose roll(double a) =>
+      _Pose(x * cos(a) + y * sin(a), y * cos(a) - x * sin(a), z);
+
+  /// Part of the way [t] to [to], by the shortest turn.
+  _Pose toward(_Pose to, double t) {
+    final cosine = (x.dot(to.x) + y.dot(to.y) + z.dot(to.z) - 1) / 2;
+    final angle = acos(cosine.clamp(-1.0, 1.0));
+    if (angle < 1e-4) return to;
+    var axis = x.cross(to.x) + y.cross(to.y) + z.cross(to.z);
+    if (axis.length < 1e-3) {
+      // Half a turn: whatever moves least shows the axis.
+      axis = [
+        x + to.x,
+        y + to.y,
+        z + to.z,
+      ].reduce((a, b) => a.length > b.length ? a : b);
+    }
+    final n = axis.unit, c = cos(angle * t), s = sin(angle * t);
+    P turn(P v) => v * c + n.cross(v) * s + n * (n.dot(v) * (1 - c));
+    return _Pose(turn(x), turn(y), turn(z));
+  }
+
+  /// The space the racket takes on screen, in metres. It follows the butt
+  /// and the oval head, so it changes smoothly as the racket turns.
+  Rect frame(_Gear g) {
+    (double, double) span(double Function(P) of) {
+      final along = of(z), across = of(x).abs(), deep = of(y).abs();
+      final head = sqrt(pow(.133 * along, 2) + pow(.107 * across, 2));
+      final top = (g.high - .131) * along, end = g.low * along;
+      final butt = .016 * (across + deep);
+      return (min(top - head, end - butt), max(top + head, end + butt));
+    }
+
+    final (left, right) = span((p) => p.x);
+    final (low, high) = span((p) => p.z);
+    return Rect.fromLTRB(left, -high, right, -low);
+  }
+}
+
+/// The quick views of the racket viewer.
+enum _RacketView {
+  full('Full'),
+  front('Front'),
+  side('Side'),
+  head('Head'),
+  throat('Throat'),
+  grip('Grip');
+
+  const _RacketView(this.label);
+  final String label;
+
+  _Pose get pose => switch (this) {
+    full => _Pose.rest(),
+    front => _Pose.lying(0, 0),
+    side => _Pose.lying(1.45, .04),
+    head => _Pose.lying(.18, .06),
+    throat => _Pose.lying(.42, .10),
+    grip => _Pose.lying(.55, .16),
+  };
+
+  /// For a close view: the height on the racket it looks at, and how many
+  /// metres of it fill the height of the stage.
+  (double, double)? close(_Gear g) => switch (this) {
+    head => (g.high - .125, .20),
+    throat => (g.high - .272, .085),
+    grip => (.012, .125),
+    _ => null,
+  };
+}
+
+/// The racket on its stage, under a light in its own colour.
+class _RacketStage extends CustomPainter {
+  const _RacketStage(this.gear, this.finish, this.pose, this.zoom, this.pan);
+  final _Gear gear;
+  final Finish finish;
+  final _Pose pose;
+  final double zoom;
+  final Offset pan;
+
+  /// The part of the stage the racket keeps to: above the row of buttons.
+  static Rect room(Size size) {
+    final edge = size.shortestSide * .08;
+    return Rect.fromLTRB(
+      edge,
+      edge,
+      size.width - edge,
+      size.height - max(edge, 50),
+    );
+  }
+
+  /// Where the racket's middle goes at 1.0×: low in the room, clear of the
+  /// figures in the top corner.
+  static Offset middle(_Gear gear, _Pose pose, Size size) {
+    final area = room(size);
+    final slack = area.height - pose.frame(gear).height * fit(gear, pose, size);
+    return area.center + Offset(0, min(40, slack / 2));
+  }
+
+  /// Pixels to a metre at 1.0×.
+  static double fit(_Gear gear, _Pose pose, Size size) {
+    final box = pose.frame(gear), area = room(size);
+    return min(area.width / box.width, area.height / box.height);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final tint = Color(0xff000000 | finish.trim);
+    canvas.save();
+    canvas.clipRect(rect);
+    // A dark room with one soft lamp behind the racket and a breath of its
+    // own colour: nothing here competes with it.
+    canvas.drawRect(rect, Paint()..color = const Color(0xff060b14));
+    void lamp(Alignment at, double reach, Color color) => canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: at,
+          radius: reach,
+          colors: [
+            color,
+            color.withAlpha(color.a * 255 ~/ 3),
+            color.withAlpha(0),
+          ],
+          stops: const [0, .45, 1],
+        ).createShader(rect),
+    );
+    lamp(const Alignment(.1, -.1), 1.25, const Color(0xff24384f));
+    lamp(const Alignment(.55, -.45), .8, tint.withAlpha(20));
+    // Keep the whole racket centred, not its axis: the head is far bigger
+    // than the handle.
+    final box = pose.frame(gear),
+        middle = _RacketStage.middle(gear, pose, size);
+    final scale = fit(gear, pose, size) * zoom;
+    Offset place(P p) =>
+        middle + pan + (Offset(p.x, -p.z) - box.center) * scale;
+    _drawGear(canvas, gear, pose.call, pose.call, place);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RacketStage old) =>
+      old.pose != pose ||
+      old.zoom != zoom ||
+      old.pan != pan ||
+      old.gear != gear;
+}
+
+/// The store's close look at a racket. It turns slowly on its own until
+/// the player takes hold or stops it: drag to turn it any way, pinch, scroll
+/// or use the buttons to zoom, double-tap to put it back.
+class _RacketViewer extends StatefulWidget {
+  const _RacketViewer(
+    this.item,
+    this.gear,
+    this.finish, {
+    required this.best,
+    this.worn,
+  });
+  final RowData item;
+
+  /// The racket in use, to compare with.
+  final RowData? worn;
+
+  /// The highest power or accuracy any racket has; fills a bar.
+  final int best;
+  final _Gear gear;
+  final Finish finish;
+
+  @override
+  State<_RacketViewer> createState() => _RacketViewerState();
+}
+
+class _RacketViewerState extends State<_RacketViewer>
+    with SingleTickerProviderStateMixin {
+  static const _minZoom = .5, _maxZoom = 6.0, _perPixel = .009;
+  late final Ticker ticker;
+  Duration last = Duration.zero;
+  var pose = _Pose.rest();
+  double zoom = 1, _zoomFrom = 1;
+  Offset pan = Offset.zero;
+  // Turning speed left over from a flick, in radians a second.
+  Offset spin = Offset.zero;
+  bool auto = true, held = false;
+  // Where the zoom buttons are heading; a pinch or the wheel takes over.
+  double? _goal;
+  Size _size = Size.zero;
+  // The quick view on show, until the player moves the racket away from it.
+  _RacketView? view = _RacketView.full;
+  // On the way to a quick view: where from, where to and how far along.
+  ({_Pose from, _Pose to, double zoom, double goal, Offset pan, Offset end})?
+  _flight;
+  double _flown = 0;
+
+  void _open(_RacketView v) {
+    final to = v.pose;
+    var goal = 1.0;
+    var end = Offset.zero;
+    if (v.close(widget.gear) case (final at, final height)?) {
+      final base = _RacketStage.fit(widget.gear, to, _size);
+      goal = (_RacketStage.room(_size).height / height / base).clamp(
+        1.0,
+        _maxZoom,
+      );
+      final spot = to(P(0, 0, at));
+      end =
+          (to.frame(widget.gear).center - Offset(spot.x, -spot.z)) *
+              (base * goal) +
+          _RacketStage.room(_size).center -
+          _RacketStage.middle(widget.gear, to, _size);
+    }
+    setState(() {
+      view = v;
+      auto = v == _RacketView.full;
+      spin = Offset.zero;
+      _goal = null;
+      _flown = 0;
+      _flight = (
+        from: pose,
+        to: to,
+        zoom: zoom,
+        goal: goal,
+        pan: pan,
+        end: end,
+      );
+    });
+  }
+
+  void _fly(double dt) {
+    final f = _flight!;
+    _flown = min(1, _flown + dt / .6);
+    final t = Curves.easeInOutCubic.transform(_flown);
+    setState(() {
+      pose = f.from.toward(f.to, t);
+      zoom = f.zoom * pow(f.goal / f.zoom, t);
+      // Moves with the zoom, so the part looked at travels straight in.
+      final change = f.goal - f.zoom;
+      pan = Offset.lerp(
+        f.pan,
+        f.end,
+        change.abs() < .01 ? t : (zoom - f.zoom) / change,
+      )!;
+      if (_flown == 1) _flight = null;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    ticker = createTicker((now) {
+      final dt = min(.05, (now - last).inMicroseconds / 1e6);
+      last = now;
+      if (_flight != null) {
+        _fly(dt);
+        return;
+      }
+      if (_goal case final goal?) {
+        setState(() {
+          final near = (goal / zoom - 1).abs() < .004;
+          _zoomTo(
+            near ? goal : zoom * pow(goal / zoom, 1 - exp(-13 * dt)),
+            Offset.zero,
+            _size,
+          );
+          if (near) _goal = null;
+        });
+      }
+      if (auto && !held) {
+        setState(() => pose = pose.roll(.45 * dt));
+      } else if (!held && spin != Offset.zero) {
+        setState(() {
+          pose = pose.drag(spin.dx * dt, spin.dy * dt);
+          spin = spin.distance < .03 ? Offset.zero : spin * exp(-2.4 * dt);
+        });
+      }
+    })..start();
+  }
+
+  @override
+  void dispose() {
+    ticker.dispose();
+    super.dispose();
+  }
+
+  /// Zooms to [to], keeping the spot at [focal] under the finger. The
+  /// offset is measured from the middle of the stage.
+  void _zoomTo(double to, Offset focal, Size size) {
+    to = to.clamp(_minZoom, _maxZoom);
+    pan = focal - (focal - pan) * (to / zoom);
+    zoom = to;
+    _keepInView(size);
+  }
+
+  void _keepInView(Size size) {
+    // Smaller than the view, the racket stays centred.
+    final room = size.center(Offset.zero) * (1.25 * max(.0, zoom - 1));
+    pan = Offset(
+      pan.dx.clamp(-room.dx, room.dx),
+      pan.dy.clamp(-room.dy, room.dy),
+    );
+  }
+
+  void _step(double by) => setState(() {
+    final from = _goal ?? zoom;
+    final to = (from * by).clamp(_minZoom, _maxZoom);
+    // The buttons always stop at 1.0× on their way past it.
+    _goal = (from - 1) * (to - 1) < -1e-6 ? 1 : to;
+    _flight = null;
+    view = null;
+  });
+
+  Widget _control(
+    IconData icon,
+    String tip,
+    VoidCallback? tap, {
+    bool on = false,
+  }) => IconButton(
+    onPressed: tap,
+    tooltip: _tr(tip),
+    icon: Icon(icon, size: 17),
+    color: on ? lime : _ice,
+    disabledColor: const Color(0x44acbfd4),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
+
+  Widget _controls() {
+    const rule = SizedBox(
+      width: 1,
+      height: 14,
+      child: ColoredBox(color: Color(0x26ffffff)),
+    );
+    final target = _goal ?? zoom;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xa60a1422),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x24ffffff)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _control(
+              auto ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              auto ? 'Stop turning' : 'Turn by itself',
+              () => setState(() {
+                _flight = null;
+                auto = !auto;
+                spin = Offset.zero;
+              }),
+              on: auto,
+            ),
+            rule,
+            _control(
+              Icons.remove_rounded,
+              'Zoom out',
+              target > _minZoom + .001 ? () => _step(1 / 1.5) : null,
+            ),
+            SizedBox(
+              width: 34,
+              child: Text(
+                '${zoom.toStringAsFixed(1)}×',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [ui.FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            _control(
+              Icons.add_rounded,
+              'Zoom in',
+              target < _maxZoom - .001 ? () => _step(1.5) : null,
+            ),
+            rule,
+            _control(
+              Icons.restart_alt_rounded,
+              'Reset view',
+              () => _open(_RacketView.full),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stage(Size size) => Listener(
+    onPointerSignal: (e) {
+      if (e is! PointerScrollEvent) return;
+      setState(() {
+        _goal = null;
+        _flight = null;
+        view = null;
+        _zoomTo(
+          zoom * exp(-e.scrollDelta.dy * .002),
+          e.localPosition - _RacketStage.middle(widget.gear, pose, size),
+          size,
+        );
+      });
+    },
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onDoubleTap: () => _open(_RacketView.full),
+      onScaleStart: (_) {
+        held = true;
+        _goal = null;
+        _flight = null;
+        spin = Offset.zero;
+        _zoomFrom = zoom;
+      },
+      onScaleUpdate: (d) => setState(() {
+        view = null;
+        if (d.pointerCount > 1) {
+          pan += d.focalPointDelta;
+          _zoomTo(
+            _zoomFrom * d.scale,
+            d.localFocalPoint - _RacketStage.middle(widget.gear, pose, size),
+            size,
+          );
+        } else {
+          // Taking hold of it stops the turntable.
+          auto = false;
+          // Slower when close, so details stay easy to follow.
+          final turn = d.focalPointDelta * (_perPixel / sqrt(zoom));
+          pose = pose.drag(turn.dx, turn.dy);
+        }
+      }),
+      onScaleEnd: (d) {
+        held = false;
+        final flick =
+            d.velocity.pixelsPerSecond * (_perPixel / sqrt(zoom)) * .8;
+        // A second finger leaving a pinch is not a flick.
+        spin = d.pointerCount > 0 || flick.distance < .4
+            ? Offset.zero
+            : flick / max(1, flick.distance / 9);
+      },
+      child: CustomPaint(
+        size: size,
+        painter: _RacketStage(widget.gear, widget.finish, pose, zoom, pan),
+      ),
+    ),
+  );
+
+  /// The quick views, in one slim row.
+  Widget _views() => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 2,
+    children: [
+      for (final v in _RacketView.values)
+        TextButton(
+          onPressed: () => _open(v),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: v == view ? white : _muted,
+            backgroundColor: v == view
+                ? const Color(0x1fffffff)
+                : Colors.transparent,
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: _T(v.label),
+        ),
+    ],
+  );
+
+  /// Tier, name and figures, quiet in the corner.
+  Widget _title(Color accent) {
+    final item = widget.item, worn = widget.worn;
+    final other = worn != null && worn['id'] != item['id'] ? worn : null;
+    final power = item.numAt('power'), accuracy = item.numAt('accuracy');
+    const small = TextStyle(
+      color: _muted,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+    );
+    const strong = TextStyle(
+      color: white,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [ui.FontFeature.tabularFigures()],
+    );
+    Widget line(String label, Widget value) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(child: _fit(_T(label, style: small))),
+          const SizedBox(width: 8),
+          value,
+        ],
+      ),
+    );
+    // A figure with its bar, and the change from the racket in use.
+    Widget figure(String label, String key) {
+      final value = item.numAt(key);
+      final change = other == null ? 0 : value - other.numAt(key);
+      return line(
+        label,
+        Row(
+          children: [
+            SizedBox(
+              width: 62,
+              height: 3,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(color: Color(0x1fffffff)),
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: (value / max(1, widget.best)).clamp(.0, 1.0),
+                  child: ColoredBox(color: accent),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 32,
+              child: Text('+$value', textAlign: TextAlign.right, style: strong),
+            ),
+            SizedBox(
+              width: 32,
+              child: change == 0
+                  ? null
+                  : Text(
+                      '${change > 0 ? '▲' : '▼'}${change.abs()}',
+                      textAlign: TextAlign.right,
+                      style: strong.copyWith(
+                        color: change > 0 ? lime : const Color(0xffff7473),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 212,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _fit(
+                  _T(
+                    'T${item['tier']}   ·   ${item['rarity']}',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              item['equipped'] != null
+                  ? const _T('Equipped', style: strong)
+                  : item.numAt('owned') > 0
+                  ? const _T('In your locker', style: strong)
+                  : Text('\$${item['price']}', style: strong),
+            ],
+          ),
+          const SizedBox(height: 3),
+          _fit(_heading(item.str('name'), 19)),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [accent, accent.withAlpha(0)],
+                    ),
+                  ),
+                ),
+              ),
+              // Heads the column of changes.
+              if (other != null)
+                const _T(
+                  'vs racket in use',
+                  style: TextStyle(color: _muted, fontSize: 9, height: 1.1),
+                ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          figure('Power', 'power'),
+          figure('Accuracy', 'accuracy'),
+          // What the figures do in a match; see Match._powerBonus and
+          // Match._accuracyBonus.
+          line(
+            'Smash and clear speed',
+            Text(
+              '+${(100 * min(.08, .003 * power)).toStringAsFixed(1)}%',
+              style: strong,
+            ),
+          ),
+          line(
+            'Control on late shots',
+            Text(
+              '+${(100 * min(.5, .018 * accuracy)).round()}%',
+              style: strong,
+            ),
+          ),
+          line(
+            'Play style',
+            _T(
+              power > accuracy
+                  ? 'Attacking'
+                  : power < accuracy
+                  ? 'Precise'
+                  : 'All-round',
+              style: strong,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final accent = _rarityColor(widget.item['rarity']);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: EdgeInsets.zero,
+      child: Container(
+        // Smaller than the screen, so it reads as a display case over the
+        // store rather than another page.
+        width: min(920, screen.width * .8),
+        height: min(540, screen.height * .84),
+        // A hairline frame that catches the light at two corners.
+        padding: const EdgeInsets.all(1),
+        decoration: ShapeDecoration(
+          shape: _cut,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: const [
+              Color(0xb3d5e4f2),
+              Color(0xff1d2c3f),
+              Color(0xff1d2c3f),
+              Color(0x80d5e4f2),
+            ],
+            stops: const [0, .3, .75, 1],
+          ),
+          shadows: const [
+            BoxShadow(
+              color: Color(0xb3000000),
+              blurRadius: 36,
+              offset: Offset(0, 14),
+            ),
+          ],
+        ),
+        child: ClipPath(
+          clipper: const ShapeBorderClipper(shape: _cut),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              LayoutBuilder(builder: (_, box) => _stage(_size = box.biggest)),
+              Positioned(
+                left: 22,
+                top: 18,
+                child: IgnorePointer(
+                  // Out of the way while looking at a detail.
+                  child: AnimatedOpacity(
+                    opacity: zoom > 1.3 || view?.close(widget.gear) != null
+                        ? 0
+                        : 1,
+                    duration: const Duration(milliseconds: 180),
+                    child: _title(accent),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 12,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _views(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _controls(),
+                  ],
+                ),
+              ),
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    color: _ice,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

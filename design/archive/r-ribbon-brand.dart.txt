@@ -1,0 +1,135 @@
+part of 'main.dart';
+
+/// The Rally Court mark: an R folded from one sharp ribbon, its stem a lime
+/// blade coming down like a smash. The facets are shaded where the ribbon
+/// folds. Points are (right, up), about one unit either way. Every facet is
+/// convex, so the same shapes fill a flat logo and tile an inlay on 3D gear.
+const _markFacets = <({int color, List<(double, double)> shape})>[
+  (
+    color: 0xf5fcff,
+    shape: [(-0.68, 0.96), (0.64, 0.96), (0.42, 0.64), (-0.4, 0.64)],
+  ),
+  (
+    color: 0xd6e3ee,
+    shape: [(0.64, 0.96), (0.96, 0.6), (0.52, 0.5), (0.42, 0.64)],
+  ),
+  (
+    color: 0xb4c6d6,
+    shape: [(0.96, 0.6), (0.8, 0.18), (0.44, 0.32), (0.52, 0.5)],
+  ),
+  (
+    color: 0x93a9bd,
+    shape: [(0.8, 0.18), (0.2, -0.06), (-0.24, -0.04), (0.44, 0.32)],
+  ),
+  (
+    color: 0xf5fcff,
+    shape: [(-0.24, -0.04), (0.2, -0.06), (1.04, -0.96), (0.52, -0.86)],
+  ),
+  (
+    color: 0xd4ff49,
+    shape: [
+      (-0.56, 0.48),
+      (-0.38, 0.48),
+      (-0.64, -0.24),
+      (-1.04, -1),
+      (-0.84, -0.24),
+    ],
+  ),
+  (
+    color: 0xa3d41f,
+    shape: [
+      (-0.38, 0.48),
+      (-0.2, 0.48),
+      (-0.44, -0.24),
+      (-1.04, -1),
+      (-0.64, -0.24),
+    ],
+  ),
+];
+
+/// Whether a point of the mark's own space is inside it.
+bool _inMark(double x, double y) => _markFacets.any((facet) {
+  final shape = facet.shape;
+  var left = false, right = false;
+  for (var i = 0; i < shape.length; i++) {
+    final (ax, ay) = shape[i];
+    final (bx, by) = shape[(i + 1) % shape.length];
+    final turn = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    turn > 0 ? left = true : right = true;
+  }
+  return left != right;
+});
+
+/// The mark in the app's colours.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark(this.size);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: const CustomPaint(painter: _BrandPainter()),
+  );
+}
+
+class _BrandPainter extends CustomPainter {
+  const _BrandPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height / 2);
+    final unit = size.shortestSide / 2 * .96;
+    for (final (:color, :shape) in _markFacets) {
+      final paint = Paint()..color = Color(0xff000000 | color);
+      final path = Path()
+        ..addPolygon([for (final (x, y) in shape) Offset(x, -y) * unit], true);
+      canvas.drawPath(path, paint);
+      // A hairline of its own colour closes the seams between facets.
+      canvas.drawPath(
+        path,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = unit * .012,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BrandPainter old) => false;
+}
+
+/// The full logo: the mark beside the name, RALLY in white, COURT in lime.
+class _BrandLogo extends StatelessWidget {
+  const _BrandLogo(this.size);
+
+  /// Height of the letters.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _BrandMark(size * 1.35),
+      SizedBox(width: size * .32),
+      Text.rich(
+        const TextSpan(
+          children: [
+            TextSpan(text: 'RALLY '),
+            TextSpan(
+              text: 'COURT',
+              style: TextStyle(color: lime),
+            ),
+          ],
+        ),
+        style: TextStyle(
+          color: white,
+          fontSize: size,
+          fontStyle: FontStyle.italic,
+          fontWeight: FontWeight.w900,
+          height: 1.12,
+          letterSpacing: -.02 * size,
+        ),
+      ),
+    ],
+  );
+}

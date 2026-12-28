@@ -1,84 +1,136 @@
 part of 'main.dart';
 
+/// The colour of a rarity, on Store cards and in the racket viewer.
+Color _rarityColor(Object? rarity) => switch (rarity) {
+  'Mythic' => const Color(0xffff7473),
+  'Legendary' => _gold,
+  'Epic' || 'Elite' => const Color(0xffc4a4ff),
+  'Rare' => _aqua,
+  'Uncommon' => lime,
+  _ => _ice,
+};
+
+/// The Store's classes of gear: the tiers grouped into three filter tabs.
+enum _Grade {
+  basic('Basic', 0, 2, _ice),
+  advanced('Advanced', 3, 4, _aqua),
+  premium('Premium', 5, 7, _gold);
+
+  const _Grade(this.label, this.low, this.high, this.color);
+  final String label;
+  final int low, high;
+  final Color color;
+  bool holds(RowData item) =>
+      item.numAt('tier') >= low && item.numAt('tier') <= high;
+}
+
 extension _Shop on _CareerMenuState {
   Widget _shop(Season s) {
     final owned = tab == 2;
-    final list = s.items
+    final all = s.items
         .where(
           (i) => i['category'] == category && (!owned || i.numAt('owned') > 0),
         )
         .toList();
-    return Column(
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 5,
-            children: [
-              _nav(
-                'Locker',
-                Icons.inventory_2_rounded,
-                owned,
-                () => go(owned ? 3 : 2),
-                minor: true,
-              ),
-              for (final k in _gearIcons.keys)
-                ChoiceChip(
-                  label: _T(k),
-                  selected: k == category,
-                  showCheckmark: false,
-                  avatar: _GearIcon(
-                    k,
-                    size: 16,
-                    color: k == category ? lime : _aqua,
+    // A class with nothing in it falls back to all gear.
+    final chosen = all.any((i) => grade?.holds(i) ?? false) ? grade : null;
+    final list = [
+      for (final i in all)
+        if (chosen?.holds(i) ?? true) i,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 32,
+            child: Row(
+              children: [
+                _gradeTab(null, chosen == null, all.length),
+                for (final g in _Grade.values)
+                  _gradeTab(g, chosen == g, all.where(g.holds).length),
+                const SizedBox(width: 10),
+                Expanded(child: _shopNote(s)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: list.isEmpty
+                ? Center(child: _cta('Browse gear', () => go(3)))
+                : _ShopRail(
+                    // Another list starts again from its first card.
+                    key: ValueKey('$category/$owned/$chosen'),
+                    count: list.length,
+                    card: (i) => _product(s, list[i]),
                   ),
-                  backgroundColor: _panel,
-                  selectedColor: const Color(0xff184763),
-                  onSelected: (_) => go(tab, gear: k),
-                ),
-            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What sits right of the filter: the team shirt switch, for kits.
+  Widget _shopNote(Season s) {
+    if (s.chapter < Season.teamChapter || category != 'Kit') {
+      return const SizedBox();
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          const _T('National shirt'),
+          Switch(
+            value: s.teamKit,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: s.event != null
+                ? null
+                : (v) => change(() => s.chooseTeamKit(v)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One filter tab: the class in its colour and how many items it holds.
+  Widget _gradeTab(_Grade? g, bool on, int count) {
+    final color = g?.color ?? lime;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          backgroundColor: on ? color.withAlpha(38) : const Color(0x66102338),
+          foregroundColor: on ? color : _muted,
+          disabledForegroundColor: _muted.withAlpha(90),
+          shape: _cut.copyWith(
+            side: BorderSide(
+              color: on ? color.withAlpha(200) : const Color(0x334ea8df),
+            ),
+          ),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontStyle: FontStyle.italic,
+            fontSize: 12.5,
           ),
         ),
-        if (s.event != null && category != 'Drink')
-          const _T(
-            'Equipment locked during competition',
-            style: TextStyle(color: _gold),
-          ),
-        if (s.chapter >= Season.teamChapter && category == 'Kit')
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const _T('National shirt'),
-              Switch(
-                value: s.teamKit,
-                onChanged: s.event != null
-                    ? null
-                    : (v) => change(() => s.chooseTeamKit(v)),
-              ),
-            ],
-          ),
-        Expanded(
-          child: list.isEmpty
-              ? Center(child: _cta('Browse gear', () => go(3)))
-              : LayoutBuilder(
-                  builder: (ctx, c) {
-                    final n = max(1, (c.maxWidth / 238).floor());
-                    return GridView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      key: ValueKey('$category/$owned'),
-                      itemCount: list.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: n,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        mainAxisExtent: 300,
-                      ),
-                      itemBuilder: (_, i) => _product(s, list[i]),
-                    );
-                  },
-                ),
+        // ignore: invalid_use_of_protected_member
+        onPressed: count == 0 ? null : () => setState(() => grade = g),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            _T(g?.label ?? 'All gear'),
+            Text('$count', style: const TextStyle(fontSize: 10.5)),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -86,79 +138,188 @@ extension _Shop on _CareerMenuState {
     final drink = category == 'Drink',
         owned = item.numAt('owned') > 0,
         wearing = item['equipped'] != null;
-    final accent = switch (item['rarity']) {
-      'Mythic' => const Color(0xffff7473),
-      'Legendary' => _gold,
-      'Epic' || 'Elite' => const Color(0xffc4a4ff),
-      'Rare' => _aqua,
-      'Uncommon' => lime,
-      _ => _ice,
-    };
+    final accent = _rarityColor(item['rarity']);
     final buy = drink || !owned;
+    // Gear cannot change hands during an event: its button says so, and the
+    // price moves up to the header line.
+    final frozen = !drink && !wearing && s.event != null;
     final locked =
         (!drink && (s.event != null || wearing)) ||
         (buy && s.money < item.numAt('price'));
     final finish = _outfit(s, preview: item)[category]!;
-    return _box([
-      _caption(
-        "T${item['tier']}   /   ${item['rarity']}   ×${item['owned']}",
-        accent,
-      ),
-      Expanded(
-        child: InkWell(
-          onTap: drink ? null : () => _tryItem(s, item),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(
-                child: CustomPaint(
-                  painter: _ProductMesh(category, finish, accent),
+    // Phones: less padding, so the item keeps most of the card.
+    final tight = MediaQuery.sizeOf(context).height < 500;
+    return _box(
+      [
+        _fit(
+          _caption(
+            "T${item['tier']}   /   ${item['rarity']}"
+            "${owned ? '   ×${item['owned']}' : ''}"
+            "${frozen && buy ? '   \$${item['price']}' : ''}",
+            accent,
+          ),
+        ),
+        Expanded(
+          child: InkWell(
+            onTap: drink ? null : () => _tryItem(s, item),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _ProductMesh(category, finish, accent),
+                  ),
                 ),
+                if (!drink)
+                  const Align(
+                    alignment: Alignment.topRight,
+                    child: Icon(Icons.threed_rotation, color: _ice, size: 17),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        _fit(
+          _T(
+            item.str('name'),
+            maxLines: 1,
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+              fontSize: tight ? 16 : 18,
+            ),
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: _T(
+            _itemStats(item),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        SizedBox(
+          height: tight ? 36 : 44,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              shape: _cut,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              backgroundColor: lime,
+              foregroundColor: navy,
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontStyle: FontStyle.italic,
+                fontSize: 14,
               ),
-              if (!drink)
-                const Align(
-                  alignment: Alignment.topRight,
-                  child: Icon(Icons.threed_rotation, color: _ice, size: 17),
-                ),
+            ),
+            onPressed: locked ? null : () => change(() => s.purchase(item)),
+            // One line always: a long price shrinks instead of wrapping.
+            child: _fit(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (frozen)
+                    const Icon(Icons.lock_rounded, size: 14, color: _gold),
+                  _T(
+                    frozen
+                        ? 'Locked for the event'
+                        : wearing
+                        ? 'Equipped'
+                        : buy
+                        ? "Buy  \$${item['price']}"
+                        : 'Equip',
+                    style: frozen
+                        ? const TextStyle(color: _gold, fontSize: 12.5)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+      color: Color.lerp(_panel, accent, .12)!,
+      pad: tight ? 11 : 16,
+      gap: tight ? 5 : 9,
+    );
+  }
+}
+
+/// The Store's shelf: a horizontal rail with four full-height cards on
+/// screen, turned by whole cards like the Calendar.
+class _ShopRail extends StatefulWidget {
+  const _ShopRail({super.key, required this.count, required this.card});
+  final int count;
+  final Widget Function(int index) card;
+  @override
+  State<_ShopRail> createState() => _ShopRailState();
+}
+
+class _ShopRailState extends State<_ShopRail> {
+  static const perPage = 4, gap = 10.0;
+  final scroll = ScrollController();
+  bool before = false, after = false;
+  double step = 200;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  bool track(ScrollMetrics m) {
+    final b = m.extentBefore > 1, a = m.extentAfter > 1;
+    if (b == before && a == after) return false;
+    before = b;
+    after = a;
+    // Metrics can change during layout; rebuild after the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+    return false;
+  }
+
+  void slide(int direction) {
+    if (!scroll.hasClients) return;
+    final p = scroll.position;
+    final card = (p.pixels / step).round() + direction * perPage;
+    scroll.animateTo(
+      (card * step).clamp(0, p.maxScrollExtent),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final width = (c.maxWidth - gap * (perPage - 1)) / perPage;
+      step = width + gap;
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) => track(n.metrics),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) => track(n.metrics),
+          child: Stack(
+            children: [
+              ListView.separated(
+                controller: scroll,
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                itemCount: widget.count,
+                separatorBuilder: (_, _) => const SizedBox(width: gap),
+                itemBuilder: (_, i) =>
+                    SizedBox(width: width, child: widget.card(i)),
+              ),
+              if (before) ..._railEdge(-1, slide),
+              if (after) ..._railEdge(1, slide),
             ],
           ),
         ),
-      ),
-      _T(
-        item.str('name'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          fontSize: 18,
-        ),
-      ),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: _T(
-          _itemStats(item),
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
-      Row(
-        spacing: 5,
-        children: [
-          Expanded(
-            child: _cta(
-              wearing
-                  ? 'Equipped'
-                  : buy
-                  ? "Buy  \$${item['price']}"
-                  : 'Equip',
-              locked ? null : () => change(() => s.purchase(item)),
-            ),
-          ),
-        ],
-      ),
-    ], color: Color.lerp(_panel, accent, .12)!);
-  }
+      );
+    },
+  );
 }
 
 class _ProductMesh extends CustomPainter {
@@ -166,12 +327,17 @@ class _ProductMesh extends CustomPainter {
   final Finish finish;
   final Color accent;
   _ProductMesh(this.category, this.finish, this.accent);
-  Body _build() {
+  Body _build(bool tall) {
     final b = Body(true, detail: true, outfit: {category: finish});
     const zero = P(0, 0);
     switch (category) {
       case 'Racket':
-        b.racket(zero, const P(-.37, 0, .19), const P(0, 1, 0));
+        // A tall card stands the racket up, so it fills the height.
+        b.racket(
+          zero,
+          tall ? const P(-.25, 0, .33) : const P(-.37, 0, .19),
+          const P(0, 1, 0),
+        );
       case 'Shoes':
         b.shoeMesh(zero, 1, 1, 1.08, 0);
       case 'Kit':
@@ -232,7 +398,28 @@ class _ProductMesh extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final b = _build();
+    final art = category == 'Racket' ? _Gear.racket(finish) : null;
+    if (art != null) {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [accent.withAlpha(76), Colors.transparent],
+            radius: .66,
+          ).createShader(rect),
+      );
+      final wide = size.width > size.height * 1.15;
+      _paintRacket(
+        canvas,
+        art,
+        finish,
+        rect.deflate(size.shortestSide * .05),
+        spin: .30,
+        roll: wide ? 1.12 : .72,
+      );
+      return;
+    }
+    final b = _build(size.height > size.width * 1.15);
     final turn = category == 'Racket' ? -.16 : .28;
     final tilt = category == 'Shoes' ? .34 : .16;
     Offset project(P p) {
@@ -259,10 +446,18 @@ class _ProductMesh extends CustomPainter {
         radius: .66,
       ).createShader(rect);
     canvas.drawRect(rect, paint);
+    // The floor ring sits right under the item, however tall the card.
+    final depth = min(size.height * .14, size.width * .16);
     final ring = Rect.fromCenter(
-      center: Offset(rect.center.dx, size.height * .89),
+      center: Offset(
+        rect.center.dx,
+        min(
+          size.height * .89,
+          middle.dy + bounds.height * scale / 2 + depth * .4,
+        ),
+      ),
       width: size.width * .74,
-      height: size.height * .14,
+      height: depth,
     );
     canvas.drawOval(
       ring,
