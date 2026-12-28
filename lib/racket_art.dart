@@ -1,11 +1,122 @@
 part of 'main.dart';
 
 /// How a gear surface takes light: its colour, how sharply it reflects the
-/// studio lamps, how metallic the reflection is and how much it glows.
-typedef _Mat = ({int color, double gloss, double metal, double glow});
+/// studio lamps, how metallic the reflection is, how much it glows and
+/// whether the carbon cloth shows in it.
+typedef _Mat = ({
+  int color,
+  double gloss,
+  double metal,
+  double glow,
+  bool cloth,
+});
 
-_Mat _mat(int color, {double gloss = .25, double metal = 0, double glow = 0}) =>
-    (color: color, gloss: gloss, metal: metal, glow: glow);
+_Mat _mat(
+  int color, {
+  double gloss = .25,
+  double metal = 0,
+  double glow = 0,
+  bool cloth = false,
+}) => (color: color, gloss: gloss, metal: metal, glow: glow, cloth: cloth);
+
+/// Bare carbon in the tint of [base], under clear lacquer. Every racket's
+/// unpainted parts use it, so they all show the same woven cloth.
+_Mat _carbon(int base, {double gloss = 1}) =>
+    _mat(_mixRgb(base, 0x7d90ae, .38), gloss: gloss, metal: .25, cloth: true);
+
+/// The cloth itself: a two by two twill, multiplied into the lit colours.
+/// Texture coordinates count in tows, the flat ribbons it is woven from.
+abstract final class _Cloth {
+  /// The width of a tow in metres.
+  static const tow = .0009;
+
+  /// The pattern repeats every four tows. The strip repeats along a part and
+  /// is [wide] tows across; a white margin past it leaves paint untouched.
+  static const repeat = 4, wide = 40, margin = 4;
+  static const bare = Offset(2, wide + margin / 2);
+
+  static final _shaders = <int, ui.ImageShader>{};
+
+  /// The strip drawn for a tow of [pixels] on screen, so small rackets get a
+  /// calm even tone rather than a shimmer.
+  static ui.ImageShader shader(double pixels) {
+    var fine = 1;
+    while (fine < 32 && fine < pixels) {
+      fine *= 2;
+    }
+    return _shaders.putIfAbsent(fine, () => _weave(fine));
+  }
+
+  static ui.ImageShader _weave(int fine) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(fine.toDouble());
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, repeat + .0, wide + margin + .0),
+      Paint()..color = white,
+    );
+    canvas.clipRect(Rect.fromLTWH(0, 0, repeat + .0, wide + .0));
+    // Each tow passes over two and under two, one step on from the last. The
+    // two directions catch the light differently, brightest where they crest.
+    void float(Rect at, bool along, int crest, int dip) {
+      canvas.drawRect(
+        at,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            along ? at.centerLeft : at.topCenter,
+            along ? at.centerRight : at.bottomCenter,
+            [Color(dip), Color(crest), Color(dip)],
+            [0, .5, 1],
+          ),
+      );
+      // A thin shadow parts it from its neighbour.
+      canvas.drawRect(
+        along
+            ? Rect.fromLTWH(at.left, at.bottom - .1, at.width, .1)
+            : Rect.fromLTWH(at.right - .1, at.top, .1, at.height),
+        Paint()..color = const Color(0x66000000),
+      );
+    }
+
+    for (var y = -2; y < wide; y++) {
+      for (var x = -2; x < repeat; x++) {
+        final step = (x + y) % repeat;
+        if (step == 0) {
+          float(
+            Rect.fromLTWH(x + .0, y + .0, 2, 1),
+            true,
+            0xffffffff,
+            0xffb4b4b4,
+          );
+        }
+        if (step == 2) {
+          float(
+            Rect.fromLTWH(x + .0, y - 1.0, 1, 2),
+            false,
+            0xff828282,
+            0xff545454,
+          );
+        }
+      }
+    }
+    // From afar the weave melts into one tone, and names on it stay clear.
+    if (fine < 4) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, repeat + .0, wide + .0),
+        Paint()..color = Color(fine == 1 ? 0xd0989898 : 0x80989898),
+      );
+    }
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(repeat * fine, (wide + margin) * fine);
+    picture.dispose();
+    return ui.ImageShader(
+      image,
+      TileMode.repeated,
+      TileMode.clamp,
+      Matrix4.diagonal3Values(1 / fine, 1 / fine, 1).storage,
+      filterQuality: FilterQuality.low,
+    );
+  }
+}
 
 int _mixRgb(int a, int b, double t) {
   int c(int s) {
@@ -23,15 +134,29 @@ class _Gear {
   final mats = <_Mat>[];
   final faces = <Face>[];
 
+  /// Where each point lies on the [_Cloth].
+  final cloth = <Offset>[];
+  late final clothing = Float32List.fromList([
+    for (final o in cloth) ...[o.dx, o.dy],
+  ]);
+
   /// Draw order nudge, in metres toward the viewer, for the faces added
   /// next. Parts set into one another need it: faces are sorted whole.
   double lift = 0;
   final lifts = <double>[];
 
+  /// How far down the handle, in metres, the faces added next count as lying
+  /// when they are sorted. Sections that follow each other along the racket
+  /// each get their own, so the nearer one always covers the seam cleanly.
+  double section = 0;
+  final sections = <double>[];
+
   /// Adds a grid of [rows] by [cols] points. Separate patches never share
   /// vertices, so colours and bevels meet at a crisp edge. Normals point
   /// away from [core]. [wrap] smooths across a tube whose last column
-  /// repeats the first.
+  /// repeats the first. Pieces of one smooth surface pass its true [normal],
+  /// and carbon ones where their cloth starts ([along], in metres) and how
+  /// tightly it is drawn across ([snug]), so no seam shows between them.
   void patch(
     int rows,
     int cols,
@@ -39,6 +164,9 @@ class _Gear {
     _Mat Function(int i, int j) mat,
     P Function(int i) core, {
     bool wrap = false,
+    P Function(int i, int j)? normal,
+    double along = 0,
+    double snug = 1,
   }) {
     final start = points.length;
     for (var i = 0; i < rows; i++) {
@@ -48,11 +176,48 @@ class _Gear {
       }
     }
     P p(int i, int j) => points[start + i * cols + j];
+    if (mats[start].cloth) {
+      // Laid along the middle of the patch, measured on its surface.
+      var length = along;
+      for (var i = 0; i < rows; i++) {
+        final middle = cols ~/ 2;
+        if (i > 0) length += (p(i, middle) - p(i - 1, middle)).length;
+        final reach = [.0];
+        for (var j = 1; j < cols; j++) {
+          reach.add(reach.last + (p(i, j) - p(i, j - 1)).length);
+        }
+        final span = reach.last / _Cloth.tow;
+        // Round a tube the pattern has to meet itself.
+        final fit = wrap
+            ? max(1, (span / _Cloth.repeat).round()) * _Cloth.repeat / span
+            : snug;
+        for (final r in reach) {
+          cloth.add(
+            Offset(
+              length / _Cloth.tow,
+              _Cloth.wide / 2 + (r / _Cloth.tow - span / 2) * fit,
+            ),
+          );
+        }
+      }
+    } else {
+      cloth.addAll(List.filled(rows * cols, _Cloth.bare));
+    }
     var facing = 0.0;
     final found = <P>[];
     for (var i = 0; i < rows; i++) {
       for (var j = 0; j < cols; j++) {
         final edge = j == 0 || j == cols - 1;
+        if (normal != null) {
+          final n = normal(i, j);
+          // Which way round the faces go, told from the surface itself.
+          if (i + 1 < rows && j + 1 < cols) {
+            final face = (p(i, j + 1) - p(i, j)).cross(p(i + 1, j) - p(i, j));
+            facing += face.dot(n);
+          }
+          found.add(n);
+          continue;
+        }
         final across = wrap && edge
             ? p(i, 1) - p(i, cols - 2)
             : p(i, min(cols - 1, j + 1)) - p(i, max(0, j - 1));
@@ -63,12 +228,15 @@ class _Gear {
       }
     }
     final flip = facing < 0;
-    normals.addAll(flip ? found.map((n) => n * -1) : found);
+    normals.addAll(flip && normal == null ? found.map((n) => n * -1) : found);
     for (var i = 0; i + 1 < rows; i++) {
       for (var j = 0; j + 1 < cols; j++) {
         lifts
           ..add(lift)
           ..add(lift);
+        sections
+          ..add(section)
+          ..add(section);
         final a = start + i * cols + j, b = a + 1, c = a + cols, d = c + 1;
         if (flip) {
           faces
@@ -169,8 +337,10 @@ class _Gear {
           ])
           ..normals.addAll(b.normals)
           ..mats.addAll([for (final c in b.colors) _mat(c, gloss: .7)])
+          ..cloth.addAll(List.filled(b.points.length, _Cloth.bare))
           ..faces.addAll(b.faces)
           ..lifts.addAll(List.filled(b.faces.length, 0))
+          ..sections.addAll(List.filled(b.faces.length, 0))
           // The court mesh leaves the butt open, which shows up close.
           ..lathe(const [
             (-.056, .018),
@@ -198,9 +368,7 @@ _Gear _solstice(Finish f) {
   // slim grip and a long shaft.
   const mid = .430, tall = .125, wide = .0975;
   final lime = f.trim, black = f.base;
-  final carbon = _mat(_mixRgb(black, 0x2c3a52, .35), gloss: 1, metal: .2);
-  final weave = _mat(_mixRgb(black, 0x5a6c88, .42), gloss: .85, metal: .45);
-  final matte = _mat(0x1a2130, gloss: .45);
+  final carbon = _carbon(black), matte = _carbon(black, gloss: .5);
   final armour = _mat(lime, gloss: .95, metal: .1);
   final gold = _mat(0xe9b44c, gloss: 1, metal: .9);
   final steel = _mat(0x8f9db2, gloss: 1, metal: .95);
@@ -219,19 +387,20 @@ _Gear _solstice(Finish f) {
 
   // The frame swells into a blade near the throat and thins at the tip.
   double depth(double s) =>
-      1 + .34 * ease(1.75, 2.75, s) - .10 * (1 - ease(.2, 1.1, s));
-  double chord(double s) => 1 + .30 * ease(2.0, 2.9, s) + .12 * sin(s) * sin(s);
+      1 + .12 * ease(1.75, 2.75, s) - .10 * (1 - ease(.2, 1.1, s));
+  double chord(double s) => 1 + .12 * ease(2.0, 2.9, s) + .08 * sin(s) * sin(s);
   // Eight facets of the wedge: (outward, forward), sharp on the outside.
-  const h = .0058, d = .0070;
+  // A real frame is about 7 mm across and 10 mm deep.
+  const h = .0037, d = .0050;
   const section = [
-    (h, .0014),
+    (h, .0011),
     (h * .30, d),
     (-h * .62, d * .94),
-    (-h, .0030),
-    (-h, -.0030),
+    (-h, .0022),
+    (-h, -.0022),
     (-h * .62, -d * .94),
     (h * .30, -d),
-    (h, -.0014),
+    (h, -.0011),
   ];
   P skin(double s, double side, (double, double) k) {
     final at = rim(s, side);
@@ -260,12 +429,7 @@ _Gear _solstice(Finish f) {
       3 => inner ? carbon : armour,
       5 || 7 || 9 => inner ? carbon : armour,
       4 || 6 || 8 => carbon,
-      10 =>
-        edge
-            ? gold
-            : face
-            ? ((step ~/ 2).isEven ? weave : carbon)
-            : carbon,
+      10 => edge ? gold : carbon,
       11 => gold,
       12 =>
         inner || edge
@@ -281,11 +445,9 @@ _Gear _solstice(Finish f) {
   }
 
   // How far across the wedge each corner sits, for the slanted cuts.
-  const slant = [0.0, .035, .075, .10, .10, .075, .035, 0.0];
+  const slant = [0.0, .023, .049, .065, .065, .049, .023, 0.0];
   for (final side in [-1.0, 1.0]) {
     for (var b = 0; b + 1 < cuts.length; b++) {
-      // The blade closes over the top of the throat.
-      g.lift = b >= 12 ? .010 : .004;
       final steps = max(2, ((cuts[b + 1] - cuts[b]) / .034).ceil() + 1);
       double cut(int n, int corner) =>
           n == 0 || n == cuts.length - 1 ? cuts[n] : cuts[n] + slant[corner];
@@ -331,10 +493,10 @@ _Gear _solstice(Finish f) {
   };
   g.lift = .009;
   for (final (side, face, word, size) in [
-    (1.0, 1.0, 'SOLSTICE', 1.0),
-    (-1.0, 1.0, 'AERO FORCE', .80),
-    (-1.0, -1.0, 'SOLSTICE', 1.0),
-    (1.0, -1.0, 'AERO FORCE', .80),
+    (1.0, 1.0, 'SOLSTICE', .74),
+    (-1.0, 1.0, 'AERO FORCE', .62),
+    (-1.0, -1.0, 'SOLSTICE', .74),
+    (1.0, -1.0, 'AERO FORCE', .62),
   ]) {
     // The top of the letters points away from the head on the first side
     // and into it on the other: the same way up across the racket.
@@ -351,7 +513,7 @@ _Gear _solstice(Finish f) {
         final a = skin(s, side, (h * .30, d * face));
         final b = skin(s, side, (-h * .62, d * .94 * face));
         final up = outward ? v : 1 - v;
-        return b.mix(a, .20 + .60 * up) + P(0, .00025 * face, 0);
+        return b.mix(a, .14 + .72 * up) + P(0, .00025 * face, 0);
       }
 
       final path = script[letter]!;
@@ -359,7 +521,7 @@ _Gear _solstice(Finish f) {
         final (u0, v0) = path[i];
         final (u1, v1) = path[i + 1];
         final a = on(u0, v0), b = on(u1, v1);
-        final way = (b - a).unit * .00052;
+        final way = (b - a).unit * .00042;
         final off = way.cross(P(0, face, 0));
         g.patch(
           2,
@@ -447,58 +609,111 @@ _Gear _solstice(Finish f) {
     }
   }
 
-  // ── Throat ────────────────────────────────────────────────────────────
-  // The shaft fans out into the blade: width and depth by height.
-  const neck = .247, crown = .3085;
-  const plate = [
-    (1.0, .25), (.55, 1.0), (-.55, 1.0), (-1.0, .25), //
-    (-1.0, -.25), (-.55, -1.0), (.55, -1.0), (1.0, -.25),
-  ];
-  double fan(double z) {
-    final t = ((z - neck) / (crown - neck)).clamp(.0, 1.0);
-    return .0036 + .0265 * pow(t, 2.3);
-  }
-
-  double thick(double z) => .0036 + .0032 * ease(neck, crown - .012, z);
-  for (var e = 0; e < plate.length; e++) {
-    P corner(double z, int c) {
-      final k = plate[c % plate.length];
-      return P(k.$1 * fan(z), k.$2 * thick(z), z);
-    }
-
-    // Small tiles, so the inlay and the blade sort cleanly against them.
-    const tiles = 7;
-
-    const rows = 22;
-    // Sides carry lime; the broad faces stay carbon behind the mark.
-    final flank = e == 0 || e == 2 || e == 4 || e == 6;
-    g.patch(
-      rows,
-      tiles,
-      (i, j) {
-        final z = neck + (crown - neck) * i / (rows - 1);
-        return corner(z, e).mix(corner(z, e + 1), j / (tiles - 1));
-      },
-      (i, _) => flank
-          ? _mat(
-              _mixRgb(lime, black, 1 - ease(3, 13, i.toDouble())),
-              gloss: .8,
-              metal: .15,
-              glow: .1,
-            )
-          : carbon,
-      (i) => P(0, 0, neck + (crown - neck) * i / (rows - 1)),
+  // ── Shaft and throat ──────────────────────────────────────────────────
+  // One continuous rod, as moulded: a round 7 mm shaft that slowly flattens
+  // and flares to 21 mm where it runs into the head. It ends just inside
+  // the frame's outer wall, following its curve.
+  const foot = .076, bloom = .262, waist = .250;
+  double joint(double x) =>
+      rim(solve(2, pi, (s) => rim(s, 1).x - x.abs()), 1).z - .001;
+  final crown = joint(0);
+  double flare(double z) => max(.0, (z - waist) / (crown - waist));
+  double broad(double z) =>
+      .0036 + .0026 * pow(flare(z), 2) + .0043 * pow(flare(z), 5);
+  double thick(double z) => .0036 + .0010 * ease(waist, crown, z);
+  // From a circle (1) toward a rounded slab.
+  double round(double z) => 1 - .45 * ease(waist, .292, z);
+  P rod(double z, double a) {
+    double bend(double v) => v.sign * pow(v.abs(), round(z));
+    final k = bend(cos(a)), end = pow(flare(z), 4);
+    return P(
+      broad(z) * k,
+      thick(z) * bend(sin(a)),
+      z + (joint(broad(crown) * k) - crown) * end,
     );
   }
-  g.lift = .003;
+
+  P smooth(double z, double a) {
+    final n = (rod(z, a + .02) - rod(z, a - .02))
+        .cross(rod(z + .0005, a) - rod(z - .0005, a))
+        .unit;
+    return n.dot(P(cos(a), sin(a), 0)) < 0 ? n * -1 : n;
+  }
+
+  // Twenty-four tows go round the shaft, so the twill meets itself.
+  const snug = 24 * _Cloth.tow / (2 * pi * .0036);
+  g
+    ..lift = .002
+    ..section = .10;
+  const bands = [
+    foot, .083, .0845, .090, .0915, .184, .188, .1915, .195, .198, .201, //
+    bloom,
+  ];
+  for (var b = 0; b + 1 < bands.length; b++) {
+    final rows = bands[b + 1] - bands[b] > .02 ? 26 : 2;
+    const sides = 32;
+    // Starts at the back, so the cloth is centred on the face.
+    double turn(int j) => 2 * pi * j / sides - pi / 2;
+    double up(int i) => bands[b] + (bands[b + 1] - bands[b]) * i / (rows - 1);
+    g.patch(
+      rows,
+      sides + 1,
+      (i, j) {
+        // The slash marks lean round the shaft.
+        final lean =
+            b >= 5 && b <= 10 && !(b == 10 && i == rows - 1) ||
+                b == 4 && i == rows - 1
+            ? .0022 * cos(turn(j))
+            : .0;
+        return rod(up(i), turn(j)) + P(0, 0, lean);
+      },
+      (_, _) => switch (b) {
+        1 || 3 => gold,
+        5 || 7 || 9 => armour,
+        _ => carbon,
+      },
+      (i) => P(0, 0, up(i)),
+      wrap: true,
+      normal: (i, j) => smooth(up(i), turn(j)),
+      along: bands[b],
+    );
+  }
+  // From here a lime blade opens along each flank, growing from a point.
+  double blade(double z) => .62 * ease(bloom, .300, z);
+  for (var side = 0; side < 4; side++) {
+    // Front, left flank, back, right flank.
+    final face = side.isEven;
+    const rows = 26;
+    final cols = face ? 17 : 7;
+    double up(int i) => bloom + (crown - bloom) * i / (rows - 1);
+    double turn(int i, int j) {
+      final open = blade(up(i)), half = face ? pi / 2 - open : open;
+      return pi / 2 * (side + 1) + half * (2 * j / (cols - 1) - 1);
+    }
+
+    g.patch(
+      rows,
+      cols,
+      (i, j) => rod(up(i), turn(i, j)),
+      (_, _) => face ? carbon : _mat(lime, gloss: .8, metal: .15, glow: .1),
+      (i) => P(0, 0, up(i)),
+      normal: (i, j) => smooth(up(i), turn(i, j)),
+      along: bloom,
+      snug: snug,
+    );
+  }
+  g.lift = .005;
   // The Rally Court mark inlaid on both faces. It stands upright when the
-  // racket lies with its head to the right, like the names on the frame.
-  const at = .2868, unit = .0058;
+  // racket lies with its head to the right, like the names on the frame,
+  // and stays clear of the frame, which stands prouder than the throat.
+  const at = .2940, unit = .0050;
   for (final front in [1.0, -1.0]) {
     for (final (:color, :shape) in _markFacets) {
       P on((double, double) k) {
-        final z = at + unit * k.$1;
-        return P(unit * k.$2 * front, (thick(z) + .0002) * front, z);
+        final z = at + unit * k.$1, x = unit * k.$2 * front;
+        final e = 2 / round(z);
+        final y = thick(z) * pow(1 - pow(x.abs() / broad(z), e), 1 / e);
+        return P(x, (y + .0002) * front, z);
       }
 
       final m = _mat(color, gloss: .8, metal: .15, glow: .22);
@@ -514,43 +729,10 @@ _Gear _solstice(Finish f) {
     }
   }
 
-  g.lift = .002;
-  // ── Shaft ─────────────────────────────────────────────────────────────
-  const foot = .076;
-  const bands = [
-    foot, .083, .0845, .090, .0915, .184, .188, .1915, .195, .198, .201, //
-    neck + .004,
-  ];
-  for (var b = 0; b + 1 < bands.length; b++) {
-    final long = bands[b + 1] - bands[b] > .02;
-    final rows = long ? 26 : 2;
-    const sides = 16;
-    g.patch(
-      rows,
-      sides + 1,
-      (i, j) {
-        final a = 2 * pi * j / sides;
-        final z = bands[b] + (bands[b + 1] - bands[b]) * i / (rows - 1);
-        // The slash marks lean round the shaft.
-        final lean = b >= 5 && b <= 10 && !(b == 10 && i == rows - 1)
-            ? .0022 * cos(a)
-            : b == 4 && i == rows - 1
-            ? .0022 * cos(a)
-            : .0;
-        return P(.0036 * cos(a), .0036 * sin(a), z + lean);
-      },
-      (i, j) => switch (b) {
-        1 || 3 => gold,
-        5 || 7 || 9 => armour,
-        _ => long && (i + j).isEven ? weave : carbon,
-      },
-      (i) => P(0, 0, bands[b] + (bands[b + 1] - bands[b]) * i / (rows - 1)),
-      wrap: true,
-    );
-  }
-
   // ── Handle ────────────────────────────────────────────────────────────
-  g.lift = .012;
+  g
+    ..lift = .012
+    ..section = .16;
   // Machined cone, lime ring, wound grip and a flared butt with the sun.
   g.lathe(
     const [(.0420, .0127), (.0460, .0130), (.0520, .0122)],
@@ -605,17 +787,52 @@ _Gear _solstice(Finish f) {
   }
   g.lift = .012;
   g.lathe(
-    const [(-.097, .0125), (-.101, .0132), (-.110, .0150), (-.114, .0143)],
+    const [
+      (-.097, .0125),
+      (-.101, .0132),
+      (-.110, .0150),
+      (-.114, .0143),
+      (-.1142, .0134),
+    ],
     (b, _) => b == 0 ? gold : gun,
     sides: 8,
     flat: true,
   );
-  // The end plate, stepping in to a gold sun.
+  // The end plate: a lime ring, a gold one and a black disc with the mark.
+  // Nothing can stand before it when it shows, so it sorts well in front.
+  g.lift = .020;
   g.lathe(
-    const [(-.114, .0143), (-.1146, .0104), (-.1158, .0097), (-.116, .0000)],
-    (b, _) => b == 2 ? gold : (b == 1 ? _mat(lime, glow: .4) : gun),
-    sides: 24,
+    const [
+      (-.1142, .0131),
+      (-.1146, .0129),
+      (-.1154, .0124),
+      (-.1158, .0118),
+      (-.1160, .0000),
+    ],
+    (b, _) => switch (b) {
+      0 => gun,
+      1 => _mat(lime, glow: .4),
+      2 => gold,
+      _ => _mat(0x0d1420, gloss: .35),
+    },
+    sides: 32,
   );
+  g.lift = .035;
+  for (final (:color, :shape) in _markFacets) {
+    // Seen from below the butt, upright when the racket lies as the inlay
+    // on the throat reads.
+    P on((double, double) k) => P(.0087 * k.$2, .0087 * k.$1, -.1162);
+    final m = _mat(color, gloss: .5, glow: .3);
+    for (var i = 1; i + 1 < shape.length; i++) {
+      g.patch(
+        2,
+        2,
+        (r, c) => on(shape[r == 0 ? 0 : i + c]),
+        (_, _) => m,
+        (_) => const P(0, 0, -.1),
+      );
+    }
+  }
   return g;
 }
 
@@ -686,6 +903,11 @@ void _drawGear(
         channel(8, .82) << 8 |
         channel(0, 1);
   }
+  // How much the head end points at the viewer.
+  final origin = view(const P(0, 0)).y;
+  final lean = view(const P(0, 0, 1)).y - origin;
+  // Counted from the racket's middle, so it fits the bins end on as well.
+  final centre = origin + .14 * lean;
   // Back to front in tenth-millimetre bins, fine enough for woven strings.
   final counts = _gearBuffers.counts, bins = _gearBuffers.bins;
   var size = 0;
@@ -702,7 +924,7 @@ void _drawGear(
     final bin =
         (4096 +
                 (depth[a] + depth[b] + depth[c]) * (10000 / 3) +
-                g.lifts[i] * 10000)
+                (g.lifts[i] - g.sections[i] * lean - centre) * 10000)
             .round()
             .clamp(0, _MeshBuffers.slots - 1);
     bins[i] = bin;
@@ -727,10 +949,18 @@ void _drawGear(
   final mesh = ui.Vertices.raw(
     ui.VertexMode.triangles,
     xy,
+    textureCoordinates: g.clothing,
     colors: colors,
     indices: order,
   );
-  canvas.drawVertices(mesh, BlendMode.src, Paint()..color = white);
+  final tow =
+      (place(const P(0, 0, _Cloth.tow)) - place(const P(0, 0))).distance *
+      ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+  canvas.drawVertices(
+    mesh,
+    BlendMode.modulate,
+    Paint()..shader = _Cloth.shader(tow),
+  );
   mesh.dispose();
 }
 
@@ -850,15 +1080,16 @@ enum _RacketView {
     side => _Pose.lying(1.45, .04),
     head => _Pose.lying(.18, .06),
     throat => _Pose.lying(.42, .10),
-    grip => _Pose.lying(.55, .16),
+    // Turned toward the viewer, to show the mark on the butt.
+    grip => _Pose.lying(.12, .85),
   };
 
   /// For a close view: the height on the racket it looks at, and how many
   /// metres of it fill the height of the stage.
   (double, double)? close(_Gear g) => switch (this) {
     head => (g.high - .125, .20),
-    throat => (g.high - .272, .085),
-    grip => (.012, .125),
+    throat => (g.high - .270, .062),
+    grip => (-.060, .088),
     _ => null,
   };
 }
@@ -982,6 +1213,8 @@ class _RacketViewerState extends State<_RacketViewer>
   Size _size = Size.zero;
   // The quick view on show, until the player moves the racket away from it.
   _RacketView? view = _RacketView.full;
+  // The segment last lit, where the marker waits.
+  _RacketView _segment = _RacketView.full;
   // On the way to a quick view: where from, where to and how far along.
   ({_Pose from, _Pose to, double zoom, double goal, Offset pan, Offset end})?
   _flight;
@@ -1130,11 +1363,7 @@ class _RacketViewerState extends State<_RacketViewer>
     );
     final target = _goal ?? zoom;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xa60a1422),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0x24ffffff)),
-      ),
+      decoration: _track,
       child: Material(
         type: MaterialType.transparency,
         child: Row(
@@ -1243,30 +1472,94 @@ class _RacketViewerState extends State<_RacketViewer>
     ),
   );
 
-  /// The quick views, in one slim row.
-  Widget _views() => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 2,
-    children: [
-      for (final v in _RacketView.values)
-        TextButton(
-          onPressed: () => _open(v),
-          style: TextButton.styleFrom(
-            minimumSize: const Size(44, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: v == view ? white : _muted,
-            backgroundColor: v == view
-                ? const Color(0x1fffffff)
-                : Colors.transparent,
-            shape: const StadiumBorder(),
-            textStyle: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+  /// The quick views as one segmented control: a dark track with a raised
+  /// segment that glides to the view on show, and fades once the player has
+  /// turned the racket away from it.
+  Widget _views() {
+    const cell = 61.0, height = 30.0;
+    const all = _RacketView.values;
+    _segment = view ?? _segment;
+    return Container(
+      width: cell * all.length + 8,
+      height: height + 8,
+      padding: const EdgeInsets.all(3),
+      decoration: _track,
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(2 * _segment.index / (all.length - 1) - 1, 0),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 220),
+              opacity: view == null ? 0 : 1,
+              child: Container(
+                width: cell,
+                height: height,
+                alignment: Alignment.bottomCenter,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(height / 2),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xff34475c), Color(0xff1c2a3b)],
+                  ),
+                  border: Border.all(color: const Color(0x4dd5e4f2), width: .8),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x80000000),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const SizedBox(
+                  width: 14,
+                  height: 1.5,
+                  child: ColoredBox(color: lime),
+                ),
+              ),
             ),
           ),
-          child: _T(v.label),
-        ),
+          Row(
+            children: [
+              for (final v in all)
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _open(v),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, height),
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: v == view ? white : _muted,
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .1,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _T(v.label, maxLines: 1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The base of the view and zoom controls. Solid, so the racket passing
+  /// behind never shows through the labels.
+  static final _track = BoxDecoration(
+    color: const Color(0xf70a1320),
+    borderRadius: BorderRadius.circular(19),
+    border: Border.all(color: const Color(0x2ed5e4f2)),
+    boxShadow: const [
+      BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4)),
     ],
   );
 
@@ -1423,6 +1716,110 @@ class _RacketViewerState extends State<_RacketViewer>
     );
   }
 
+  /// What the player's own figures become with this racket, or null for the
+  /// one already in use. They come from the racket alone, so a new one
+  /// replaces them.
+  Widget? _upgrade() {
+    final item = widget.item, worn = widget.worn;
+    if (item['equipped'] != null || worn?['id'] == item['id']) return null;
+    int now(String key) => worn?.numAt(key) ?? 0;
+    // On the scales of the pause table; see Match._powerBonus and
+    // Match._accuracyBonus.
+    double smash(int power) => 100 * (1 + min(.08, .003 * power));
+    double control(int accuracy) => 100 * min(.5, .018 * accuracy);
+    Widget cell(String label, num from, num to, [String unit = '']) {
+      final a = '${from.round()}$unit', b = '${to.round()}$unit';
+      return SizedBox(
+        width: 74,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$a → ',
+                    style: const TextStyle(color: _muted, fontSize: 10),
+                  ),
+                  TextSpan(
+                    text: b,
+                    style: TextStyle(
+                      color: a == b
+                          ? white
+                          : to > from
+                          ? lime
+                          : const Color(0xffff7473),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              style: const TextStyle(
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 2),
+            _fit(
+              _T(
+                label,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    const rule = SizedBox(
+      width: 1,
+      height: 22,
+      child: ColoredBox(color: Color(0x24d5e4f2)),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: _track,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 50,
+            child: _T(
+              'Your figures',
+              maxLines: 2,
+              style: TextStyle(
+                color: white,
+                fontSize: 10,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          rule,
+          cell('Power', now('power'), item.numAt('power')),
+          rule,
+          cell('Accuracy', now('accuracy'), item.numAt('accuracy')),
+          rule,
+          cell('Smash speed', smash(now('power')), smash(item.numAt('power'))),
+          rule,
+          cell(
+            'Late control',
+            control(now('accuracy')),
+            control(item.numAt('accuracy')),
+            '%',
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
@@ -1465,20 +1862,27 @@ class _RacketViewerState extends State<_RacketViewer>
             fit: StackFit.expand,
             children: [
               LayoutBuilder(builder: (_, box) => _stage(_size = box.biggest)),
-              Positioned(
-                left: 22,
-                top: 18,
-                child: IgnorePointer(
-                  // Out of the way while looking at a detail.
+              // Out of the way while looking at a detail.
+              for (final (place, child) in [
+                (
+                  const EdgeInsets.only(left: 22, top: 18),
+                  Align(alignment: Alignment.topLeft, child: _title(accent)),
+                ),
+                if (_upgrade() case final upgrade?)
+                  (
+                    const EdgeInsets.only(right: 14, bottom: 56),
+                    Align(alignment: Alignment.bottomRight, child: upgrade),
+                  ),
+              ])
+                IgnorePointer(
                   child: AnimatedOpacity(
                     opacity: zoom > 1.3 || view?.close(widget.gear) != null
                         ? 0
                         : 1,
                     duration: const Duration(milliseconds: 180),
-                    child: _title(accent),
+                    child: Padding(padding: place, child: child),
                   ),
                 ),
-              ),
               Positioned(
                 left: 14,
                 right: 14,

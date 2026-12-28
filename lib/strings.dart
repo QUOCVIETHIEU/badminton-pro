@@ -326,12 +326,15 @@ Head|Đầu vợt
 Throat|Cổ vợt
 Grip|Cán vợt
 Smash and clear speed|Tốc độ đập và phông cầu
+Smash speed|Tốc độ đập
+Late control|Kiểm soát
 Control on late shots|Kiểm soát khi đánh muộn
 Play style|Lối chơi
 Attacking|Tấn công
 Precise|Chính xác
 In your locker|Đã có trong tủ
 vs racket in use|so với vợt đang dùng
+Your figures|Chỉ số của bạn
 Stop turning|Dừng tự xoay
 Turn by itself|Tự xoay
 owned|đang có
