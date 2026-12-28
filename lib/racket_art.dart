@@ -1103,23 +1103,28 @@ class _RacketStage extends CustomPainter {
   final double zoom;
   final Offset pan;
 
-  /// The part of the stage the racket keeps to: above the row of buttons.
+  /// The part of the stage the racket keeps to: between the header with the
+  /// player's figures and the row of buttons.
   static Rect room(Size size) {
     final edge = size.shortestSide * .08;
     return Rect.fromLTRB(
       edge,
-      edge,
+      max(edge, 50),
       size.width - edge,
       size.height - max(edge, 50),
     );
   }
 
-  /// Where the racket's middle goes at 1.0×: low in the room, clear of the
-  /// figures in the top corner.
+  /// Where the racket's middle goes at 1.0×: low and to the right in the
+  /// room, clear of the racket's figures.
   static Offset middle(_Gear gear, _Pose pose, Size size) {
     final area = room(size);
-    final slack = area.height - pose.frame(gear).height * fit(gear, pose, size);
-    return area.center + Offset(0, min(40, slack / 2));
+    final box = pose.frame(gear), scale = fit(gear, pose, size);
+    return area.center +
+        Offset(
+          min(40, (area.width - box.width * scale) / 2),
+          min(40, (area.height - box.height * scale) / 2),
+        );
   }
 
   /// Pixels to a metre at 1.0×.
@@ -1349,12 +1354,13 @@ class _RacketViewerState extends State<_RacketViewer>
     color: on ? lime : _ice,
     disabledColor: const Color(0x44acbfd4),
     padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
     style: IconButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
   );
 
+  /// One bar for the whole view: the quick views, then turning and zoom.
   Widget _controls() {
     const rule = SizedBox(
       width: 1,
@@ -1369,6 +1375,8 @@ class _RacketViewerState extends State<_RacketViewer>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _views(),
+            rule,
             _control(
               auto ? Icons.pause_rounded : Icons.play_arrow_rounded,
               auto ? 'Stop turning' : 'Turn by itself',
@@ -1409,6 +1417,7 @@ class _RacketViewerState extends State<_RacketViewer>
               'Reset view',
               () => _open(_RacketView.full),
             ),
+            const SizedBox(width: 4),
           ],
         ),
       ),
@@ -1472,18 +1481,17 @@ class _RacketViewerState extends State<_RacketViewer>
     ),
   );
 
-  /// The quick views as one segmented control: a dark track with a raised
+  /// The quick views as one segmented control: a raised
   /// segment that glides to the view on show, and fades once the player has
   /// turned the racket away from it.
   Widget _views() {
-    const cell = 61.0, height = 30.0;
+    const cell = 55.0, height = 30.0;
     const all = _RacketView.values;
     _segment = view ?? _segment;
     return Container(
       width: cell * all.length + 8,
       height: height + 8,
-      padding: const EdgeInsets.all(3),
-      decoration: _track,
+      padding: const EdgeInsets.all(4),
       child: Stack(
         children: [
           AnimatedAlign(
@@ -1563,257 +1571,292 @@ class _RacketViewerState extends State<_RacketViewer>
     ],
   );
 
-  /// Tier, name and figures, quiet in the corner.
-  Widget _title(Color accent) {
-    final item = widget.item, worn = widget.worn;
-    final other = worn != null && worn['id'] != item['id'] ? worn : null;
+  /// Everything about the racket on one card: what the player's own figures
+  /// become across the top, then its name, then what it gives.
+  Widget _card(Color accent) {
+    final item = widget.item;
+    final worn = widget.worn?['id'] == item['id'] ? null : widget.worn;
+    // Figures come from the racket alone, so a new one replaces them. The
+    // racket in use has nothing to compare with.
+    final fresh = item['equipped'] == null && widget.worn?['id'] != item['id'];
     final power = item.numAt('power'), accuracy = item.numAt('accuracy');
-    const small = TextStyle(
+    final hadPower = worn?.numAt('power') ?? 0;
+    final hadAccuracy = worn?.numAt('accuracy') ?? 0;
+    // What they do in a match, in percent; see Match._powerBonus and
+    // Match._accuracyBonus.
+    double pace(int power) => 100 * min(.08, .003 * power);
+    double control(int accuracy) => 100 * min(.5, .018 * accuracy);
+    String whole(double v) => '${v.round()}';
+    String percent(double v) => '${v.round()}%';
+    String fine(double v) => '${v.toStringAsFixed(1)}%';
+
+    const quiet = TextStyle(
       color: _muted,
-      fontSize: 11,
+      fontSize: 10.5,
+      height: 1.2,
       fontWeight: FontWeight.w600,
     );
     const strong = TextStyle(
       color: white,
-      fontSize: 11,
+      fontSize: 10.5,
+      height: 1.2,
       fontWeight: FontWeight.w700,
       fontFeatures: [ui.FontFeature.tabularFigures()],
     );
-    Widget line(String label, Widget value) => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Expanded(child: _fit(_T(label, style: small))),
-          const SizedBox(width: 8),
-          value,
-        ],
-      ),
-    );
-    // A figure with its bar, and the change from the racket in use.
-    Widget figure(String label, String key) {
-      final value = item.numAt(key);
-      final change = other == null ? 0 : value - other.numAt(key);
-      return line(
-        label,
-        Row(
-          children: [
-            SizedBox(
-              width: 62,
-              height: 3,
-              child: DecoratedBox(
-                decoration: const BoxDecoration(color: Color(0x1fffffff)),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: (value / max(1, widget.best)).clamp(.0, 1.0),
-                  child: ColoredBox(color: accent),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 32,
-              child: Text('+$value', textAlign: TextAlign.right, style: strong),
-            ),
-            SizedBox(
-              width: 32,
-              child: change == 0
-                  ? null
-                  : Text(
-                      '${change > 0 ? '▲' : '▼'}${change.abs()}',
-                      textAlign: TextAlign.right,
-                      style: strong.copyWith(
-                        color: change > 0 ? lime : const Color(0xffff7473),
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      );
-    }
+    Color toned(String a, String b, num change) => a == b
+        ? white
+        : change > 0
+        ? lime
+        : const Color(0xffff7473);
 
-    return SizedBox(
-      width: 212,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    Widget cell(
+      String label,
+      double from,
+      double to,
+      String Function(double) show,
+    ) {
+      final a = show(from), b = show(to);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _fit(
-                  _T(
-                    'T${item['tier']}   ·   ${item['rarity']}',
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.6,
-                    ),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$a → ',
+                  style: const TextStyle(color: _muted, fontSize: 9),
+                ),
+                TextSpan(
+                  text: b,
+                  style: TextStyle(
+                    color: toned(a, b, to - from),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              item['equipped'] != null
-                  ? const _T('Equipped', style: strong)
-                  : item.numAt('owned') > 0
-                  ? const _T('In your locker', style: strong)
-                  : Text('\$${item['price']}', style: strong),
-            ],
-          ),
-          const SizedBox(height: 3),
-          _fit(_heading(item.str('name'), 19)),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [accent, accent.withAlpha(0)],
-                    ),
-                  ),
-                ),
-              ),
-              // Heads the column of changes.
-              if (other != null)
-                const _T(
-                  'vs racket in use',
-                  style: TextStyle(color: _muted, fontSize: 9, height: 1.1),
-                ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          figure('Power', 'power'),
-          figure('Accuracy', 'accuracy'),
-          // What the figures do in a match; see Match._powerBonus and
-          // Match._accuracyBonus.
-          line(
-            'Smash and clear speed',
-            Text(
-              '+${(100 * min(.08, .003 * power)).toStringAsFixed(1)}%',
-              style: strong,
+              ],
             ),
+            maxLines: 1,
+            style: strong,
           ),
-          line(
-            'Control on late shots',
-            Text(
-              '+${(100 * min(.5, .018 * accuracy)).round()}%',
-              style: strong,
-            ),
-          ),
-          line(
-            'Play style',
-            _T(
-              power > accuracy
-                  ? 'Attacking'
-                  : power < accuracy
-                  ? 'Precise'
-                  : 'All-round',
-              style: strong,
-            ),
-          ),
+          _T(label, maxLines: 1, style: quiet.copyWith(fontSize: 8.5)),
         ],
-      ),
-    );
-  }
-
-  /// What the player's own figures become with this racket, or null for the
-  /// one already in use. They come from the racket alone, so a new one
-  /// replaces them.
-  Widget? _upgrade() {
-    final item = widget.item, worn = widget.worn;
-    if (item['equipped'] != null || worn?['id'] == item['id']) return null;
-    int now(String key) => worn?.numAt(key) ?? 0;
-    // On the scales of the pause table; see Match._powerBonus and
-    // Match._accuracyBonus.
-    double smash(int power) => 100 * (1 + min(.08, .003 * power));
-    double control(int accuracy) => 100 * min(.5, .018 * accuracy);
-    Widget cell(String label, num from, num to, [String unit = '']) {
-      final a = '${from.round()}$unit', b = '${to.round()}$unit';
-      return SizedBox(
-        width: 74,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$a → ',
-                    style: const TextStyle(color: _muted, fontSize: 10),
-                  ),
-                  TextSpan(
-                    text: b,
-                    style: TextStyle(
-                      color: a == b
-                          ? white
-                          : to > from
-                          ? lime
-                          : const Color(0xffff7473),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-              style: const TextStyle(
-                height: 1.1,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [ui.FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 2),
-            _fit(
-              _T(
-                label,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
       );
     }
 
     const rule = SizedBox(
-      width: 1,
-      height: 22,
-      child: ColoredBox(color: Color(0x24d5e4f2)),
+      width: 13,
+      height: 18,
+      child: Center(
+        child: SizedBox(
+          width: 1,
+          height: 18,
+          child: ColoredBox(color: Color(0x24d5e4f2)),
+        ),
+      ),
     );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: _track,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(
-            width: 50,
-            child: _T(
-              'Your figures',
-              maxLines: 2,
-              style: TextStyle(
-                color: white,
-                fontSize: 10,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
+
+    // Every figure reads the same way: name, bar, amount, change.
+    Widget figure(
+      String label,
+      double had,
+      double gives,
+      double best,
+      String Function(double) show,
+    ) {
+      final a = show(had), b = show(gives);
+      return Padding(
+        padding: const EdgeInsets.only(top: 3.5),
+        child: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _fit(_T(label, style: quiet)),
               ),
             ),
-          ),
-          rule,
-          cell('Power', now('power'), item.numAt('power')),
-          rule,
-          cell('Accuracy', now('accuracy'), item.numAt('accuracy')),
-          rule,
-          cell('Smash speed', smash(now('power')), smash(item.numAt('power'))),
-          rule,
-          cell(
-            'Late control',
-            control(now('accuracy')),
-            control(item.numAt('accuracy')),
-            '%',
+            const SizedBox(width: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: SizedBox(
+                width: 44,
+                height: 3,
+                child: ColoredBox(
+                  color: const Color(0x1fffffff),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: (gives / max(.001, best)).clamp(.0, 1.0),
+                    child: ColoredBox(color: accent),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 42,
+              child: Text('+$b', textAlign: TextAlign.right, style: strong),
+            ),
+            if (fresh)
+              SizedBox(
+                width: 44,
+                child: a == b
+                    ? null
+                    : Text(
+                        '${gives > had ? '▲' : '▼'}${show((gives - had).abs())}',
+                        textAlign: TextAlign.right,
+                        style: strong.copyWith(color: toned(a, b, gives - had)),
+                      ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final best = widget.best;
+    return Container(
+      width: 298,
+      clipBehavior: Clip.antiAlias,
+      decoration: _track.copyWith(borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (fresh)
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
+              decoration: const BoxDecoration(
+                color: Color(0x14d5e4f2),
+                border: Border(bottom: BorderSide(color: Color(0x1fd5e4f2))),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 40,
+                    child: _T(
+                      'Your figures',
+                      maxLines: 2,
+                      style: strong.copyWith(fontSize: 8.5),
+                    ),
+                  ),
+                  // One scale for all four, so they always match.
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        children: [
+                          rule,
+                          cell('Power', hadPower + .0, power + .0, whole),
+                          rule,
+                          cell(
+                            'Accuracy',
+                            hadAccuracy + .0,
+                            accuracy + .0,
+                            whole,
+                          ),
+                          rule,
+                          cell(
+                            'Smash speed',
+                            100 + pace(hadPower),
+                            100 + pace(power),
+                            whole,
+                          ),
+                          rule,
+                          cell(
+                            'Late control',
+                            control(hadAccuracy),
+                            control(accuracy),
+                            percent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _fit(
+                          _T(
+                            'T${item['tier']}   ·   ${item['rarity']}',
+                            style: strong.copyWith(
+                              color: accent,
+                              fontSize: 9.5,
+                              letterSpacing: 1.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    item['equipped'] != null
+                        ? const _T('Equipped', style: strong)
+                        : item.numAt('owned') > 0
+                        ? const _T('In your locker', style: strong)
+                        : Text('\$${item['price']}', style: strong),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _fit(_heading(item.str('name'), 18)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _T(
+                      power > accuracy
+                          ? 'Attacking'
+                          : power < accuracy
+                          ? 'Precise'
+                          : 'All-round',
+                      style: quiet,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [accent, accent.withAlpha(30)],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                figure('Power', hadPower + .0, power + .0, best + .0, whole),
+                figure(
+                  'Accuracy',
+                  hadAccuracy + .0,
+                  accuracy + .0,
+                  best + .0,
+                  whole,
+                ),
+                figure(
+                  'Smash and clear speed',
+                  pace(hadPower),
+                  pace(power),
+                  pace(best),
+                  fine,
+                ),
+                figure(
+                  'Control on late shots',
+                  control(hadAccuracy),
+                  control(accuracy),
+                  control(best),
+                  percent,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1863,44 +1906,26 @@ class _RacketViewerState extends State<_RacketViewer>
             children: [
               LayoutBuilder(builder: (_, box) => _stage(_size = box.biggest)),
               // Out of the way while looking at a detail.
-              for (final (place, child) in [
-                (
-                  const EdgeInsets.only(left: 22, top: 18),
-                  Align(alignment: Alignment.topLeft, child: _title(accent)),
-                ),
-                if (_upgrade() case final upgrade?)
-                  (
-                    const EdgeInsets.only(right: 14, bottom: 56),
-                    Align(alignment: Alignment.bottomRight, child: upgrade),
-                  ),
-              ])
-                IgnorePointer(
+              Positioned(
+                left: 11,
+                top: 9,
+                child: IgnorePointer(
                   child: AnimatedOpacity(
                     opacity: zoom > 1.3 || view?.close(widget.gear) != null
                         ? 0
                         : 1,
                     duration: const Duration(milliseconds: 180),
-                    child: Padding(padding: place, child: child),
+                    child: _card(accent),
                   ),
                 ),
+              ),
               Positioned(
                 left: 14,
                 right: 14,
                 bottom: 12,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: _views(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _controls(),
-                  ],
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: _controls()),
                 ),
               ),
               Positioned(
