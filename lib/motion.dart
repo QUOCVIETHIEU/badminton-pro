@@ -98,6 +98,7 @@ Motion pose({
   bool blockingSmash = false,
   double? jumpWeight,
   double slice = 0,
+  bool reverseSlice = false,
   double impact = 0,
   double defense = 0,
   double receive = 0,
@@ -147,7 +148,11 @@ Motion pose({
   final pushServe = serve ? ease(-.08, .08, t) * serving : 0.0;
   final high = contact.z > 1.85 && !serve;
   final smash = high && shot == Shot.smash;
-  final slicing = slice != 0 && high && shot == Shot.drop;
+  final disguised = slice != 0 && high;
+  final slicing = disguised && shot == Shot.drop;
+  final brushSide = reverseSlice ? -slice : slice;
+  final punch = disguised && shot == Shot.clear;
+  final noLook = disguised && shot == Shot.drive;
   final reverse = backhand && !serve && shot != Shot.smash;
   final rear = reverse && high;
   // The support foot pivots first. Keep the racket foot down until
@@ -626,7 +631,9 @@ Motion pose({
         .12 * (farewell?.reach ?? 0.0) +
         .18 * cheer -
         .26 * pump,
-    headYaw: slicing
+    headYaw: noLook
+        ? .78 * slice * engage * (1 - ease(.07, .26, t))
+        : slicing
         ? .66 * slice * engage * (1 - ease(.025, .20, t))
         : rear
         ? 1.48 * shoulderTurn - .72 * unwindBackhand
@@ -993,7 +1000,18 @@ Motion pose({
     wrist = wrist
         .mix(shoulder + P(.27 - .12 * fake, -.15, .418), hold)
         .mix(shoulder + const P(.08, .43, .35), extend)
-        .mix(shoulder + P(-.46 * slice, .32, -.21), sweep);
+        .mix(shoulder + P(-.46 * brushSide, .32, -.21), sweep);
+  } else if (punch || noLook) {
+    // Show a short touch, then snap forward. Both weights vanish at contact.
+    final hold = ease(-.38, -.17, t) * (1 - ease(-.085, 0, t));
+    final snap = ease(0, .065, t) * (1 - ease(.10, .32, t));
+    wrist = wrist
+        .mix(shoulder + P(.23 - .13 * slice, .08, .40), hold)
+        .mix(
+          shoulder +
+              (punch ? const P(.12, .38, .32) : P(.23 * slice, .46, .05)),
+          snap,
+        );
   }
   // The first beat stops short of the cork. A drop brakes a full swing,
   // a clear presents a soft face before the late forearm acceleration.
@@ -1178,10 +1196,19 @@ Motion pose({
   }
   if (slicing) {
     final bluff = ease(-.25, -.105, t) * (1 - ease(-.050, 0, t));
-    shaft = shaft.mix(P(-.69 * slice, -.64, .39), bluff).unit;
+    shaft = shaft.mix(P(-.69 * brushSide, -.64, .39), bluff).unit;
     final brush = ease(0, .068, t) * (1 - ease(.14, .36, t));
     final rollOver = ease(.035, .18, t);
-    shaft = shaft.mix(P(-.74 * slice, .69, .24 - .83 * rollOver), brush).unit;
+    shaft = shaft
+        .mix(P(-.74 * brushSide, .69, .24 - .83 * rollOver), brush)
+        .unit;
+  } else if (punch || noLook) {
+    final showDrop = ease(-.30, -.15, t) * (1 - ease(-.08, 0, t));
+    final finish = ease(0, .065, t) * (1 - ease(.12, .32, t));
+    shaft = shaft
+        .mix(P(-.45 * slice, -.24, .86), showDrop)
+        .mix(punch ? const P(.08, .82, .57) : P(.45 * slice, .87, -.22), finish)
+        .unit;
   }
   if (forehandLift) {
     shaft = rest.mix((pickup - wrist).unit, guideWeight).unit;
@@ -1300,7 +1327,7 @@ Motion pose({
       .mix(const P(.50, .85, .04), receiving)
       .mix(openFace, lift)
       .mix(guideFace, guideWeight)
-      .mix(P(.84 * slice, .72, .09), cut);
+      .mix(P(.84 * brushSide, .72, .09), cut);
   mesh?.arm(
     shoulder,
     elbow,

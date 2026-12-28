@@ -660,6 +660,7 @@ class Arena extends CustomPainter {
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
       jumpWeight: p.jumpWeight,
+      reverseSlice: p == g.me && g._trick == _Trick.reverse,
       slice: waiting
           ? 0
           : p.leftHanded

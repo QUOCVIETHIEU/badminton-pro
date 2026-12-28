@@ -272,6 +272,7 @@ extension _Pairs on Match {
     if (_pressurePlay && hitter == me && hitter.slice != 0 && !f.fault) {
       // Use the same false first step as in singles.
       delay += .215 - .024 * level;
+      if (_trickMisstep) _commitMisstep(hitter, incoming);
     } else if (disguised && r != me && rng.nextDouble() < .65) {
       _misstep = (incoming == Shot.drop ? 1 : -1) * hitter.dir.toDouble();
       _biteUntil = .16;

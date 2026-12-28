@@ -300,6 +300,11 @@ class _CareerMatch extends Match {
       _beatDepth = ai[5];
       _nextBotBeat = ai[6];
       _nextTrick = ai[7];
+      if (state['recentTricks'] case final List moves) {
+        _recentTricks.addAll(
+          moves.map((name) => _Trick.values.byName(name as String)),
+        );
+      }
       if (ai.length >= 10) _base = P(ai[8], ai[9]);
       if (ai.length > 10) _nextBotSlice = ai[10];
       if (saved['frame'] > 0) _tacticsVersion = state['tacticsVersion'] ?? 1;
@@ -317,6 +322,7 @@ class _CareerMatch extends Match {
           : max(60.0, 100.0 - 3 * played);
       // Replaying old input timings requires the old drain until next serve.
       final legacy = state['energyVersion'] == null;
+      me._orangePace = (state['energyVersion'] ?? 1) >= 3;
       me.startRally(energy, legacyDrain: legacy);
       cpu.startRally(
         (state['botOpeningEnergy'] as num?)?.toDouble() ?? energy,
@@ -375,7 +381,8 @@ class _CareerMatch extends Match {
     pointers.clear();
     base = {
       if (!_legacyTactics) 'tacticsVersion': _tacticsVersion,
-      if (!me._legacyDrain) 'energyVersion': 2,
+      if (!me._legacyDrain) 'energyVersion': me._orangePace ? 3 : 2,
+      'recentTricks': [for (final move in _recentTricks) move.name],
       'openingEnergy': me.rallyEnergy,
       'botOpeningEnergy': cpu.rallyEnergy,
       'boost': _boost,

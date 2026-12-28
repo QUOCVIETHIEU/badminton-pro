@@ -749,7 +749,7 @@ class MatchControls extends StatelessWidget {
               : shot == Shot.clear
               ? Match.longClear
               : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
-              ? Match.driveThreshold
+              ? g.driveThreshold
               : null,
           risky: direction != null ? g.wide : g.risky,
         ),

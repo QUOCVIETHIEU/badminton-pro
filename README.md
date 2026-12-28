@@ -49,17 +49,17 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 
 | Shot | Quick tap | Longer hold |
 | --- | --- | --- |
-| Drop | Only releasing in under 40 ms before contact hits the net | Up to 30% plays Drop. Above the white mark the button changes to Drive |
+| Drop | Only releasing in under 40 ms before contact hits the net | Up to 85% plays Drop. Above the white mark the button changes to Drive |
 | Clear | Shallow arc to midcourt | Deep clear. Above 90% lands out |
 | Smash | Below 32% disguises a drop | Faster, harder smash |
-| Drive (F shortcut) | Short and slower | Fast and deep |
+| Drive (F shortcut) | Short and slower | Fast, up to midcourt |
 | Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
 
 For a regular smash, high contact near the net gives a steeper, shorter finish. Contact farther back or lower down sends the shuttle deeper. More power adds depth, and a cross-court angle takes a little depth off for the extra lateral travel. Left and right still set the landing lane. Net Kill and double-tap finishes use their own targets.
 
 When **Net Kill** replaces Smash, tap it once (D on keyboard) to put a high, reachable shuttle down at the net. Aim left or right as usual. The kill uses a short standing swing at full power. No hold is needed.
 
-Hold **Drop** (S) past 30% to play a **Drive**. Releasing locks the stroke and its power. If you keep holding, the power at contact decides the stroke. The separate F shortcut and double-tap feints still work.
+Hold **Drop** (S) past 85% to play a **Drive**. The target ranges from 2.75 m to midcourt (3.35 m from the net). Use Clear to reach the back court. Releasing locks the stroke and its power. If you keep holding, the power at contact decides the stroke. The separate F shortcut and double-tap feints still work.
 
 Double-tap **Drop** (S twice) to show a powerful clear and soften the racket for a tight drop. Double-tap **Clear** (A twice) to show a net shot and flick the shuttle deep. Release the first tap within 190 ms and start the second within 320 ms of the first, before contact. The **2×** badge confirms the move. Power is preset for that shot. You can still aim or change shots.
 
@@ -67,7 +67,7 @@ Both players can use these feints during rallies. The preparation costs a little
 
 On a high return, double-tap **Smash** with the same tap timing to fake a jump smash. Release the second press before 180 ms for **2× Drop**, or hold it for at least 180 ms before contact for **2× Clear**. The first press sets the jump and contact timing. If the racket reaches the shuttle before the hold threshold, the shot stays short. A single press and hold still plays a regular smash.
 
-Tap **Trickshot** or press **T** to show a jump smash and slice a drop just over the net. Without an arrow the shot goes cross-court. The button appears briefly on reachable high feeds with at least 12 points of rally energy. After an offer, even if skipped, there is an 18-second cooldown. One tap locks the stroke for this return. The button stays selected and you can still adjust your aim. A late step gets up to 80 ms to reach the shuttle while it is still overhead. A trick costs extra stamina and briefly delays the opponent’s reaction. The opponent can still retrieve it.
+Tap **Trickshot** or press **T** to disguise an overhead return. The game reads the opponents’ positions and momentum, skipping your last two tricks. Jump Slice cuts short across court, Reverse Slice brushes the opposite way for a faster straight drop, Punch Clear shows a drop before sending the shuttle deep, and No-look Drive attacks a gap while looking away. Either arrow overrides the automatic direction. The button appears briefly on reachable high feeds with at least 12 points of rally energy. After an offer, even if skipped, there is an 18-second cooldown. One tap locks the stroke for this return. The button stays selected and you can still adjust your aim. A late step gets up to 80 ms to reach the shuttle while it is still overhead. A trick costs extra stamina. The receiving bot takes a false step before chasing the shuttle and can still retrieve it.
 
 When **SMASH NOW** appears, press early for a full jump. A later press can trigger a quicker, lower jump. The racket may pass over a low shuttle.
 

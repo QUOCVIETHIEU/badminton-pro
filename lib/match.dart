@@ -74,6 +74,7 @@ class Player {
   // Points on the 0–100 bar. At reference pace, 0.22 shared plus about
   // 0.28 of individual work per contact gives roughly 200 contacts.
   bool _legacyDrain = false;
+  bool _orangePace = false;
   void _spendRally(double points) {
     rallyEnergy = max(.0, rallyEnergy - points);
   }
@@ -95,6 +96,7 @@ class Player {
     pos = source.pos;
     velocity = source.velocity;
     rallyEnergy = source.rallyEnergy;
+    _orangePace = source._orangePace;
     _strain = source._strain;
     // Keep the existing intercept and launch forecasts at a given reserve.
     // Only actual court travel incurs the additional sprint cost.
@@ -102,7 +104,14 @@ class Player {
   }
 
   double effortScale = 1, speedScale = 1;
-  double get pace => speedScale * (1 - .81 * fatigue);
+  double get pace {
+    final base = speedScale * (1 - .81 * fatigue);
+    if (!_orangePace || rallyEnergy <= 25 || rallyEnergy >= 60) return base;
+    // Blend across the edges so losing energy never makes the player faster.
+    final blend = ease(25, 30, rallyEnergy) * (1 - ease(50, 60, rallyEnergy));
+    return base * (1 + .10 * blend);
+  }
+
   double get push => 1 - .84 * fatigue;
   double get jump => 1 - .72 * fatigue;
 
@@ -273,6 +282,18 @@ class Player {
   }
 }
 
+enum _Trick {
+  slice(Shot.drop, 'Jump Slice', .94),
+  reverse(Shot.drop, 'Reverse Slice', 1.58),
+  punch(Shot.clear, 'Punch Clear', 6.46),
+  drive(Shot.drive, 'No-look Drive', 4.85);
+
+  const _Trick(this.shot, this.label, this.depth);
+  final double depth;
+  final Shot shot;
+  final String label;
+}
+
 class Match {
   final void Function(SoundCue) sound;
   Match(this.sound, {Random? random}) : rng = random ?? Random() {
@@ -349,9 +370,27 @@ class Match {
   bool twoBeatQueued = false;
   bool _botBeat = false;
   // Replays keep the decision rules in force when the rally started.
-  static const _currentTactics = 9;
+  static const _currentTactics = 14;
+  static const _midcourt = 3.35;
+  static const _driveStart = 2.75;
+  bool get _midcourtDrives => _tacticsVersion >= 14;
+
+  double _driveDepth(double power) {
+    // F also allows light drives below the combined button's threshold.
+    if (power <= driveThreshold) {
+      return 1.75 + (_driveStart - 1.75) * power / driveThreshold;
+    }
+    final strength = (power - driveThreshold) / (1 - driveThreshold);
+    return _driveStart + (_midcourt - _driveStart) * strength;
+  }
+
+  bool get _trickMisstep => _tacticsVersion >= 11;
   bool get _combinedControls => _tacticsVersion >= 6;
-  static const driveThreshold = .30;
+  double get driveThreshold => switch (_tacticsVersion) {
+    >= 13 => .85,
+    >= 10 => .60,
+    _ => .30,
+  };
   // Preserve the physical button for release, cancellation and double taps.
   bool get driveQueued =>
       _combinedControls &&
@@ -416,6 +455,23 @@ class Match {
 
   double _misstep = 0;
   double _biteUntil = 0;
+
+  // Commit to the false depth, plant, then push off to recover.
+  void _commitMisstep(Player hitter, Shot shot, {double caution = 0}) {
+    final human = hitter == me;
+    _misstep = (shot == Shot.drop ? 1 : -1) * hitter.dir.toDouble();
+    _biteUntil = human ? (.208 - .012 * level) * (1 - .64 * caution) : .118;
+    delay = max(delay, _biteUntil + (human ? .085 * (1 - caution) : .036));
+  }
+
+  P _falseStep(P position) {
+    // A no-look drive sells the opposite lane, not just a change of depth.
+    if (_lastHitter == me && me.slice != 0 && me.stroke == Shot.drive) {
+      return position + P(-.44 * me.slice, .14 * _misstep);
+    }
+    return position + P(0, .46 * _misstep);
+  }
+
   double _lastTap = double.negativeInfinity;
   static const _doubleTap = .32;
   static const _jumpClearHold = .18;
@@ -693,7 +749,7 @@ class Match {
       Shot.clear => depth >= 5.95,
       Shot.drop => depth <= 1.25,
       Shot.smash => contact.z >= 2.55 && (power ?? 1) >= .75,
-      Shot.drive => depth >= 5.2,
+      Shot.drive => depth >= (p == me && _midcourtDrives ? _driveStart : 5.2),
     };
     return placed && error <= .25 ? ShotQuality.clean : ShotQuality.normal;
   }
@@ -805,17 +861,71 @@ class Match {
     _nextTrick = clock + 18;
   }
 
+  _Trick _trick = _Trick.slice;
+  final _recentTricks = <_Trick>[];
+  double _trickLane = 0;
+
+  // Read the defenders once at button-down. Lock the disguise through
+  // contact, but let the player override the destination with either arrow.
+  void _chooseTrick() {
+    final contact = flight!.at(standingTime);
+    final nearSide = contact.x.abs() > .35
+        ? contact.x.sign
+        : cpu.pos.x > 0
+        ? 1.0
+        : -1.0;
+    final edge = sidelines.halfWidth - .46;
+    double space(P finish) {
+      double gap(Player defender) =>
+          (finish - defender.pos - defender.velocity * .16).flat.length;
+      return doubles ? min(gap(cpu), gap(rival)) : gap(cpu);
+    }
+
+    var best = double.negativeInfinity;
+    for (final move in _Trick.values) {
+      // Skip the last two strokes and favour a fresh finish over a loop.
+      final previous = _recentTricks.lastIndexOf(move);
+      if (previous >= 0 && _recentTricks.length - previous <= 2) continue;
+      final depth = _midcourtDrives && move == _Trick.drive
+          ? _midcourt
+          : move.depth;
+      final lane = switch (move) {
+        _Trick.slice => -nearSide,
+        _Trick.reverse => nearSide,
+        _ => space(P(edge, depth)) > space(P(-edge, depth)) ? 1.0 : -1.0,
+      };
+      final distance = space(P((aim == 0 ? lane : aim) * edge, depth));
+      // A flat drive gives the receiver less time than a deep clear.
+      final score =
+          distance -
+          (previous >= 0 ? 1.35 : 0) +
+          switch (move) {
+            _Trick.punch => -.55,
+            _Trick.drive => contact.y > -4.5 ? 1.55 : .85,
+            _ => .0,
+          };
+      if (score > best) {
+        best = score;
+        _trick = move;
+        _trickLane = lane;
+      }
+    }
+  }
+
   void playTrick() {
     if (!_acceptTrick) return;
     _clearInput();
     trickQueued = true;
-    queued = Shot.drop;
-    planContact(Shot.drop);
-    info = 'Trickshot';
+    if (_tacticsVersion >= 12) _chooseTrick();
+    queued = _trick.shot;
+    planContact(queued);
+    info = _tacticsVersion >= 12 ? _trick.label : 'Trickshot';
   }
 
   double _sliceSide() => aim != 0
       ? aim
+      : _tacticsVersion >= 12
+      ? _trickLane
       : target.x.abs() > .35
       ? -target.x.sign
       : cpu.pos.x > 0
@@ -832,6 +942,7 @@ class Match {
     _beatRead = _beatDepth = 0;
     _smashRead = .5;
     _nextTrick = 0;
+    _recentTricks.clear();
     crowd.nextVenue();
     pointAt = double.negativeInfinity;
     a = b = 0;
@@ -870,6 +981,7 @@ class Match {
     // Count points once, including past sets. Rebuilding the ready state
     // never charges either player for an additional rally.
     final played = setScores.fold<int>(a + b, (n, set) => n + set.$1 + set.$2);
+    me._orangePace = true;
     for (final p in players) {
       p.startRally(openingEnergy(p, played));
       p.pos = doubles
@@ -1265,7 +1377,12 @@ class Match {
     }
     // Preserve the chosen swing even when a quick smash becomes a soft drop.
     final trick =
-        !serve && s == Shot.drop && (human ? trickQueued : _botSlice != 0);
+        !serve && (human ? trickQueued : s == Shot.drop && _botSlice != 0);
+    final move = human && trick && _tacticsVersion >= 12 ? _trick : null;
+    if (move != null) {
+      if (_recentTricks.length == 3) _recentTricks.removeAt(0);
+      _recentTricks.add(move);
+    }
     final jumpFeint = human && !serve && s == Shot.smash && twoBeatQueued;
     final twoBeat =
         jumpFeint ||
@@ -1324,6 +1441,7 @@ class Match {
     if (human && trick && aim == 0) x = sliceLane * (sidelines.halfWidth - .46);
     if (human) clearAim();
     if (late && !human) x *= .65 + .22 * _tactics;
+    final midcourtDrive = human && s == Shot.drive && _midcourtDrives;
     final double y;
     if (serve) {
       y = s == Shot.clear ? (doubles ? 5.78 : 6.48) : 2.38;
@@ -1332,8 +1450,12 @@ class Match {
       y = 6.42 + .19 * _tactics - (late ? .16 : 0);
     } else if (twoBeat) {
       y = s == Shot.drop ? .68 : 6.42;
+    } else if (midcourtDrive) {
+      y = _driveDepth(power ?? 1);
     } else if (trick) {
-      y = .94 + .35 * p.fatigue;
+      y = move == null || move == _Trick.slice
+          ? .94 + .35 * p.fatigue
+          : move.depth;
     } else if (netKill) {
       y = cpu.pos.y.abs() > 2.8 ? 2.42 : 3.85;
     } else if (human && s == Shot.smash && _tacticsVersion >= 9) {
@@ -1410,7 +1532,8 @@ class Match {
       final precision = _accuracyBonus;
       x -= x.sign * min(x.abs(), .12 * tired * (1 - min(.5, .018 * precision)));
     }
-    final end = P(x, d * (block ? min(6.65, depth + rebound) : depth));
+    final blockLimit = midcourtDrive ? _midcourt : 6.65;
+    final end = P(x, d * (block ? min(blockLimit, depth + rebound) : depth));
     if (human &&
         _incomingSmash &&
         !net &&
@@ -1457,7 +1580,13 @@ class Match {
           time *= 1.34 - .51 * power;
       }
     }
-    if (trick) {
+    if (move == _Trick.punch) {
+      clearance = 2.12;
+      time = .87 + .045 * dist;
+    } else if (move == _Trick.reverse) {
+      clearance = 1.61;
+      time = .39 + .052 * dist;
+    } else if (trick && s == Shot.drop) {
       // The sliced face takes pace off the cork just above the tape.
       clearance = 1.59;
       time = .44 + .054 * dist;
@@ -1589,6 +1718,7 @@ class Match {
     standingTime = contactTime;
     if (doubles) {
       _pairReply(p, f, s, serve, trick || twoBeat);
+      if (move != null && !f.fault) info = move.label;
       return;
     }
     receiver = other;
@@ -1603,7 +1733,9 @@ class Match {
     }
     _misstep = _biteUntil = 0;
     final disguised = twoBeat && !f.fault && p.beat >= .12;
-    if (disguised) {
+    if (_trickMisstep && human && trick && !f.fault) {
+      _commitMisstep(p, s);
+    } else if (disguised) {
       // A clear disguise sends the receiver back. A net disguise draws them in.
       // Tired legs favour a small split step over a committed first stride.
       final caution = human
@@ -1615,10 +1747,7 @@ class Match {
           ? (.93 - .09 * level) * (1 - caution)
           : .48 + .08 * level;
       if (rng.nextDouble() < bite * min(1.0, p.beat / .28)) {
-        _misstep = (s == Shot.drop ? 1 : -1) * p.dir.toDouble();
-        // Commit to the false depth, plant, then push off to recover.
-        _biteUntil = human ? (.208 - .012 * level) * (1 - .64 * caution) : .118;
-        delay = max(delay, _biteUntil + (human ? .085 * (1 - caution) : .036));
+        _commitMisstep(p, s, caution: caution);
       }
     }
     // Learn after the reaction, including winners. Ordinary replies fade the read.
@@ -1678,7 +1807,7 @@ class Match {
         : serve
         ? (s == Shot.clear ? 'Long serve' : 'Short serve')
         : trick
-        ? 'Trickshot'
+        ? move?.label ?? 'Trickshot'
         : twoBeat
         ? 'Double ${labels[s.index]}'
         : fake
@@ -1885,7 +2014,7 @@ class Match {
       final dt = min(.008, at - t);
       final now = t + dt;
       final dest = now < _biteUntil
-          ? runner.pos + P(0, .46 * _misstep)
+          ? _falseStep(runner.pos)
           : now < delay
           ? runner.pos
           : stance;
@@ -2392,7 +2521,8 @@ class Match {
       }
       // A defender reading the shoulders starts a split step the wrong
       // way, then recovers using the usual acceleration and stamina.
-      final fooled =
+      final legacySliceStep =
+          !_trickMisstep &&
           incoming &&
           p != me &&
           _lastHitter == me &&
@@ -2402,8 +2532,8 @@ class Match {
           elapsed < (_pressurePlay ? .19 - .018 * level : .14 - .018 * level);
       p.run(
         incoming && elapsed < _biteUntil
-            ? p.pos + P(0, .46 * _misstep)
-            : fooled
+            ? _falseStep(p.pos)
+            : legacySliceStep
             ? p.pos +
                   P(
                     -me.slice * ((_pressurePlay ? .52 : .30) - .04 * level),
