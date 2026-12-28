@@ -53,6 +53,12 @@ extension _Shop on _CareerMenuState {
       for (final i in all)
         if (chosen?.holds(i) ?? true) i,
     ];
+    if (category == 'Racket') {
+      // Ready before the shelf slides to them.
+      for (final item in list) {
+        _Gear.prepare(_outfit(s, preview: item)[category]!);
+      }
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(

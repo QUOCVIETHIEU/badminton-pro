@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 import 'dart:math';
 
@@ -26,16 +27,236 @@ typedef Face = (int, int, int);
 typedef Finish = ({int base, int trim, String shape, int detail});
 typedef Outfit = Map<String, Finish>;
 
+/// Points or normals kept as plain numbers, three to each, so that building
+/// a body every frame leaves no trail of small objects behind.
+class Points extends ListBase<P> {
+  Float64List raw = Float64List(0);
+  int _length = 0;
+  @override
+  int get length => _length;
+  @override
+  set length(int n) {
+    if (n > _length) extend(n - _length);
+    _length = n;
+  }
+
+  /// Makes room for [n] more and tells where the first one starts in [raw].
+  int extend(int n) {
+    final from = 3 * _length, size = from + 3 * n;
+    if (size > raw.length) {
+      raw = Float64List(max(size, 2 * raw.length))..setRange(0, from, raw);
+    }
+    _length += n;
+    return from;
+  }
+
+  @override
+  P operator [](int i) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    return P(raw[3 * i], raw[3 * i + 1], raw[3 * i + 2]);
+  }
+
+  @override
+  void operator []=(int i, P p) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    raw[3 * i] = p.x;
+    raw[3 * i + 1] = p.y;
+    raw[3 * i + 2] = p.z;
+  }
+
+  @override
+  void add(P element) {
+    final i = extend(1);
+    raw[i] = element.x;
+    raw[i + 1] = element.y;
+    raw[i + 2] = element.z;
+  }
+
+  @override
+  void addAll(Iterable<P> iterable) => iterable.forEach(add);
+}
+
+/// The colour of each point.
+class Tints extends ListBase<int> {
+  Int32List raw = Int32List(0);
+  int _length = 0;
+  @override
+  int get length => _length;
+  @override
+  set length(int n) {
+    if (n > _length) extend(n - _length);
+    _length = n;
+  }
+
+  int extend(int n) {
+    final from = _length, size = from + n;
+    if (size > raw.length) {
+      raw = Int32List(max(size, 2 * raw.length))..setRange(0, from, raw);
+    }
+    _length = size;
+    return from;
+  }
+
+  @override
+  int operator [](int i) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    return raw[i];
+  }
+
+  @override
+  void operator []=(int i, int color) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    raw[i] = color;
+  }
+
+  @override
+  void add(int element) {
+    // Making room may replace the list, so that comes first.
+    final i = extend(1);
+    raw[i] = element;
+  }
+
+  @override
+  void addAll(Iterable<int> iterable) => iterable.forEach(add);
+}
+
+/// Triangles, as three point numbers each.
+class Faces extends ListBase<Face> {
+  Int32List raw = Int32List(0);
+  int _length = 0;
+  @override
+  int get length => _length;
+  @override
+  set length(int n) {
+    if (n > _length) extend(n - _length);
+    _length = n;
+  }
+
+  int extend(int n) {
+    final from = 3 * _length, size = from + 3 * n;
+    if (size > raw.length) {
+      raw = Int32List(max(size, 2 * raw.length))..setRange(0, from, raw);
+    }
+    _length += n;
+    return from;
+  }
+
+  @override
+  Face operator [](int i) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    return (raw[3 * i], raw[3 * i + 1], raw[3 * i + 2]);
+  }
+
+  @override
+  void operator []=(int i, Face face) {
+    RangeError.checkValidIndex(i, this, null, _length);
+    raw[3 * i] = face.$1;
+    raw[3 * i + 1] = face.$2;
+    raw[3 * i + 2] = face.$3;
+  }
+
+  @override
+  void add(Face element) {
+    final i = extend(1);
+    raw[i] = element.$1;
+    raw[i + 1] = element.$2;
+    raw[i + 2] = element.$3;
+  }
+
+  @override
+  void addAll(Iterable<Face> iterable) => iterable.forEach(add);
+}
+
+class _Mesh {
+  final points = Points(), normals = Points();
+  final colors = Tints();
+  final faces = Faces();
+}
+
+/// The shirt before it is bent to a pose, for each fineness: numbers that
+/// never change, and take far longer to work out than to look up.
+class _Shirt {
+  _Shirt(this.divisions, this.columns) {
+    final (cosine, sine) = Body._circle(columns);
+    for (int j = 0, k = 0; j < rows; j++) {
+      final i = min(j ~/ divisions, shape.length - 2);
+      final a = shape[i], b = shape[i + 1], u = j / divisions - i;
+      final f = a.$1 + (b.$1 - a.$1) * u;
+      final fit = (1 - f).clamp(0.0, 1.0);
+      height[j] = f;
+      for (int n = 0; n < columns; n++, k += 3) {
+        final t = n * 2 * pi / columns;
+        final wrinkle =
+            .005 * fit * sin(13 * t + 6 * f) +
+            .0051 * fit * cos(29 * f + 5 * sin(t * 3));
+        final h = a.$3 + (b.$3 - a.$3) * u + wrinkle;
+        final fold = .004 * sin(t * 5 + f * 7) * fit;
+        final collar = max(0.0, f - 1.02);
+        final front = max(0.0, sine[n]);
+        form[k] = (a.$2 + (b.$2 - a.$2) * u + wrinkle) * cosine[n];
+        form[k + 1] =
+            h * sine[n] + .012 * front * exp(-pow((f - .76) / .14, 2));
+        form[k + 2] = fold - .32 * collar * pow(front, 5);
+      }
+    }
+  }
+  static const shape = [
+    (0.0, .196, .143),
+    (.035, .19, .139),
+    (.08, .182, .134),
+    (.14, .169, .121),
+    (.23, .16, .118),
+    (.34, .155, .112),
+    (.49, .168, .117),
+    (.61, .177, .127),
+    (.71, .191, .129),
+    (.82, .2, .132),
+    (.94, .225, .116),
+    (1.02, .23, .104),
+    (1.077, .188, .093),
+    (1.12, .107, .076),
+    (1.134, .079, .072),
+    (1.145, .068, .067),
+  ];
+  final int divisions, columns;
+  late final rows = (shape.length - 1) * divisions + 1;
+  late final height = Float64List(rows);
+
+  /// Half width, depth and rise of each point.
+  late final form = Float64List(3 * rows * columns);
+  static final fine = _Shirt(5, 72), court = _Shirt(2, 30);
+
+  /// Its print, for each kit.
+  static final prints = <(bool, bool, bool, Finish?), Int32List>{};
+}
+
 class Body {
   final Outfit? outfit;
   final int lookId;
   final bool blue, detail, woman, alternate;
-  final List<P> points = [], normals = [];
-  final List<int> colors = [];
-  final List<Face> faces = [];
+
+  /// Seen from the stands, during play: a lighter head does.
+  final bool distant;
+  late final _mesh = _spare.isEmpty ? _Mesh() : _spare.removeLast();
+  Points get points => _mesh.points;
+  Points get normals => _mesh.normals;
+  Tints get colors => _mesh.colors;
+  Faces get faces => _mesh.faces;
+
+  /// Meshes given back by [recycle], ready for the next body.
+  static final _spare = <_Mesh>[];
+
+  /// Hands the mesh on to a later body. Only for a body drawn for the last
+  /// time: from here on it is empty.
+  void recycle() {
+    points.length = normals.length = colors.length = faces.length = 0;
+    if (!_spare.contains(_mesh)) _spare.add(_mesh);
+  }
+
   Body(
     this.blue, {
     this.detail = false,
+    this.distant = false,
     this.woman = false,
     this.alternate = false,
     this.outfit,
@@ -63,19 +284,55 @@ class Body {
         colors.add(pigment(j, theta));
       }
     }
+    _sew(offset, count, rows);
+  }
+
+  static final _circles = <int, (Float64List, Float64List)>{};
+
+  /// Cosines and sines of [count] steps round a circle.
+  static (Float64List, Float64List) _circle(int count) => _circles[count] ??= (
+    Float64List.fromList([
+      for (int i = 0; i < count; i++) cos(i * 2 * pi / count),
+    ]),
+    Float64List.fromList([
+      for (int i = 0; i < count; i++) sin(i * 2 * pi / count),
+    ]),
+  );
+
+  /// Normals and faces of the [rows] rings of [count] points at [offset].
+  void _sew(int offset, int count, int rows) {
+    final p = points.raw;
+    var n = normals.extend(count * rows);
+    var f = faces.extend(2 * count * (rows - 1));
+    final normal = normals.raw, face = faces.raw;
     for (int j = 0; j < rows; j++) {
+      final ring = offset + count * j;
+      final above = j == rows - 1 ? 0 : count, below = j == 0 ? 0 : count;
       for (int i = 0; i < count; i++) {
-        final a = offset + count * j + i,
-            b = offset + count * j + (i + 1) % count;
-        final tangent =
-            points[b] - points[offset + count * j + (i + count - 1) % count];
-        final along =
-            points[j == rows - 1 ? a : a + count] -
-            points[j == 0 ? a : a - count];
-        normals.add(tangent.cross(along).unit);
-        if (j + 1 < rows) {
-          faces.add((a, b, a + count));
-          faces.add((b, b + count, a + count));
+        final a = ring + i, b = i + 1 == count ? ring : a + 1;
+        final left = 3 * (i == 0 ? ring + count - 1 : a - 1), right = 3 * b;
+        final tx = p[right] - p[left],
+            ty = p[right + 1] - p[left + 1],
+            tz = p[right + 2] - p[left + 2];
+        final up = 3 * (a + above), down = 3 * (a - below);
+        final ax = p[up] - p[down],
+            ay = p[up + 1] - p[down + 1],
+            az = p[up + 2] - p[down + 2];
+        final x = ty * az - tz * ay,
+            y = tz * ax - tx * az,
+            z = tx * ay - ty * ax;
+        final length = sqrt(x * x + y * y + z * z);
+        final s = 1 / (length > 1e-9 ? length : 1e-9);
+        normal[n++] = x * s;
+        normal[n++] = y * s;
+        normal[n++] = z * s;
+        if (above > 0) {
+          face[f++] = a;
+          face[f++] = b;
+          face[f++] = a + count;
+          face[f++] = b;
+          face[f++] = b + count;
+          face[f++] = a + count;
         }
       }
     }
@@ -89,13 +346,28 @@ class Body {
     int? segments,
     int Function(int, double)? paint,
   }) {
-    final axis = (b - a).unit;
+    final along = b - a, axis = along.unit;
     final x = (axis.x.abs() < .95 ? const P(1, 0) : const P(0, 1));
     final y = axis.cross(x).unit, u = y.cross(axis);
-    surface(segments ?? (detail ? 18 : 12), rings.length, (j, t) {
+    final count = segments ?? (detail ? 18 : 12), rows = rings.length;
+    final (cosine, sine) = _circle(count);
+    final offset = points.length;
+    var k = points.extend(count * rows), c = colors.extend(count * rows);
+    final p = points.raw, tint = colors.raw;
+    for (int j = 0; j < rows; j++) {
       final (f, w, h) = rings[j];
-      return a.mix(b, f) + u * (w * cos(t)) + y * (h * sin(t));
-    }, paint ?? (j, t) => color);
+      final ox = a.x + along.x * f,
+          oy = a.y + along.y * f,
+          oz = a.z + along.z * f;
+      for (int i = 0; i < count; i++) {
+        final m = w * cosine[i], n = h * sine[i];
+        p[k++] = ox + u.x * m + y.x * n;
+        p[k++] = oy + u.y * m + y.y * n;
+        p[k++] = oz + u.z * m + y.z * n;
+        tint[c++] = paint == null ? color : paint(j, i * 2 * pi / count);
+      }
+    }
+    _sew(offset, count, rows);
   }
 
   void oval(
@@ -106,12 +378,22 @@ class Body {
     int color, {
     int? segments,
   }) {
-    final n = segments ?? (detail ? 14 : 6);
-    surface(n, n ~/ 2 + 1, (j, t) {
-      final a = (j / (n ~/ 2) - .5) * 3.12;
-      return center +
-          P(w * cos(t) * cos(a), depth * sin(t) * cos(a), h * sin(a));
-    }, (j, t) => color);
+    final count = segments ?? (detail ? 14 : 6), rows = count ~/ 2 + 1;
+    final (cosine, sine) = _circle(count);
+    final offset = points.length;
+    var k = points.extend(count * rows), c = colors.extend(count * rows);
+    final p = points.raw, tint = colors.raw;
+    for (int j = 0; j < rows; j++) {
+      final a = (j / (count ~/ 2) - .5) * 3.12;
+      final out = cos(a), z = center.z + h * sin(a);
+      for (int i = 0; i < count; i++) {
+        p[k++] = center.x + w * cosine[i] * out;
+        p[k++] = center.y + depth * sine[i] * out;
+        p[k++] = z;
+        tint[c++] = color;
+      }
+    }
+    _sew(offset, count, rows);
   }
 
   void strip(P a, P b, double radius, int color) {
@@ -124,35 +406,75 @@ class Body {
     );
   }
 
-  static final _limbs = <(List<(P, P, double)>, List<Face>)>[];
+  /// Seven numbers a point: where it lies along and around the upper and the
+  /// lower bone, and how much it follows the lower one.
+  static final _limbs = <(Float64List, Int32List)>[];
   void limb(P a, P b, P c, bool arm, int side) {
-    final (vertices, triangles) =
+    final (shape, triangles) =
         _limbs[(blue ? 0 : 4) + (detail ? 0 : 2) + (arm ? 0 : 1)];
     final upper = b - a, lower = c - b;
     final axis = upper.cross(lower);
     final x = axis.length > .0001 ? axis.unit : const P(1, 0);
     final y = upper.unit.cross(x), z = lower.unit.cross(x);
-    final start = points.length;
-    for (final (u, l, w) in vertices) {
-      final size = arm ? 1.0 : .62 + .38 * ((u.z - .53) / .17).clamp(0.0, 1.0);
-      final p = a + upper * u.z + (y * u.y - x * (u.x * side)) * size;
-      final q = b + lower * l.z - x * (l.x * side) + z * l.y;
-      points.add(p.mix(q, w));
-      colors.add(skin);
-      normals.add(const P(0, 0));
+    final start = points.length, count = shape.length ~/ 7;
+    final from = points.extend(count);
+    normals.extend(count);
+    colors.extend(count);
+    colors.raw.fillRange(start, start + count, skin);
+    final p = points.raw, normal = normals.raw;
+    normal.fillRange(from, from + 3 * count, 0);
+    for (int i = 0, k = from; i < shape.length; i += 7, k += 3) {
+      final ux = shape[i], uy = shape[i + 1], uz = shape[i + 2];
+      final lx = shape[i + 3] * side, ly = shape[i + 4], lz = shape[i + 5];
+      final w = shape[i + 6];
+      final size = arm ? 1.0 : .62 + .38 * ((uz - .53) / .17).clamp(0.0, 1.0);
+      final m = uy * size, n = ux * side * size;
+      final px = a.x + upper.x * uz + y.x * m - x.x * n,
+          py = a.y + upper.y * uz + y.y * m - x.y * n,
+          pz = a.z + upper.z * uz + y.z * m - x.z * n;
+      final qx = b.x + lower.x * lz - x.x * lx + z.x * ly,
+          qy = b.y + lower.y * lz - x.y * lx + z.y * ly,
+          qz = b.z + lower.z * lz - x.z * lx + z.z * ly;
+      p[k] = px + (qx - px) * w;
+      p[k + 1] = py + (qy - py) * w;
+      p[k + 2] = pz + (qz - pz) * w;
     }
-    for (final (i, j, k) in triangles) {
-      final i0 = start + i,
-          i1 = start + (side < 0 ? j : k),
-          i2 = start + (side < 0 ? k : j);
-      final n = (points[i1] - points[i0]).cross(points[i2] - points[i0]);
-      normals[i0] = normals[i0] + n;
-      normals[i1] = normals[i1] + n;
-      normals[i2] = normals[i2] + n;
-      faces.add((i0, i1, i2));
+    var f = faces.extend(triangles.length ~/ 3);
+    final face = faces.raw;
+    for (int i = 0; i < triangles.length; i += 3) {
+      final i0 = start + triangles[i],
+          i1 = start + triangles[side < 0 ? i + 1 : i + 2],
+          i2 = start + triangles[side < 0 ? i + 2 : i + 1];
+      final u = 3 * i0, v = 3 * i1, w = 3 * i2;
+      final ax = p[v] - p[u],
+          ay = p[v + 1] - p[u + 1],
+          az = p[v + 2] - p[u + 2];
+      final bx = p[w] - p[u],
+          by = p[w + 1] - p[u + 1],
+          bz = p[w + 2] - p[u + 2];
+      final nx = ay * bz - az * by,
+          ny = az * bx - ax * bz,
+          nz = ax * by - ay * bx;
+      normal[u] += nx;
+      normal[u + 1] += ny;
+      normal[u + 2] += nz;
+      normal[v] += nx;
+      normal[v + 1] += ny;
+      normal[v + 2] += nz;
+      normal[w] += nx;
+      normal[w + 1] += ny;
+      normal[w + 2] += nz;
+      face[f++] = i0;
+      face[f++] = i1;
+      face[f++] = i2;
     }
-    for (int i = start; i < points.length; i++) {
-      normals[i] = normals[i].unit;
+    for (int k = from; k < from + 3 * count; k += 3) {
+      final x = normal[k], y = normal[k + 1], z = normal[k + 2];
+      final length = sqrt(x * x + y * y + z * z);
+      final s = 1 / (length > 1e-9 ? length : 1e-9);
+      normal[k] = x * s;
+      normal[k + 1] = y * s;
+      normal[k + 2] = z * s;
     }
   }
 
@@ -556,90 +878,34 @@ class Body {
       oval(pelvis - const P(0, 0, .023), .172, .112, .1, shorts);
     }
     final scale = (blue ? 1.0 : 1.045) * (woman ? .93 : 1.0);
-    const shape = [
-      (0.0, .196, .143),
-      (.035, .19, .139),
-      (.08, .182, .134),
-      (.14, .169, .121),
-      (.23, .16, .118),
-      (.34, .155, .112),
-      (.49, .168, .117),
-      (.61, .177, .127),
-      (.71, .191, .129),
-      (.82, .2, .132),
-      (.94, .225, .116),
-      (1.02, .23, .104),
-      (1.077, .188, .093),
-      (1.12, .107, .076),
-      (1.134, .079, .072),
-      (1.145, .068, .067),
-    ];
-    final divisions = detail ? 5 : 2;
-    surface(
-      detail ? 72 : 30,
-      (shape.length - 1) * divisions + 1,
-      (j, t) {
-        final i = min(j ~/ divisions, shape.length - 2);
-        final a = shape[i], b = shape[i + 1], u = j / divisions - i;
-        final f = a.$1 + (b.$1 - a.$1) * u;
-        final fit = (1 - f).clamp(0.0, 1.0);
-        final wrinkle =
-            .005 * fit * sin(13 * t + 6 * f) +
-            .0051 * fit * cos(29 * f + 5 * sin(t * 3));
-        final w = (a.$2 + (b.$2 - a.$2) * u + wrinkle) * scale;
-        final h = a.$3 + (b.$3 - a.$3) * u + wrinkle;
-        final fold = .004 * sin(t * 5 + f * 7) * fit;
-        final collar = max(0.0, f - 1.02);
-        final front = max(0.0, sin(t));
-        return pelvis.mix(chest, f) +
-            P(
-                  w * cos(t) * cos(roll * f),
-                  h * sin(t) + .012 * front * exp(-pow((f - .76) / .14, 2)),
-                  w * cos(t) * sin(roll * f) +
-                      fold -
-                      .32 * collar * pow(front, 5),
-                ).yaw(hipYaw * (1 - f) - turn * f * 3) *
-                d.toDouble();
-      },
-      (j, t) {
-        final row = j / divisions;
-        final side = cos(t).abs();
-        if (row >= 14) return row >= 15 ? shorts : accent;
-        if (row < 1 || side > .956) return shorts;
-        if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
-        final fabric = outfit?['Kit'];
-        if (fabric != null) {
-          if (fabric.shape == 'National') {
-            final v = row - 3.6 * side;
-            if ((v - 6.4).abs() < .33 || side > .82) return accent;
-            return v < 6.4 ? 0x861628 : kit;
-          }
-          final stripe = switch (fabric.shape) {
-            'Chevron' => row + side * 3,
-            'Panel' => side * 12,
-            'Fade' => row + cos(t) * 3,
-            _ => row - side * 4,
-          };
-          return (stripe - 7).abs() < .32 + fabric.detail * .055 ? accent : kit;
-        }
-        if (alternate && row > 6.9 && row < 8.3) {
-          return blue ? 0x4ac4de : 0xf68c43;
-        }
-        final seam = side + .055 * (row - 8);
-        if (seam > .934) return blue ? 0x162c49 : 0x463154;
-        if (seam > .853) return blue ? 0x5492b8 : 0xfff4cb;
-        if (row < 3.5) return blue ? 0x133965 : 0xbf7624;
-        if (row < 6) return blue ? 0x16467d : 0xe6a536;
-        if (row > 9.4) return blue ? 0x2469a1 : 0xffe38b;
-        return kit;
-      },
-    );
+    final shirt = detail ? _Shirt.fine : _Shirt.court;
+    final divisions = shirt.divisions, columns = shirt.columns;
+    final count = columns * shirt.rows, back = points.length;
+    final print = _Shirt.prints[(blue, alternate, detail, outfit?['Kit'])] ??=
+        _print(shirt);
+    colors.extend(count);
+    colors.raw.setAll(back, print);
+    points.extend(count);
+    final p = points.raw;
+    final along = chest - pelvis, form = shirt.form;
+    for (int j = 0, k = 0, n = 3 * back; j < shirt.rows; j++) {
+      final f = shirt.height[j];
+      final cr = cos(roll * f) * scale, sr = sin(roll * f) * scale;
+      final angle = hipYaw * (1 - f) - turn * f * 3;
+      final cy = cos(angle) * d, sy = sin(angle) * d;
+      final ox = pelvis.x + along.x * f,
+          oy = pelvis.y + along.y * f,
+          oz = pelvis.z + along.z * f;
+      for (int i = 0; i < columns; i++, k += 3) {
+        final x = form[k] * cr, y = form[k + 1];
+        p[n++] = ox + x * cy - y * sy;
+        p[n++] = oy + x * sy + y * cy;
+        p[n++] = oz + (form[k] * sr + form[k + 2]) * d;
+      }
+    }
+    _sew(back, columns, shirt.rows);
     if (shirtOnly) return;
     // Small heat-transfer name and country lettering follows the fabric.
-    final back =
-        points.length -
-        (detail ? 72 : 30) * ((shape.length - 1) * divisions + 1);
-    final columns = detail ? 72 : 30;
     P cloth(double x, double row) {
       final u = columns * (.75 + x / (2 * pi * .193)), v = row * divisions;
       final i = back + u.floor() + v.floor() * columns;
@@ -679,44 +945,123 @@ class Body {
     }
     final start = points.length;
     face(head, d);
-    {
-      final cy = cos(headYaw), sy = sin(headYaw);
-      P tilt(P v) => P(
-        v.x,
-        v.y * cos(look) - v.z * sin(look),
-        v.z * cos(look) + v.y * sin(look),
-      );
-      P orient(P v) {
-        final p = tilt(v);
-        return headYaw == 0
-            ? p
-            : P(p.x * cy - p.y * sy, p.x * sy + p.y * cy, p.z);
+    final cy = cos(headYaw), sy = sin(headYaw);
+    final cl = cos(look), sl = sin(look);
+    final jaw = lookId == 0 ? .0 : ((lookId % 11) - 5) * .022;
+    final crown = lookId == 0 ? .0 : (((lookId * 5) % 9) - 4) * .014;
+    final cheek = lookId == 0 ? .0 : ((lookId * 3 % 7) - 3) * .011;
+    final at = points.raw, normal = normals.raw;
+    for (int i = 3 * start; i < 3 * points.length; i += 3) {
+      var x = at[i] - head.x, z = at[i + 2] - head.z;
+      final y = at[i + 1] - head.y;
+      if (lookId != 0) {
+        final mid = (1 - (z + .03).abs() / .055).clamp(.0, 1.0);
+        final lower = (-z / .09).clamp(.0, 1.0);
+        x *= 1 + jaw * lower + cheek * mid;
+        z *= 1 + crown;
       }
-
-      for (int i = start; i < points.length; i++) {
-        var local = points[i] - head;
-        if (lookId != 0) {
-          final jaw = ((lookId % 11) - 5) * .022;
-          final crown = (((lookId * 5) % 9) - 4) * .014;
-          final cheek = ((lookId * 3 % 7) - 3) * .011;
-          final mid = (1 - (local.z + .03).abs() / .055).clamp(.0, 1.0);
-          final lower = (-local.z / .09).clamp(.0, 1.0);
-          local = P(
-            local.x * (1 + jaw * lower + cheek * mid),
-            local.y,
-            local.z * (1 + crown),
-          );
-        }
-        final anchor = ((-local.z - .123) / .079).clamp(0.0, 1.0);
-        points[i] = (head + orient(local)).mix(
-          chest + P(local.x, local.y + .03, .017),
-          anchor,
-        );
-        normals[i] = orient(normals[i]);
-      }
+      final anchor = ((-z - .123) / .079).clamp(0.0, 1.0);
+      final ty = y * cl - z * sl;
+      final px = head.x + x * cy - ty * sy,
+          py = head.y + x * sy + ty * cy,
+          pz = head.z + z * cl + y * sl;
+      at[i] = px + (chest.x + x - px) * anchor;
+      at[i + 1] = py + (chest.y + y + .03 - py) * anchor;
+      at[i + 2] = pz + (chest.z + .017 - pz) * anchor;
+      final nx = normal[i], ny = normal[i + 1], nz = normal[i + 2];
+      final tn = ny * cl - nz * sl;
+      normal[i] = nx * cy - tn * sy;
+      normal[i + 1] = nx * sy + tn * cy;
+      normal[i + 2] = nz * cl + ny * sl;
     }
   }
 
+  Int32List _print(_Shirt shirt) {
+    int pigment(int j, double t) {
+      final row = j / shirt.divisions;
+      final side = cos(t).abs();
+      if (row >= 14) return row >= 15 ? shorts : accent;
+      if (row < 1 || side > .956) return shorts;
+      if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
+      final fabric = outfit?['Kit'];
+      if (fabric != null) {
+        if (fabric.shape == 'National') {
+          final v = row - 3.6 * side;
+          if ((v - 6.4).abs() < .33 || side > .82) return accent;
+          return v < 6.4 ? 0x861628 : kit;
+        }
+        final stripe = switch (fabric.shape) {
+          'Chevron' => row + side * 3,
+          'Panel' => side * 12,
+          'Fade' => row + cos(t) * 3,
+          _ => row - side * 4,
+        };
+        return (stripe - 7).abs() < .32 + fabric.detail * .055 ? accent : kit;
+      }
+      if (alternate && row > 6.9 && row < 8.3) {
+        return blue ? 0x4ac4de : 0xf68c43;
+      }
+      final seam = side + .055 * (row - 8);
+      if (seam > .934) return blue ? 0x162c49 : 0x463154;
+      if (seam > .853) return blue ? 0x5492b8 : 0xfff4cb;
+      if (row < 3.5) return blue ? 0x133965 : 0xbf7624;
+      if (row < 6) return blue ? 0x16467d : 0xe6a536;
+      if (row > 9.4) return blue ? 0x2469a1 : 0xffe38b;
+      return kit;
+    }
+
+    final n = shirt.columns;
+    return Int32List.fromList([
+      for (int j = 0; j < shirt.rows; j++)
+        for (int i = 0; i < n; i++) pigment(j, i * 2 * pi / n),
+    ]);
+  }
+
+  /// This mesh with the points of one colour that share a cube of [cell]
+  /// metres drawn together into one. Borders between colours stay.
+  Body _lighter(double cell) {
+    final light = Body(blue), groups = <(int, int, int, int), List<int>>{};
+    final now = Int32List(points.length);
+    for (int i = 0; i < points.length; i++) {
+      final p = points[i], c = colors[i];
+      final tone = (c >> 22 & 3) << 4 | (c >> 14 & 3) << 2 | (c >> 6 & 3);
+      groups
+          .putIfAbsent((
+            (p.x / cell).round(),
+            (p.y / cell).round(),
+            (p.z / cell).round(),
+            tone,
+          ), () => [])
+          .add(i);
+    }
+    for (final group in groups.values) {
+      var at = const P(0, 0), normal = const P(0, 0);
+      var r = 0, g = 0, b = 0;
+      for (final i in group) {
+        now[i] = light.points.length;
+        at += points[i];
+        normal += normals[i];
+        r += colors[i] >> 16 & 255;
+        g += colors[i] >> 8 & 255;
+        b += colors[i] & 255;
+      }
+      final n = group.length;
+      light.points.add(at * (1 / n));
+      light.normals.add(normal.unit);
+      light.colors.add(r ~/ n << 16 | g ~/ n << 8 | b ~/ n);
+    }
+    final seen = <Face>{};
+    for (final (a, b, c) in faces) {
+      final face = (now[a], now[b], now[c]);
+      if (face.$1 == face.$2 || face.$2 == face.$3 || face.$1 == face.$3) {
+        continue;
+      }
+      if (seen.add(face)) light.faces.add(face);
+    }
+    return light;
+  }
+
+  static final _distantHeads = <Body>[];
   static final _heads = <Body>[];
   static void loadAthletes(ByteData data) {
     _heads.clear();
@@ -759,23 +1104,43 @@ class Body {
       }
       _heads.add(head);
     }
+    _distantHeads
+      ..clear()
+      ..addAll([_heads[1]._lighter(.015), _heads[3]._lighter(.015)]);
     _limbs.clear();
     for (int k = 0; k < 8; k++) {
       final n = integer(), m = integer();
-      final v = List.generate(n, (_) => (vector(), vector(), scalar()));
-      final t = List.generate(m, (_) => (index(), index(), index()));
-      _limbs.add((v, t));
+      final shape = Float64List(7 * n), triangles = Int32List(3 * m);
+      for (int i = 0; i < shape.length; i++) {
+        shape[i] = scalar();
+      }
+      for (int i = 0; i < triangles.length; i++) {
+        triangles[i] = index();
+      }
+      _limbs.add((shape, triangles));
     }
   }
 
   void face(P origin, int d) {
-    final head = _heads[(blue ? 0 : 2) + (detail ? 0 : 1)];
-    final offset = points.length;
-    points.addAll(head.points.map((p) => origin + p));
-    normals.addAll(head.normals);
-    colors.addAll(head.colors);
-    for (final (a, b, c) in head.faces) {
-      faces.add((a + offset, b + offset, c + offset));
+    final head = distant
+        ? _distantHeads[blue ? 0 : 1]
+        : _heads[(blue ? 0 : 2) + (detail ? 0 : 1)];
+    final offset = points.length, count = head.points.length;
+    final from = points.extend(count), shape = head.points.raw;
+    final p = points.raw;
+    for (int i = 0; i < 3 * count; i += 3) {
+      p[from + i] = origin.x + shape[i];
+      p[from + i + 1] = origin.y + shape[i + 1];
+      p[from + i + 2] = origin.z + shape[i + 2];
+    }
+    final n = normals.extend(count);
+    normals.raw.setRange(n, n + 3 * count, head.normals.raw);
+    final c = colors.extend(count);
+    colors.raw.setRange(c, c + count, head.colors.raw);
+    final f = faces.extend(head.faces.length), size = 3 * head.faces.length;
+    final face = faces.raw, corners = head.faces.raw;
+    for (int i = 0; i < size; i++) {
+      face[f + i] = corners[i] + offset;
     }
     if (woman) {
       // Tie the hair above the nape, following the same yaw as the face.

@@ -115,6 +115,7 @@ Motion pose({
   bool jumpClear = false,
   double wrongStep = 0,
   bool detail = false,
+  bool distant = false,
   bool buildMesh = true,
   bool woman = false,
   bool alternate = false,
@@ -125,6 +126,7 @@ Motion pose({
   final body = Body(
     blue,
     detail: detail,
+    distant: distant,
     woman: woman,
     alternate: alternate,
     outfit: outfit,

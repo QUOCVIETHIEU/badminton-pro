@@ -103,9 +103,22 @@ class CourtAudio {
   bool get _android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  Future<AudioPool> _pool(String name) => _pools.putIfAbsent(
-    name,
-    () => AudioPool.create(
+  /// Without this every playing sound asks the system how far it has got, on
+  /// each frame, for a position the game never shows.
+  static void _quiet(AudioPool pool) {
+    for (final player in [
+      // The pool offers no other way to reach its players.
+      // ignore: invalid_use_of_visible_for_testing_member
+      ...pool.availablePlayers,
+      // ignore: invalid_use_of_visible_for_testing_member
+      ...pool.currentPlayers.values,
+    ]) {
+      player.positionUpdater = null;
+    }
+  }
+
+  Future<AudioPool> _pool(String name) => _pools.putIfAbsent(name, () async {
+    final pool = await AudioPool.create(
       source: AssetSource(name),
       maxPlayers: 1,
       playerMode: _android ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
@@ -118,8 +131,10 @@ class CourtAudio {
               ),
             )
           : null,
-    ),
-  );
+    );
+    _quiet(pool);
+    return pool;
+  });
 
   Future<void> warmUp() async {
     // Prepare the primary bank first, then the alternate recordings.
@@ -150,6 +165,7 @@ class CourtAudio {
       final pool = await _pool(name);
       if (_disposed || !enabled) return;
       final stop = await pool.start(volume: cue.volume);
+      _quiet(pool);
       // Android SoundPool has no completion callback.
       if (_android) {
         final ms = switch (clip) {

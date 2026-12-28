@@ -7,7 +7,7 @@ final _studioBuffers = _MeshBuffers();
 
 class _MeshBuffers {
   static const slots = 8192;
-  final counts = Uint32List(slots);
+  final counts = Int32List(slots);
   var bins = Int32List(0);
   var order = Uint16List(0);
   var xy = Float32List(0);
@@ -27,44 +27,78 @@ class _MeshBuffers {
   }
 }
 
+/// Draws [body] as [project] puts it on screen. A body that is only moved,
+/// turned and scaled onto the court gives [toCourt] and its [camera]
+/// instead, which places every point without a call for each.
 void drawBody(
   Canvas canvas,
   Body body,
-  Offset Function(P) project,
+  Offset Function(P)? project,
   P eye, {
   bool bright = false,
   bool mirrored = false,
+  CourtCamera? camera,
+  P Function(P)? toCourt,
 }) {
   final n = body.points.length;
   final buffers = body.detail ? _studioBuffers : _courtBuffers;
   buffers.reserve(n, body.faces.length);
-  final positions = Float32List.sublistView(buffers.xy, 0, 2 * n);
-  final colors = Int32List.sublistView(buffers.shades, 0, n);
+  final positions = buffers.xy, colors = buffers.shades;
   final depth = buffers.distances;
   final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
-  for (int i = 0; i < n; i++) {
-    final p = body.points[i], normal = body.normals[i];
-    final xy = project(p);
-    positions[2 * i] = xy.dx;
-    positions[2 * i + 1] = xy.dy;
-    depth[i] = p.dot(eye);
-    final diffuse = max(0.0, normal.dot(light));
-    final grazing = 1 - normal.dot(eye).abs().clamp(0.0, 1.0);
-    final edge = grazing * grazing * max(0.0, normal.z + .2) * 38;
-    final shade = bright
-        ? .84 + .21 * diffuse
-        : .49 + .61 * diffuse + .085 * normal.z;
-    final rgb = body.colors[i];
-    final r = (((rgb >> 16) & 255) * shade + edge * .68).round().clamp(0, 255);
-    final g = (((rgb >> 8) & 255) * shade + edge * .83).round().clamp(0, 255);
-    final b = ((rgb & 255) * shade + edge + 3).round().clamp(0, 255);
-    colors[i] = 0xff000000 | (r << 16) | (g << 8) | b;
+  final points = body.points.raw, normals = body.normals.raw;
+  final tints = body.colors.raw, faces = body.faces.raw;
+  if (camera != null && toCourt != null) {
+    final o = toCourt(const P(0, 0));
+    final u = toCourt(const P(1, 0)) - o,
+        v = toCourt(const P(0, 1)) - o,
+        w = toCourt(const P(0, 0, 1)) - o;
+    final CourtCamera(:focal, :range, :vertical, depth: ahead) = camera;
+    final left = camera.width * .5, top = camera.height * camera.centre;
+    for (int i = 0, k = 0; i < 2 * n; i += 2, k += 3) {
+      final a = points[k], b = points[k + 1], c = points[k + 2];
+      final x = o.x + u.x * a + v.x * b + w.x * c,
+          y = o.y + u.y * a + v.y * b + w.y * c,
+          z = o.z + u.z * a + v.z * b + w.z * c;
+      final f = focal / (range + ahead * y - vertical * z);
+      positions[i] = left + x * f;
+      positions[i + 1] = top - (vertical * y + ahead * z) * f;
+    }
+  } else {
+    for (int i = 0; i < n; i++) {
+      final xy = project!(body.points[i]);
+      positions[2 * i] = xy.dx;
+      positions[2 * i + 1] = xy.dy;
+    }
+  }
+  final ex = eye.x, ey = eye.y, ez = eye.z;
+  final lx = light.x, ly = light.y, lz = light.z;
+  for (int i = 0, k = 0; i < n; i++, k += 3) {
+    depth[i] = points[k] * ex + points[k + 1] * ey + points[k + 2] * ez;
+    final x = normals[k], y = normals[k + 1], z = normals[k + 2];
+    var diffuse = x * lx + y * ly + z * lz;
+    if (diffuse < 0) diffuse = 0;
+    var grazing = 1 - (x * ex + y * ey + z * ez).abs();
+    if (grazing < 0) grazing = 0;
+    final edge = z > -.2 ? grazing * grazing * (z + .2) * 38 : 0.0;
+    final shade = bright ? .84 + .21 * diffuse : .49 + .61 * diffuse + .085 * z;
+    // Never below zero, so adding a half and cutting off rounds them.
+    final rgb = tints[i];
+    final r = (((rgb >> 16) & 255) * shade + edge * .68 + .5).toInt();
+    final g = (((rgb >> 8) & 255) * shade + edge * .83 + .5).toInt();
+    final b = ((rgb & 255) * shade + edge + 3.5).toInt();
+    colors[i] =
+        0xff000000 |
+        (r > 255 ? 255 : r) << 16 |
+        (g > 255 ? 255 : g) << 8 |
+        (b > 255 ? 255 : b);
   }
   // Stable back-to-front counting sort with half-millimetre depth bins.
   final counts = buffers.counts, bins = buffers.bins;
   int first = counts.length, last = -1;
-  for (int i = 0; i < body.faces.length; i++) {
-    final (a, b, c) = body.faces[i];
+  final count = body.faces.length;
+  for (int i = 0, k = 0; i < count; i++, k += 3) {
+    final a = faces[k], b = faces[k + 1], c = faces[k + 2];
     final x = positions[2 * a], y = positions[2 * a + 1];
     // Reflection reverses projected triangle winding, including the strings.
     final area =
@@ -74,13 +108,16 @@ void drawBody(
       bins[i] = -1;
       continue;
     }
-    final bin = (3200 + (depth[a] + depth[b] + depth[c]) * (2000 / 3))
-        .round()
-        .clamp(0, counts.length - 1);
+    final place = 3200.5 + (depth[a] + depth[b] + depth[c]) * (2000 / 3);
+    final bin = place <= 0
+        ? 0
+        : place >= _MeshBuffers.slots
+        ? _MeshBuffers.slots - 1
+        : place.toInt();
     bins[i] = bin;
     counts[bin] += 3;
-    first = min(first, bin);
-    last = max(last, bin);
+    if (bin < first) first = bin;
+    if (bin > last) last = bin;
   }
   int size = 0;
   for (int i = first; i <= last; i++) {
@@ -88,22 +125,21 @@ void drawBody(
     counts[i] = size;
     size += length;
   }
-  final indices = Uint16List.sublistView(buffers.order, 0, size);
-  for (int i = 0; i < body.faces.length; i++) {
+  final indices = buffers.order;
+  for (int i = 0; i < count; i++) {
     final bin = bins[i];
     if (bin < 0) continue;
     final base = counts[bin];
-    final (a, b, c) = body.faces[i];
-    indices[base] = a;
-    indices[base + 1] = b;
-    indices[base + 2] = c;
+    indices[base] = faces[3 * i];
+    indices[base + 1] = faces[3 * i + 1];
+    indices[base + 2] = faces[3 * i + 2];
     counts[bin] = base + 3;
   }
   final mesh = ui.Vertices.raw(
     ui.VertexMode.triangles,
-    positions,
-    colors: colors,
-    indices: indices,
+    Float32List.sublistView(positions, 0, 2 * n),
+    colors: Int32List.sublistView(colors, 0, n),
+    indices: Uint16List.sublistView(indices, 0, size),
   );
   canvas.drawVertices(mesh, BlendMode.src, Paint()..color = white);
   mesh.dispose();

@@ -234,39 +234,52 @@ class _Gleam extends StatefulWidget {
 }
 
 class _GleamState extends State<_Gleam> with SingleTickerProviderStateMixin {
-  late final clock = AnimationController(
+  // It only runs while the band is on the card. Between two sweeps nothing
+  // moves, so the whole Store can rest instead of drawing every frame.
+  late final sweep = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 5200),
+    duration: const Duration(milliseconds: 1250),
   );
+  Timer? _wait;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      clock.stop();
-    } else if (!clock.isAnimating) {
-      clock.repeat();
+    final off =
+        MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled;
+    if (off) {
+      _wait?.cancel();
+      _wait = null;
+      sweep.value = 0;
+    } else if (_wait == null) {
+      sweep.forward(from: 0);
+      _wait = Timer.periodic(
+        const Duration(milliseconds: 5200),
+        (_) => sweep.forward(from: 0),
+      );
     }
   }
 
   @override
   void dispose() {
-    clock.dispose();
+    _wait?.cancel();
+    sweep.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) =>
-      RepaintBoundary(child: CustomPaint(painter: _GleamPainter(clock)));
+      RepaintBoundary(child: CustomPaint(painter: _GleamPainter(sweep)));
 }
 
 class _GleamPainter extends CustomPainter {
-  _GleamPainter(this.clock) : super(repaint: clock);
-  final Animation<double> clock;
+  _GleamPainter(this.sweep) : super(repaint: sweep);
+  final Animation<double> sweep;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = clock.value / .24;
+    final t = sweep.value;
     if (t <= 0 || t >= 1) return;
     final rect = Offset.zero & size, wide = size.width * .55;
     final x = -wide + (size.width + size.height * .4 + wide * 2) * t;
@@ -295,7 +308,8 @@ class _GleamPainter extends CustomPainter {
 /// The case itself, painted once for each racket and size and then kept as a
 /// picture, so the shelf slides without drawing a mesh again.
 class _CasePainter extends CustomPainter {
-  const _CasePainter(this.finish, this.tier, this.tight);
+  _CasePainter(this.finish, this.tier, this.tight)
+    : super(repaint: _Gear.arrivals);
   final Finish finish;
   final int tier;
   final bool tight;
@@ -308,10 +322,18 @@ class _CasePainter extends CustomPainter {
     if (size.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
     final key = (finish, size, sharp, tight);
+    if (!_cases.containsKey(key) && !_Gear.ready(finish)) {
+      // An empty case until the racket is built.
+      _Gear.prepare(finish, urgent: true);
+      final shape = _cut.getOuterPath(Offset.zero & size);
+      canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
+      _frame(canvas, size, shape);
+      return;
+    }
     // Taken out and put back, so the oldest key is the one least used.
     final image = _cases.remove(key) ?? _make(size, sharp);
     _cases[key] = image;
-    if (_cases.length > _kept) _cases.remove(_cases.keys.first);
+    if (_cases.length > _kept) _cases.remove(_cases.keys.first)?.dispose();
     canvas.drawImageRect(
       image,
       Offset.zero & Size(image.width + .0, image.height + .0),

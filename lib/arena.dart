@@ -4,6 +4,50 @@ const white = Color(0xfff5fcff),
     lime = Color(0xffd4ff49),
     navy = Color(0xff091827);
 
+/// Keeps the still part of the arena as one picture. The engine would
+/// otherwise draw every seat and line of it again for each frame of play.
+class _Setting {
+  ui.Image? _image;
+  Object? _key;
+
+  void draw(
+    Canvas canvas,
+    Size size,
+    Record look,
+    void Function(Canvas) paint,
+  ) {
+    if (size.isEmpty) return;
+    final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final key = (size, sharp, look);
+    if (_key != key) {
+      dispose();
+      final recorder = ui.PictureRecorder();
+      paint(Canvas(recorder)..scale(sharp));
+      final picture = recorder.endRecording();
+      _image = picture.toImageSync(
+        (size.width * sharp).round(),
+        (size.height * sharp).round(),
+      );
+      picture.dispose();
+      _key = key;
+    }
+    final image = _image!;
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width + .0, image.height + .0),
+      Offset.zero & size,
+      Paint()
+        ..blendMode = BlendMode.src
+        ..filterQuality = FilterQuality.none,
+    );
+  }
+
+  void dispose() {
+    _image?.dispose();
+    _image = _key = null;
+  }
+}
+
 class Arena extends CustomPainter {
   final Match g;
   final Listenable? frames;
@@ -133,6 +177,19 @@ class Arena extends CustomPainter {
       }
       return;
     }
+    if (g.phase == Phase.over) {
+      // The closing camera moves in, where a picture would blur.
+      _setting(size);
+      return;
+    }
+    g._setting.draw(canvas, size, (layout, _venue, g.crowd.fill), (own) {
+      c = own;
+      _setting(size);
+    });
+  }
+
+  /// Everything that stands still: the stands, the crowd and the court.
+  void _setting(Size size) {
     _stands();
     g.crowd.paint(c, size, camera);
     // Dim the stands and aisle lights once, below the court and officials.
@@ -600,7 +657,16 @@ class Arena extends CustomPainter {
         (214 * contrast).round(),
       );
     }
-    drawBody(c, bird, (p) => project(p + center), eye, bright: true);
+    drawBody(
+      c,
+      bird,
+      null,
+      eye,
+      bright: true,
+      camera: camera,
+      toCourt: (p) => p + center,
+    );
+    bird.recycle();
   }
 
   @override
@@ -638,6 +704,8 @@ class Arena extends CustomPainter {
     final closing = g._closing[p];
     final yaw = closing?.yaw ?? 0.0;
     final motion = pose(
+      // The closing camera comes close enough to need the full head.
+      distant: g.phase != Phase.over,
       farewell: closing?.gesture,
       blue: near,
       lookId: near && g is _Practice
@@ -706,17 +774,17 @@ class Arena extends CustomPainter {
     // Use one rotation per athlete instead of four trig calls per vertex.
     final cosYaw = cos(yaw), sinYaw = sin(yaw);
     final lateral = p.lateral;
-    Offset world(P v) {
+    P toCourt(P v) {
       final x = v.x * lateral * athleteScale;
       final y = v.y * d * athleteScale;
-      return project(
-        P(
-          p.pos.x + (x * cosYaw - y * sinYaw),
-          p.pos.y + (x * sinYaw + y * cosYaw),
-          p.pos.z + v.z * athleteScale,
-        ),
+      return P(
+        p.pos.x + (x * cosYaw - y * sinYaw),
+        p.pos.y + (x * sinYaw + y * cosYaw),
+        p.pos.z + v.z * athleteScale,
       );
     }
+
+    Offset world(P v) => project(toCourt(v));
 
     for (final foot in motion.feet) {
       final center = foot.flat + const P(0, .055);
@@ -733,10 +801,13 @@ class Arena extends CustomPainter {
     drawBody(
       c,
       motion.body,
-      world,
+      null,
       p.leftHanded ? P(-eye.x, eye.y, eye.z) : eye,
       mirrored: p.leftHanded,
+      camera: camera,
+      toCourt: toCourt,
     );
+    motion.body.recycle();
     if (g.phase == Phase.over) return;
     _rallyBar(p, world(motion.head));
     if (g.doubles && p == g.me) {

@@ -308,6 +308,7 @@ class Match {
   String pointReason = '';
   _Ruling? _ruling;
   final _officialPictures = _OfficialPictures();
+  final _setting = _Setting();
   // Cosmetic choices must not change the bot's next tactical decision.
   final _gestures = Random();
   final _closing = <Player, _Farewell>{};

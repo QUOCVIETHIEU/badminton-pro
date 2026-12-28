@@ -22,6 +22,37 @@ enum _Glyph {
 
 /// Top-centre plate: which event and which stage of it is being played.
 /// Two short rows keep it narrow, clear of the umpires on either side.
+/// Keeps what it built, and its drawing, until [token] changes. While a shot
+/// charges the match rebuilds its controls every frame; only the button that
+/// is charging has to follow. The token holds all that [make] reads.
+class _Kept extends StatefulWidget {
+  const _Kept(this.token, this.make);
+  final Object token;
+  final Widget Function() make;
+  @override
+  State<_Kept> createState() => _KeptState();
+}
+
+class _KeptState extends State<_Kept> {
+  Widget? _child;
+
+  @override
+  void didUpdateWidget(_Kept old) {
+    super.didUpdateWidget(old);
+    if (old.token != widget.token) _child = null;
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _child = null;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _child ??= RepaintBoundary(child: widget.make());
+}
+
 class SetIndicator extends StatelessWidget {
   const SetIndicator({super.key, required this.game, required this.scale});
   final Match game;
@@ -333,7 +364,9 @@ class MatchScoreboard extends StatelessWidget {
       : (game.doubles ? 'RIVALS' : 'OPPONENT');
 
   /// The board grows with the longer name, so names are shown in full.
-  static double widthFor(Match game) {
+  static double widthFor(Match game) => _widths[game] ??= _measure(game);
+  static final _widths = Expando<double>();
+  static double _measure(Match game) {
     var text = 0.0;
     for (final human in [true, false]) {
       final painter = TextPainter(
@@ -713,47 +746,69 @@ class MatchControls extends StatelessWidget {
         String? caption,
         Shot? shot,
         double? direction,
-      }) => Positioned(
-        // Keep the pointer listener mounted as Drop changes to Drive.
-        key: ValueKey<Object>(shot ?? name),
-        left: left,
-        right: right,
-        bottom: bottom,
-        top: top,
-        child: _Pad(
-          icon: icon,
-          name: name,
-          diameter: diameter ?? d,
-          hitPadding: hitPadding,
-          action: action,
-          selected: selected,
-          hint: hint,
-          caption: caption,
-          onPress: direction != null
-              ? (id) => g.pressAim(direction, id)
-              : shot != null
-              ? (id) {
-                  if (g.live || g.canBuffer) g.press(shot, id);
-                }
-              : null,
-          onRelease: shot == null && direction == null
-              ? null
-              : (id, cancel) => g.release(id, cancel: cancel),
-          power: direction != null
-              ? (selected ? g.aimCharge : null)
-              : shot != null && g.queued == shot
-              ? g.charge
-              : null,
-          limit: direction != null
-              ? g.aimLimit
-              : shot == Shot.clear
-              ? Match.longClear
-              : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
-              ? g.driveThreshold
-              : null,
-          risky: direction != null ? g.wide : g.risky,
-        ),
-      );
+      }) {
+        final power = direction != null
+            ? (selected ? g.aimCharge : null)
+            : shot != null && g.queued == shot
+            ? g.charge
+            : null;
+        final limit = direction != null
+            ? g.aimLimit
+            : shot == Shot.clear
+            ? Match.longClear
+            : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
+            ? g.driveThreshold
+            : null;
+        // Only colours the ring of a charging button.
+        final risky = power != null && (direction != null ? g.wide : g.risky);
+        return Positioned(
+          // Keep the pointer listener mounted as Drop changes to Drive.
+          key: ValueKey<Object>(shot ?? name),
+          left: left,
+          right: right,
+          bottom: bottom,
+          top: top,
+          child: _Kept(
+            (
+              g,
+              icon,
+              name,
+              diameter,
+              hitPadding,
+              selected,
+              hint,
+              caption,
+              power,
+              limit,
+              risky,
+            ),
+            () => _Pad(
+              icon: icon,
+              name: name,
+              diameter: diameter ?? d,
+              hitPadding: hitPadding,
+              action: action,
+              selected: selected,
+              hint: hint,
+              caption: caption,
+              onPress: direction != null
+                  ? (id) => g.pressAim(direction, id)
+                  : shot != null
+                  ? (id) {
+                      if (g.live || g.canBuffer) g.press(shot, id);
+                    }
+                  : null,
+              onRelease: shot == null && direction == null
+                  ? null
+                  : (id, cancel) => g.release(id, cancel: cancel),
+              power: power,
+              limit: limit,
+              risky: risky,
+            ),
+          ),
+        );
+      }
+
       Widget stroke(Shot s, _Glyph glyph, double right, double bottom) => key(
         glyph,
         glyph == _Glyph.kill
@@ -807,20 +862,30 @@ class MatchControls extends StatelessWidget {
               child: FittedBox(
                 child: g is _Practice
                     ? g.panel
-                    : MatchScoreboard(
-                        game: g,
-                        onProfile: g is! _CareerMatch
-                            ? null
-                            : (human) {
-                                if (g.paused) return;
-                                pause();
-                                _profile(
-                                  context,
-                                  g.season,
-                                  human ? g.season.self : g.season.rival,
-                                  live: g,
-                                );
-                              },
+                    : _Kept(
+                        (
+                          g,
+                          g.a,
+                          g.b,
+                          g.serving,
+                          g.setFinished,
+                          g.setScores.length,
+                        ),
+                        () => MatchScoreboard(
+                          game: g,
+                          onProfile: g is! _CareerMatch
+                              ? null
+                              : (human) {
+                                  if (g.paused) return;
+                                  pause();
+                                  _profile(
+                                    context,
+                                    g.season,
+                                    human ? g.season.self : g.season.rival,
+                                    live: g,
+                                  );
+                                },
+                        ),
                       ),
               ),
             ),
@@ -831,7 +896,12 @@ class MatchControls extends StatelessWidget {
               left: 0,
               height: drinkHeight,
               width: min(panelWidth, max(94.0, 125 * hudScale)),
-              child: _drinkButton(),
+              child: _Kept((
+                g,
+                g.canDrink && onDrink != null,
+                g.bottles,
+                g.bottleRecovery,
+              ), _drinkButton),
             ),
           if (g is! _Practice && (g.live || g.phase == Phase.point))
             Positioned(
@@ -1123,9 +1193,35 @@ class _Disc extends CustomPainter {
   final _Glyph icon;
   final bool selected, hint, caption;
 
-  @override
-  void paint(Canvas c, Size size) {
-    c.scale(size.width / 100);
+  /// The bare metal button for each size, with room for its shadow. Its
+  /// shadow, gradients and sheen are far too much to draw for every button
+  /// in every frame.
+  static final _plates = <(double, bool), ui.Image>{};
+  static const _plateRect = Rect.fromLTRB(-14, -14, 114, 118);
+
+  static ui.Image _plate(double scale, bool gold) {
+    if (_plates.remove((scale, gold)) case final kept?) {
+      return _plates[(scale, gold)] = kept;
+    }
+    // Resizing a window would otherwise leave a trail of old sizes.
+    if (_plates.length >= 12) _plates.remove(_plates.keys.first)!.dispose();
+    final recorder = ui.PictureRecorder();
+    _paintPlate(
+      Canvas(recorder)
+        ..scale(scale)
+        ..translate(-_plateRect.left, -_plateRect.top),
+      gold,
+    );
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(
+      (_plateRect.width * scale).ceil(),
+      (_plateRect.height * scale).ceil(),
+    );
+    picture.dispose();
+    return _plates[(scale, gold)] = image;
+  }
+
+  static void _paintPlate(Canvas c, bool gold) {
     const centre = Offset(50, 50);
     const rect = Rect.fromLTWH(0, 0, 100, 100);
     void disk(double radius, Gradient gradient) => c.drawCircle(
@@ -1193,7 +1289,7 @@ class _Disc extends CustomPainter {
       Paint()..color = const Color(0x3e655951),
     );
     c.restore();
-    if (icon == _Glyph.trick) {
+    if (gold) {
       disk(
         42,
         const RadialGradient(
@@ -1203,6 +1299,22 @@ class _Disc extends CustomPainter {
         ),
       );
     }
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    if (size.isEmpty) return;
+    c.scale(size.width / 100);
+    const centre = Offset(50, 50);
+    final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final scale = size.width / 100 * sharp;
+    final plate = _plate(scale, icon == _Glyph.trick);
+    c.drawImageRect(
+      plate,
+      Offset.zero & Size(plate.width + .0, plate.height + .0),
+      _plateRect.topLeft & Size(plate.width / scale, plate.height / scale),
+      Paint()..filterQuality = FilterQuality.low,
+    );
     if ((selected || hint) && power == null) {
       c.drawCircle(
         centre,

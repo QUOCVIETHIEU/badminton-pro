@@ -617,6 +617,50 @@ class _Gear {
     final make = _Make.of(f);
     return make == null ? null : _craft(make);
   });
+
+  /// Tells each time a mesh asked for with [prepare] is ready.
+  static final arrivals = ValueNotifier(0);
+  static final _wanted = <Finish>[];
+  static bool _crafting = false;
+
+  static bool ready(Finish f) => _made.containsKey(f);
+
+  /// Builds the mesh of [f] away from the main thread, which would miss
+  /// frames over it. One at a time; [urgent] ones, on show now, go first.
+  static void prepare(Finish f, {bool urgent = false}) {
+    if (ready(f) || !urgent && _wanted.contains(f)) return;
+    _wanted.remove(f);
+    urgent ? _wanted.insert(0, f) : _wanted.add(f);
+    if (!_crafting) _craftWanted();
+  }
+
+  static Future<void> _craftWanted() async {
+    _crafting = true;
+    // Lets everything on show ask before the first is picked.
+    await null;
+    while (_wanted.isNotEmpty) {
+      final f = _wanted.removeAt(0);
+      if (ready(f)) continue;
+      final make = _Make.of(f);
+      _Gear? gear;
+      if (make != null) {
+        try {
+          gear = await compute(_craftAll, make);
+        } catch (_) {
+          // No thread to spare: build it here after all.
+          gear = _craft(make);
+        }
+      }
+      _made.putIfAbsent(f, () => gear);
+      arrivals.value++;
+    }
+    _crafting = false;
+  }
+
+  /// The mesh with everything drawing it needs worked out.
+  static _Gear _craftAll(_Make make) => _craft(make)
+    ..clothing
+    ..metal;
 }
 
 /// Builds a racket of any make. Metres, handle at the origin, the long axis

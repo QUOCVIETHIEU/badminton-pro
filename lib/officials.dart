@@ -33,6 +33,24 @@ class _Ruling {
 class _OfficialPictures {
   final _images = <Object?, (Record, ui.Picture)>{};
 
+  /// Where each official was last drawn looking, in eighths of a radian.
+  final _gazes = <Object?, (int, int)>{};
+  bool _turned = false;
+
+  /// Starts a new frame.
+  void next() => _turned = false;
+
+  /// Where [line] looks in this frame. They follow the shuttle one after
+  /// another, a frame apart, so their meshes are never all rebuilt at once.
+  (int, int) gaze(Object? line, (int, int) wish, {required bool now}) {
+    final last = _gazes[line];
+    if (last == null || last == wish || now || !_turned) {
+      if (last != wish) _turned = true;
+      return _gazes[line] = wish;
+    }
+    return last;
+  }
+
   void draw(
     Canvas canvas,
     Object? line,
@@ -117,6 +135,7 @@ extension _Officials on Arena {
   }
 
   void _officials() {
+    g._officialPictures.next();
     final ruling = g._ruling;
     final t = ruling == null ? 0.0 : g.elapsed;
     final width = (g.flight?.sidelines ?? g.sidelines).halfWidth;
@@ -156,13 +175,17 @@ extension _Officials on Arena {
       final look = glance * (1 - signal) + (chair ? -.84 * side * signal : 0);
       final nod =
           tilt * (1 - signal) - (call == _Signal.inside ? .40 * signal : 0);
+      final (eyes, chin) = g._officialPictures.gaze(line, (
+        (look * 8).round(),
+        (nod * 8).round(),
+      ), now: signal > 0 || visit != null);
       final pose = (
         w,
         h,
         _venue.event,
         at.x,
-        (look * 8).round(),
-        (nod * 8).round(),
+        eyes,
+        chin,
         call,
         signal,
         visit,
@@ -186,7 +209,15 @@ extension _Officials on Arena {
             _OfficialRig.skin,
           );
         }
-        drawBody(canvas, body, (v) => project(toCourt(v)), eye);
+        // The chair is stretched to its height, which only points can tell.
+        drawBody(
+          canvas,
+          body,
+          (v) => project(toCourt(v)),
+          eye,
+          camera: chair ? null : camera,
+          toCourt: toCourt,
+        );
       }, moving: visit != null);
     }
 
@@ -416,16 +447,35 @@ class _OfficialRig {
       return P(p.x * cy - y * sy, p.x * sy + y * cy, p.z * cp + p.y * sp);
     }
 
-    for (int i = 0; i < head.points.length; i++) {
-      final local = head.points[i];
-      body.points.add(
-        origin + rotate(smile > 0 ? local + smileOffsets[i] * smile : local),
-      );
-      body.normals.add(rotate(head.normals[i]));
+    final count = head.points.length;
+    final from = body.points.extend(count);
+    body.normals.extend(count);
+    final shape = head.points.raw, facing = head.normals.raw;
+    final p = body.points.raw, n = body.normals.raw;
+    for (int i = 0; i < 3 * count; i += 3) {
+      var x = shape[i], y = shape[i + 1], z = shape[i + 2];
+      if (smile > 0) {
+        final offset = smileOffsets[i ~/ 3];
+        x += offset.x * smile;
+        y += offset.y * smile;
+        z += offset.z * smile;
+      }
+      final ahead = y * cp - z * sp, k = from + i;
+      p[k] = origin.x + (x * cy - ahead * sy);
+      p[k + 1] = origin.y + (x * sy + ahead * cy);
+      p[k + 2] = origin.z + (z * cp + y * sp);
+      final u = facing[i], v = facing[i + 1], w = facing[i + 2];
+      final level = v * cp - w * sp;
+      n[k] = u * cy - level * sy;
+      n[k + 1] = u * sy + level * cy;
+      n[k + 2] = w * cp + v * sp;
     }
-    body.colors.addAll(head.colors);
-    for (final (a, b, c) in head.faces) {
-      body.faces.add((base + a, base + b, base + c));
+    final tint = body.colors.extend(count);
+    body.colors.raw.setRange(tint, tint + count, head.colors.raw);
+    final size = 3 * head.faces.length, face = body.faces.extend(size ~/ 3);
+    final corners = body.faces.raw, own = head.faces.raw;
+    for (int i = 0; i < size; i++) {
+      corners[face + i] = own[i] + base;
     }
     if (smile > 0) {
       // Keep both lip edges continuous as the cheeks lift. The central

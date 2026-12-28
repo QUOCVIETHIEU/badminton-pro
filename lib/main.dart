@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 import 'career_store.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show compute, kIsWeb, defaultTargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -399,6 +401,7 @@ class _GameState extends State<Game>
     frames.dispose();
     g.crowd.dispose();
     g._officialPictures.dispose();
+    g._setting.dispose();
     sounds.dispose();
     super.dispose();
   }
@@ -605,7 +608,12 @@ class _GameState extends State<Game>
               _courtLayers(
                 // Draw the shuttle over the set indicator during deep clears.
                 indicator: practice == null && !_choosing
-                    ? SetIndicator(game: g, scale: scale)
+                    ? _Kept((
+                        g,
+                        scale,
+                        g.level,
+                        g.mode,
+                      ), () => SetIndicator(game: g, scale: scale))
                     : null,
               ),
               if (practice == null && !g.live && _Prefs.pointBanner)
