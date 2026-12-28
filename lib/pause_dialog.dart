@@ -48,10 +48,23 @@ class _PauseDialogState extends State<_PauseDialog>
     vsync: this,
     duration: const Duration(milliseconds: 700),
   )..forward();
+  // The first sweep of the loop the button knows. Between two of them the
+  // whole screen stands still and nothing has to be drawn.
   late final shine = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 6),
-  )..repeat();
+    upperBound: 1 / 6,
+    duration: const Duration(seconds: 1),
+  )..forward();
+  late final Timer _again = Timer.periodic(
+    const Duration(seconds: 4),
+    (_) => shine.forward(from: 0),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _again;
+  }
 
   // Portraits are detailed meshes: build them once, not on every frame.
   late final mine = _mine(), rival = _rival();
@@ -108,6 +121,7 @@ class _PauseDialogState extends State<_PauseDialog>
   @override
   void dispose() {
     intro.dispose();
+    _again.cancel();
     shine.dispose();
     super.dispose();
   }

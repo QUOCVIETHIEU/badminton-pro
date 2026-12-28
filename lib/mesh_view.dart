@@ -13,17 +13,19 @@ class _MeshBuffers {
   var xy = Float32List(0);
   var shades = Int32List(0);
   var distances = Float32List(0);
+  // Marks the points of the faces that show. All zero between bodies.
+  var seen = Uint8List(0);
   void reserve(int n, int f) {
     if (distances.length < n) {
       xy = Float32List(n * 2);
       shades = Int32List(n);
       distances = Float32List(n);
+      seen = Uint8List(n);
     }
     if (bins.length < f) {
       bins = Int32List(f);
       order = Uint16List(3 * f);
     }
-    counts.fillRange(0, slots, 0);
   }
 }
 
@@ -44,7 +46,7 @@ void drawBody(
   final buffers = body.detail ? _studioBuffers : _courtBuffers;
   buffers.reserve(n, body.faces.length);
   final positions = buffers.xy, colors = buffers.shades;
-  final depth = buffers.distances;
+  final depth = buffers.distances, seen = buffers.seen;
   final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
   final points = body.points.raw, normals = body.normals.raw;
   final tints = body.colors.raw, faces = body.faces.raw;
@@ -72,26 +74,8 @@ void drawBody(
     }
   }
   final ex = eye.x, ey = eye.y, ez = eye.z;
-  final lx = light.x, ly = light.y, lz = light.z;
   for (int i = 0, k = 0; i < n; i++, k += 3) {
     depth[i] = points[k] * ex + points[k + 1] * ey + points[k + 2] * ez;
-    final x = normals[k], y = normals[k + 1], z = normals[k + 2];
-    var diffuse = x * lx + y * ly + z * lz;
-    if (diffuse < 0) diffuse = 0;
-    var grazing = 1 - (x * ex + y * ey + z * ez).abs();
-    if (grazing < 0) grazing = 0;
-    final edge = z > -.2 ? grazing * grazing * (z + .2) * 38 : 0.0;
-    final shade = bright ? .84 + .21 * diffuse : .49 + .61 * diffuse + .085 * z;
-    // Never below zero, so adding a half and cutting off rounds them.
-    final rgb = tints[i];
-    final r = (((rgb >> 16) & 255) * shade + edge * .68 + .5).toInt();
-    final g = (((rgb >> 8) & 255) * shade + edge * .83 + .5).toInt();
-    final b = ((rgb & 255) * shade + edge + 3.5).toInt();
-    colors[i] =
-        0xff000000 |
-        (r > 255 ? 255 : r) << 16 |
-        (g > 255 ? 255 : g) << 8 |
-        (b > 255 ? 255 : b);
   }
   // Stable back-to-front counting sort with half-millimetre depth bins.
   final counts = buffers.counts, bins = buffers.bins;
@@ -115,9 +99,33 @@ void drawBody(
         ? _MeshBuffers.slots - 1
         : place.toInt();
     bins[i] = bin;
+    seen[a] = seen[b] = seen[c] = 1;
     counts[bin] += 3;
     if (bin < first) first = bin;
     if (bin > last) last = bin;
+  }
+  // Only what shows needs its shade.
+  final lx = light.x, ly = light.y, lz = light.z;
+  for (int i = 0, k = 0; i < n; i++, k += 3) {
+    if (seen[i] == 0) continue;
+    seen[i] = 0;
+    final x = normals[k], y = normals[k + 1], z = normals[k + 2];
+    var diffuse = x * lx + y * ly + z * lz;
+    if (diffuse < 0) diffuse = 0;
+    var grazing = 1 - (x * ex + y * ey + z * ez).abs();
+    if (grazing < 0) grazing = 0;
+    final edge = z > -.2 ? grazing * grazing * (z + .2) * 38 : 0.0;
+    final shade = bright ? .84 + .21 * diffuse : .49 + .61 * diffuse + .085 * z;
+    // Never below zero, so adding a half and cutting off rounds them.
+    final rgb = tints[i];
+    final r = (((rgb >> 16) & 255) * shade + edge * .68 + .5).toInt();
+    final g = (((rgb >> 8) & 255) * shade + edge * .83 + .5).toInt();
+    final b = ((rgb & 255) * shade + edge + 3.5).toInt();
+    colors[i] =
+        0xff000000 |
+        (r > 255 ? 255 : r) << 16 |
+        (g > 255 ? 255 : g) << 8 |
+        (b > 255 ? 255 : b);
   }
   int size = 0;
   for (int i = first; i <= last; i++) {
@@ -134,6 +142,10 @@ void drawBody(
     indices[base + 1] = faces[3 * i + 1];
     indices[base + 2] = faces[3 * i + 2];
     counts[bin] = base + 3;
+  }
+  // Clean for the next body, which finds only zeros.
+  for (int i = first; i <= last; i++) {
+    counts[i] = 0;
   }
   final mesh = ui.Vertices.raw(
     ui.VertexMode.triangles,

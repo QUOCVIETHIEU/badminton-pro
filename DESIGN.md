@@ -79,6 +79,7 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   - Overlays are small, compact and elegant.
   - Use dark navy panels at 75–80 % opacity, not clear glass or mirror effects.
   - Keep the top centre narrow so it does not cover the umpires.
+  - The event sign sits between the top of the screen and the far edge of the mat, never on the court, whatever the device's top inset.
 - **Fit names.** Panels with player names, such as the scoreboard, size themselves to the text instead of cutting it off.
 
 ## Confirmations

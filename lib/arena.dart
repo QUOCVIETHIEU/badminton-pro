@@ -10,34 +10,41 @@ class _Setting {
   ui.Image? _image;
   Object? _key;
 
+  /// Shows [area] of what [paint] draws, drawing it only when the [look] or
+  /// the screen is another than last time.
   void draw(
     Canvas canvas,
-    Size size,
+    Rect area,
     Record look,
-    void Function(Canvas) paint,
-  ) {
-    if (size.isEmpty) return;
+    void Function(Canvas) paint, {
+    bool opaque = false,
+  }) {
+    if (area.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final key = (size, sharp, look);
+    // Whole pixels, so that each lands exactly where it was drawn.
+    final left = (area.left * sharp).floor(), top = (area.top * sharp).floor();
+    final width = (area.right * sharp).ceil() - left,
+        height = (area.bottom * sharp).ceil() - top;
+    final key = (left, top, width, height, sharp, look);
     if (_key != key) {
       dispose();
       final recorder = ui.PictureRecorder();
-      paint(Canvas(recorder)..scale(sharp));
-      final picture = recorder.endRecording();
-      _image = picture.toImageSync(
-        (size.width * sharp).round(),
-        (size.height * sharp).round(),
+      paint(
+        Canvas(recorder)
+          ..translate(-left + .0, -top + .0)
+          ..scale(sharp),
       );
+      final picture = recorder.endRecording();
+      _image = picture.toImageSync(width, height);
       picture.dispose();
       _key = key;
     }
-    final image = _image!;
     canvas.drawImageRect(
-      image,
-      Offset.zero & Size(image.width + .0, image.height + .0),
-      Offset.zero & size,
+      _image!,
+      Offset.zero & Size(width + .0, height + .0),
+      Rect.fromLTWH(left / sharp, top / sharp, width / sharp, height / sharp),
       Paint()
-        ..blendMode = BlendMode.src
+        ..blendMode = opaque ? BlendMode.src : BlendMode.srcOver
         ..filterQuality = FilterQuality.none,
     );
   }
@@ -53,9 +60,11 @@ class Arena extends CustomPainter {
   final Listenable? frames;
   final int layout;
   final _Venue _venue;
+  final bool _doubles;
   Arena(this.g, [this.frames])
     : layout = g.crowd.layout,
       _venue = g.crowd.venue,
+      _doubles = g.doubles,
       super(repaint: frames);
   late Canvas c;
   late double w, h;
@@ -159,15 +168,9 @@ class Arena extends CustomPainter {
         }
       }
       _officials();
-      _shuttleAttendant();
-      if (g._closing.isEmpty) {
-        g._officialPictures.draw(c, #bags, (
-          w,
-          h,
-          _venue.event,
-          g.doubles,
-        ), _kitBags);
-      } else {
+      if (g.phase == Phase.over) {
+        // Until then both are part of the still picture below.
+        _shuttleAttendant();
         _kitBags(c);
       }
       players();
@@ -182,10 +185,18 @@ class Arena extends CustomPainter {
       _setting(size);
       return;
     }
-    g._setting.draw(canvas, size, (layout, _venue, g.crowd.fill), (own) {
-      c = own;
-      _setting(size);
-    });
+    g._setting.draw(
+      canvas,
+      Offset.zero & size,
+      (layout, _venue, g.crowd.fill, _doubles),
+      (own) {
+        c = own;
+        _setting(size);
+        _shuttleAttendant();
+        _kitBags(c);
+      },
+      opaque: true,
+    );
   }
 
   /// Everything that stands still: the stands, the crowd and the court.
@@ -457,6 +468,24 @@ class Arena extends CustomPainter {
   }
 
   void net() {
+    if (g.phase == Phase.over) {
+      _drawNet();
+      return;
+    }
+    final unit = camera.scale(const P(0, 0, 1)) * .01;
+    final area = Rect.fromPoints(
+      project(const P(-3.05, 0, 1.55)),
+      project(const P(3.05, 0)),
+    ).inflate(unit * 14);
+    final canvas = c;
+    g._netting.draw(canvas, area, (w, h, _venue.event), (own) {
+      c = own;
+      _drawNet();
+    });
+    c = canvas;
+  }
+
+  void _drawNet() {
     final scale = camera.scale(const P(0, 0, 1));
     if (_netSize != Size(w, h)) _shapeNet(scale);
     final unit = scale * .01;
@@ -674,6 +703,7 @@ class Arena extends CustomPainter {
       old.frames != frames ||
       old.g != g ||
       old.layout != layout ||
+      old._doubles != _doubles ||
       old._venue != _venue;
   void athlete(Player p) {
     final near = p.dir == 1, d = p.dir;

@@ -73,112 +73,124 @@ class SetIndicator extends StatelessWidget {
     final title = career && stage == 'Final';
     final accent = title ? _gold : lime;
     return IgnorePointer(
-      child: SafeArea(
-        bottom: false,
-        left: false,
-        right: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Padding(
-            padding: EdgeInsets.only(top: 6 * scale),
-            child: Semantics(
-              label: '$event, $stage',
-              excludeSemantics: true,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: 160 * scale,
-                  maxHeight: 44 * scale,
-                ),
-                child: FittedBox(
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 150),
-                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xf2163050), Color(0xf5081627)],
+      // Between the top of the screen and the far edge of the mat, never on
+      // the court. The top inset is ignored: it would push the sign down, and
+      // in landscape the notch is at a side.
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final view = g.crowd.venue.event;
+          final strip = CourtCamera(
+            box.maxWidth,
+            box.maxHeight,
+            distance: view.distance,
+            pitch: view.pitch,
+          ).project(const P(0, CourtCamera.matEnd)).y;
+          final gap = 4 * scale;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              height: strip,
+              alignment: Alignment.center,
+              padding: EdgeInsets.symmetric(vertical: gap),
+              child: Semantics(
+                label: '$event, $stage',
+                excludeSemantics: true,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 160 * scale,
+                    maxHeight: 44 * scale,
+                  ),
+                  child: FittedBox(
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 150),
+                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 5),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xf2163050), Color(0xf5081627)],
+                        ),
+                        border: Border.all(color: const Color(0x554ea8df)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x88000000),
+                            blurRadius: 12,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
                       ),
-                      border: Border.all(color: const Color(0x554ea8df)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x88000000),
-                          blurRadius: 12,
-                          offset: Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          event.toUpperCase(),
-                          maxLines: 1,
-                          textScaler: TextScaler.noScaling,
-                          style: const TextStyle(
-                            color: Color(0xff7fc4ee),
-                            fontSize: 10,
-                            height: 1.2,
-                            letterSpacing: 1.6,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (title) ...[
-                              const Icon(
-                                Icons.emoji_events_rounded,
-                                size: 15,
-                                color: _gold,
-                              ),
-                              const SizedBox(width: 5),
-                            ],
-                            Text(
-                              stage.toUpperCase(),
-                              maxLines: 1,
-                              textScaler: TextScaler.noScaling,
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 16,
-                                height: 1.1,
-                                letterSpacing: 1.4,
-                                fontWeight: FontWeight.w900,
-                                shadows: [
-                                  Shadow(
-                                    color: accent.withAlpha(90),
-                                    blurRadius: 8,
-                                  ),
-                                ],
-                              ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            event.toUpperCase(),
+                            maxLines: 1,
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(
+                              color: Color(0xff7fc4ee),
+                              fontSize: 10,
+                              height: 1.2,
+                              letterSpacing: 1.6,
+                              fontWeight: FontWeight.w800,
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 26,
-                          height: 2,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withAlpha(140),
-                                blurRadius: 5,
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (title) ...[
+                                const Icon(
+                                  Icons.emoji_events_rounded,
+                                  size: 15,
+                                  color: _gold,
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Text(
+                                stage.toUpperCase(),
+                                maxLines: 1,
+                                textScaler: TextScaler.noScaling,
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: 16,
+                                  height: 1.1,
+                                  letterSpacing: 1.4,
+                                  fontWeight: FontWeight.w900,
+                                  shadows: [
+                                    Shadow(
+                                      color: accent.withAlpha(90),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 26,
+                            height: 2,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: BorderRadius.circular(1),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withAlpha(140),
+                                  blurRadius: 5,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

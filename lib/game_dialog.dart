@@ -830,7 +830,7 @@ class _ConfirmButton extends StatelessWidget {
                   builder: (_, _) {
                     // One sweep every two seconds, then a rest.
                     final t = (shine!.value * 3) % 1 * 2;
-                    if (t > 1) return const SizedBox.shrink();
+                    if (t > .999) return const SizedBox.shrink();
                     return FractionalTranslation(
                       translation: Offset(-1 + 2 * t, 0),
                       child: DecoratedBox(

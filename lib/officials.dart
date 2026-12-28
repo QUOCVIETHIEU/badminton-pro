@@ -162,7 +162,9 @@ extension _Officials on Arena {
           ((g._closing.isEmpty ? g.ball : const P(-.40, 0, 1.52)) - at).yaw(
             -yaw,
           );
-      final rig = chair ? _chair : _judge;
+      final rig = g.phase == Phase.over
+          ? (chair ? _chair : _judge)
+          : (chair ? _farChair : _farJudge);
       final eyeLevel = rigHeight(rig.headOrigin.z, chair);
       final glance = atan2(-toward.x, max(.18, toward.y)).clamp(-.96, .96);
       final tilt = atan2(
@@ -190,6 +192,7 @@ extension _Officials on Arena {
         signal,
         visit,
         side,
+        rig.distant,
       );
       // With the chair facing +X, local +X points towards the near end.
       shadow(project(at), scale * size * .43, .45, 110);
@@ -231,6 +234,9 @@ extension _Officials on Arena {
 
 final _judge = _OfficialRig(false);
 final _chair = _OfficialRig(true, greets: true);
+// The same two as seen during play, before the closing camera moves in.
+final _farJudge = _OfficialRig(false, distant: true);
+final _farChair = _OfficialRig(true, greets: true, distant: true);
 final _attendant = _OfficialRig(false, greets: true);
 
 // Keep the chair, uniform, and seated lower body in one reusable mesh.
@@ -244,7 +250,8 @@ class _OfficialRig {
   final bool chief;
   final bool greets;
   final body = Body(false);
-  final head = Body(false);
+  final bool distant;
+  late final head = Body(false, distant: distant);
   late final int base, triangles;
   late final P chest;
   late final int torsoStart;
@@ -254,7 +261,7 @@ class _OfficialRig {
 
   late final P headOrigin = chest + const P(0, .044, .207);
   late final double seat;
-  _OfficialRig(this.chief, {this.greets = false}) {
+  _OfficialRig(this.chief, {this.greets = false, this.distant = false}) {
     seat = chief ? chairHeight : .47;
     chest = P(0, .085, seat + .56);
     head.face(const P(0, 0), 1);

@@ -1609,6 +1609,7 @@ void _drawGear(
   final centre = origin + .14 * lean;
   // Back to front in tenth-millimetre bins, fine enough for woven strings.
   final counts = _gearBuffers.counts, bins = _gearBuffers.bins;
+  counts.fillRange(0, _MeshBuffers.slots, 0);
   var size = 0;
   for (var i = 0; i < g.faces.length; i++) {
     final (a, b, c) = g.faces[i];

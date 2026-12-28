@@ -114,27 +114,34 @@ class Game extends StatefulWidget {
   State<Game> createState() => _GameState();
 }
 
-class _GameState extends State<Game>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final Ticker ticker;
+class _GameState extends State<Game> with WidgetsBindingObserver {
+  late final _Beat ticker;
   late final Match g;
   final sounds = CourtAudio();
   final frames = ValueNotifier<int>(0);
-  int _lastPaint = 0;
-  void _paintFrame(int now) {
-    // Keep the clock and inputs live while waiting for the next serve.
-    // Only the breathing pose needs repainting at rest.
-    if (g.phase == Phase.ready && g.pendingServe == null) {
-      final idle =
-          g.server == g.me &&
-          g._aimPointer == null &&
-          g._holding == null &&
-          g.clock - g.pointAt > PointBanner._show;
-      if (now - _lastPaint < (idle ? 64000 : 32000)) return;
+
+  /// How long the match can do without a frame. Play, and anything held
+  /// down, takes every one the screen has. Before a serve only the players
+  /// breathe, so the phone rests in between instead of heating up.
+  Duration _rest() {
+    if (countdown > 0) return const Duration(milliseconds: 24);
+    if (g.phase != Phase.ready ||
+        g.pendingServe != null ||
+        g._aimPointer != null ||
+        g._holding != null) {
+      return Duration.zero;
     }
-    _lastPaint = now;
-    frames.value++;
+    final idle = g.server == g.me && g.clock - g.pointAt > PointBanner._show;
+    return Duration(milliseconds: idle ? 50 : 24);
   }
+
+  /// A touch ends the rest at once. The time rested before it must not count
+  /// toward the shot it starts to charge.
+  void _wake() {
+    if (ticker.wake()) _woken = true;
+  }
+
+  bool _woken = false;
 
   // Keep the net paths and other painter caches across HUD charge updates.
   late Arena _action = Arena(g, frames);
@@ -162,7 +169,7 @@ class _GameState extends State<Game>
     if (ticker.isActive) return;
     // A restarted ticker has a fresh time origin. Exclude time spent paused.
     last = 0;
-    _lastPaint = -64000;
+    _woken = false;
     ticker.start();
   }
 
@@ -295,9 +302,13 @@ class _GameState extends State<Game>
     sounds.enabled = _Prefs.sound;
     sounds.warmUp();
     if (widget.season == null) loadBottles();
-    ticker = createTicker((t) {
+    ticker = _Beat(_rest, (t) {
       final now = t.inMicroseconds;
-      final frameSeconds = min(.055, (now - last) / 1e6);
+      if (_woken) last = now;
+      _woken = false;
+      // Longer gaps are hiccups, not play. A rest may last a little longer.
+      final longest = g.phase == Phase.ready ? .08 : .055;
+      final frameSeconds = min(longest, (now - last) / 1e6);
       var dt = frameSeconds;
       last = now;
       if (countdown > 0) {
@@ -324,7 +335,7 @@ class _GameState extends State<Game>
           return;
         }
         if (dt > 0) g.tick(dt);
-        _paintFrame(now);
+        frames.value++;
         return;
       }
       if (match is _CareerMatch) {
@@ -352,7 +363,7 @@ class _GameState extends State<Game>
               defaultTargetPlatform == TargetPlatform.iOS)) {
         HapticFeedback.lightImpact();
       }
-      _paintFrame(now);
+      frames.value++;
       final state = (
         g.phase,
         g.setScores.length,
@@ -402,6 +413,7 @@ class _GameState extends State<Game>
     g.crowd.dispose();
     g._officialPictures.dispose();
     g._setting.dispose();
+    g._netting.dispose();
     sounds.dispose();
     super.dispose();
   }
@@ -458,6 +470,7 @@ class _GameState extends State<Game>
     final k = event.logicalKey;
     if (event is KeyUpEvent) g.release(k);
     if (event is! KeyDownEvent) return false;
+    _wake();
     if (_choosing) {
       if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
         _startQuickMatch();
@@ -594,240 +607,311 @@ class _GameState extends State<Game>
       },
       child: Scaffold(
         backgroundColor: navy,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (over)
-              AnimatedBuilder(
-                animation: frames,
-                builder: (_, child) =>
-                    Transform(transform: closingCamera(g, size), child: child),
-                child: _courtLayers(),
-              )
-            else ...[
-              _courtLayers(
-                // Draw the shuttle over the set indicator during deep clears.
-                indicator: practice == null && !_choosing
-                    ? _Kept((
-                        g,
-                        scale,
-                        g.level,
-                        g.mode,
-                      ), () => SetIndicator(game: g, scale: scale))
-                    : null,
-              ),
-              if (practice == null && !g.live && _Prefs.pointBanner)
-                Transform.scale(
-                  scale: scale,
-                  child: PointBanner(game: g, frames: frames),
+        body: Listener(
+          onPointerDown: (_) => _wake(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (over)
+                AnimatedBuilder(
+                  animation: frames,
+                  builder: (_, child) => Transform(
+                    transform: closingCamera(g, size),
+                    child: child,
+                  ),
+                  child: _courtLayers(),
+                )
+              else ...[
+                _courtLayers(
+                  // Draw the shuttle over the set indicator during deep clears.
+                  indicator: practice == null && !_choosing
+                      ? _Kept((
+                          g,
+                          scale,
+                          g.level,
+                          g.mode,
+                          g.crowd.venue,
+                        ), () => SetIndicator(game: g, scale: scale))
+                      : null,
                 ),
-            ],
-            SafeArea(
-              child: Padding(
-                padding: EdgeInsets.all(16 * scale),
-                child: Stack(
-                  children: [
-                    if (!over && !_choosing)
-                      MatchControls(
-                        hudScale: scale,
-                        game: g,
-                        onDrink: inventoryReady || widget.season != null
-                            ? drink
-                            : null,
-                        audio: sounds.enabled,
-                        toggleAudio: () => setState(
-                          () =>
-                              _Prefs.soundOn = sounds.enabled = !sounds.enabled,
+                if (practice == null && !g.live && _Prefs.pointBanner)
+                  Transform.scale(
+                    scale: scale,
+                    child: PointBanner(game: g, frames: frames),
+                  ),
+              ],
+              SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.all(16 * scale),
+                  child: Stack(
+                    children: [
+                      if (!over && !_choosing)
+                        MatchControls(
+                          hudScale: scale,
+                          game: g,
+                          onDrink: inventoryReady || widget.season != null
+                              ? drink
+                              : null,
+                          audio: sounds.enabled,
+                          toggleAudio: () => setState(
+                            () => _Prefs.soundOn = sounds.enabled =
+                                !sounds.enabled,
+                          ),
+                          pause: pause,
                         ),
-                        pause: pause,
-                      ),
-                    if (over)
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Material(
-                            clipBehavior: Clip.antiAlias,
-                            shape: _cut,
-                            color: const Color(0xf2091827),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 7, 8, 7),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _heading(
-                                        g.setsWon == 2 ? 'You win' : 'You lose',
-                                        18,
+                      if (over)
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Material(
+                              clipBehavior: Clip.antiAlias,
+                              shape: _cut,
+                              color: const Color(0xf2091827),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(18, 7, 8, 7),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _heading(
+                                          g.setsWon == 2
+                                              ? 'You win'
+                                              : 'You lose',
+                                          18,
+                                        ),
+                                        _caption(
+                                          g.setScores
+                                              .map((s) => "${s.$1}–${s.$2}")
+                                              .join('   '),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(width: 18),
+                                    if (widget.season == null && !kIsWeb) ...[
+                                      _cta(
+                                        'Main menu',
+                                        exitGame,
+                                        primary: false,
                                       ),
-                                      _caption(
-                                        g.setScores
-                                            .map((s) => "${s.$1}–${s.$2}")
-                                            .join('   '),
-                                      ),
+                                      const SizedBox(width: 8),
                                     ],
-                                  ),
-                                  const SizedBox(width: 18),
-                                  if (widget.season == null && !kIsWeb) ...[
-                                    _cta('Main menu', exitGame, primary: false),
-                                    const SizedBox(width: 8),
+                                    _cta(
+                                      widget.season == null
+                                          ? 'Play again'
+                                          : 'Back to competition',
+                                      widget.season == null
+                                          ? () => setState(() {
+                                              debt = 0;
+                                              g.reset();
+                                              _startTicker();
+                                            })
+                                          : exitGame,
+                                    ),
                                   ],
-                                  _cta(
-                                    widget.season == null
-                                        ? 'Play again'
-                                        : 'Back to competition',
-                                    widget.season == null
-                                        ? () => setState(() {
-                                            debt = 0;
-                                            g.reset();
-                                            _startTicker();
-                                          })
-                                        : exitGame,
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      )
-                    else if (g.setFinished)
-                      scaled(
-                        button(
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              label(
-                                g.a > g.b
-                                    ? 'You win the set'
-                                    : 'Opponent wins set',
-                                21,
-                                lime,
-                              ),
-                              label(
-                                g.setNumber == 1
-                                    ? 'Up next • SET 2'
-                                    : 'Up next • FINAL',
-                                15,
-                              ),
-                            ],
+                        )
+                      else if (g.setFinished)
+                        scaled(
+                          button(
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                label(
+                                  g.a > g.b
+                                      ? 'You win the set'
+                                      : 'Opponent wins set',
+                                  21,
+                                  lime,
+                                ),
+                                label(
+                                  g.setNumber == 1
+                                      ? 'Up next • SET 2'
+                                      : 'Up next • FINAL',
+                                  15,
+                                ),
+                              ],
+                            ),
+                            () => g.play(Shot.clear),
+                            width: 228,
+                            height: 72,
                           ),
-                          () => g.play(Shot.clear),
-                          width: 228,
-                          height: 72,
+                          Alignment.center,
                         ),
-                        Alignment.center,
+                    ],
+                  ),
+                ),
+              ),
+              if (_choosing)
+                // A menu, not the match: it follows the menu language.
+                _English(
+                  on: false,
+                  child: _QuickSetup(
+                    level: g.level,
+                    mode: selected,
+                    woman: _asWoman,
+                    onLevel: (i) => setState(() => g.level = i),
+                    onMode: (mode) => setState(() => _selectedMode = mode),
+                    onWoman: (value) => setState(() => _asWoman = value),
+                    start: _startQuickMatch,
+                    exit: exitGame,
+                    me: widget.me,
+                  ),
+                )
+              else if (countdown > 0)
+                GestureDetector(
+                  onTap: pause,
+                  child: ColoredBox(
+                    color: Colors.black38,
+                    child: Center(
+                      child: _heading(countdown.ceil().toString(), 84),
+                    ),
+                  ),
+                )
+              else if (g.paused && practice != null)
+                ColoredBox(
+                  color: Colors.black54,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: SizedBox(
+                        width: 340,
+                        child: _box([
+                          _caption(
+                            '${practice.weekly ? 'TRAINING' : 'FIRST NIGHT'}   /   ${practice.drill.title.toUpperCase()}',
+                          ),
+                          _heading(
+                            practice.failure != null
+                                ? 'Save failed'
+                                : practice.done
+                                ? (practice.weekly
+                                      ? 'Week complete'
+                                      : practice.passed
+                                      ? 'Drill complete'
+                                      : 'Keep practicing')
+                                : 'Paused',
+                          ),
+                          _T(
+                            '${practice.correct} on target  ·  ${practice.marks.length} of 5 played',
+                          ),
+                          _T(
+                            practice.weekly &&
+                                    practice.done &&
+                                    !practice.saving &&
+                                    practice.failure == null
+                                ? 'Stamina +${Season.trainingGain(practice.owner.resilience)}'
+                                : practice.drill.tip,
+                          ),
+                          if (practice.saving)
+                            const LinearProgressIndicator()
+                          else if (practice.failure != null)
+                            _cta('Retry save', () async {
+                              await practice.persist();
+                              if (mounted) setState(() {});
+                            })
+                          else if (!practice.done)
+                            _cta('Resume', pause)
+                          else if (!practice.weekly)
+                            _cta('Try again', () {
+                              setState(() {
+                                practice.marks = '';
+                                practice.feed();
+                                practice.paused = false;
+                                _startTicker();
+                              });
+                            }, primary: !practice.passed),
+                          _cta(
+                            practice.weekly
+                                ? 'Back to career'
+                                : 'Back to drills',
+                            practice.saving ? null : exitGame,
+                            primary: practice.done && practice.passed,
+                          ),
+                        ]),
                       ),
-                  ],
-                ),
-              ),
-            ),
-            if (_choosing)
-              // A menu, not the match: it follows the menu language.
-              _English(
-                on: false,
-                child: _QuickSetup(
-                  level: g.level,
-                  mode: selected,
-                  woman: _asWoman,
-                  onLevel: (i) => setState(() => g.level = i),
-                  onMode: (mode) => setState(() => _selectedMode = mode),
-                  onWoman: (value) => setState(() => _asWoman = value),
-                  start: _startQuickMatch,
-                  exit: exitGame,
-                  me: widget.me,
-                ),
-              )
-            else if (countdown > 0)
-              GestureDetector(
-                onTap: pause,
-                child: ColoredBox(
-                  color: Colors.black38,
-                  child: Center(
-                    child: _heading(countdown.ceil().toString(), 84),
+                    ),
                   ),
-                ),
-              )
-            else if (g.paused && practice != null)
-              ColoredBox(
-                color: Colors.black54,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: SizedBox(
-                      width: 340,
-                      child: _box([
-                        _caption(
-                          '${practice.weekly ? 'TRAINING' : 'FIRST NIGHT'}   /   ${practice.drill.title.toUpperCase()}',
-                        ),
-                        _heading(
-                          practice.failure != null
-                              ? 'Save failed'
-                              : practice.done
-                              ? (practice.weekly
-                                    ? 'Week complete'
-                                    : practice.passed
-                                    ? 'Drill complete'
-                                    : 'Keep practicing')
-                              : 'Paused',
-                        ),
-                        _T(
-                          '${practice.correct} on target  ·  ${practice.marks.length} of 5 played',
-                        ),
-                        _T(
-                          practice.weekly &&
-                                  practice.done &&
-                                  !practice.saving &&
-                                  practice.failure == null
-                              ? 'Stamina +${Season.trainingGain(practice.owner.resilience)}'
-                              : practice.drill.tip,
-                        ),
-                        if (practice.saving)
-                          const LinearProgressIndicator()
-                        else if (practice.failure != null)
-                          _cta('Retry save', () async {
-                            await practice.persist();
-                            if (mounted) setState(() {});
-                          })
-                        else if (!practice.done)
-                          _cta('Resume', pause)
-                        else if (!practice.weekly)
-                          _cta('Try again', () {
-                            setState(() {
-                              practice.marks = '';
-                              practice.feed();
-                              practice.paused = false;
-                              _startTicker();
-                            });
-                          }, primary: !practice.passed),
-                        _cta(
-                          practice.weekly ? 'Back to career' : 'Back to drills',
-                          practice.saving ? null : exitGame,
-                          primary: practice.done && practice.passed,
-                        ),
-                      ]),
+                )
+              else if (g.paused)
+                ColoredBox(
+                  color: const Color(0x99020811),
+                  child: SafeArea(
+                    minimum: const EdgeInsets.all(10),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _pauseDialog(over),
+                      ),
                     ),
                   ),
                 ),
-              )
-            else if (g.paused)
-              ColoredBox(
-                color: const Color(0x99020811),
-                child: SafeArea(
-                  minimum: const EdgeInsets.all(10),
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _pauseDialog(over),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Drives the match: a frame after every frame, or after a rest when there is
+/// little to show. A [Ticker] would ask for all 120 a second even then.
+class _Beat {
+  _Beat(this.rest, this.onFrame);
+  final Duration Function() rest;
+  final void Function(Duration elapsed) onFrame;
+  bool _active = false;
+  Duration? _origin;
+  Timer? _pause;
+  int? _frame;
+  bool get isActive => _active;
+
+  void start() {
+    _active = true;
+    _origin = null;
+    _ask();
+  }
+
+  void stop() {
+    _active = false;
+    _pause?.cancel();
+    _pause = null;
+    if (_frame case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    _frame = null;
+  }
+
+  /// Ends a rest early. Tells whether there was one.
+  bool wake() {
+    if (_pause == null) return false;
+    _pause!.cancel();
+    _pause = null;
+    _ask();
+    return true;
+  }
+
+  void _ask() =>
+      _frame = SchedulerBinding.instance.scheduleFrameCallback((time) {
+        _frame = null;
+        onFrame(time - (_origin ??= time));
+        // The frame may have stopped the match, or started it afresh.
+        if (!_active || _frame != null) return;
+        final wait = rest();
+        if (wait == Duration.zero) {
+          _ask();
+        } else {
+          _pause = Timer(wait, () {
+            _pause = null;
+            _ask();
+          });
+        }
+      });
+
+  void dispose() => stop();
 }
