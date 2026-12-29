@@ -1467,6 +1467,7 @@ abstract final class _KitPrint {
           detail: 0,
           nation: '',
           name: '',
+          dials: false,
         );
     final image = _CasePainter._picture(Size.square(size + .0), 1, (c) {
       c.save();
@@ -1525,6 +1526,7 @@ Outfit _plainKit(
       detail: 0,
       nation: nation,
       name: name,
+      dials: false,
     ),
   };
 }

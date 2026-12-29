@@ -28,7 +28,8 @@ typedef Ring = (double, double, double);
 typedef Face = (int, int, int);
 
 /// How an item is made. [nation] is whose flag a kit carries and [name] the
-/// player printed on its back; other gear leaves both empty.
+/// player printed on its back; other gear leaves both empty. Shoes close with
+/// laces, or with [dials] that wind in a cable.
 typedef Finish = ({
   int base,
   int trim,
@@ -36,6 +37,7 @@ typedef Finish = ({
   int detail,
   String nation,
   String name,
+  bool dials,
 });
 
 /// Points from [start] on that wear the printed cloth of a kit, and where
@@ -782,6 +784,7 @@ class Body {
           : outfit?['Kit'] == null && shoe != null
           ? 2
           : 1,
+      dials: shoe?.dials ?? false,
     );
     final outer = forward.cross(above) * side.toDouble();
     final floor = foot - above * .064;

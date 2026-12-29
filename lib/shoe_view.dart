@@ -67,6 +67,7 @@ class _ShoeViewer extends StatefulWidget {
   const _ShoeViewer(
     this.item,
     this.finish, {
+    required this.onDials,
     required this.best,
     required this.reach,
     required this.road,
@@ -75,6 +76,9 @@ class _ShoeViewer extends StatefulWidget {
   });
   final RowData item;
   final Finish finish;
+
+  /// Told whether the player wants dials instead of laces.
+  final ValueChanged<bool> onDials;
 
   /// The shoes in use, to compare with, and the most speed any pair has.
   final RowData? worn;
@@ -104,14 +108,37 @@ class _ShoeViewerState extends State<_ShoeViewer>
     with SingleTickerProviderStateMixin {
   static const _minZoom = .7, _maxZoom = 5.0, _steep = 1.45;
   late final Ticker ticker;
-  late final body = () {
-    final b = Body(true, detail: true, outfit: {'Shoes': widget.finish});
+  late bool dials = widget.finish.dials;
+  late Body body = _pair();
+
+  Body _pair() {
+    final own = widget.finish;
+    final Finish finish = (
+      base: own.base,
+      trim: own.trim,
+      shape: own.shape,
+      detail: own.detail,
+      nation: own.nation,
+      name: own.name,
+      dials: dials,
+    );
+    final b = Body(true, detail: true, outfit: {'Shoes': finish});
     for (final side in [1, -1]) {
       final toe = P(side * .09, 1).unit;
       b.placeShoe(P(side * .073, -.062, .064), side, toe, Body.up);
     }
     return b;
-  }();
+  }
+
+  void _close(bool on) {
+    if (on == dials) return;
+    setState(() {
+      dials = on;
+      body = _pair();
+    });
+    widget.onDials(on);
+  }
+
   Duration last = Duration.zero;
   _ShoeShot shot = _of(_ShoeView.pair);
   double _zoomFrom = 1, spin = 0;
@@ -275,6 +302,26 @@ class _ShoeViewerState extends State<_ShoeViewer>
       stage: _stage,
       item: item,
       onTake: widget.onTake,
+      option: Align(
+        alignment: Alignment.centerLeft,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: const Color(0xff101929),
+            shape: _Lean(
+              side: BorderSide(color: _classLight(tier).withAlpha(90)),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            child: _LeanTabs(
+              tier: tier,
+              labels: const ['Laces', 'Dials'],
+              lit: dials ? 1 : 0,
+              onPick: (i) => _close(i == 1),
+            ),
+          ),
+        ),
+      ),
       style: _ShoeViewer._stories[tier],
       gains: [
         (

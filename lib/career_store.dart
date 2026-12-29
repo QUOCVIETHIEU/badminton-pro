@@ -508,6 +508,27 @@ class Season {
     );
     return wear ? 'National shirt on' : 'Club colours restored';
   });
+
+  /// The shoes, by item id, the player closes with dials and not laces.
+  List<Object?> get _dials => appearance['dials'] as List? ?? const [];
+  bool hasDials(String item) => _dials.contains(item);
+
+  /// A matter of taste, free at any time: it neither moves the season on nor
+  /// touches a match in play.
+  Future<void> chooseDials(String item, bool on) async {
+    appearance['dials'] = [
+      for (final i in _dials)
+        if (i != item) i,
+      if (on) item,
+    ];
+    await db.update(
+      'profile',
+      {'appearance': jsonEncode(appearance)},
+      where: 'id=?',
+      whereArgs: [id],
+    );
+  }
+
   bool get woman => p['division'] == 'WS';
   late List<RowData> items, events, table, chapters;
   late RowData goal;

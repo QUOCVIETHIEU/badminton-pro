@@ -13,6 +13,7 @@ class _ViewerCase extends StatelessWidget {
     required this.effects,
     required this.bar,
     this.onTake,
+    this.option,
   });
   final int tier;
 
@@ -27,6 +28,9 @@ class _ViewerCase extends StatelessWidget {
 
   /// Buys the item, or equips one already owned. Null while it is in use.
   final VoidCallback? onTake;
+
+  /// A choice the player has for this item, under its plate.
+  final Widget? option;
 
   /// Under the plate, which already has the price.
   Widget _takeButton(VoidCallback take) => SizedBox(
@@ -102,6 +106,7 @@ class _ViewerCase extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                              ?option,
                               if (onTake case final take?)
                                 // Short of the grip, which lies below.
                                 FractionallySizedBox(
@@ -305,9 +310,6 @@ class _ViewBar extends StatefulWidget {
 }
 
 class _ViewBarState extends State<_ViewBar> {
-  // The segment last lit, where the marker waits.
-  int _segment = 0;
-
   Widget _control(
     IconData icon,
     String tip,
@@ -370,7 +372,15 @@ class _ViewBarState extends State<_ViewBar> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _views(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 4, 0, 4),
+              child: _LeanTabs(
+                tier: widget.tier,
+                labels: widget.labels,
+                lit: widget.lit,
+                onPick: widget.onView,
+              ),
+            ),
             rule,
             _control(
               widget.auto ? Icons.pause_sharp : Icons.play_arrow_sharp,
@@ -401,14 +411,35 @@ class _ViewBarState extends State<_ViewBar> {
       ),
     );
   }
+}
 
-  /// The quick views as one segmented control: a slanted plate in the
-  /// colours of the close button glides to the view on show, and fades once
-  /// the player has turned the item away from it.
-  Widget _views() {
+/// A segmented control: a slanted plate in the colours of the close button
+/// glides to what is [lit], and fades while nothing is.
+class _LeanTabs extends StatefulWidget {
+  const _LeanTabs({
+    required this.tier,
+    required this.labels,
+    required this.lit,
+    required this.onPick,
+  });
+  final int tier;
+  final List<String> labels;
+  final int? lit;
+  final ValueChanged<int> onPick;
+
+  @override
+  State<_LeanTabs> createState() => _LeanTabsState();
+}
+
+class _LeanTabsState extends State<_LeanTabs> {
+  // The segment last lit, where the marker waits.
+  int _segment = 0;
+
+  @override
+  Widget build(BuildContext context) {
     const height = 28.0;
-    final all = widget.labels, view = widget.lit;
-    _segment = view ?? _segment;
+    final all = widget.labels, lit = widget.lit;
+    _segment = lit ?? _segment;
     final (top, foot, ink) = _classFill(widget.tier);
     final style = Theme.of(context).textTheme.labelLarge!.merge(_sport(11.5));
     // Each segment is as wide as its word, so the gaps are even.
@@ -423,51 +454,46 @@ class _ViewBarState extends State<_ViewBar> {
             )..layout()).width.ceilToDouble(),
     ];
     const glide = Duration(milliseconds: 380);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(7, 4, 0, 4),
-      child: SizedBox(
-        width: widths.fold(0, (sum, w) => sum! + w),
-        height: height,
-        child: Stack(
-          children: [
-            AnimatedPositioned(
-              duration: glide,
-              curve: Curves.easeOutCubic,
-              left: widths.take(_segment).fold(0, (sum, w) => sum! + w),
-              width: widths[_segment],
-              top: 0,
-              bottom: 0,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 220),
-                opacity: view == null ? 0 : 1,
-                child: CustomPaint(painter: _LeanPainter([top, foot])),
-              ),
+    return SizedBox(
+      width: widths.fold(0, (sum, w) => sum! + w),
+      height: height,
+      child: Stack(
+        children: [
+          AnimatedPositioned(
+            duration: glide,
+            curve: Curves.easeOutCubic,
+            left: widths.take(_segment).fold(0, (sum, w) => sum! + w),
+            width: widths[_segment],
+            top: 0,
+            bottom: 0,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 220),
+              opacity: lit == null ? 0 : 1,
+              child: CustomPaint(painter: _LeanPainter([top, foot])),
             ),
-            Row(
-              children: [
-                for (final (i, v) in all.indexed)
-                  SizedBox(
-                    width: widths[i],
-                    height: height,
-                    child: TextButton(
-                      onPressed: () => widget.onView(i),
-                      style: TextButton.styleFrom(
-                        minimumSize: Size.zero,
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: i == view
-                            ? ink
-                            : const Color(0xffa9bad0),
-                        shape: const RoundedRectangleBorder(),
-                        textStyle: style,
-                      ),
-                      child: _T(v, maxLines: 1),
+          ),
+          Row(
+            children: [
+              for (final (i, v) in all.indexed)
+                SizedBox(
+                  width: widths[i],
+                  height: height,
+                  child: TextButton(
+                    onPressed: () => widget.onPick(i),
+                    style: TextButton.styleFrom(
+                      minimumSize: Size.zero,
+                      padding: EdgeInsets.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: i == lit ? ink : const Color(0xffa9bad0),
+                      shape: const RoundedRectangleBorder(),
+                      textStyle: style,
                     ),
+                    child: _T(v, maxLines: 1),
                   ),
-              ],
-            ),
-          ],
-        ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

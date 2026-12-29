@@ -111,6 +111,7 @@ class _CareerMenuState extends State<CareerMenu> {
         detail: 3,
         nation: nation,
         name: '',
+        dials: false,
       ),
     },
   ).body;
@@ -1646,6 +1647,7 @@ class _CareerMenuState extends State<CareerMenu> {
           return _ShoeViewer(
             i,
             outfit['Shoes']!,
+            onDials: (on) => run(() => s.chooseDials(i.str('id'), on)),
             worn: all.where((r) => r['equipped'] != null).firstOrNull,
             best: all.fold(1, (m, r) => max(m, r.numAt('speed'))),
             reach: s.roadEvents

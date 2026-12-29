@@ -63,7 +63,7 @@ class _ShoePainter extends _KitPainter {
       _tread,
     );
     _region(
-      const Rect.fromLTRB(.340, 0, .41, .140),
+      const Rect.fromLTRB(.340, 0, .41, .1415),
       Offset(ShoeSheet.tongue.x, ShoeSheet.tongue.y),
       _tongue,
     );
@@ -89,9 +89,13 @@ class _ShoePainter extends _KitPainter {
       )!,
       .03,
     );
-    // Laces with the least shade of their own.
-    spot(ShoeSheet.lace, _cordColor, tier >= 5 ? .10 : .02);
-    if (!foil) {
+    if (finish.dials) {
+      _closure();
+    } else {
+      // Laces with the least shade of their own.
+      spot(ShoeSheet.lace, _cordColor, tier >= 5 ? .10 : .02);
+    }
+    if (!foil && !finish.dials) {
       for (var k = 0; k < 20; k++) {
         final y = ShoeSheet.lace.y - .018 + k * .0018;
         line(
@@ -173,6 +177,21 @@ class _ShoePainter extends _KitPainter {
   ];
 
   Path _curve(List<(double, double)> at) => Path()..addPolygon(_run(at), false);
+
+  /// A panel with straight edges and sharp corners, cut from sheet.
+  Path _panel(List<(double, double)> at) => Path()
+    ..addPolygon([
+      for (var k = 0; k < at.length; k++)
+        for (var i = 0; i < 8; i++)
+          () {
+            final a = at[k], b = at[(k + 1) % at.length], u = i / 8;
+            final q = a.$1 + (b.$1 - a.$1) * u, v = a.$2 + (b.$2 - a.$2) * u;
+            // Past the seams at the toe and the heel, as in [_run].
+            return _on(q, v) +
+                Offset(q < 0 ? .02 : 0, q < 0 ? .004 : 0) -
+                Offset(q > 1 ? .02 : 0, 0);
+          }(),
+    ], true);
 
   Path _between(List<(double, double)> a, List<(double, double)> b) =>
       Path()..addPolygon([..._run(a), ..._run(b).reversed], true);
@@ -296,75 +315,104 @@ class _ShoePainter extends _KitPainter {
 
   /// The line down the side: each shape has its own.
   void _signature() {
-    final ink = tint(look.trim);
-    if (tier == 7) return _razor();
-    if (tier == 8) return _corona();
-    final metal = tier >= 3;
+    // The two top series wear the same parts tone on tone, below their line
+    // of light.
+    final quiet = tier >= 7, pale = play == _Play.line;
+    final ink = tier == 8
+        ? tint(0x34343e)
+        : tier == 7
+        ? tint(pale ? 0xaab4bf : 0x343d50)
+        : tint(look.trim);
+    final metal = tier >= 3 && !quiet;
+    void part(Path path, Color color, [bool edged = true]) {
+      line(path, .003, const Color(0x48000008), blur: .0013);
+      _cover(path, color);
+      if (metal && edged) {
+        thread(path, .0007, shine: .8);
+      } else if (!foil) {
+        line(
+          path,
+          quiet ? .0007 : .0005,
+          quiet
+              ? (tier == 8 ? _KitPainter._fire(.4, .8) : tint(look.trim, .55))
+              : white.withValues(alpha: .25),
+        );
+      }
+    }
+
+    // The panel that ties the arch to the laces, on every shoe.
+    part(
+      _panel(const [
+        (.665, -.05), (.60, .36), (.545, .80), (.40, .80), (.43, .42), //
+        (.50, .22), (.51, -.05),
+      ]),
+      quiet
+          ? tint(tier == 7 && pale ? 0xc3cbd4 : 0x14161c)
+          : Color.lerp(tint(look.second), Colors.black, .10)!,
+    );
     switch (finish.shape) {
-      // Blades that lean forward, longer toward the toe.
+      // Three blades that lean into the sprint.
       case 'Dash':
-        for (var k = 0; k < 4; k++) {
-          final q = .655 - k * .085, w = .038 - k * .006;
-          final blade = _between(
-            [(q, .06), (q - .055, .46), (q - .13 - k * .01, .80)],
-            [(q - w, .06), (q - .055 - w * .8, .46), (q - .13 - k * .01, .80)],
+        for (var k = 0; k < 3; k++) {
+          final o = -.118 * k, s = 1 - .13 * k;
+          part(
+            _panel([
+              (.650 + o, .02), (.580 + o, .02), (.505 + o, .34 * s), //
+              (.405 + o, .84 * s), (.560 + o, .42 * s),
+            ]),
+            ink.withValues(alpha: 1 - .14 * k),
           );
-          _cover(blade, ink.withValues(alpha: 1 - k * .16));
-          if (metal && k < 2) thread(blade, .0006, shine: .8);
         }
-      // A cage of ribs that hold the foot from the sole to the laces.
+      // A cage from the sole to the laces, open where it need not hold.
       case 'Pivot':
-        for (final (a, b) in const [
-          (.64, .54), (.56, .475), (.48, .41), (.40, .34), (.325, .27), //
+        final cage = _panel(const [
+          (.63, .0), (.59, .40), (.535, .76), (.33, .76), (.27, .50), //
+          (.215, .0),
+        ]);
+        for (final hole in const [
+          [(.565, .13), (.545, .40), (.505, .62), (.485, .62), (.505, .13)],
+          [(.465, .13), (.465, .62), (.415, .62), (.395, .13)],
+          [(.355, .13), (.375, .62), (.35, .62), (.315, .46), (.275, .13)],
         ]) {
-          final rib = _between(
-            [(a, .02), ((a + b) / 2 + .016, .42), (b + .006, .86)],
-            [(a - .036, .02), ((a + b) / 2 - .004, .42), (b - .010, .86)],
-          );
-          line(rib, .003, const Color(0x40000008), blur: .0012);
-          _cover(rib, ink);
-          if (metal) thread(rib, .0006, shine: .8);
+          cage.addPath(_panel(hole), Offset.zero);
         }
-        fill(
-          _between(
-            const [(.70, .0), (.5, .0), (.27, .0)],
-            const [(.70, .05), (.5, .13), (.27, .05)],
-          ),
+        cage.fillType = PathFillType.evenOdd;
+        part(cage, ink);
+      // A blade that sweeps from the arch to the toes, and its edge.
+      case 'Glide':
+        part(
+          _panel(const [
+            (.655, .02), (.545, .40), (.40, .66), (.17, .45), (.375, .49), //
+            (.485, .29), (.555, .02),
+          ]),
           ink,
         );
-      // One wave from the heel that breaks over the forefoot.
-      case 'Glide':
-        final wave = _between(
-          const [(.86, .16), (.72, .06), (.55, .20), (.38, .52), (.20, .42)],
-          const [(.86, .20), (.70, .20), (.54, .44), (.38, .64), (.20, .42)],
+        part(
+          _panel(const [
+            (.525, .02), (.455, .24), (.365, .39), (.20, .35), (.35, .30), //
+            (.415, .18), (.455, .02),
+          ]),
+          ink.withValues(alpha: .7),
+          false,
         );
-        line(wave, .003, const Color(0x40000008), blur: .0014);
-        _cover(wave, ink);
-        if (metal) thread(wave, .0008);
-        for (var k = 1; k < 4; k++) {
-          line(
-            _curve([
-              (.66, .09 - .035 * k),
-              (.56, .20 - .05 * k),
-              (.40, .47 - .065 * k),
-              (.24, .40 - .06 * k),
-            ]),
-            .0015 - .0003 * k,
-            ink.withValues(alpha: .85 - .2 * k),
-          );
-        }
-      // Links that fold with the foot.
+      // Scales that slide over each other as the foot folds.
       default:
-        for (var k = 0; k < 7; k++) {
-          final q = .655 - k * .062;
-          final link = _between(
-            [(q, .05), (q - .040, .34), (q - .018, .66)],
-            [(q - .030, .05), (q - .070, .34), (q - .048, .66)],
-          );
-          _cover(link, ink.withValues(alpha: 1 - k * .10));
-          if (metal && k.isEven) thread(link, .0006, shine: .8);
+        for (var row = 0; row < 3; row++) {
+          for (var k = 0; k < 6 - row; k++) {
+            final q = .60 - k * .066 - row * .030, v = .05 + row * .235;
+            part(
+              _panel([
+                (q, v), (q - .045, v), (q - .068, v + .10), //
+                (q - .050, v + .20), (q - .006, v + .20), (q - .023, v + .10),
+              ]),
+              ink.withValues(alpha: 1 - k * .10 - row * .12),
+              (k + row).isEven,
+            );
+          }
         }
     }
+    if (tier == 7) _razor();
+    if (tier == 8) _corona();
   }
 
   /// Solstice: one razor line of light, and the glow it throws below it.
@@ -460,14 +508,33 @@ class _ShoePainter extends _KitPainter {
         : tier == 7
         ? tint(play == _Play.line ? 0x1b2230 : 0x07090e)
         : tint(look.second);
-    final toe = _between(
-      const [(0, -.1), (.12, -.1), (.26, -.1), (.42, -.1)],
-      const [(0, .30), (.12, .26), (.26, .13), (.42, -.02)],
-    );
-    final heel = _between(
-      const [(.76, -.1), (.80, .22), (.87, .46), (1, .52)],
-      const [(.76, -.12), (.80, -.12), (.87, -.12), (1, -.12)],
-    );
+    // Cut to corners, thick over the toes that drag.
+    const over = [
+      (.0, .42),
+      (.075, .40),
+      (.135, .24),
+      (.21, .27),
+      (.29, .10),
+      (.40, -.02),
+    ];
+    const back = [
+      (.70, -.05),
+      (.755, .24),
+      (.845, .28),
+      (.895, .60),
+      (1.0, .66),
+    ];
+    final toe = _panel([(-.01, .42), ...over, (.40, -.2), (-.01, -.2)]);
+    final heel = _panel([...back, (1.01, .66), (1.01, -.2), (.70, -.2)]);
+    Path edge(List<(double, double)> at, double by) => Path()
+      ..addPolygon([
+        for (var k = 0; k < at.length - 1; k++)
+          for (var i = 0; i <= 8; i++)
+            _on(
+              at[k].$1 + (at[k + 1].$1 - at[k].$1) * i / 8,
+              at[k].$2 + (at[k + 1].$2 - at[k].$2) * i / 8 + by,
+            ),
+      ], false);
     if (tier != 7 && tier != 8) {
       for (final part in [toe, heel]) {
         line(part, .0028, const Color(0x38000008), blur: .0012);
@@ -488,31 +555,34 @@ class _ShoePainter extends _KitPainter {
       }
       c.restore();
     }
-    if (tier >= 3 && tier < 7) {
-      thread(
-        _curve(const [(0, .33), (.12, .29), (.26, .16), (.42, .01)]),
-        .0011,
-      );
-      thread(
-        _curve(const [(.755, -.05), (.79, .24), (.865, .49), (1, .55)]),
-        .0013,
-      );
-    } else if (tier < 3) {
-      _stitch(
-        _curve(const [(0, .265), (.12, .225), (.26, .095), (.38, .01)]),
-        tint(look.trim, .8),
-      );
-      _stitch(
-        _curve(const [(.785, .0), (.82, .22), (.88, .42), (1, .475)]),
-        tint(look.trim, .8),
-      );
+    if (tier < 7) {
+      for (final (at, by) in [(over, .025), (back, .025)]) {
+        tier >= 3
+            ? thread(edge(at, by), .0012)
+            : line(edge(at, by), .0010, tint(look.trim, .9));
+      }
+      // Fins on the heel shell.
+      for (var k = 0; k < 3; k++) {
+        final v = .06 + k * .13;
+        fill(
+          _panel([
+            (.80 + k * .035, v), (1.01, v + .03), (1.01, v + .085), //
+            (.815 + k * .035, v + .055),
+          ]),
+          tint(look.trim, .85 - .2 * k),
+        );
+      }
+    } else if (tier == 7) {
+      for (final (at, by) in [(over, .0), (back, .0)]) {
+        line(edge(at, by), .0010, tint(look.trim, .45));
+      }
     }
     if (tier == 8) _jadeTab();
     // Breathing holes over the toes.
     if (foil) return;
     for (var row = 0; row < 5; row++) {
       for (var k = 0; k < 7; k++) {
-        final at = _on(.012 + .030 * k, .46 + .075 * row);
+        final at = _on(.012 + .030 * k, .53 + .065 * row);
         final r = .00125 * (1 - .10 * row);
         c
           ..drawCircle(
@@ -533,7 +603,7 @@ class _ShoePainter extends _KitPainter {
         ? tint(play == _Play.line ? 0x1b2230 : 0x05070b)
         : Color.lerp(tint(look.second), Colors.black, .12)!;
     const foot = [
-      (.0, .84), (.10, .81), (.20, .74), (.34, .72), (.48, .72), //
+      (.0, .80), (.10, .77), (.20, .70), (.34, .69), (.48, .70), //
       (.545, .84), (.58, 1.06),
     ];
     const top = [
@@ -563,6 +633,28 @@ class _ShoePainter extends _KitPainter {
         .0008,
         tint(look.trim, .8),
       );
+    }
+    // Webbing that pulls from the laces down into the upper.
+    if (tier != 8 && !finish.dials) {
+      for (var k = 1; k < ShoeLast.eyelets; k++) {
+        final q = ShoeLast.eyelet(k);
+        final loop = _panel([
+          (q - .010, .90), (q + .010, .90), (q + .021, .60), (q + .007, .60), //
+        ]);
+        line(loop, .0016, const Color(0x40000008), blur: .0008);
+        _cover(loop, tint(look.trim));
+      }
+    }
+    if (finish.dials) {
+      // Low guides the cable slides through.
+      for (final q in ShoeLast.guides) {
+        final guide = _panel([
+          (q - .009, .83), (q + .009, .83), (q + .007, .98), (q - .007, .98), //
+        ]);
+        line(guide, .0016, const Color(0x50000008), blur: .0008);
+        _cover(guide, tint(tier == 8 ? 0x2a2a32 : look.trim));
+      }
+      return;
     }
     for (var k = 0; k < ShoeLast.eyelets; k++) {
       final at = _on(ShoeLast.eyelet(k), .885);
@@ -676,11 +768,17 @@ class _ShoePainter extends _KitPainter {
         Color.lerp(foam, _black ? Colors.black : tint(0x8c98aa), .28)!,
       ]),
     );
-    // A wedge of colour under the heel, where the shoe lands.
-    final wedge = _strip(
-      const [(.70, .28), (1.03, .28)],
-      const [(.70, .30), (.80, .55), (.92, .82), (1.03, .86)],
-    );
+    Path facet(List<(double, double)> at) =>
+        poly([for (final (u, h) in at) (u * _long, h * _tall)]);
+    // The foam is cut in planes: lit above, dark below.
+    final shadow = Colors.black.withValues(alpha: _black ? .45 : .13);
+    for (final plane in const [
+      [(.12, .28), (.19, .58), (.47, .50), (.52, .28)],
+      [(.66, .28), (.73, .56), (1.03, .50), (1.03, .28)],
+      [(.30, 1.05), (.37, .74), (.50, .84), (.55, 1.05)],
+    ]) {
+      fill(facet(plane), shadow);
+    }
     if (tier == 8) {
       // The fire runs round the shoe here too, hottest at the heel.
       final fire = _strip(
@@ -713,21 +811,21 @@ class _ShoePainter extends _KitPainter {
       line(ray, .002, trim.withValues(alpha: .5), blur: .002);
       gild(ray, color: foil ? null : trim);
     } else {
+      // A cradle holds the heel; a wedge below it takes the landing.
       final color = _pale ? trim : tint(tier == 2 ? look.second : look.top);
-      fill(
-        wedge,
-        white,
-        shader: ui.Gradient.linear(
-          const Offset(.70 * _long, 0),
-          const Offset(_long, 0),
-          [color.withValues(alpha: tier == 0 ? .35 : .75), color],
-        ),
-      );
-      final edge = _strip(
-        const [(.70, .29), (.80, .55), (.92, .82), (1.03, .86)],
-        const [(.70, .31), (.80, .61), (.92, .88), (1.03, .92)],
-      );
-      tier >= 3 ? gild(edge) : fill(edge, trim);
+      final cradle = facet(const [
+        (.60, 1.1), (.665, .70), (.76, .62), (.80, .78), (1.03, .66), //
+        (1.03, 1.1),
+      ]);
+      fill(cradle, color);
+      final wedge = facet(const [
+        (.70, .28), (.75, .46), (.86, .42), (.89, .53), (1.03, .49), //
+        (1.03, .28),
+      ]);
+      fill(wedge, _pale ? tint(look.second) : trim);
+      for (final path in [cradle, wedge]) {
+        tier >= 3 ? thread(path, .0009) : line(path, .0008, trim);
+      }
     }
     // Sculpted lines in the foam.
     final groove = Colors.black.withValues(alpha: _black ? .55 : .20);
@@ -785,22 +883,29 @@ class _ShoePainter extends _KitPainter {
     // The plate that keeps the arch from twisting.
     if (tier >= 4) {
       final plate = _strip(
-        const [(.44, .28), (.53, .28), (.66, .28), (.72, .28)],
-        const [(.44, .30), (.53, .70), (.63, .70), (.72, .30)],
+        const [(.47, .28), (.53, .28), (.62, .28), (.68, .28)],
+        const [(.47, .30), (.53, .84), (.60, .84), (.68, .30)],
       );
       _carbon(plate, .0042);
       thread(plate, .0009);
     }
-    // The rubber, and the line where it is glued on.
+    // The rubber, and the line where it is glued on. It climbs over the
+    // toes, and grips the side the foot pushes off from.
     final gum = tint(_gum);
+    final sole = facet(const [
+      (-.03, -.2), (1.03, -.2), (1.03, .27), (.30, .27), (.255, .40), //
+      (.135, .40), (.075, 1.1), (-.03, 1.1),
+    ]);
+    if (foil) c.drawPath(sole, Paint()..color = Colors.black);
     fill(
-      Path()..addRect(const Rect.fromLTRB(-.01, -.006, .32, .27 * _tall)),
+      sole,
       white,
-      shader: ui.Gradient.linear(const Offset(0, .27 * _tall), Offset.zero, [
+      shader: ui.Gradient.linear(const Offset(0, .75 * _tall), Offset.zero, [
         gum,
         Color.lerp(gum, Colors.black, .30)!,
       ]),
     );
+    line(sole, .0007, const Color(0x60000000));
     for (var k = 0; k < 74; k++) {
       final x = k * .0043;
       line(
@@ -809,11 +914,6 @@ class _ShoePainter extends _KitPainter {
         const Color(0x38000000),
       );
     }
-    line(
-      poly([(-.01, .275 * _tall), (.32, .275 * _tall)], close: false),
-      .0008,
-      const Color(0x50000000),
-    );
   }
 
   /// Woven carbon inside [shape], as on the rackets.
@@ -948,12 +1048,26 @@ class _ShoePainter extends _KitPainter {
       }
       // The laces throw their shade on it.
       fill(
-        Path()..addRect(const Rect.fromLTRB(-.034, 0, .034, .058)),
+        Path()..addRect(const Rect.fromLTRB(-.034, 0, .034, .078)),
         const Color(0x30000008),
       );
     }
+    if (finish.dials) {
+      // Moulded ribs under the cable. The strap has the mark.
+      for (var k = 0; k < 7; k++) {
+        final y = .004 + k * .0105;
+        final rib = poly([
+          (-.021, y + .007), (0, y), (.021, y + .007), //
+          (.021, y + .012), (0, y + .005), (-.021, y + .012),
+        ]);
+        fill(rib, Color.lerp(cloth, _pale ? Colors.black : white, .13)!);
+        line(rib, .0005, const Color(0x50000008));
+      }
+      thread(poly(const [(-.0175, .108), (.0175, .108)], close: false), .0012);
+      return;
+    }
     // The label at its free end, with the mark: seen from ahead, so turned.
-    const middle = .083;
+    const middle = .101;
     final label = poly(const [
       (-.0175, middle - .0115), (.0215, middle - .0115), //
       (.0175, middle + .0115), (-.0215, middle + .0115),
@@ -976,6 +1090,136 @@ class _ShoePainter extends _KitPainter {
           : white,
       shine: tier >= 5,
     );
+    c.restore();
+  }
+
+  // ── Strap, cable and dials ────────────────────────────────────────────
+  void _closure() {
+    // The strap, squeezed along its length, as seen from ahead.
+    const strap = ShoeSheet.strap;
+    _region(
+      Rect.fromCenter(
+        center: Offset(strap.x, strap.y),
+        width: .072,
+        height: .036,
+      ),
+      Offset(strap.x, strap.y),
+      () {
+        c.scale(-ShoeSheet.squeeze, -1);
+        const all = Rect.fromLTRB(-.07, -.02, .07, .02);
+        final band = Path()..addRect(all);
+        final body = tier >= 7
+            ? tint(play == _Play.line && tier == 7 ? 0x1b2230 : 0x101218)
+            : tint(look.second);
+        _satin(all);
+        _cover(band, body);
+        fill(
+          band,
+          white,
+          shader: ui.Gradient.linear(
+            const Offset(0, -.015),
+            const Offset(0, .015),
+            const [Color(0x30000000), Color(0x26ffffff)],
+          ),
+        );
+        // Slanted blades at both ends, in the colour of the series.
+        for (final s in [1.0, -1.0]) {
+          for (var k = 0; k < 3; k++) {
+            final x = .022 + k * .0072, w = .0042 - k * .0011;
+            _cover(
+              poly([
+                (s * x, -.016), (s * (x + w), -.016), //
+                (s * (x + w + .008), .016), (s * (x + .008), .016),
+              ]),
+              tint(look.trim, 1 - .22 * k),
+            );
+          }
+        }
+        for (final y in [-.0128, .0128]) {
+          final edge = poly([(-.07, y), (.07, y)], close: false);
+          tier >= 3
+              ? thread(edge, .0009)
+              : line(edge, .0009, tint(look.trim, .8));
+        }
+        _mark(
+          Offset.zero,
+          .0098,
+          color: body.computeLuminance() > .5 ? tint(look.ink) : white,
+          shine: tier >= 5,
+        );
+      },
+    );
+    // Steel cable.
+    c.drawRect(
+      Rect.fromCenter(
+        center: Offset(ShoeSheet.cable.x, ShoeSheet.cable.y),
+        width: .068,
+        height: .034,
+      ),
+      Paint()..color = foil ? const Color(0xff6a727c) : const Color(0xffaab3bf),
+    );
+    const dial = ShoeSheet.dial;
+    _region(
+      Rect.fromCenter(
+        center: Offset(dial.x, dial.y),
+        width: .072,
+        height: .080,
+      ),
+      Offset(dial.x, dial.y),
+      _dial,
+    );
+  }
+
+  /// A dial from its middle out: the cap with the mark, a ring of metal, the
+  /// grip and the foot it stands on.
+  void _dial() {
+    double at(double k) {
+      final n = k.floor(), r = ShoeLast.rings;
+      return (n + 1 < r.length ? r[n] + (r[n + 1] - r[n]) * (k - n) : r[n]) *
+          ShoeLast.turned;
+    }
+
+    Path disc(double r) =>
+        Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r));
+    _cover(
+      Path()..addRect(const Rect.fromLTRB(-.04, -.045, .04, .045)),
+      const Color(0xff0d0f14),
+    );
+    // The foot, and the shade the grip throws on it.
+    _cover(disc(at(9)), const Color(0xff171a22));
+    line(disc(at(7.6)), .0010, tint(look.trim));
+    _cover(disc(at(6.6)), const Color(0xff050609));
+    // Grip: ridges that match the form.
+    _cover(disc(at(5.6)), const Color(0xff262b36));
+    if (!foil) {
+      for (var k = 0; k < ShoeLast.grips; k++) {
+        final a = 2 * pi * k / ShoeLast.grips;
+        final way = Offset(cos(a), sin(a));
+        c.drawLine(
+          way * at(2.8),
+          way * at(5.4),
+          _pen(.0011, const Color(0xff56606f), 0),
+        );
+      }
+    }
+    // A bevelled ring of metal round the cap.
+    gild(disc(at(2.5)), color: tier < 3 && !foil ? tint(0xb9c3cf) : null);
+    _cover(disc(at(1.25)), const Color(0xff0b0d13));
+    if (!foil) {
+      c.drawPath(
+        disc(at(1.2)),
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(-at(1), at(1)),
+            Offset(at(1), -at(1)),
+            const [Color(0xff333b4a), Color(0xff0a0c11)],
+          ),
+      );
+    }
+    c
+      ..save()
+      ..scale(1, -1);
+    _mark(Offset.zero, at(1) * .80, color: white, shine: tier >= 5);
     c.restore();
   }
 }

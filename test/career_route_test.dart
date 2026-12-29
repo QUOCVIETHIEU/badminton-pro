@@ -296,6 +296,37 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('each pair of shoes keeps its laces or dials', () async {
+    final dir = await Directory.systemTemp.createTemp('dials');
+    await databaseFactory.setDatabasesPath(dir.path);
+    final store = await CareerStore.open();
+    final id = await store.create(
+      'Dialled',
+      'VN',
+      'AS',
+      'MS',
+      3,
+      leftHanded: true,
+    );
+    var s = await store.load(id);
+    final [a, b, ...] = [
+      for (final i in s.items)
+        if (i['category'] == 'Shoes') i.str('id'),
+    ];
+    expect(s.hasDials(a), isFalse);
+    await s.chooseDials(a, true);
+    await s.chooseDials(b, true);
+    await s.chooseDials(b, false);
+    expect(s.hasDials(a), isTrue);
+    final revision = s.p['revision'];
+    s = await store.load(id);
+    expect([s.hasDials(a), s.hasDials(b)], [true, false]);
+    // Nothing else about the player changed.
+    expect([s.lookId, s.leftHanded, s.p['revision']], [3, true, revision]);
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
   test('tour events pay BWF ranking points', () {
     RowData e(String tier) => {'tier': tier, 'points': 0};
     expect(Season.pointsFor(e('Crown'), 'WIN'), 12000);

@@ -579,6 +579,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       detail: i.numAt('detail'),
       nation: i['category'] == 'Kit' ? s.p.str('nation') : '',
       name: i['category'] == 'Kit' ? s.p.str('display_name') : '',
+      dials: s.hasDials(i.str('id')),
     );
   }
   if (s.teamKit && preview?['category'] != 'Kit') {
@@ -589,6 +590,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       detail: 7,
       nation: s.p.str('nation'),
       name: s.p.str('display_name'),
+      dials: false,
     );
   }
   return values;
