@@ -298,16 +298,12 @@ class _PurchaseDialog extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _CasePainter(
-                      finish,
-                      tier,
-                      true,
-                      bare: true,
-                      slot: item.str('category'),
-                    ),
-                  ),
+                _Case(
+                  finish: finish,
+                  tier: tier,
+                  tight: true,
+                  bare: true,
+                  slot: item.str('category'),
                 ),
                 Positioned(
                   left: 1,

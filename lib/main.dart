@@ -40,6 +40,7 @@ part 'countries.dart';
 part 'career_hub.dart';
 part 'prime_button.dart';
 part 'pro_shop.dart';
+part 'shelf.dart';
 part 'shop_filter.dart';
 part 'racket_art.dart';
 part 'racket_makes.dart';

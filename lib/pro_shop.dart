@@ -1,7 +1,12 @@
 part of 'main.dart';
 
 extension _Shop on _CareerMenuState {
-  Widget _shop(Season s) {
+  /// Everything of a [category], what the switches let through, and what the
+  /// shelf shows, in its order.
+  (List<RowData>, List<RowData>, List<RowData>) _listed(
+    Season s,
+    String category,
+  ) {
     final all = s.items.where((i) => i['category'] == category).toList();
     final loose = filter.loose(all, s.money);
     // A group this kind of gear does not have falls back to all of it.
@@ -11,6 +16,33 @@ extension _Shop on _CareerMenuState {
       for (final i in loose)
         if (!known || _ShopFilter.groupOf(i) == group) i,
     ]);
+    return (all, loose, list);
+  }
+
+  /// Has the rest of the shelf drawn while the player looks at its start,
+  /// then what the other pages open with.
+  void _stock(Season s, Object shelf, Size card) {
+    final tight = MediaQuery.sizeOf(context).height < 500;
+    final sharp = MediaQuery.devicePixelRatioOf(context);
+    _CaseArt art(String slot, RowData item) => _CaseArt(
+      _outfit(s, preview: item)[slot]!,
+      _classOf(item),
+      tight,
+      size: card,
+      sharp: sharp,
+      slot: slot,
+    );
+    _Cases.ahead(shelf, [
+      for (final item in _listed(s, category).$3) art(category, item),
+      for (final slot in _gearIcons.keys)
+        if (slot != category)
+          for (final item in _listed(s, slot).$3.take(_ShopRailState.perPage))
+            art(slot, item),
+    ]);
+  }
+
+  Widget _shop(Season s) {
+    final (all, loose, list) = _listed(s, category);
     if (category == 'Racket') {
       // Ready before the shelf slides to them.
       for (final item in list) {
@@ -48,6 +80,7 @@ extension _Shop on _CareerMenuState {
                     // Another list starts again from its first card.
                     key: ValueKey('$category/$filter'),
                     count: list.length,
+                    stock: (shelf, card) => _stock(s, shelf, card),
                     card: (i) => _product(s, list[i]),
                   ),
           ),
@@ -127,8 +160,16 @@ extension _Shop on _CareerMenuState {
 /// The Store's shelf: a horizontal rail with four full-height cards on
 /// screen, turned by whole cards like the Calendar.
 class _ShopRail extends StatefulWidget {
-  const _ShopRail({super.key, required this.count, required this.card});
+  const _ShopRail({
+    super.key,
+    required this.count,
+    required this.card,
+    required this.stock,
+  });
   final int count;
+
+  /// Told how large a card is once that is known.
+  final void Function(Object shelf, Size card) stock;
   final Widget Function(int index) card;
   @override
   State<_ShopRail> createState() => _ShopRailState();
@@ -139,9 +180,11 @@ class _ShopRailState extends State<_ShopRail> {
   final scroll = ScrollController();
   bool before = false, after = false;
   double step = 200;
+  Size? stocked;
 
   @override
   void dispose() {
+    _Cases.leave(this);
     scroll.dispose();
     super.dispose();
   }
@@ -174,10 +217,19 @@ class _ShopRailState extends State<_ShopRail> {
     builder: (context, c) {
       final width = (c.maxWidth - gap * (perPage - 1)) / perPage;
       step = width + gap;
+      final size = Size(width, c.maxHeight);
+      if (size != stocked) {
+        stocked = size;
+        widget.stock(this, size);
+      }
       return NotificationListener<ScrollMetricsNotification>(
         onNotification: (n) => track(n.metrics),
         child: NotificationListener<ScrollNotification>(
-          onNotification: (n) => track(n.metrics),
+          onNotification: (n) {
+            if (n is ScrollStartNotification) _Cases.moving = true;
+            if (n is ScrollEndNotification) _Cases.moving = false;
+            return track(n.metrics);
+          },
           child: Stack(
             children: [
               ListView.separated(
@@ -207,6 +259,21 @@ class _ProductMesh extends CustomPainter {
     : super(repaint: category == 'Kit' ? _FlagArt.arrivals : null);
   @override
   void paint(Canvas canvas, Size size) {
+    if (category == 'Kit' && !_FlagArt.ready(finish.nation)) {
+      return _draw(canvas, size);
+    }
+    _Stills.paint(
+      canvas,
+      size,
+      'gear',
+      (category, finish, accent),
+      (c) => _draw(c, size),
+      most: 24,
+      fine: 2,
+    );
+  }
+
+  void _draw(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     if (category == 'Racket') {
       // The small tiles; the Store shows rackets in a [_RacketCard].

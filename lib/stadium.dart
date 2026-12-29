@@ -3,7 +3,11 @@ part of 'main.dart';
 class _Stadium extends CustomPainter {
   const _Stadium();
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) =>
+      // Thousands of seats: drawn once, then one picture.
+      _Stills.paint(canvas, size, 'stadium', 0, (c) => _build(c, size));
+
+  void _build(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final rect = Offset.zero & size;
     final p = Paint();

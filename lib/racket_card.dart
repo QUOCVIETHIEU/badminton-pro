@@ -60,20 +60,17 @@ class _RacketCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: _CasePainter(
-                finish,
-                tier,
-                tight,
-                slot: item.str('category'),
-              ),
-            ),
+          _Case(
+            finish: finish,
+            tier: tier,
+            tight: tight,
+            slot: item.str('category'),
+            gleam: tier < 5
+                ? 0
+                : quiet
+                ? .4
+                : 1,
           ),
-          if (tier >= 5)
-            IgnorePointer(
-              child: Opacity(opacity: quiet ? .4 : 1, child: const _Gleam()),
-            ),
           Material(
             type: MaterialType.transparency,
             child: InkWell(customBorder: _cut, onTap: open),
@@ -351,7 +348,8 @@ class _DialIcon extends CustomPainter {
 
 /// A band of light that now and then crosses the richest cases.
 class _Gleam extends StatefulWidget {
-  const _Gleam();
+  const _Gleam(this.strength);
+  final double strength;
   @override
   State<_Gleam> createState() => _GleamState();
 }
@@ -375,12 +373,15 @@ class _GleamState extends State<_Gleam> with SingleTickerProviderStateMixin {
       _wait?.cancel();
       _wait = null;
       sweep.value = 0;
-    } else if (_wait == null) {
-      sweep.forward(from: 0);
-      _wait = Timer.periodic(
-        const Duration(milliseconds: 5200),
-        (_) => sweep.forward(from: 0),
-      );
+    } else {
+      // Not before the cases beside it have come up.
+      _wait ??= Timer(const Duration(milliseconds: 900), () {
+        sweep.forward(from: 0);
+        _wait = Timer.periodic(
+          const Duration(milliseconds: 5200),
+          (_) => sweep.forward(from: 0),
+        );
+      });
     }
   }
 
@@ -392,12 +393,14 @@ class _GleamState extends State<_Gleam> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      RepaintBoundary(child: CustomPaint(painter: _GleamPainter(sweep)));
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(painter: _GleamPainter(sweep, widget.strength)),
+  );
 }
 
 class _GleamPainter extends CustomPainter {
-  _GleamPainter(this.sweep) : super(repaint: sweep);
+  _GleamPainter(this.sweep, this.strength) : super(repaint: sweep);
+  final double strength;
   final Animation<double> sweep;
 
   @override
@@ -412,6 +415,7 @@ class _GleamPainter extends CustomPainter {
         rect,
         Paint()
           ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, strength)
           ..shader = ui.Gradient.linear(
             Offset(x - wide, 0),
             Offset(x, wide * .4),
@@ -428,25 +432,25 @@ class _GleamPainter extends CustomPainter {
   bool shouldRepaint(_GleamPainter old) => false;
 }
 
-/// The case itself, painted once for each racket and size and then kept as a
-/// picture, so the shelf slides without drawing a mesh again.
-class _CasePainter extends CustomPainter {
-  _CasePainter(
+/// The case itself, drawn once for each item and size by [_Cases] and then
+/// kept as a picture, so the shelf slides without drawing a mesh again.
+class _CaseArt {
+  _CaseArt(
     this.finish,
     this.tier,
     this.tight, {
+    required this.size,
+    required this.sharp,
     this.bare = false,
     this.slot = 'Racket',
-  }) : super(
-         repaint: switch (slot) {
-           'Kit' => _FlagArt.arrivals,
-           'Racket' => _Gear.arrivals,
-           _ => null,
-         },
-       );
+  });
   final Finish finish;
   final int tier;
   final bool tight;
+
+  /// How large it is, and how many pixels go to one of its points.
+  final Size size;
+  final double sharp;
 
   /// Only the item and its scene: no room for words, no frame.
   final bool bare;
@@ -454,45 +458,49 @@ class _CasePainter extends CustomPainter {
   /// What kind of gear it is: a racket, a kit, shoes or an accessory.
   final String slot;
 
-  static const _kept = 24;
-  static final _cases =
-      <(Finish, Size, double, bool, bool, String), ui.Image>{};
+  late final Object key = (finish, tier, size, sharp, tight, bare, slot);
+  int get pixels => (size.width * size.height * sharp * sharp).ceil();
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final key = (finish, size, sharp, tight, bare, slot);
-    final ready = switch (slot) {
-      'Kit' => _FlagArt.ready(finish.nation),
-      'Racket' => _Gear.ready(finish),
-      _ => true,
-    };
-    if (!_cases.containsKey(key) && !ready) {
-      // An empty case until the racket is built or the flag is cut.
-      slot == 'Kit'
-          ? _FlagArt.of(finish.nation)
-          : _Gear.prepare(finish, urgent: true);
-      final shape = _outline(size);
-      canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
-      if (!bare) _frame(canvas, size, shape);
-      return;
-    }
-    // Taken out and put back, so the oldest key is the one least used.
-    final image = _cases.remove(key) ?? _make(size, sharp);
-    _cases[key] = image;
-    if (_cases.length > _kept) _cases.remove(_cases.keys.first)?.dispose();
-    canvas.drawImageRect(
-      image,
-      Offset.zero & Size(image.width + .0, image.height + .0),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.low,
-    );
+  /// Whether the racket is built and the flag is cut.
+  bool get ready => switch (slot) {
+    'Kit' => _FlagArt.ready(finish.nation),
+    'Racket' => _Gear.ready(finish),
+    _ => true,
+  };
+
+  void fetch() => slot == 'Kit'
+      ? _FlagArt.of(finish.nation)
+      : _Gear.prepare(finish, urgent: true);
+
+  /// What can be made ready before [draw], a frame for each.
+  List<VoidCallback> get steps => switch (slot) {
+    'Kit' => [
+      for (final foil in [false, true])
+        () => _KitPrint.of(finish, _KitPrint.card, foil: foil),
+    ],
+    'Shoes' => [
+      () => Body(
+        true,
+        detail: true,
+        outfit: {'Shoes': finish},
+      ).placeShoe(const P(0, 0), 1, const P(1, 0), Body.up),
+      for (final foil in [false, true])
+        () => _KitPrint.of(null, _KitPrint.card, shoes: finish, foil: foil),
+    ],
+    'Accessory' || 'Drink' => [
+      () => _Kind.of(finish.shape).body,
+      for (final foil in [false, true])
+        () => _PropPrint.of(finish, _KitPrint.card, foil: foil),
+    ],
+    _ => const [],
+  };
+
+  /// The case before its item is there.
+  void empty(Canvas canvas) {
+    final shape = _outline(size);
+    canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
+    if (!bare) _frame(canvas, size, shape);
   }
-
-  @override
-  bool shouldRepaint(_CasePainter old) =>
-      old.finish != finish || old.tight != tight;
 
   Path _outline(Size size) {
     final rect = Offset.zero & size;
@@ -502,23 +510,7 @@ class _CasePainter extends CustomPainter {
   /// Accessories and drinks stand in a photo booth of their own colour.
   bool get _booths => slot == 'Accessory' || slot == 'Drink';
 
-  static ui.Image _picture(
-    Size size,
-    double scale,
-    void Function(Canvas canvas) draw,
-  ) {
-    final recorder = ui.PictureRecorder();
-    draw(Canvas(recorder)..scale(scale));
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(
-      (size.width * scale).ceil(),
-      (size.height * scale).ceil(),
-    );
-    picture.dispose();
-    return image;
-  }
-
-  ui.Image _make(Size size, double sharp) {
+  ui.Image draw() {
     // The racket is drawn larger and shrunk, which keeps its strings and
     // edges fine and even.
     final fine = min(sharp * 2.5, 3000 / size.longestSide);
@@ -530,7 +522,7 @@ class _CasePainter extends CustomPainter {
         : 144.0;
     final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
-    final racket = _picture(size, fine, (c) {
+    final racket = _CasePainter._picture(size, fine, (c) {
       if (_booths) {
         final top = bare
             ? 44.0
@@ -603,7 +595,7 @@ class _CasePainter extends CustomPainter {
     });
     final from = Offset.zero & Size(racket.width + .0, racket.height + .0);
     final rect = Offset.zero & size, shape = _outline(size);
-    final image = _picture(size, sharp, (c) {
+    final image = _CasePainter._picture(size, sharp, (c) {
       c
         ..save()
         ..clipPath(shape);
