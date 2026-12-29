@@ -2358,12 +2358,16 @@ void _drawGlints(
 class _Pose {
   const _Pose(this.x, this.y, this.z);
 
-  /// Lying across the screen, tip up to the right.
-  factory _Pose.rest() => _Pose.lying(.12, .10);
+  /// Beside the plate, tip up to the right.
+  factory _Pose.rest() => _Pose.lying(.12, .10, whole);
+
+  /// How far a racket shown whole leans from upright: as large as it gets
+  /// in the room beside the plate.
+  static const whole = 1.04;
 
   /// Lying the same way, turned by [spin] about the handle.
-  factory _Pose.lying(double spin, double tilt) {
-    final view = _gearView(spin, tilt, 1.28);
+  factory _Pose.lying(double spin, double tilt, [double lean = 1.28]) {
+    final view = _gearView(spin, tilt, lean);
     return _Pose(
       view(const P(1, 0)),
       view(const P(0, 1)),
@@ -2439,8 +2443,8 @@ enum _RacketView {
 
   _Pose get pose => switch (this) {
     full => _Pose.rest(),
-    front => _Pose.lying(0, 0),
-    side => _Pose.lying(1.45, .04),
+    front => _Pose.lying(0, 0, _Pose.whole),
+    side => _Pose.lying(1.45, .04, _Pose.whole),
     head => _Pose.lying(.18, .06),
     throat => _Pose.lying(.42, .10),
     // Turned toward the viewer, to show the mark on the butt.
@@ -2466,8 +2470,7 @@ class _RacketStage extends CustomPainter {
   final double zoom;
   final Offset pan;
 
-  /// The part of the stage the racket keeps to: between the header with the
-  /// player's figures and the row of buttons.
+  /// The part of the stage a close view fills: above the row of buttons.
   static Rect room(Size size) {
     final edge = size.shortestSide * .08;
     return Rect.fromLTRB(
@@ -2478,21 +2481,24 @@ class _RacketStage extends CustomPainter {
     );
   }
 
-  /// Where the racket's middle goes at 1.0×: low and to the right in the
-  /// room, clear of the racket's figures.
-  static Offset middle(_Gear gear, _Pose pose, Size size) {
-    final area = room(size);
-    final box = pose.frame(gear), scale = fit(gear, pose, size);
-    return area.center +
-        Offset(
-          min(40, (area.width - box.width * scale) / 2),
-          min(40, (area.height - box.height * scale) / 2),
-        );
+  /// Where the whole racket stands at 1.0×: right of its plate, which is as
+  /// tall as the stage once a button hangs under it.
+  static Rect beside(Size size) {
+    final edge = size.shortestSide * .08;
+    return Rect.fromLTRB(
+      size.width * .445,
+      edge * 1.3,
+      size.width - edge * 1.3,
+      size.height - max(edge * 1.2, 62),
+    );
   }
+
+  /// Where the racket's middle goes at 1.0×.
+  static Offset middle(Size size) => beside(size).center;
 
   /// Pixels to a metre at 1.0×.
   static double fit(_Gear gear, _Pose pose, Size size) {
-    final box = pose.frame(gear), area = room(size);
+    final box = pose.frame(gear), area = beside(size);
     return min(area.width / box.width, area.height / box.height);
   }
 
@@ -2523,8 +2529,7 @@ class _RacketStage extends CustomPainter {
     lamp(const Alignment(.55, -.45), .8, tint.withAlpha(20));
     // Keep the whole racket centred, not its axis: the head is far bigger
     // than the handle.
-    final box = pose.frame(gear),
-        middle = _RacketStage.middle(gear, pose, size);
+    final box = pose.frame(gear), middle = _RacketStage.middle(size);
     final scale = fit(gear, pose, size) * zoom;
     Offset place(P p) =>
         middle + pan + (Offset(p.x, -p.z) - box.center) * scale;
@@ -2580,7 +2585,7 @@ class _RacketViewer extends StatefulWidget {
 
 class _RacketViewerState extends State<_RacketViewer>
     with SingleTickerProviderStateMixin {
-  static const _minZoom = .5, _maxZoom = 6.0, _perPixel = .009;
+  static const _minZoom = .5, _maxZoom = 8.0, _perPixel = .009;
   late final Ticker ticker;
   Duration last = Duration.zero;
   var pose = _Pose.rest();
@@ -2614,7 +2619,7 @@ class _RacketViewerState extends State<_RacketViewer>
           (to.frame(widget.gear).center - Offset(spot.x, -spot.z)) *
               (base * goal) +
           _RacketStage.room(_size).center -
-          _RacketStage.middle(widget.gear, to, _size);
+          _RacketStage.middle(_size);
     }
     setState(() {
       view = v;
@@ -2725,7 +2730,7 @@ class _RacketViewerState extends State<_RacketViewer>
         view = null;
         _zoomTo(
           zoom * exp(-e.scrollDelta.dy * .002),
-          e.localPosition - _RacketStage.middle(widget.gear, pose, size),
+          e.localPosition - _RacketStage.middle(size),
           size,
         );
       });
@@ -2746,7 +2751,7 @@ class _RacketViewerState extends State<_RacketViewer>
           pan += d.focalPointDelta;
           _zoomTo(
             _zoomFrom * d.scale,
-            d.localFocalPoint - _RacketStage.middle(widget.gear, pose, size),
+            d.localFocalPoint - _RacketStage.middle(size),
             size,
           );
         } else {

@@ -543,17 +543,59 @@ class Season {
   Future<void> chooseDials(String item, bool on) => _list('dials', item, on);
   Future<void> chooseWorn(String item, bool on) => _list('off', item, !on);
 
-  /// The main colour chosen for an item, or 0 for the colours it came in.
-  int dyeOf(String item) => (appearance['dyes'] as Map?)?[item] as int? ?? 0;
-  Future<void> chooseDye(String item, int dye) {
-    appearance['dyes'] = {
-      for (final MapEntry(:key, :value)
-          in (appearance['dyes'] as Map? ?? const {}).entries)
-        if (key != item) key: value,
-      if (dye != 0) item: dye,
-    };
-    return _saveLook();
+  /// Any main colour but an item's own costs this share of its price more.
+  static const dyeShare = .08;
+
+  Map<String, Object?> _colours(String key) =>
+      (appearance[key] as Map?)?.cast() ?? const {};
+
+  /// The main colour on an owned item; 0 for the colours it came in.
+  int dyeOf(RowData item) =>
+      item.numAt('owned') > 0 ? _colours('dyes')[item['id']] as int? ?? 0 : 0;
+
+  /// The colours paid for on [item]. They stay the player's.
+  Set<int> _paid(RowData item) => {
+    0,
+    dyeOf(item),
+    ...((_colours('paid')[item['id']] as List?)?.cast<int>() ?? const []),
+  };
+
+  /// What main colour [dye] costs on [item], over the price of the item.
+  int dyeCost(RowData item, int dye) =>
+      _paid(item).contains(dye) ? 0 : (item.numAt('price') * dyeShare).round();
+
+  RowData _dyed(RowData item, int dye) => {
+    ...appearance,
+    'dyes': {..._colours('dyes'), item.str('id'): dye},
+    'paid': {
+      ..._colours('paid'),
+      item.str('id'): ({..._paid(item), dye}..remove(0)).toList(),
+    },
+  };
+
+  /// Puts main colour [dye] on an owned item. One that costs nothing is a
+  /// matter of taste, like the laces; any other is paid for.
+  Future<void> chooseDye(RowData item, int dye) async {
+    if (item.numAt('owned') == 0) throw StateError('Buy the item first');
+    final cost = dyeCost(item, dye);
+    if (cost == 0) {
+      appearance.addAll(_dyed(item, dye));
+      return _saveLook();
+    }
+    return action('Colour', (t) async {
+      if (money < cost) throw StateError('Insufficient funds');
+      await cash(t, -cost, 'Colour');
+      await _keepLook(t, _dyed(item, dye));
+      return 'New colour for ${item['name']}';
+    });
   }
+
+  Future<void> _keepLook(DatabaseExecutor t, RowData look) => t.update(
+    'profile',
+    {'appearance': jsonEncode(look)},
+    where: 'id=?',
+    whereArgs: [id],
+  );
 
   Future<void> _list(String key, String item, bool on) {
     appearance[key] = [
@@ -564,14 +606,7 @@ class Season {
     return _saveLook();
   }
 
-  Future<void> _saveLook() async {
-    await db.update(
-      'profile',
-      {'appearance': jsonEncode(appearance)},
-      where: 'id=?',
-      whereArgs: [id],
-    );
-  }
+  Future<void> _saveLook() => _keepLook(db, appearance);
 
   bool get woman => p['division'] == 'WS';
   late List<RowData> items, events, table, chapters;
@@ -888,7 +923,8 @@ class Season {
     );
   }
 
-  Future<void> purchase(RowData i) {
+  /// Buys [i], in main colour [dye], or equips one already owned.
+  Future<void> purchase(RowData i, {int dye = 0}) {
     final drink = i['category'] == 'Drink';
     final buy = drink || i['owned'] == 0;
     // The item id marks a real purchase, so a tournament reset never takes
@@ -898,9 +934,11 @@ class Season {
       extra: () => buy ? {'item': i['id']} : {},
       (t) async {
         if (buy) {
-          if (money < i.numAt('price')) throw StateError('Insufficient funds');
-          await cash(t, -i.numAt('price'), 'Purchase');
+          final price = i.numAt('price') + dyeCost(i, dye);
+          if (money < price) throw StateError('Insufficient funds');
+          await cash(t, -price, 'Purchase');
           await give(t, i.str('id'), 1);
+          if (!drink) await _keepLook(t, _dyed(i, dye));
         }
         // Accessories have no slot to fight for: see [wears].
         if (!drink && i['category'] != 'Accessory') {

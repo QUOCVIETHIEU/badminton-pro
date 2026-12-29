@@ -7,17 +7,26 @@ class _Dyer extends InheritedWidget {
     required this.finish,
     required this.onPick,
     required super.child,
+    this.cost = 0,
+    this.onBuy,
   });
   final Finish finish;
 
   /// Told the main colour picked, or 0 for the colours it came in.
   final ValueChanged<int> onPick;
 
+  /// What the colour on show adds to the price; 0 once it is paid for.
+  final int cost;
+
+  /// Pays for that colour, on an item already owned.
+  final VoidCallback? onBuy;
+
   static _Dyer? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Dyer>();
 
   @override
-  bool updateShouldNotify(_Dyer old) => old.finish != finish;
+  bool updateShouldNotify(_Dyer old) =>
+      old.finish != finish || old.cost != cost || old.onBuy != onBuy;
 }
 
 /// The last row of an item's plate: its own colours first, then every main
@@ -63,7 +72,14 @@ class _DyeRow extends StatelessWidget {
                         'MAIN COLOUR',
                         style: _sport(10, const Color(0xff93a3b8)),
                       ),
-                      _T(name, style: _sport(12, light)),
+                      Row(
+                        spacing: 7,
+                        children: [
+                          _T(name, style: _sport(12, light)),
+                          if (dyer.cost > 0)
+                            Text('+${usd(dyer.cost)}', style: _sport(13, lime)),
+                        ],
+                      ),
                     ],
                   ),
                   Expanded(

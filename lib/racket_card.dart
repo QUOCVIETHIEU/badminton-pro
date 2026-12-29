@@ -586,7 +586,7 @@ class _CasePainter extends CustomPainter {
         ..save()
         ..clipPath(shape);
       // The scene turns to the chosen colour with the item.
-      final turned = finish.dye != 0 && slot != 'Accessory';
+      final turned = finish.dye != 0 && slot != 'Accessory' && tier != 2;
       if (turned) c.saveLayer(rect, Paint()..colorFilter = _turned(finish));
       _scene(c, size, head, metre);
       if (turned) c.restore();
@@ -642,11 +642,20 @@ class _CasePainter extends CustomPainter {
     return image;
   }
 
-  /// Turns every hue by as much as the main colour of [finish] was turned.
-  static ColorFilter _turned(Finish finish) {
+  /// Turns the light of a scene to the colour picked for [finish].
+  ColorFilter _turned(Finish finish) {
     final to = shadeOf(finish.dye);
-    final own = shadeOf(finish.trim), body = shadeOf(finish.base);
-    final from = body.strong > .035 || body.strong > own.strong ? body : own;
+    // What each scene is lit with; the one in two colours goes by the item.
+    final from = switch (tier) {
+      0 => shadeOf(0x34465e),
+      1 => shadeOf(0x1d5e51),
+      3 => shadeOf(0x7c1226),
+      4 => shadeOf(0x1f78c4),
+      5 => shadeOf(0xff7a18),
+      6 => shadeOf(0x223f86),
+      7 => shadeOf(0x1a5a74),
+      _ => shadeOf(0x6b5836),
+    };
     final a = to.hue - from.hue, c = cos(a), s = sin(a);
     // How much colour is left: none for a grey one.
     final k = to.strong < .05 ? .12 : 1.0;
@@ -832,7 +841,9 @@ class _CasePainter extends CustomPainter {
         }
       // Two skies, cut corner to corner.
       case 2:
-        wash(const [Color(0xff1f429f), Color(0xff112052), Color(0xff080f2a)]);
+        // Two colours that answer each other, as on the item itself.
+        Color own(int rgb) => Color(0xff000000 | finish.dyed(rgb));
+        wash([own(0x1f429f), own(0x112052), own(0x080f2a)]);
         final a = Offset(size.width, size.height * .02);
         final b = Offset(0, size.height * .74);
         c.drawPath(
@@ -846,8 +857,8 @@ class _CasePainter extends CustomPainter {
             ..shader = ui.Gradient.linear(
               a,
               Offset(0, size.height),
-              const [
-                Color(0xffc4600f), Color(0xff74300a), Color(0xff2a1206), //
+              [
+                own(0xc4600f), own(0x74300a), own(0x2a1206), //
               ],
               const [0, .5, 1],
             ),
@@ -857,9 +868,9 @@ class _CasePainter extends CustomPainter {
             ..moveTo(a.dx, a.dy)
             ..lineTo(b.dx, b.dy),
           1.2,
-          const Color(0xccffe9d2),
+          own(0xffe9d2).withValues(alpha: .8),
         );
-        glow(head, metre * .24, const Color(0x40ffd0a0));
+        glow(head, metre * .24, own(0xffd0a0).withValues(alpha: .25));
       // Cuts of a blade through the dark.
       case 3:
         wash(const [Color(0xff7c1226), Color(0xff2b0810), Color(0xff0c0407)]);

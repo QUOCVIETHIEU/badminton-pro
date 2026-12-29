@@ -111,6 +111,18 @@ void main() {
           }
           // The club's loan racket has no price; the cheapest is $750.
           expect(find.textContaining(r'$750'), findsOneWidget);
+          // The last row of the plate dyes the racket; the loan one for free.
+          final row = find.bySemanticsLabel(RegExp('^Main colour'));
+          await tester.tapAt(const Offset(110, 200));
+          await settle();
+          expect(find.text('Original'), findsOneWidget);
+          final at = tester.getRect(row);
+          await tester.tapAt(at.centerLeft + Offset(at.width * 1.5 / 12, 6));
+          await settle();
+          expect(find.text('Ruby'), findsOneWidget);
+          Navigator.of(tester.element(row)).pop();
+          await settle();
+          expect(row, findsNothing);
           Finder arrow(IconData icon) => find.widgetWithIcon(InkWell, icon);
           expect(arrow(Icons.chevron_left_rounded), findsNothing);
           await press(arrow(Icons.chevron_right_rounded));

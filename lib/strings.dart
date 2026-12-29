@@ -836,6 +836,8 @@ Buy shoes|Mua giày
 Laces|Dây buộc
 Dials|Núm vặn
 Main colour|Màu chủ đạo
+Change colour|Đổi màu
+Colour|Màu sắc
 Original|Nguyên bản
 Ruby|Đỏ ruby
 Amber|Cam

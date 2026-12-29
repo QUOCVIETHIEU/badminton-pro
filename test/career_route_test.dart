@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:badminton_pro/career_store.dart';
+import 'package:badminton_pro/dye.dart';
 
 const slots = {
   'racket': 'Racket',
@@ -325,6 +326,77 @@ void main() {
     expect([s.lookId, s.leftHanded, s.p['revision']], [3, true, revision]);
     await store.db.close();
     await dir.delete(recursive: true);
+  });
+
+  test('a main colour costs 8% more and stays paid for', () async {
+    final dir = await Directory.systemTemp.createTemp('dyes');
+    await databaseFactory.setDatabasesPath(dir.path);
+    var store = await CareerStore.open();
+    final id = await store.create(
+      'Dyed',
+      'VN',
+      'AS',
+      'MS',
+      3,
+      leftHanded: true,
+    );
+    await store.db.insert('ledger', {
+      'owner': id,
+      'token': 'test',
+      'amount': 900 - (await store.load(id)).money,
+      'reason': 'test',
+      'week_no': 1,
+    });
+    var s = await store.load(id);
+    RowData item(String code) => s.items.firstWhere((i) => i['id'] == code);
+    final [ruby, amber, gold, ...] = [for (final d in dyes) d.$2];
+    // The club's loan racket has no price, so its colours have none.
+    expect(s.dyeCost(item('R00'), ruby), 0);
+    await s.chooseDye(item('R00'), ruby);
+    expect(s.dyeOf(item('R00')), ruby);
+    // The first racket is $750: in its own colours at that, else 8% more.
+    final racket =
+        s.items.firstWhere(
+              (i) => i['category'] == 'Racket' && i['price'] == 750,
+            )['id']!
+            as String;
+    expect(s.dyeCost(item(racket), 0), 0);
+    expect(s.dyeCost(item(racket), ruby), 60);
+    await expectLater(s.chooseDye(item(racket), ruby), throwsStateError);
+    await s.purchase(item(racket), dye: ruby);
+    s = await store.load(id);
+    expect([s.money, s.dyeOf(item(racket))], [90, ruby]);
+    // Another colour is paid for once; those paid for go back and forth.
+    await s.chooseDye(item(racket), amber);
+    s = await store.load(id);
+    expect([s.money, s.dyeOf(item(racket))], [30, amber]);
+    await s.chooseDye(item(racket), 0);
+    await s.chooseDye(item(racket), ruby);
+    // Too little left for a third: nothing changes.
+    await expectLater(s.chooseDye(item(racket), gold), throwsStateError);
+    await store.db.close();
+    store = await CareerStore.open();
+    s = await store.load(id);
+    expect([s.money, s.dyeOf(item(racket))], [30, ruby]);
+    expect(s.dyeCost(item(racket), amber), 0);
+    expect(s.dyeCost(item(racket), gold), 60);
+    expect([s.lookId, s.leftHanded], [3, true]);
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('a dye brings the main colour and leaves black and white', () {
+    for (final (name, to) in dyes) {
+      final dye = Dye.of(0x0a3f86, 0x35c2ff, to);
+      expect(dye(0xffffff), 0xffffff, reason: name);
+      expect(dye(0x000000), 0x000000, reason: name);
+      final got = shadeOf(dye(0x0a3f86)), want = shadeOf(to);
+      if (want.strong < .05) {
+        expect(got.strong, lessThan(.06), reason: name);
+      } else {
+        expect(cos(got.hue - want.hue), greaterThan(.99), reason: name);
+      }
+    }
   });
 
   test('old accessories are paid back and leave the bag', () async {

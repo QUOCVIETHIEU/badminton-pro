@@ -37,7 +37,7 @@ class _ViewerCase extends StatelessWidget {
   final Widget? option;
 
   /// Under the plate, which already has the price.
-  Widget _takeButton(VoidCallback take) => SizedBox(
+  Widget _takeButton(VoidCallback take, {bool dye = false}) => SizedBox(
     height: 36,
     child: FilledButton(
       style: _classButton(
@@ -47,14 +47,16 @@ class _ViewerCase extends StatelessWidget {
       onPressed: take,
       child: _fit(
         _T(
-          this.take ??
-              (item.numAt('owned') > 0
-                  ? 'Equip'
-                  : switch (item['category']) {
-                      'Racket' => 'Buy racket',
-                      'Shoes' => 'Buy shoes',
-                      _ => 'Buy kit',
-                    }),
+          dye
+              ? 'Change colour'
+              : this.take ??
+                    (item.numAt('owned') > 0
+                        ? 'Equip'
+                        : switch (item['category']) {
+                            'Racket' => 'Buy racket',
+                            'Shoes' => 'Buy shoes',
+                            _ => 'Buy kit',
+                          }),
         ),
       ),
     ),
@@ -64,6 +66,9 @@ class _ViewerCase extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final tone = _Tone.tier(tier);
+    // While a colour not yet paid for is tried on, the button buys that.
+    final dye = _Dyer.of(context)?.onBuy;
+    final act = dye ?? onTake;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -118,22 +123,25 @@ class _ViewerCase extends StatelessWidget {
                                     spacing: 6,
                                     children: [
                                       option,
-                                      if (onTake case final take?)
+                                      if (act case final take?)
                                         ConstrainedBox(
                                           constraints: const BoxConstraints(
                                             minWidth: 128,
                                           ),
-                                          child: _takeButton(take),
+                                          child: _takeButton(
+                                            take,
+                                            dye: dye != null,
+                                          ),
                                         ),
                                     ],
                                   ),
                                 )
-                              else if (onTake case final take?)
+                              else if (act case final take?)
                                 // Short of the grip, which lies below.
                                 FractionallySizedBox(
                                   alignment: Alignment.centerLeft,
                                   widthFactor: .6,
-                                  child: _takeButton(take),
+                                  child: _takeButton(take, dye: dye != null),
                                 ),
                             ],
                           ),
@@ -247,7 +255,10 @@ class _GearPlate extends StatelessWidget {
                             ? _T('Equipped', style: _sport(13, lime))
                             : item.numAt('owned') > 0
                             ? _T('Already owned', style: _sport(13, lime))
-                            : Text(usd(item.numAt('price')), style: price),
+                            : Text(
+                                usd(item.numAt('price') + (dyer?.cost ?? 0)),
+                                style: price,
+                              ),
                       ),
                     ),
                   ),

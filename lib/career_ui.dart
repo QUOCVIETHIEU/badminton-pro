@@ -1617,10 +1617,10 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
-  /// Dyes an item; as quick as [_chooseDials].
+  /// Puts a colour already paid for on an item; as quick as [_chooseDials].
   Future<void> _dye(Season s, RowData i, int color) async {
     try {
-      final saved = s.chooseDye(i.str('id'), color);
+      final saved = s.chooseDye(i, color);
       setState(() {
         if (i['equipped'] != null || s.wears(i)) model = _standing(s);
       });
@@ -1631,25 +1631,53 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
-  void _tryItem(Season s, RowData i) => showDialog<void>(
-    context: context,
-    barrierColor: const Color(0xd9020811),
-    builder: (viewer) => StatefulBuilder(
-      builder: (_, refresh) {
-        final outfit = _outfit(s, preview: i);
-        return _Dyer(
-          finish: outfit[i.str('category')]!,
-          onPick: (color) {
-            _dye(s, i, color);
-            refresh(() {});
-          },
-          child: _closeLook(s, i, outfit, () => Navigator.pop(viewer)),
-        );
-      },
-    ),
-  );
+  void _tryItem(Season opened, RowData item) {
+    // A colour not paid for is only tried on, and gone with the viewer.
+    int? tried;
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xd9020811),
+      builder: (viewer) => StatefulBuilder(
+        builder: (_, refresh) {
+          // Buying a colour loads the season anew behind the viewer.
+          final s = current ?? opened;
+          final i = s.items.firstWhere((r) => r['id'] == item['id']);
+          final owned = i.numAt('owned') > 0;
+          final dye = tried ?? s.dyeOf(i), cost = s.dyeCost(i, dye);
+          final outfit = _outfit(s, preview: i, dye: dye);
+          Future<void> recolour() async {
+            if (!await _askPurchase(s, i, dye: dye) || !mounted) return;
+            await change(() => s.chooseDye(i, dye));
+            tried = null;
+            if (viewer.mounted) refresh(() {});
+          }
 
-  Widget _closeLook(Season s, RowData i, Outfit outfit, VoidCallback close) {
+          return _Dyer(
+            finish: outfit[i.str('category')]!,
+            cost: cost,
+            onPick: (color) {
+              tried = color;
+              if (owned && s.dyeCost(i, color) == 0) {
+                _dye(s, i, color);
+                tried = null;
+              }
+              refresh(() {});
+            },
+            onBuy: owned && cost > 0 ? recolour : null,
+            child: _closeLook(s, i, outfit, dye, () => Navigator.pop(viewer)),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _closeLook(
+    Season s,
+    RowData i,
+    Outfit outfit,
+    int dye,
+    VoidCallback close,
+  ) {
     final all = s.items.where((r) => r['category'] == i['category']);
     final worn = all.where((r) => r['equipped'] != null).firstOrNull;
     int best(String key) => all.fold(1, (m, r) => max(m, r.numAt(key)));
@@ -1657,7 +1685,7 @@ class _CareerMenuState extends State<CareerMenu> {
         .takeWhile((e) => (e?.numAt(key) ?? 0) <= i.numAt('tier'))
         .length;
     // Stays open behind the purchase dialog until the player buys.
-    void take() => _acquire(s, i, before: close);
+    void take() => _acquire(s, i, dye: dye, before: close);
     final onTake = i['equipped'] != null ? null : take;
     final finish = outfit[i.str('category')]!;
     return switch (i['category']) {

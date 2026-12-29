@@ -568,7 +568,9 @@ class _CareerMatch extends Match {
   }
 }
 
-Outfit _outfit(Season s, {RowData? preview}) {
+/// What the player wears, with [preview] tried on, if any, in main colour
+/// [dye] instead of the one it has.
+Outfit _outfit(Season s, {RowData? preview, int? dye}) {
   final values = <String, Finish>{};
   for (final i in [
     ...s.items.where(
@@ -586,7 +588,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       nation: i['category'] == 'Kit' ? s.p.str('nation') : '',
       name: i['category'] == 'Kit' ? s.p.str('display_name') : '',
       dials: s.hasDials(i.str('id')),
-      dye: s.dyeOf(i.str('id')),
+      dye: i == preview && dye != null ? dye : s.dyeOf(i),
     );
     if (i['category'] != 'Accessory') {
       values[i.str('category')] = finish;

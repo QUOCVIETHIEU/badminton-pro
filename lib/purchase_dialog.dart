@@ -85,8 +85,14 @@ class _PurchaseDialog extends StatelessWidget {
     required this.finish,
     required this.money,
     required this.effects,
+    required this.price,
+    this.recolour = false,
   });
   final RowData item;
+
+  /// All there is to pay, and whether that is for a new colour alone.
+  final int price;
+  final bool recolour;
   final Finish finish;
   final int money;
 
@@ -99,7 +105,8 @@ class _PurchaseDialog extends StatelessWidget {
     final extra = item['category'] == 'Accessory';
     final drawn = item['category'] != 'Drink';
     final name = _gearName(item);
-    final price = item.numAt('price').toInt(), left = money - price;
+    final left = money - price;
+    final dye = dyes.where((d) => d.$2 == finish.dye).firstOrNull;
     final short = left < 0;
     final light = _classLight(tier);
     final cut = name.indexOf(' ');
@@ -122,6 +129,25 @@ class _PurchaseDialog extends StatelessWidget {
             maxLines: 1,
             style: _sport(13, light).copyWith(letterSpacing: .6),
           ),
+        if (dye != null) ...[
+          const SizedBox(height: 7),
+          Row(
+            spacing: 8,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 13,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: const _Lean(),
+                    color: Color(0xff000000 | dye.$2),
+                  ),
+                ),
+              ),
+              _T(dye.$1, style: _sport(13)),
+            ],
+          ),
+        ],
         const Spacer(),
         if (extra)
           for (final (i, fact) in [
@@ -247,6 +273,8 @@ class _PurchaseDialog extends StatelessWidget {
                     _T(
                       short
                           ? 'Got it'
+                          : recolour
+                          ? 'Change colour'
                           : extra && _kindOf(item).slot == null
                           ? 'Buy now'
                           : 'Buy and equip',
@@ -348,21 +376,29 @@ extension _Purchase on _CareerMenuState {
   /// Buys or equips [item], at any time. A purchase of gear is confirmed
   /// first; short of money, the dialog says how much is missing. [before]
   /// runs once the player has said yes.
-  Future<void> _acquire(Season s, RowData item, {VoidCallback? before}) async {
+  Future<void> _acquire(
+    Season s,
+    RowData item, {
+    int dye = 0,
+    VoidCallback? before,
+  }) async {
     final drink = item['category'] == 'Drink';
     final buy = drink || item.numAt('owned') == 0;
     if (buy && (!drink || s.money < item.numAt('price'))) {
-      final ok = await _askPurchase(s, item);
+      final ok = await _askPurchase(s, item, dye: dye);
       if (!ok || !mounted) return;
     }
     before?.call();
     if (item['category'] == 'Accessory' && !buy) {
       return _wearAccessory(s, item, !s.wears(item));
     }
-    await change(() => s.purchase(item));
+    await change(() => s.purchase(item, dye: dye));
   }
 
-  Future<bool> _askPurchase(Season s, RowData item) async {
+  /// Asks before [item] is paid for in main colour [dye], or only that
+  /// colour when the item is owned.
+  Future<bool> _askPurchase(Season s, RowData item, {int dye = 0}) async {
+    final recolour = item['category'] != 'Drink' && item.numAt('owned') > 0;
     final slot = item.str('category'), need = slot.toLowerCase();
     final worn = s.items
         .where((i) => i['category'] == slot && i['equipped'] != null)
@@ -392,8 +428,10 @@ extension _Purchase on _CareerMenuState {
           transitionDuration: const Duration(milliseconds: 260),
           pageBuilder: (_, _, _) => _PurchaseDialog(
             item: item,
-            finish: _outfit(s, preview: item)[slot]!,
+            finish: _outfit(s, preview: item, dye: dye)[slot]!,
             money: s.money,
+            price: (recolour ? 0 : item.numAt('price')) + s.dyeCost(item, dye),
+            recolour: recolour,
             effects: [
               if (slot == 'Racket') ...[
                 gain('Power', 'power'),

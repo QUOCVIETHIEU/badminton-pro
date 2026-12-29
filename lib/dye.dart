@@ -82,7 +82,10 @@ class Dye {
   Dye._(int base, int trim, int to) : _to = shadeOf(to) {
     final body = shadeOf(base), edge = shadeOf(trim);
     // The main colour is the body's, or the trim's when that is all but grey.
-    _from = body.strong > .035 || body.strong > edge.strong ? body : edge;
+    final plain = body.strong <= .035 && body.strong <= edge.strong;
+    _from = plain ? edge : body;
+    _white = plain && body.light > .75;
+    _black = plain && body.light < .45;
   }
 
   static final _all = <(int, int, int), Dye>{};
@@ -93,6 +96,10 @@ class Dye {
 
   final Shade _to;
   late final Shade _from;
+
+  /// Whether the design is a white or a black one with coloured details:
+  /// then its cloth takes a tint too, or picking a colour would hardly show.
+  late final bool _white, _black;
   final _known = <int, int>{};
 
   static double _rise(double a, double b, double v) {
@@ -102,16 +109,30 @@ class Dye {
 
   int call(int rgb) => _known[rgb] ??= _turn(rgb);
 
+  /// Green beside a red or a pink clashes: such an accent goes on to gold or
+  /// to turquoise, whichever is nearer.
+  double _calm(double hue, double accent) {
+    const low = 1.75, high = 3.35;
+    final at = hue % (2 * pi), main = _to.hue % (2 * pi);
+    if (at < low || at > high || (main > low && main < high)) return hue;
+    return at + ((at < 2.6 ? 1.62 : 3.45) - at) * accent;
+  }
+
   int _turn(int rgb) {
     final c = shadeOf(rgb);
     var off = (c.hue - _from.hue) % (2 * pi);
     if (off > pi) off -= 2 * pi;
     // Grey has no hue worth keeping; how much of an accent the rest is.
-    final sure = _rise(.012, .045, c.strong);
+    // On a white or black design a cool or warm grey is still the cloth.
+    final sure = _white || _black
+        ? _rise(.040, .070, c.strong)
+        : _rise(.012, .045, c.strong);
     final accent = _rise(.85, 1.55, off.abs()) * sure;
     final plain = _to.strong < .05;
     // A grey main colour leaves the accents as they were.
-    final hue = plain ? (accent > .5 ? c.hue : _to.hue) : _to.hue + off * sure;
+    final hue = plain
+        ? (accent > .5 ? c.hue : _to.hue)
+        : _calm(_to.hue + off * sure, accent);
     final power = plain
         ? _to.strong / max(.05, _from.strong)
         : (.75 * _to.strong / max(.05, _from.strong) + .25).clamp(.7, 3.2);
@@ -119,17 +140,21 @@ class Dye {
     // Shadows and blacks take a breath of the new colour.
     final breath = plain
         ? 0.0
-        : .020 * (1 - sure) * (1 - _rise(.25, .60, c.light));
+        : (_black ? .050 : .020) * (1 - sure) * (1 - _rise(.25, .60, c.light));
+    final pastel = _white && !plain
+        ? (1 - sure) * _rise(.62, .78, c.light) * (1 - _rise(.97, 1, c.light))
+        : 0.0;
     // Bends the light so that the main colour comes nearer the new one,
     // while black and white stay where they are.
     final mid = _from.light.clamp(.22, .90);
-    final goal = mid + .42 * (_to.light - mid);
+    final near = .42 + .40 * _rise(.75, .92, mid);
+    final goal = mid + near * (_to.light - mid);
     final bend = log(goal) / log(mid);
     final bent = pow(c.light.clamp(0.0, 1.0), bend).toDouble();
     final part = sure * (1 - accent);
     return rgbOf((
-      light: c.light + (bent - c.light) * part,
-      strong: min(.30, own + breath),
+      light: c.light + (bent - c.light) * part - .085 * pastel,
+      strong: min(.30, own + breath + .075 * pastel),
       hue: hue,
     ));
   }
