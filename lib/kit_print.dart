@@ -516,10 +516,32 @@ class _KitPainter {
   /// What the series is about, over the ground of one part.
   void _story(Rect area, _Part part, {int side = 1}) {
     if (national) return _banner(area, part);
-    if (part == _Part.shirt && tier != 2 && tier < 7) {
+    if (part == _Part.shirt && tier != 2 && tier != 8) {
+      _undertone(area);
       return _spare(() => _tell(area, part, side));
     }
     _tell(area, part, side);
+  }
+
+  /// The broad tones under a pattern, which run on behind the mark.
+  void _undertone(Rect area) {
+    if (tier == 3 && play == _Play.endure) {
+      both(
+        (_) => fill(
+          poly([(-.4, .60), (-.4, .37), (.4, .16), (.4, .60)]),
+          tint(look.second),
+        ),
+      );
+    } else if (tier == 5 && play != _Play.line) {
+      fill(
+        Path()..addRect(area),
+        white,
+        shader: down(area.bottom * .5, area.bottom, [
+          tint(0xff6a10, 0),
+          tint(0xff6a10, .42),
+        ]),
+      );
+    }
   }
 
   /// Draws a pattern that fades away round the name and the mark on the back,
@@ -555,8 +577,8 @@ class _KitPainter {
       ..restore();
   }
 
-  /// Where the mark sits on the back, under the name, and its size.
-  static const _markAt = .240, _markSize = .044;
+  /// Where the mark sits on the back, just above the shorts, and its size.
+  static const _markAt = .468, _markSize = .044;
 
   void _tell(Rect area, _Part part, int side) {
     switch (tier) {
@@ -578,11 +600,10 @@ class _KitPainter {
         _eclipse(area, part);
       default:
         if (part == _Part.shirt) {
-          // Plain cloth, one quiet band under the chest and the
-          // mark on the back.
+          // Plain cloth, one quiet band across the chest.
           both(
             (_) => fill(
-              poly([(-.4, .305), (.4, .305), (.4, .332), (-.4, .332)]),
+              poly([(-.4, .235), (.4, .235), (.4, .262), (-.4, .262)]),
               tint(look.second, .55),
             ),
           );
@@ -638,7 +659,9 @@ class _KitPainter {
             ]),
             other,
           );
-          both((_) {
+          both((behind) {
+            // Higher on the back, clear of the mark there.
+            if (behind) c.translate(0, -.085);
             fill(
               poly([(-.4, .30), (.4, .47), (.4, .505), (-.4, .335)]),
               tint(look.trim, .9),
@@ -707,20 +730,14 @@ class _KitPainter {
     final many = (area.width * (part == _Part.shirt ? 52 : 40)).round();
     const way = Offset(.56, -.83), across = Offset(.83, .56);
     if (play == _Play.endure && part == _Part.shirt) {
-      // The dark half is cut away in one stroke, lower on the back, clear of
-      // the mark there.
-      both((behind) {
-        final o = behind ? .075 : .0;
-        fill(
-          poly([(-.4, .60), (-.4, .37 + o), (.4, .16 + o), (.4, .60)]),
-          tint(look.second),
-        );
+      // The edge of the dark half, cut away in one stroke.
+      both((_) {
         line(
-          poly([(-.4, .37 + o), (.4, .16 + o)], close: false),
+          poly([(-.4, .37), (.4, .16)], close: false),
           .004,
           tint(look.trim),
         );
-        thread(poly([(-.4, .380 + o), (.4, .170 + o)], close: false), .0016);
+        thread(poly([(-.4, .380), (.4, .170)], close: false), .0016);
       });
     }
     for (var k = 0; k < many; k++) {
@@ -824,16 +841,6 @@ class _KitPainter {
     }
     final hot = play == _Play.line ? 0x4a2c12 : 0xff6a10;
     final heart = play == _Play.line ? 0x1c120b : look.trim;
-    if (part == _Part.shirt && play != _Play.line) {
-      fill(
-        Path()..addRect(area),
-        white,
-        shader: down(area.bottom * .5, area.bottom, [
-          tint(hot, 0),
-          tint(hot, .42),
-        ]),
-      );
-    }
     void crack(Offset at, double way, int count, double wide) {
       final path = Path()..moveTo(at.dx, at.dy);
       var o = at;
@@ -895,7 +902,8 @@ class _KitPainter {
       }
     }
     if (part != _Part.shirt) return;
-    both((_) {
+    both((behind) {
+      if (behind) c.translate(0, -.085);
       const figure = [
         (-.21, .47), (-.12, .395), (-.045, .425), (.03, .34), //
         (.115, .355), (.20, .265),
@@ -939,14 +947,11 @@ class _KitPainter {
     double at(double x) {
       if (pointed) {
         final o = ((x + round / 4) % (round / 2) - round / 4).abs();
-        // Lower on the back, clear of the mark there.
-        final front = x < round / 4;
-        const side = .225;
-        final tip = front ? .345 : .425;
-        return tip - (tip - side) * o / (round / 4);
+        return .345 - .120 * o / (round / 4);
       }
-      final a = 2 * pi * x / round;
-      return .385 - .050 * cos(a) - .075 * sin(a);
+      // Over the mark on the back, it swings up.
+      final a = 2 * pi * x / round, lift = max(0, -cos(a));
+      return .385 - .050 * cos(a) - .075 * sin(a) - .090 * lift * lift;
     }
 
     // From one height below the line to another, all the way round.
@@ -1190,7 +1195,7 @@ class _KitPainter {
     if (part != _Part.shirt) return;
     both((_) {
       fill(
-        poly([(-.4, .20), (0, .345), (.4, .20), (.4, .6), (-.4, .6)]),
+        poly([(-.4, .175), (0, .320), (.4, .175), (.4, .6), (-.4, .6)]),
         tint(look.second, .55),
       );
       for (final (at, wide, alpha) in [
@@ -1200,14 +1205,14 @@ class _KitPainter {
       ]) {
         fill(
           poly([
-            (-.4, .20 + at), (0, .345 + at), (.4, .20 + at), //
-            (.4, .20 + at + wide), (0, .345 + at + wide),
-            (-.4, .20 + at + wide),
+            (-.4, .175 + at), (0, .320 + at), (.4, .175 + at), //
+            (.4, .175 + at + wide), (0, .320 + at + wide),
+            (-.4, .175 + at + wide),
           ]),
           tint(look.trim, alpha),
         );
       }
-      thread(poly([(-.4, .194), (0, .339), (.4, .194)], close: false), .0022);
+      thread(poly([(-.4, .169), (0, .314), (.4, .169)], close: false), .0022);
     });
   }
 
@@ -1250,11 +1255,7 @@ class _KitPainter {
         });
       // An arrow across the chest.
       case 'Chevron':
-        both((behind) {
-          // It dips lower on the back, clear of the mark there, and meets the
-          // front at the sides.
-          const x = round / 4, y = .300 - .305 * x;
-          final tip = behind ? .335 : .300;
+        both((_) {
           for (final (k, (at, wide)) in [
             (.0, .034 * bold),
             (.034 * bold + .010, .012 * bold),
@@ -1262,20 +1263,16 @@ class _KitPainter {
           ].indexed) {
             fill(
               poly([
-                (-x, y + at), (0, tip + at), (x, y + at), //
-                (x, y + at + wide), (0, tip + at + wide),
-                (-x, y + at + wide),
+                (-.4, .178 + at), (0, .30 + at), (.4, .178 + at), //
+                (.4, .178 + at + wide), (0, .30 + at + wide),
+                (-.4, .178 + at + wide),
               ]),
               tint(look.trim, 1 - .25 * k),
             );
           }
           if (tier >= 3) {
             thread(
-              poly([
-                (-x, y - .006),
-                (0, tip - .006),
-                (x, y - .006),
-              ], close: false),
+              poly([(-.4, .172), (0, .294), (.4, .172)], close: false),
               .0020,
             );
           }
@@ -1309,22 +1306,25 @@ class _KitPainter {
         }
       // The trim rises from the hem in slanted bars that thin out.
       case 'Fade':
-        for (var row = 0; row < 9; row++) {
-          final y = tall - .012 - row * .0215;
-          final high = (.0170 - row * .0018) * (.45 + .55 * bold);
-          const step = round / 44;
-          for (var k = 0; k < 44; k++) {
-            final x = left + k * step + (row.isOdd ? step / 2 : 0);
-            final w = step * (.92 - row * .075) * .5;
-            fill(
-              poly([
-                (x - w + high * .4, y - high), (x + w + high * .4, y - high), //
-                (x + w - high * .4, y), (x - w - high * .4, y),
-              ]),
-              tint(look.trim, .95 - row * .085),
-            );
+        _spare(() {
+          for (var row = 0; row < 9; row++) {
+            final y = tall - .012 - row * .0215;
+            final high = (.0170 - row * .0018) * (.45 + .55 * bold);
+            const step = round / 44;
+            for (var k = 0; k < 44; k++) {
+              final x = left + k * step + (row.isOdd ? step / 2 : 0);
+              final w = step * (.92 - row * .075) * .5;
+              fill(
+                poly([
+                  (x - w + high * .4, y - high),
+                  (x + w + high * .4, y - high), //
+                  (x + w - high * .4, y), (x - w - high * .4, y),
+                ]),
+                tint(look.trim, .95 - row * .085),
+              );
+            }
           }
-        }
+        });
     }
   }
 

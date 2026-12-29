@@ -1154,8 +1154,11 @@ Widget _hubButton(
     'Calendar' => Icons.calendar_month_outlined,
     'View draw' => Icons.account_tree_outlined,
     'Withdraw' => Icons.logout,
+    'Register now' => Icons.how_to_reg_rounded,
+    'Buy a racket' || 'Buy shoes' || 'Buy a kit' => Icons.shopping_bag_rounded,
     _ => null,
   };
+  final match = title == 'Play match' || title == 'Continue match';
   return Padding(
     padding: const EdgeInsets.only(top: 2),
     child: TextButton(
@@ -1168,16 +1171,23 @@ Widget _hubButton(
         side: primary ? null : const BorderSide(color: Color(0x384897c0)),
       ),
       onPressed: action,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: primary ? 4 : 0),
+      child: _toEdge(
+        primary,
+        Padding(
+          padding: EdgeInsets.only(bottom: primary ? 2 : 0),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 15, color: _aqua),
-                const SizedBox(width: 6),
+              if (match) ...[
+                const CustomPaint(size: Size(34, 29), painter: _DuelIcon()),
+                const SizedBox(width: 11),
+              ] else if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: primary ? 25 : 15,
+                  color: primary ? navy : _aqua,
+                ),
+                SizedBox(width: primary ? 9 : 6),
               ],
               Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1208,28 +1218,14 @@ Widget _hubButton(
                         ),
                       ],
                     ),
-                  // The arrow sits on the label's line, not centred on both.
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _T(
-                        title,
-                        style: TextStyle(
-                          fontWeight: primary
-                              ? FontWeight.w900
-                              : FontWeight.w600,
-                          fontSize: primary ? 21 : 13,
-                          fontStyle: primary
-                              ? FontStyle.italic
-                              : FontStyle.normal,
-                          height: kicker != null ? 1.1 : null,
-                        ),
-                      ),
-                      if (primary) ...[
-                        const SizedBox(width: 12),
-                        const Icon(Icons.double_arrow_rounded, size: 23),
-                      ],
-                    ],
+                  _T(
+                    title,
+                    style: TextStyle(
+                      fontWeight: primary ? FontWeight.w900 : FontWeight.w600,
+                      fontSize: primary ? 21 : 13,
+                      fontStyle: primary ? FontStyle.italic : FontStyle.normal,
+                      height: kicker != null ? 1.1 : null,
+                    ),
                   ),
                 ],
               ),
@@ -1239,6 +1235,79 @@ Widget _hubButton(
       ),
     ),
   );
+}
+
+/// What a button says, in its middle; a [primary] one has its arrows out at
+/// the right edge.
+Widget _toEdge(bool primary, Widget child) {
+  final words = FittedBox(fit: BoxFit.scaleDown, child: child);
+  if (!primary) return words;
+  const arrows = 25.0;
+  return Row(
+    children: [
+      // The icon is lighter than the words: a little left of the middle
+      // looks centred, and leaves the arrows room.
+      const SizedBox(width: 12),
+      Expanded(child: Center(child: words)),
+      const SizedBox(width: 12),
+      const Icon(Icons.double_arrow_rounded, size: arrows, color: navy),
+    ],
+  );
+}
+
+/// Two rackets crossed over a shuttle: a match.
+class _DuelIcon extends CustomPainter {
+  const _DuelIcon();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 34, size.height / 29);
+    Paint pen(double wide) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = wide
+      ..strokeCap = StrokeCap.round
+      ..color = navy;
+    for (final side in [-1.0, 1.0]) {
+      canvas
+        ..save()
+        ..translate(17, 17.5)
+        ..rotate(side * .80);
+      final head = Rect.fromCenter(
+        center: const Offset(0, -12.2),
+        width: 9.6,
+        height: 12.4,
+      );
+      canvas
+        ..save()
+        ..clipPath(Path()..addOval(head));
+      for (final o in [-2.4, 0.0, 2.4]) {
+        canvas
+          ..drawLine(Offset(o, -20), Offset(o, -5), pen(.7))
+          ..drawLine(Offset(-6, -12.2 + o), Offset(6, -12.2 + o), pen(.7));
+      }
+      canvas
+        ..restore()
+        ..drawOval(head, pen(2))
+        ..drawLine(const Offset(0, -6), const Offset(0, 6), pen(1.6))
+        ..drawLine(const Offset(0, 7.4), const Offset(0, 13.4), pen(3.4))
+        ..restore();
+    }
+    // The shuttle between the two heads, cork down.
+    final ink = Paint()..color = navy;
+    canvas
+      ..drawPath(
+        Path()..addPolygon(const [
+          Offset(13.6, 1.2), Offset(15.4, 2.2), Offset(17, 1.2), //
+          Offset(18.6, 2.2), Offset(20.4, 1.2), Offset(18.5, 6.8),
+          Offset(15.5, 6.8),
+        ], true),
+        ink,
+      )
+      ..drawCircle(const Offset(17, 8.6), 1.7, ink);
+  }
+
+  @override
+  bool shouldRepaint(_DuelIcon old) => false;
 }
 
 String _grouped(int n) =>
