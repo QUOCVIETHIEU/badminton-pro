@@ -1562,36 +1562,19 @@ Future<void> _showGearNeed(
               ? a.numAt('tier') - b.numAt('tier')
               : a.numAt('price') - b.numAt('price'),
         );
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: _tr('Close'),
-    barrierColor: const Color(0xd9020811),
-    transitionDuration: const Duration(milliseconds: 240),
-    transitionBuilder: (_, a, _, child) => FadeTransition(
-      opacity: a,
-      child: ScaleTransition(
-        scale: Tween(
-          begin: .9,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
-        child: child,
-      ),
-    ),
-    pageBuilder: (ctx, _, _) {
-      void close() => Navigator.pop(ctx);
-      Widget row(RowData item) {
-        final has = item.numAt('owned') > 0;
-        final wearing = item['equipped'] != null;
-        final price = item.numAt('price');
-        return Container(
-          height: 50,
-          padding: const EdgeInsets.fromLTRB(4, 3, 6, 3),
-          decoration: BoxDecoration(
-            color: accent.withAlpha(has ? 26 : 12),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: accent.withAlpha(has ? 120 : 50)),
-          ),
+  final tone = _Tone.of(accent);
+  return _showCase<void>(context, (ctx) {
+    void close() => Navigator.pop(ctx);
+    Widget row(RowData item) {
+      final has = item.numAt('owned') > 0;
+      final wearing = item['equipped'] != null;
+      final price = item.numAt('price');
+      return _CaseRow(
+        tone: tone,
+        on: has,
+        height: 54,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 3, 16, 3),
           child: Row(
             children: [
               SizedBox.square(
@@ -1632,131 +1615,65 @@ Future<void> _showGearNeed(
               ),
               const SizedBox(width: 8),
               SizedBox(
+                width: 142,
                 height: 34,
                 child: wearing
-                    ? _hubButton('Equipped', null)
-                    : _hubButton(
-                        has ? 'Equip' : 'Buy  ${usd(price)}',
+                    ? const _QuietButton('Equipped', null)
+                    : has || s.money >= price
+                    ? _ConfirmButton(
+                        label: has ? 'Equip' : 'Buy  ${usd(price)}',
+                        color: lime,
+                        text: navy,
+                        onTap: () => menu._acquire(s, item, before: close),
+                      )
+                    : _QuietButton(
+                        'Buy  ${usd(price)}',
                         () => menu._acquire(s, item, before: close),
-                        primary: has || s.money >= price,
                       ),
               ),
             ],
           ),
-        );
-      }
-
-      return SafeArea(
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                width: 520,
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                decoration: ShapeDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xff143456), Color(0xff081527)],
-                  ),
-                  shape: BeveledRectangleBorder(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(16),
-                    ),
-                    side: BorderSide(color: accent.withAlpha(200), width: 1.5),
-                  ),
-                  shadows: [
-                    BoxShadow(color: accent.withAlpha(60), blurRadius: 28),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: ShapeDecoration(
-                            color: accent.withAlpha(40),
-                            shape: BeveledRectangleBorder(
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(8),
-                                bottomRight: Radius.circular(8),
-                              ),
-                              side: BorderSide(color: accent),
-                            ),
-                          ),
-                          child: Center(
-                            child: _GearIcon(slot, size: 22, color: accent),
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _T(
-                                'GEAR REQUIRED',
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.4,
-                                  color: accent,
-                                ),
-                              ),
-                              Text(
-                                '${_tr(slot)} · ${_tr('Tier')} $tier+',
-                                style: const TextStyle(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w900,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                              Text(
-                                '${_tr('Needed for')} ${_tr(event.str('name'))}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: _muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: _tr('Close'),
-                          onPressed: close,
-                          icon: const Icon(Icons.close_rounded, color: _ice),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    // The cheapest few that qualify; the store has the rest.
-                    for (final (i, item) in items.take(4).indexed) ...[
-                      if (i > 0) const SizedBox(height: 5),
-                      row(item),
-                    ],
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 38,
-                      child: _hubButton('Open store', () {
-                        close();
-                        menu.prepareFor(slot.toLowerCase());
-                      }),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ),
       );
-    },
-  );
+    }
+
+    return _GameCase(
+      tone: tone,
+      width: 560,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CaseHead(
+              tone: tone,
+              tag: 'Gear required',
+              icon: Icons.lock_rounded,
+              title: '${_tr(slot)} · ${_tr('Tier')} $tier+',
+              subtitle: '${_tr('Needed for')} ${_tr(event.str('name'))}',
+            ),
+            const SizedBox(height: 12),
+            // The cheapest few that qualify; the store has the rest.
+            for (final item in items.take(4))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: row(item),
+              ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: SizedBox(
+                height: 38,
+                child: _QuietButton('Open store', () {
+                  close();
+                  menu.prepareFor(slot.toLowerCase());
+                }, icon: Icons.shopping_bag_outlined),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  });
 }

@@ -589,6 +589,110 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
     );
   }
 
+  /// The pause of a drill, and its result once it is done.
+  Widget _practiceDialog(_Practice practice) {
+    final done = practice.done, failed = practice.failure != null;
+    final tone = failed
+        ? _Tone.of(_danger)
+        : done && practice.passed
+        ? _Tone.go
+        : _Tone.info;
+    final (label, next) = practice.saving
+        ? (null, null)
+        : failed
+        ? (
+            'Retry save',
+            () async {
+              await practice.persist();
+              if (mounted) setState(() {});
+            },
+          )
+        : !done
+        ? ('Resume', pause)
+        : practice.weekly
+        ? (null, null)
+        : (
+            'Try again',
+            () => setState(() {
+              practice.marks = '';
+              practice.feed();
+              practice.paused = false;
+              _startTicker();
+            }),
+          );
+    final leave = practice.weekly ? 'Back to career' : 'Back to drills';
+    // Leaving leads once the drill is passed, or when nothing else is left.
+    final leads =
+        !practice.saving && (label == null || done && practice.passed);
+    Widget main(String text, VoidCallback tap) => Expanded(
+      flex: 3,
+      child: _ConfirmButton(label: text, color: lime, text: navy, onTap: tap),
+    );
+    Widget quiet(String text, VoidCallback? tap) =>
+        Expanded(flex: 2, child: _QuietButton(text, tap));
+    return _GameCase(
+      tone: tone,
+      width: 460,
+      closable: !done && !failed && !practice.saving,
+      onClose: pause,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CaseHead(
+              tone: tone,
+              tag:
+                  '${practice.weekly ? 'Training' : 'First night'}   /   ${practice.drill.title}',
+              title: failed
+                  ? 'Save failed'
+                  : done
+                  ? (practice.weekly
+                        ? 'Week complete'
+                        : practice.passed
+                        ? 'Drill complete'
+                        : 'Keep practicing')
+                  : 'Paused',
+              subtitle:
+                  '${practice.correct} on target  ·  ${practice.marks.length} of 5 played',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+              child: _T(
+                practice.weekly && done && !practice.saving && !failed
+                    ? 'Stamina +${Season.trainingGain(practice.owner.resilience)}'
+                    : practice.drill.tip,
+                style: const TextStyle(fontSize: 13, color: _ice),
+              ),
+            ),
+            if (practice.saving)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(22, 0, 22, 12),
+                child: LinearProgressIndicator(),
+              ),
+            Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: leads
+                    ? [
+                        if (label != null) quiet(label, next),
+                        main(leave, exitGame),
+                      ]
+                    : [
+                        quiet(leave, practice.saving ? null : exitGame),
+                        if (label != null) main(label, next!),
+                      ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // The match screen is English only, whatever the menus use.
   @override
   Widget build(BuildContext context) =>
@@ -785,62 +889,9 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                 ColoredBox(
                   color: Colors.black54,
                   child: Center(
-                    child: SingleChildScrollView(
-                      child: SizedBox(
-                        width: 340,
-                        child: _box([
-                          _caption(
-                            '${practice.weekly ? 'TRAINING' : 'FIRST NIGHT'}   /   ${practice.drill.title.toUpperCase()}',
-                          ),
-                          _heading(
-                            practice.failure != null
-                                ? 'Save failed'
-                                : practice.done
-                                ? (practice.weekly
-                                      ? 'Week complete'
-                                      : practice.passed
-                                      ? 'Drill complete'
-                                      : 'Keep practicing')
-                                : 'Paused',
-                          ),
-                          _T(
-                            '${practice.correct} on target  ·  ${practice.marks.length} of 5 played',
-                          ),
-                          _T(
-                            practice.weekly &&
-                                    practice.done &&
-                                    !practice.saving &&
-                                    practice.failure == null
-                                ? 'Stamina +${Season.trainingGain(practice.owner.resilience)}'
-                                : practice.drill.tip,
-                          ),
-                          if (practice.saving)
-                            const LinearProgressIndicator()
-                          else if (practice.failure != null)
-                            _cta('Retry save', () async {
-                              await practice.persist();
-                              if (mounted) setState(() {});
-                            })
-                          else if (!practice.done)
-                            _cta('Resume', pause)
-                          else if (!practice.weekly)
-                            _cta('Try again', () {
-                              setState(() {
-                                practice.marks = '';
-                                practice.feed();
-                                practice.paused = false;
-                                _startTicker();
-                              });
-                            }, primary: !practice.passed),
-                          _cta(
-                            practice.weekly
-                                ? 'Back to career'
-                                : 'Back to drills',
-                            practice.saving ? null : exitGame,
-                            primary: practice.done && practice.passed,
-                          ),
-                        ]),
-                      ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _practiceDialog(practice),
                     ),
                   ),
                 )

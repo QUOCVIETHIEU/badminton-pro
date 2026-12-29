@@ -2503,8 +2503,12 @@ class _RacketViewer extends StatefulWidget {
     this.finish, {
     required this.best,
     this.worn,
+    this.onTake,
   });
   final RowData item;
+
+  /// Buys the racket, or equips one already owned. Null while it is in use.
+  final VoidCallback? onTake;
 
   /// The racket in use, to compare with.
   final RowData? worn;
@@ -3036,10 +3040,24 @@ class _RacketViewerState extends State<_RacketViewer>
     );
   }
 
+  /// Under the plate, which already has the price.
+  Widget _takeButton(VoidCallback take) => SizedBox(
+    height: 36,
+    child: FilledButton(
+      style: _classButton(
+        widget.item.numAt('tier').toInt(),
+        shape: const _Lean(),
+      ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
+      onPressed: take,
+      child: _fit(_T(widget.item.numAt('owned') > 0 ? 'Equip' : 'Buy racket')),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final tier = _tier;
+    final tone = _Tone.tier(_tier);
+    final closeUp = zoom > 1.3 || view?.close(widget.gear) != null;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -3052,7 +3070,7 @@ class _RacketViewerState extends State<_RacketViewer>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CustomPaint(painter: _CaseFrame(tier)),
+            CustomPaint(painter: _CaseFrame(tone)),
             ClipPath(
               clipper: const _CaseClip(),
               child: Stack(
@@ -3066,15 +3084,29 @@ class _RacketViewerState extends State<_RacketViewer>
                     left: 11,
                     top: 9,
                     child: IgnorePointer(
+                      ignoring: closeUp,
                       child: AnimatedOpacity(
-                        opacity: zoom > 1.3 || view?.close(widget.gear) != null
-                            ? 0
-                            : 1,
+                        opacity: closeUp ? 0 : 1,
                         duration: const Duration(milliseconds: 180),
                         child: SizedBox(
                           // Smaller on narrow phones, to stay off the racket.
                           width: 289 * min(1, screen.width / 874),
-                          child: FittedBox(child: _card()),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 9,
+                            children: [
+                              // The racket can be turned through the plate.
+                              IgnorePointer(child: FittedBox(child: _card())),
+                              if (widget.onTake case final take?)
+                                // Short of the grip, which lies below.
+                                FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: .6,
+                                  child: _takeButton(take),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -3093,12 +3125,12 @@ class _RacketViewerState extends State<_RacketViewer>
                   ),
                   // The racket passes behind the frame, never over it.
                   IgnorePointer(
-                    child: CustomPaint(painter: _CaseFrame(tier, front: true)),
+                    child: CustomPaint(painter: _CaseFrame(tone, front: true)),
                   ),
                 ],
               ),
             ),
-            Positioned(right: 4, top: 0, child: _CaseClose(tier)),
+            Positioned(right: 4, top: 0, child: _CaseClose(tone)),
           ],
         ),
       ),

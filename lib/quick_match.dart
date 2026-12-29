@@ -273,51 +273,6 @@ class _QuickSetup extends StatelessWidget {
     ),
   );
 
-  /// Back to the main menu: a small capsule with the arrow in its own
-  /// ring, like the setup's steppers.
-  Widget _backButton() => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: exit,
-      borderRadius: BorderRadius.circular(20),
-      child: Ink(
-        padding: const EdgeInsets.fromLTRB(3, 3, 11, 3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: const Color(0x334ea8df),
-          border: Border.all(color: const Color(0x664ea8df)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 7,
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xff0b1a2e),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                size: 14,
-                color: _ice,
-              ),
-            ),
-            _T(
-              'Main menu',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: _ice,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
   /// The player's own card, an ID in the ranking style: avatar and name,
   /// then the world rank in large lime type, then best rank and points.
   Widget _playerCard() {
@@ -901,39 +856,11 @@ class _QuickSetup extends StatelessWidget {
   );
 
   /// The start, on the right of the report: read it, then play.
-  Widget _startButton() => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(9),
-      boxShadow: [BoxShadow(color: lime.withAlpha(90), blurRadius: 16)],
-    ),
-    child: FilledButton(
-      onPressed: start,
-      style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-        backgroundColor: lime,
-        foregroundColor: navy,
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-      ),
-      child: const FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            _T(
-              'Start Match',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-            Icon(Icons.play_arrow_rounded, size: 24),
-          ],
-        ),
-      ),
-    ),
+  Widget _startButton() => _ConfirmButton(
+    label: 'Start Match',
+    color: lime,
+    text: navy,
+    onTap: start,
   );
 
   static const _launchHeight = 66.0;
@@ -1002,7 +929,7 @@ class _QuickSetup extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(width: 150, child: _startButton()),
+        SizedBox(width: 164, child: _startButton()),
       ],
     ),
   );
@@ -1020,9 +947,12 @@ class _QuickSetup extends StatelessWidget {
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: SizedBox(
+            child: _GameCase(
+              tone: _Tone.go,
               width: 640,
               height: 352,
+              closable: !kIsWeb,
+              onClose: exit,
               child: Stack(
                 children: [
                   Row(
@@ -1031,8 +961,8 @@ class _QuickSetup extends StatelessWidget {
                       // The player's side: title, their card and the loadout.
                       Container(
                         width: 236,
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                        decoration: const ShapeDecoration(
+                        padding: const EdgeInsets.fromLTRB(20, 26, 16, 20),
+                        decoration: const BoxDecoration(
                           // Deep navy like the setup beside it, warmed by a
                           // faint lime light from the top corner.
                           gradient: RadialGradient(
@@ -1045,32 +975,34 @@ class _QuickSetup extends StatelessWidget {
                             ],
                             stops: [0, .42, 1],
                           ),
-                          shape: BeveledRectangleBorder(
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(16),
-                            ),
-                            side: BorderSide(color: Color(0x664ea8df)),
+                          border: Border(
+                            right: BorderSide(color: Color(0x664ea8df)),
                           ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (!kIsWeb) _backButton(),
-                            const SizedBox(height: 6),
-                            Row(
-                              spacing: 6,
-                              children: [
-                                const Icon(
-                                  Icons.sports_esports_rounded,
-                                  color: lime,
-                                  size: 18,
+                            // It grows out of the frame, past the padding.
+                            Transform.translate(
+                              offset: const Offset(-20, 0),
+                              child: SizedBox(
+                                height: 24,
+                                child: OverflowBox(
+                                  alignment: Alignment.centerLeft,
+                                  maxWidth: 230,
+                                  child: _fit(
+                                    _CaseTag(
+                                      _Tone.go,
+                                      'EXHIBITION · OFFLINE',
+                                      icon: Icons.sports_esports_rounded,
+                                    ),
+                                  ),
                                 ),
-                                _caption('EXHIBITION · OFFLINE', lime),
-                              ],
+                              ),
                             ),
                             // Room above for stacked Vietnamese marks (Ấ, Ầ).
                             const SizedBox(height: 8),
-                            _heading('QUICK MATCH', 30),
+                            _fit(_heading('QUICK MATCH ', 30)),
                             const SizedBox(height: 10),
                             Expanded(child: _playerCard()),
                             const SizedBox(height: 10),
@@ -1107,18 +1039,12 @@ class _QuickSetup extends StatelessWidget {
                       // The settings, then the start.
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                          decoration: const ShapeDecoration(
+                          padding: const EdgeInsets.fromLTRB(16, 18, 20, 18),
+                          decoration: const BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [Color(0xf7172f4a), Color(0xf709172b)],
-                            ),
-                            shape: BeveledRectangleBorder(
-                              borderRadius: BorderRadius.only(
-                                bottomRight: Radius.circular(16),
-                              ),
-                              side: BorderSide(color: Color(0x664ea8df)),
                             ),
                           ),
                           child: Column(

@@ -51,7 +51,7 @@ Future<void> _profile(
     if (r['height_cm'] != null) 'Height': "${r['height_cm']} cm",
     'World rank': rank == null ? '—' : "#${rank['rank']}",
     if (mine) 'Career best': "#${s.p['best_rank']}",
-    if (rank != null) 'Points': "${rank['points']}",
+    if (rank != null) 'Points': parted(rank.numAt('points')),
     'Racket hand': left ? 'Left-handed' : 'Right-handed',
     'Rating': "${r['rating']} / 100",
     live == null ? 'Opening energy' : 'Rally energy': '$energy%',
@@ -71,156 +71,171 @@ Future<void> _profile(
     if (h != null) 'Your record': "${h['w']} – ${h['l']}",
   };
   double angle = left ? .28 : -.28;
+  final tone = _Tone.of(mine ? _mineSide : _rivalSide);
   return showDialog<void>(
     context: context,
     builder: (ctx) => _sameLanguage(
       context,
       Dialog(
-        backgroundColor: navy,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         insetPadding: const EdgeInsets.all(10),
-        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 765, maxHeight: 480),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 4,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    StatefulBuilder(
-                      builder: (_, set) => GestureDetector(
-                        onHorizontalDragUpdate: (d) =>
-                            set(() => angle += d.delta.dx * .016),
-                        child: CustomPaint(
-                          painter: Studio(body, angle, false, mirrored: left),
+          constraints: const BoxConstraints(maxHeight: 440),
+          child: _GameCase(
+            tone: tone,
+            width: min(765, MediaQuery.sizeOf(context).width - 20),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      StatefulBuilder(
+                        builder: (_, set) => GestureDetector(
+                          onHorizontalDragUpdate: (d) =>
+                              set(() => angle += d.delta.dx * .016),
+                          child: CustomPaint(
+                            painter: Studio(body, angle, false, mirrored: left),
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 14,
-                      top: 12,
-                      child: _caption(
-                        s.woman ? 'WS   /   PROFILE' : 'MS   /   PROFILE',
+                      Positioned(
+                        left: 0,
+                        top: 22,
+                        child: _CaseTag(
+                          tone,
+                          s.woman ? 'WS   /   PROFILE' : 'MS   /   PROFILE',
+                        ),
                       ),
-                    ),
-                    const Positioned(
-                      bottom: 8,
-                      left: 10,
-                      child: Icon(Icons.threesixty, color: _muted),
-                    ),
-                  ],
+                      const Positioned(
+                        bottom: 16,
+                        left: 18,
+                        child: Icon(Icons.threesixty, color: _muted),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                flex: 7,
-                child: Column(
-                  children: [
-                    ColoredBox(
-                      color: _ice,
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 12),
-                          Expanded(
+                Expanded(
+                  flex: 7,
+                  child: Column(
+                    children: [
+                      Padding(
+                        // The close button rides on the frame at the right.
+                        padding: const EdgeInsets.fromLTRB(12, 20, 96, 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
-                              "${_flag(r.str('nation'))}  ${r['alias'] ?? r['name']}",
-                              style: const TextStyle(
-                                color: navy,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 20,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              "${_flag(r.str('nation'))}  ${(r['alias'] ?? r['name']).toString().toUpperCase()}",
+                              maxLines: 1,
+                              style: _sport(25),
                             ),
                           ),
-                          CloseButton(color: navy),
-                        ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(10),
-                        children: [
-                          if (skill != null) ...[
-                            _caption('MATCH PLAN'),
-                            _T(switch (skill.name) {
-                              'Counter' =>
-                                'Vary your smash direction and cover the block.',
-                              'Rush' =>
-                                'Serve deep and take away the early drive.',
-                              'Striker' =>
-                                'Keep lifts deep. Block the smash across court.',
-                              'Sculptor' =>
-                                'Avoid tight net exchanges. Push to both rear corners.',
-                              'Deceiver' =>
-                                'Wait for contact before committing to a side.',
-                              'Retriever' =>
-                                'Move them diagonally before attacking.',
-                              'Anchor' =>
-                                'Draw them forward with a short drop.',
-                              _ => 'Change pace and probe the backhand corner.',
-                            }),
-                            const SizedBox(height: 8),
-                          ],
-                          for (final bar in [
-                            ('Rating', r.numAt('rating'), _aqua),
-                            (
-                              live != null ? 'Rally energy' : 'Opening energy',
-                              energy,
-                              lime,
-                            ),
-                          ]) ...[
-                            Row(
-                              children: [
-                                Expanded(child: _caption(bar.$1, bar.$3)),
-                                Text('${bar.$2} / 100'),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 24, 6),
+                            children: [
+                              if (skill != null) ...[
+                                _caption('MATCH PLAN'),
+                                _T(switch (skill.name) {
+                                  'Counter' =>
+                                    'Vary your smash direction and cover the block.',
+                                  'Rush' =>
+                                    'Serve deep and take away the early drive.',
+                                  'Striker' =>
+                                    'Keep lifts deep. Block the smash across court.',
+                                  'Sculptor' =>
+                                    'Avoid tight net exchanges. Push to both rear corners.',
+                                  'Deceiver' =>
+                                    'Wait for contact before committing to a side.',
+                                  'Retriever' =>
+                                    'Move them diagonally before attacking.',
+                                  'Anchor' =>
+                                    'Draw them forward with a short drop.',
+                                  _ =>
+                                    'Change pace and probe the backhand corner.',
+                                }),
+                                const SizedBox(height: 8),
                               ],
-                            ),
-                            LinearProgressIndicator(
-                              value: bar.$2 / 100,
-                              color: bar.$3,
-                              backgroundColor: _panel,
-                              minHeight: 5,
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          for (final (i, e) in stats.entries.indexed)
-                            if (e.key != 'Rating' &&
-                                e.key != 'Rally energy' &&
-                                e.key != 'Opening energy')
-                              Container(
-                                color: i.isEven ? _panel : navy,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
+                              for (final bar in [
+                                ('Rating', r.numAt('rating'), _aqua),
+                                (
+                                  live != null
+                                      ? 'Rally energy'
+                                      : 'Opening energy',
+                                  energy,
+                                  lime,
                                 ),
-                                child: Row(
+                              ]) ...[
+                                Row(
                                   children: [
-                                    Expanded(
-                                      child: _T(
-                                        e.key,
-                                        style: const TextStyle(color: _muted),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: _T(
-                                        e.value,
-                                        textAlign: TextAlign.end,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
+                                    Expanded(child: _caption(bar.$1, bar.$3)),
+                                    Text('${bar.$2} / 100'),
                                   ],
                                 ),
-                              ),
-                        ],
+                                ClipPath(
+                                  clipper: const ShapeBorderClipper(
+                                    shape: _Lean(),
+                                  ),
+                                  child: LinearProgressIndicator(
+                                    value: bar.$2 / 100,
+                                    color: bar.$3,
+                                    backgroundColor: white.withAlpha(28),
+                                    minHeight: 8,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              for (final (i, e) in stats.entries.indexed)
+                                if (e.key != 'Rating' &&
+                                    e.key != 'Rally energy' &&
+                                    e.key != 'Opening energy')
+                                  Container(
+                                    color: i.isEven
+                                        ? white.withAlpha(14)
+                                        : Colors.transparent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _T(
+                                            e.key,
+                                            style: const TextStyle(
+                                              color: _muted,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _T(
+                                            e.value,
+                                            textAlign: TextAlign.end,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -801,7 +816,7 @@ void _broadcast(
                                 () => update(() => mode = i),
                               ),
                           const SizedBox(width: 4),
-                          const CloseButton(),
+                          _CaseClose(_Tone.info),
                         ],
                       ),
                     ),

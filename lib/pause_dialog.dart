@@ -126,12 +126,7 @@ class _PauseDialogState extends State<_PauseDialog>
     super.dispose();
   }
 
-  static const _frame = BeveledRectangleBorder(
-    borderRadius: BorderRadius.only(
-      topLeft: Radius.circular(22),
-      bottomRight: Radius.circular(22),
-    ),
-  );
+  static final _tone = _Tone.info;
 
   /// Name, both figures as shown, and the scale the bars are drawn on.
   List<(String, double, double, double, double, String Function(double))>
@@ -466,202 +461,153 @@ class _PauseDialogState extends State<_PauseDialog>
     );
   }
 
+  /// The state of play as the dialog's tag, then where it is.
   Widget _header() => Row(
     children: [
-      Container(
-        width: 5,
-        height: 27,
-        decoration: BoxDecoration(
-          color: lime,
-          boxShadow: [BoxShadow(color: lime.withAlpha(150), blurRadius: 10)],
+      CustomPaint(
+        painter: _TagPainter(_tone),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 5, 36, 5),
+          child: Text(
+            g.phase == Phase.over ? 'MATCH FINISHED' : 'PAUSED',
+            style: _sport(20, _tone.fill.$3).copyWith(letterSpacing: .4),
+          ),
         ),
       ),
-      const SizedBox(width: 11),
-      Text(
-        g.phase == Phase.over ? 'MATCH FINISHED' : 'PAUSED',
-        style: const TextStyle(
-          fontSize: 27,
-          height: 1,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          letterSpacing: .4,
-          color: white,
-          shadows: [Shadow(color: Colors.black54, offset: Offset(0, 2))],
-        ),
-      ),
-      const SizedBox(width: 20),
+      const SizedBox(width: 8),
       Expanded(
         child: Text(
           widget.kicker.toUpperCase(),
-          textAlign: TextAlign.right,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.45,
-            color: lime,
-          ),
+          style: _sport(12.5, _tone.light),
         ),
       ),
-      const SizedBox(width: 6),
+      // The close button rides on the frame here.
+      const SizedBox(width: 92),
     ],
-  );
-
-  Widget _leaveButton() => Material(
-    color: const Color(0xff17304a),
-    clipBehavior: Clip.antiAlias,
-    shape: _ConfirmButton._shape.copyWith(
-      side: const BorderSide(color: Color(0xff377292)),
-    ),
-    child: InkWell(
-      onTap: widget.onLeave,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 8,
-        children: [
-          const Icon(Icons.logout_rounded, size: 16, color: _aqua),
-          Text(
-            widget.leave,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              color: _ice,
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 
   @override
   Widget build(BuildContext context) => FadeTransition(
     opacity: CurvedAnimation(parent: intro, curve: const Interval(0, .4)),
-    child: Container(
-      width: 660,
-      decoration: ShapeDecoration(
-        shape: _frame.copyWith(
-          side: const BorderSide(color: Color(0x994ea8df), width: 1.2),
-        ),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xfa18375a), Color(0xfa0a1a2f), Color(0xfa081322)],
-          stops: [0, .5, 1],
-        ),
-        shadows: const [BoxShadow(color: Color(0xaa000000), blurRadius: 34)],
-      ),
-      child: ClipPath(
-        clipper: const ShapeBorderClipper(shape: _frame),
-        child: CustomPaint(
-          painter: const _DialogFrame(_aqua),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(),
-                const SizedBox(height: 13),
-                SizedBox(
-                  height: 184,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _card(mine, _mineSide, false),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            _score(),
-                            Container(
-                              height: 1.5,
-                              margin: const EdgeInsets.only(top: 9),
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0x004d9bff),
-                                    _mineSide,
-                                    _rivalSide,
-                                    Color(0x00ff5a66),
-                                  ],
-                                ),
-                              ),
+    child: _GameCase(
+      tone: _tone,
+      width: 676,
+      // Closing it plays on; a finished match has to go somewhere.
+      closable: widget.onNext != null && g.phase != Phase.over,
+      onClose: widget.onNext,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(),
+            const SizedBox(height: 12),
+            Container(
+              height: 184,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _card(mine, _mineSide, false),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _score(),
+                        Container(
+                          height: 1.5,
+                          margin: const EdgeInsets.only(top: 9),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Color(0x004d9bff),
+                                _mineSide,
+                                _rivalSide,
+                                Color(0x00ff5a66),
+                              ],
                             ),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [for (final r in _rows) _row(r)],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      _card(rival, _rivalSide, true),
-                    ],
-                  ),
-                ),
-                if (widget.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 9),
-                    child: Text(
-                      widget.error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xffffbf68),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 44,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      if (widget.next == null)
-                        Expanded(
-                          child: _ConfirmButton(
-                            label: widget.leave,
-                            color: lime,
-                            text: navy,
-                            onTap: widget.onLeave,
-                            shine: shine,
                           ),
-                        )
-                      else ...[
-                        Expanded(flex: 2, child: _leaveButton()),
+                        ),
                         Expanded(
-                          flex: 3,
-                          child: _ConfirmButton(
-                            label: widget.next!,
-                            color: lime,
-                            text: navy,
-                            onTap: widget.onNext!,
-                            shine: shine,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [for (final r in _rows) _row(r)],
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                if (widget.credit != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      widget.credit!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: _muted, fontSize: 10),
                     ),
                   ),
-              ],
+                  const SizedBox(width: 12),
+                  _card(rival, _rivalSide, true),
+                ],
+              ),
             ),
-          ),
+            if (widget.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Text(
+                  widget.error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xffffbf68),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Container(
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.next == null)
+                    Expanded(
+                      child: _ConfirmButton(
+                        label: widget.leave,
+                        color: lime,
+                        text: navy,
+                        onTap: widget.onLeave,
+                        shine: shine,
+                      ),
+                    )
+                  else ...[
+                    Expanded(
+                      flex: 2,
+                      child: _QuietButton(
+                        widget.leave,
+                        widget.onLeave,
+                        icon: Icons.logout_rounded,
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: _ConfirmButton(
+                        label: widget.next!,
+                        color: lime,
+                        text: navy,
+                        onTap: widget.onNext!,
+                        shine: shine,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (widget.credit != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  widget.credit!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: _muted, fontSize: 10),
+                ),
+              ),
+          ],
         ),
       ),
     ),

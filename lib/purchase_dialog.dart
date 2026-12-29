@@ -32,10 +32,10 @@ part of 'main.dart';
 
 /// A button filled with the colours of its class. Disabled is
 /// the resting look, for what is already worn.
-ButtonStyle _classButton(int tier) {
+ButtonStyle _classButton(int tier, {OutlinedBorder shape = _cut}) {
   final (top, foot, ink) = _classFill(tier);
   return FilledButton.styleFrom(
-    shape: _cut,
+    shape: shape,
     padding: const EdgeInsets.symmetric(horizontal: 10),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     backgroundColor: foot,
@@ -51,7 +51,7 @@ ButtonStyle _classButton(int tier) {
         states.contains(WidgetState.disabled)
         ? DecoratedBox(
             decoration: ShapeDecoration(
-              shape: _cut.copyWith(
+              shape: shape.copyWith(
                 side: BorderSide(
                   color: _classMetal(tier)[1].withAlpha(110),
                   width: .8,
@@ -62,7 +62,7 @@ ButtonStyle _classButton(int tier) {
           )
         : DecoratedBox(
             decoration: ShapeDecoration(
-              shape: _cut.copyWith(
+              shape: shape.copyWith(
                 side: BorderSide(color: white.withAlpha(70), width: .8),
               ),
               gradient: LinearGradient(
@@ -105,10 +105,14 @@ class _PurchaseDialog extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _fit(
-          Text(
-            (cut < 0 ? name : name.substring(0, cut)).toUpperCase(),
-            style: _sport(34).copyWith(height: 1.05),
+        Padding(
+          // The close button rides on the frame beside the name.
+          padding: const EdgeInsets.only(right: 76),
+          child: _fit(
+            Text(
+              (cut < 0 ? name : name.substring(0, cut)).toUpperCase(),
+              style: _sport(34).copyWith(height: 1.05),
+            ),
           ),
         ),
         if (cut > 0)
@@ -192,7 +196,7 @@ class _PurchaseDialog extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xffc9ced8),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shape: _cut,
+                    shape: const _Lean(),
                     textStyle: _sport(13),
                   ),
                   onPressed: () => Navigator.pop(context, false),
@@ -204,6 +208,7 @@ class _PurchaseDialog extends StatelessWidget {
                 child: FilledButton(
                   style: _classButton(
                     tier,
+                    shape: const _Lean(),
                   ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
                   onPressed: () => Navigator.pop(context, !short),
                   child: _fit(_T(short ? 'Got it' : 'Buy and equip')),
@@ -214,26 +219,10 @@ class _PurchaseDialog extends StatelessWidget {
         ),
       ],
     );
-    final card = Container(
-      width: 610,
-      height: 332,
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        shape: _cut,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff121a28), Color(0xff080c15)],
-        ),
-        shadows: const [
-          BoxShadow(color: Colors.black87, blurRadius: 40, spreadRadius: 4),
-        ],
-      ),
-      foregroundDecoration: ShapeDecoration(
-        shape: _cut.copyWith(
-          side: BorderSide(color: metal[1].withAlpha(190), width: 1.1),
-        ),
-      ),
+    final card = _GameCase(
+      tone: _Tone.tier(tier),
+      width: 624,
+      height: 344,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -290,7 +279,7 @@ class _PurchaseDialog extends StatelessWidget {
             child: CustomPaint(
               painter: _WallPainter(tier),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 17, 20, 17),
+                padding: const EdgeInsets.fromLTRB(22, 20, 24, 24),
                 child: words,
               ),
             ),

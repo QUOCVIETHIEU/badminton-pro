@@ -6,10 +6,11 @@ const _danger = Color(0xffff5468);
 /// One figure in a confirmation: icon, label, value and its colour.
 typedef _Figure = (IconData icon, String label, String value, Color color);
 
-/// A game-style confirmation: an emblem (the event's cup or an icon badge),
-/// a kicker and title, figure tiles, what goes and what stays, a warning,
-/// and the buttons. With [hold] the player presses and holds to confirm,
-/// so a stray tap never deletes anything. Resolves to true on confirm.
+/// A question in a [_GameCase]: its tag and title, an emblem (the event's cup
+/// or an icon plate), the figures, what goes and what stays, a warning, and
+/// the buttons. With [hold] the player presses and holds to confirm,
+/// so a stray tap never deletes anything. Without [cancel] it only tells
+/// something. Resolves to true on confirm.
 Future<bool> _gameConfirm(
   BuildContext context, {
   required Color accent,
@@ -27,14 +28,11 @@ Future<bool> _gameConfirm(
   String? goal,
   required String action,
   bool hold = false,
+  bool cancel = true,
 }) async =>
-    await showGeneralDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: _tr('Cancel'),
-      barrierColor: const Color(0xd9020811),
-      transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (_, _, _) => _GameDialog(
+    await _showCase<bool>(
+      context,
+      (_) => _GameDialog(
         accent: accent,
         icon: icon,
         kicker: kicker,
@@ -50,16 +48,7 @@ Future<bool> _gameConfirm(
         goal: goal,
         action: action,
         hold: hold,
-      ),
-      transitionBuilder: (_, a, _, child) => FadeTransition(
-        opacity: a,
-        child: ScaleTransition(
-          scale: Tween(
-            begin: .88,
-            end: 1.0,
-          ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
-          child: child,
-        ),
+        cancel: cancel,
       ),
     ) ??
     false;
@@ -81,13 +70,14 @@ class _GameDialog extends StatefulWidget {
     required this.goal,
     required this.action,
     required this.hold,
+    required this.cancel,
   });
   final Color accent;
   final IconData icon;
   final String kicker, title, action;
   final String? subtitle, warning, story, goal;
   final Trophy? trophy;
-  final bool dimTrophy, hold;
+  final bool dimTrophy, hold, cancel;
   final List<_Figure> figures;
   final List<String> lose, keep;
 
@@ -102,8 +92,7 @@ class _GameDialogState extends State<_GameDialog>
     vsync: this,
     duration: const Duration(milliseconds: 950),
   )..forward();
-  // The ambient loop: rays turn, the edge breathes, a shine crosses the
-  // confirm button.
+  // A shine crosses the confirm button now and then.
   late final loop = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 6),
@@ -116,14 +105,8 @@ class _GameDialogState extends State<_GameDialog>
     super.dispose();
   }
 
-  static const _shape = BeveledRectangleBorder(
-    borderRadius: BorderRadius.only(
-      topLeft: Radius.circular(20),
-      bottomRight: Radius.circular(20),
-    ),
-  );
-
   Color get accent => widget.accent;
+  late final tone = _Tone.of(accent);
 
   /// Part [i] of the dialog fades and slides up, a beat after part i - 1.
   Widget _stagger(int i, Widget child) {
@@ -145,246 +128,93 @@ class _GameDialogState extends State<_GameDialog>
     );
   }
 
+  /// The event's cup, or the icon on a plate that leans like the buttons.
   Widget _emblem() => SizedBox(
-    width: 92,
-    height: 96,
-    child: Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        // Light rays turning slowly behind the emblem.
-        AnimatedBuilder(
-          animation: loop,
-          builder: (_, _) => Transform.rotate(
-            angle: loop.value * 2 * pi / 3,
-            child: CustomPaint(
-              size: const Size.square(150),
-              painter: _Rays(accent),
-            ),
-          ),
-        ),
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [accent.withAlpha(120), accent.withAlpha(0)],
-            ),
-          ),
-        ),
-        ScaleTransition(
-          scale: CurvedAnimation(
-            parent: intro,
-            curve: const Interval(0, .55, curve: Curves.easeOutBack),
-          ),
-          child: widget.trophy != null
-              ? SizedBox(
-                  width: 88,
-                  height: 94,
-                  child: TrophyView(widget.trophy!, dim: widget.dimTrophy),
-                )
-              : SizedBox(
-                  width: 56,
-                  height: 62,
-                  child: CustomPaint(
-                    painter: _HexPainter(
-                      fill: [
-                        Color.lerp(accent, white, .45)!,
-                        accent,
-                        Color.lerp(accent, Colors.black, .55)!,
-                      ],
-                      edge: white.withAlpha(180),
-                      glow: accent,
-                      selected: false,
-                    ),
-                    child: Icon(
-                      widget.icon,
-                      size: 26,
-                      color: const Color(0xff0b1522),
-                    ),
-                  ),
+    width: 104,
+    height: 92,
+    child: ScaleTransition(
+      scale: CurvedAnimation(
+        parent: intro,
+        curve: const Interval(0, .55, curve: Curves.easeOutBack),
+      ),
+      child: Center(
+        child: widget.trophy != null
+            ? SizedBox(
+                width: 86,
+                height: 92,
+                child: TrophyView(widget.trophy!, dim: widget.dimTrophy),
+              )
+            : SizedBox(
+                width: 86,
+                height: 58,
+                child: CustomPaint(
+                  painter: _LeanPainter([tone.fill.$1, tone.fill.$2]),
+                  child: Icon(widget.icon, size: 32, color: tone.fill.$3),
                 ),
-        ),
-      ],
+              ),
+      ),
     ),
   );
 
-  Widget _heading(Color onAccent) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      // The kicker as a solid tag in the accent colour.
-      Container(
-        padding: const EdgeInsets.fromLTRB(7, 3, 10, 3),
-        decoration: ShapeDecoration(
-          gradient: LinearGradient(
-            colors: [accent, Color.lerp(accent, white, .2)!],
-          ),
-          shape: const BeveledRectangleBorder(
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(6),
-              bottomRight: Radius.circular(6),
-            ),
-          ),
-          shadows: [BoxShadow(color: accent.withAlpha(90), blurRadius: 10)],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(widget.icon, size: 12, color: onAccent),
-            const SizedBox(width: 5),
-            _T(
-              widget.kicker.toUpperCase(),
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 8.5,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.4,
-                color: onAccent,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 5),
-      _T(
-        widget.title,
-        maxLines: 2,
-        style: TextStyle(
-          fontSize: 22,
-          height: 1.05,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          letterSpacing: -.5,
-          color: white,
-          shadows: [
-            Shadow(color: accent.withAlpha(110), blurRadius: 18),
-            const Shadow(color: Colors.black54, offset: Offset(0, 2)),
-          ],
-        ),
-      ),
-      if (widget.subtitle != null) ...[
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Container(width: 18, height: 2, color: accent.withAlpha(180)),
-            const SizedBox(width: 7),
-            Flexible(
-              child: _T(
-                widget.subtitle!,
-                maxLines: 2,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: .3,
-                  color: _ice,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ],
-  );
-
-  /// A glowing rule that fades out at both ends.
-  Widget _rule() => Container(
-    height: 1.5,
-    margin: const EdgeInsets.symmetric(vertical: 9),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [
-          accent.withAlpha(0),
-          accent.withAlpha(210),
-          accent.withAlpha(0),
-        ],
-      ),
-      boxShadow: [BoxShadow(color: accent.withAlpha(110), blurRadius: 8)],
-    ),
-  );
-
+  /// One figure: its name, quiet, over its value in the game's numbers.
   Widget _figure(_Figure f) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(9, 6, 7, 7),
-      decoration: ShapeDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [f.$4.withAlpha(42), f.$4.withAlpha(6)],
-        ),
-        shape: BeveledRectangleBorder(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(9),
-            bottomRight: Radius.circular(9),
-          ),
-          side: BorderSide(color: f.$4.withAlpha(95)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            spacing: 5,
             children: [
-              Container(
-                width: 17,
-                height: 17,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: f.$4.withAlpha(36),
-                  border: Border.all(color: f.$4.withAlpha(130)),
-                ),
-                child: Icon(f.$1, size: 10, color: f.$4),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: _T(
-                  f.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  style: const TextStyle(fontSize: 9.5, color: _muted),
-                ),
+              Icon(f.$1, size: 12, color: _muted),
+              Text(
+                _caps(context, f.$2),
+                maxLines: 1,
+                style: _sport(10.5, _muted),
               ),
             ],
           ),
-          const SizedBox(height: 3),
-          _T(
-            f.$3,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              color: f.$4,
-              shadows: [Shadow(color: f.$4.withAlpha(120), blurRadius: 12)],
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: _T(f.$3, maxLines: 1, style: _sport(21, f.$4)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _figures() => Row(
+    children: [
+      for (final (i, f) in widget.figures.indexed) ...[
+        if (i > 0)
+          SizedBox(
+            width: 24,
+            height: 32,
+            child: CustomPaint(
+              painter: _LeanPainter([
+                tone.metal[1].withAlpha(190),
+                tone.metal[1].withAlpha(70),
+              ], blade: 1.8),
             ),
           ),
-        ],
-      ),
-    ),
+        if (i > 0) const SizedBox(width: 6),
+        _figure(f),
+      ],
+    ],
   );
 
   Widget _list(String heading, List<String> items, Color color, bool gone) =>
       Expanded(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+          padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
           decoration: BoxDecoration(
-            color: color.withAlpha(16),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: color.withAlpha(70)),
+            border: Border(left: BorderSide(color: color, width: 3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _T(
-                heading.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.3,
-                  color: color,
-                ),
-              ),
+              Text(_caps(context, heading), style: _sport(12, color)),
               const SizedBox(height: 5),
               for (final item in items.isEmpty ? ['Nothing'] : items)
                 Padding(
@@ -412,75 +242,36 @@ class _GameDialogState extends State<_GameDialog>
         ),
       );
 
-  /// The warning as a slim strip with a hazard-striped tab.
-  Widget _warning() => Container(
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      color: const Color(0x14ffbf68),
-      borderRadius: BorderRadius.circular(5),
-      border: Border.all(color: const Color(0x55ffbf68)),
-    ),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(
-            width: 30,
-            child: CustomPaint(
-              painter: _Hazard(),
-              child: Center(
-                child: Icon(
-                  Icons.priority_high_rounded,
-                  size: 16,
-                  color: Color(0xff1a1206),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: _T(
-                widget.warning!,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xffffd9a3),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  /// Cancel: a quiet outlined button, sized to its word.
-  Widget _cancel() => Material(
-    color: Colors.transparent,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(7),
-      side: const BorderSide(color: Color(0x554ea8df)),
-    ),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(7),
-      onTap: () => Navigator.pop(context, false),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Center(
-          widthFactor: 1,
-          child: _T(
-            'Cancel',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .3,
-              color: _ice,
+  /// The warning: a hazard-striped plate, then the words.
+  Widget _warning() => Row(
+    children: [
+      const SizedBox(
+        width: 42,
+        height: 24,
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: _Lean()),
+          child: CustomPaint(
+            painter: _Hazard(),
+            child: Icon(
+              Icons.priority_high_rounded,
+              size: 16,
+              color: Color(0xff1a1206),
             ),
           ),
         ),
       ),
-    ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: _T(
+          widget.warning!,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: Color(0xffffd9a3),
+          ),
+        ),
+      ),
+    ],
   );
 
   /// A short introduction to what is being confirmed, and its goal.
@@ -520,192 +311,110 @@ class _GameDialogState extends State<_GameDialog>
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
-    final onAccent = accent.computeLuminance() > .5 ? navy : white;
-    final body = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+    const gap = SizedBox(height: 14);
+    final content = Padding(
+      // Clear of the close button above and the frame's step below.
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 22),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.story != null || widget.goal != null) ...[
-            _stagger(1, _story()),
-            const SizedBox(height: 12),
-          ],
-          if (widget.figures.isNotEmpty)
-            _stagger(
-              2,
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 7,
-                  children: [for (final f in widget.figures) _figure(f)],
-                ),
-              ),
-            ),
-          if (widget.lose.isNotEmpty || widget.keep.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _stagger(
-              2,
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _list('Will be deleted', widget.lose, _danger, true),
-                    const SizedBox(width: 8),
-                    _list('Will be kept', widget.keep, lime, false),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (widget.warning != null) ...[
-            const SizedBox(height: 10),
-            _stagger(3, _warning()),
-          ],
-        ],
-      ),
-    );
-    // The footer: a darker strip, the buttons sized to their words.
-    final footer = Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 11),
-      decoration: const BoxDecoration(
-        color: Color(0x80040b16),
-        border: Border(top: BorderSide(color: Color(0x264ea8df))),
-      ),
-      child: _stagger(
-        4,
-        SizedBox(
-          height: 36,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _cancel(),
-              const SizedBox(width: 8),
-              widget.hold
-                  ? SizedBox(
-                      width: 210,
-                      child: _HoldButton(
-                        label: widget.action,
-                        color: accent,
-                        onDone: () => Navigator.pop(context, true),
-                      ),
-                    )
-                  : _ConfirmButton(
-                      label: widget.action,
-                      color: accent,
-                      text: onAccent,
-                      shine: loop,
-                      onTap: () => Navigator.pop(context, true),
-                    ),
+              Expanded(
+                child: _stagger(
+                  0,
+                  _CaseHead(
+                    tone: tone,
+                    tag: widget.kicker,
+                    icon: widget.icon,
+                    title: widget.title,
+                    subtitle: widget.subtitle,
+                    lines: 2,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 14, 0),
+                child: _emblem(),
+              ),
             ],
           ),
-        ),
-      ),
-    );
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The header, lit by the cup.
-        CustomPaint(
-          painter: _DialogFrame(accent),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 16, 0),
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _emblem(),
-                const SizedBox(width: 12),
-                Expanded(child: _stagger(0, _heading(onAccent))),
+                if (widget.story != null || widget.goal != null) ...[
+                  gap,
+                  _stagger(1, _story()),
+                ],
+                if (widget.figures.isNotEmpty) ...[
+                  gap,
+                  _stagger(2, _figures()),
+                ],
+                if (widget.lose.isNotEmpty || widget.keep.isNotEmpty) ...[
+                  gap,
+                  _stagger(
+                    2,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _list('Will be deleted', widget.lose, _danger, true),
+                          const SizedBox(width: 12),
+                          _list('Will be kept', widget.keep, lime, false),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (widget.warning != null) ...[gap, _stagger(3, _warning())],
+                const SizedBox(height: 18),
+                _stagger(
+                  4,
+                  SizedBox(
+                    height: 40,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.cancel)
+                          Expanded(
+                            flex: 2,
+                            child: _QuietButton(
+                              'Cancel',
+                              () => Navigator.pop(context, false),
+                            ),
+                          ),
+                        Expanded(
+                          flex: 3,
+                          child: widget.hold
+                              ? _HoldButton(
+                                  label: widget.action,
+                                  color: accent,
+                                  onDone: () => Navigator.pop(context, true),
+                                )
+                              : _ConfirmButton(
+                                  label: widget.action,
+                                  color: accent,
+                                  text: tone.fill.$3,
+                                  shine: loop,
+                                  onTap: () => Navigator.pop(context, true),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _stagger(1, _rule()),
-        ),
-        body,
-        footer,
-      ],
-    );
-    // The edge breathes with the loop; the content is built once.
-    final card = AnimatedBuilder(
-      animation: loop,
-      builder: (_, child) {
-        final pulse = .5 + .5 * sin(loop.value * 6 * pi);
-        return Container(
-          width: 480,
-          clipBehavior: Clip.antiAlias,
-          decoration: ShapeDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xfc173556), Color(0xfc0b1a31), Color(0xfc060f1f)],
-              stops: [0, .55, 1],
-            ),
-            shape: _shape.copyWith(
-              side: BorderSide(
-                color: Color.lerp(accent.withAlpha(170), accent, pulse)!,
-                width: 1.5,
-              ),
-            ),
-            shadows: [
-              BoxShadow(
-                color: accent.withAlpha(50 + (40 * pulse).round()),
-                blurRadius: 26 + 10 * pulse,
-              ),
-              const BoxShadow(color: Colors.black54, blurRadius: 24),
-            ],
-          ),
-          child: child,
-        );
-      },
-      child: content,
-    );
-    // One screen, never scrolled: shrink on short phones (see DESIGN.md).
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Center(
-          child: Material(
-            type: MaterialType.transparency,
-            child: FittedBox(fit: BoxFit.scaleDown, child: card),
-          ),
-        ),
+        ],
       ),
     );
+    return _GameCase(tone: tone, width: 500, child: content);
   }
-}
-
-/// Soft light rays fanning out from the centre, fading with distance.
-class _Rays extends CustomPainter {
-  const _Rays(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero), r = size.width / 2;
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [color.withAlpha(70), color.withAlpha(0)],
-      ).createShader(Rect.fromCircle(center: c, radius: r));
-    const rays = 12;
-    for (var i = 0; i < rays; i++) {
-      final a = i * 2 * pi / rays, w = pi / rays * .55;
-      canvas.drawPath(
-        Path()
-          ..moveTo(c.dx, c.dy)
-          ..lineTo(c.dx + r * cos(a - w), c.dy + r * sin(a - w))
-          ..lineTo(c.dx + r * cos(a + w), c.dy + r * sin(a + w))
-          ..close(),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rays old) => old.color != color;
 }
 
 /// Amber and dark diagonal stripes, as on a hazard sign.
@@ -730,48 +439,35 @@ class _Hazard extends CustomPainter {
   bool shouldRepaint(_Hazard old) => false;
 }
 
-/// The header's light: an accent wash and a striped band, top right.
-class _DialogFrame extends CustomPainter {
-  const _DialogFrame(this.accent);
-  final Color accent;
+/// The second choice beside a confirm button: the same plate, unlit.
+class _QuietButton extends StatelessWidget {
+  const _QuietButton(this.label, this.onTap, {this.icon});
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    // A wash of the accent behind the emblem, as if lit by the cup.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = RadialGradient(
-          center: Alignment.topLeft,
-          radius: 1.1,
-          colors: [accent.withAlpha(48), accent.withAlpha(0)],
-        ).createShader(Rect.fromLTWH(0, 0, w * .8, h)),
-    );
-    // Diagonal stripes fading out from the top right, on their own layer
-    // so the fade only erases the stripes.
-    canvas.saveLayer(Rect.fromLTWH(w * .5, 0, w * .5, 64), Paint());
-    final stripe = Paint()
-      ..color = accent.withAlpha(14)
-      ..strokeWidth = 7;
-    for (double x = w * .55; x < w + h; x += 16) {
-      canvas.drawLine(Offset(x, 0), Offset(x - 60, 60), stripe);
-    }
-    canvas.drawRect(
-      Rect.fromLTWH(w * .5, 0, w * .5, 64),
-      Paint()
-        ..blendMode = BlendMode.dstOut
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0xff000000)],
-        ).createShader(Rect.fromLTWH(w * .5, 0, w * .5, 64)),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_DialogFrame old) => old.accent != accent;
+  Widget build(BuildContext context) => Material(
+    color: const Color(0x24a9c4e4),
+    clipBehavior: Clip.antiAlias,
+    shape: const _Lean(side: BorderSide(color: Color(0x59a9c4e4))),
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            spacing: 7,
+            children: [
+              if (icon != null) Icon(icon, size: 16, color: _ice),
+              _T(label, maxLines: 1, style: _sport(13.5, _ice)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// The confirm button: the accent fill with a top gloss, an italic label,
@@ -789,12 +485,7 @@ class _ConfirmButton extends StatelessWidget {
   final VoidCallback onTap;
   final Animation<double>? shine;
 
-  static const _shape = BeveledRectangleBorder(
-    borderRadius: BorderRadius.only(
-      topLeft: Radius.circular(8),
-      bottomRight: Radius.circular(8),
-    ),
-  );
+  static const _shape = _Lean();
 
   @override
   Widget build(BuildContext context) => Material(
@@ -853,9 +544,9 @@ class _ConfirmButton extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 14, 0),
-            child: Center(
-              widthFactor: 1,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -930,7 +621,7 @@ class _HoldButtonState extends State<_HoldButton>
           clipBehavior: Clip.antiAlias,
           decoration: ShapeDecoration(
             color: Color.lerp(const Color(0xff2a1420), c, .18),
-            shape: _cut.copyWith(side: BorderSide(color: c, width: 1.5)),
+            shape: _Lean(side: BorderSide(color: c, width: 1.5)),
             shadows: [
               BoxShadow(
                 color: c.withAlpha(40 + (fill.value * 120).round()),

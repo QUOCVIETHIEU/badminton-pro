@@ -157,7 +157,7 @@ void main() {
     expect(find.text('02  /  12'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('nationPicker')));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Choose nation'), findsOneWidget);
+    expect(find.text('CHOOSE NATION'), findsOneWidget);
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -168,7 +168,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Iceland'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Choose nation'), findsNothing);
+    expect(find.text('CHOOSE NATION'), findsNothing);
     expect(find.text('Iceland'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('playerName')), 'Lan');
     tester.testTextInput.hide();

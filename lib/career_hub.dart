@@ -414,34 +414,39 @@ extension _Hub on _CareerMenuState {
         .where((r) => r['week_no'] == old.week)
         .firstOrNull;
     if (row == null || !mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: navy,
-        child: SingleChildScrollView(
-          child: SizedBox(
-            width: 410,
-            child: _box([
-              const Icon(Icons.emoji_events_rounded, size: 52, color: _gold),
-              _heading(row.str('name')),
-              _caption(_place(row['result']).toUpperCase(), _gold),
-              _T(
-                "+${usd(now.money - old.money)}   ·   World #${old.p['world_rank']} → #${now.p['world_rank']}",
-              ),
-              if (row['payload_json'] != null) _T(_payout(row)),
-              if (now.chapter > old.chapter)
-                _caption('MILESTONE CLEARED  ·  ${now.chapter}/$_lastChapter')
-              else if (row['result'] != 'WIN')
-                // Only the title counts: say how to try again.
-                const _T(
-                  'Only the champion is paid. Enter again to replay the event from the first round.',
-                  style: TextStyle(color: _muted),
-                ),
-              _cta('Continue', () => Navigator.pop(ctx)),
-            ]),
-          ),
+    final won = row['result'] == 'WIN';
+    await _gameConfirm(
+      context,
+      accent: won ? _gold : _aqua,
+      icon: Icons.emoji_events_rounded,
+      kicker: _place(row['result']),
+      title: row.str('name'),
+      subtitle: row['payload_json'] == null ? null : _payout(row),
+      trophy: Trophy.of(row.str('event_id'), row.str('tier')),
+      dimTrophy: !won,
+      figures: [
+        (
+          Icons.payments_rounded,
+          'Prize',
+          '+${usd(now.money - old.money)}',
+          now.money > old.money ? lime : _muted,
         ),
-      ),
+        (
+          Icons.leaderboard_rounded,
+          'World ranking',
+          "#${old.p['world_rank']} → #${now.p['world_rank']}",
+          _aqua,
+        ),
+      ],
+      goal: now.chapter > old.chapter
+          ? 'Milestone cleared  ·  ${now.chapter}/$_lastChapter'
+          : null,
+      // Only the title counts: say how to try again.
+      story: won || now.chapter > old.chapter
+          ? null
+          : 'Only the champion is paid. Enter again to replay the event from the first round.',
+      action: 'Continue',
+      cancel: false,
     );
   }
 }

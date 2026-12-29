@@ -210,34 +210,6 @@ class _CareerMenuState extends State<CareerMenu> {
       await _podium(s, current!);
     }
   });
-  Future<String?> _choose(
-    String title,
-    String body,
-    List<(String, String)> options,
-  ) => showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: navy,
-      title: _T(title),
-      content: _T(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const _T('Not yet'),
-        ),
-        for (final (i, (key, label)) in options.indexed)
-          i == options.length - 1
-              ? FilledButton(
-                  onPressed: () => Navigator.pop(ctx, key),
-                  child: _T(label),
-                )
-              : TextButton(
-                  onPressed: () => Navigator.pop(ctx, key),
-                  child: _T(label),
-                ),
-      ],
-    ),
-  );
 
   /// Matches to win [e]: one per knockout round, plus three group games
   /// before a knockout of the group's top two.
@@ -339,7 +311,12 @@ class _CareerMenuState extends State<CareerMenu> {
           _gold,
         ),
         if (points > 0)
-          (Icons.leaderboard_rounded, 'Ranking points', '+$points', _aqua),
+          (
+            Icons.leaderboard_rounded,
+            'Ranking points',
+            '+${parted(points)}',
+            _aqua,
+          ),
       ],
       action: 'Register now',
     );
@@ -442,12 +419,22 @@ class _CareerMenuState extends State<CareerMenu> {
 
   Future<void> advanceTo(Season s, RowData event, int week) async {
     if (busy || s.event != null || week <= s.week) return;
-    final ok = await _choose(
-      event.str('name'),
-      'Year ${(week - 1) ~/ 52 + 1}   ·   Week ${event['week']}\n\nSkip ${week - s.week} weeks without competing. No prize money or points. Check eligibility on arrival.',
-      [('go', 'Advance to event')],
+    final ok = await _gameConfirm(
+      context,
+      accent: _aqua,
+      icon: Icons.fast_forward_rounded,
+      kicker: 'Skip ahead',
+      title: event.str('name'),
+      subtitle: 'Year ${(week - 1) ~/ 52 + 1}   ·   Week ${event['week']}',
+      trophy: Trophy.of(event.str('id'), event.str('tier')),
+      figures: [
+        (Icons.event_rounded, 'Weeks to skip', '${week - s.week}', _aqua),
+      ],
+      warning:
+          'No prize money or points while you skip. Eligibility is checked on arrival.',
+      action: 'Advance to event',
     );
-    if (!mounted || ok != 'go' || current != s) return;
+    if (!mounted || !ok || current != s) return;
     await run(() async {
       var cur = s;
       while (cur.week < week && mounted) {
@@ -1457,14 +1444,14 @@ class _CareerMenuState extends State<CareerMenu> {
         (
           Icons.money_off_rounded,
           'Fee not refunded',
-          '-\$${cost.fee}',
+          '-${usd(cost.fee)}',
           const Color(0xffffbf68),
         ),
-        (Icons.gavel_rounded, 'Withdrawal fine', '-\$${cost.fine}', _danger),
+        (Icons.gavel_rounded, 'Withdrawal fine', '-${usd(cost.fine)}', _danger),
         (
           Icons.trending_down_rounded,
           'Ranking points',
-          '-${cost.points}',
+          '-${parted(cost.points)}',
           _danger,
         ),
       ],
@@ -1479,47 +1466,50 @@ class _CareerMenuState extends State<CareerMenu> {
   Future<void> weeklyTraining() async {
     if (!mounted) return;
     final s = current!;
-    final progress = s.training;
-    String label(_Drill drill) {
-      final count = progress[drill.name]?.length ?? 0;
-      final detail = count > 0 && count < 5
-          ? 'Resume  ·  $count/5 played'
-          : 'Goal  ${drill.target} of 5';
-      return '${drill.title}   ·   $detail';
-    }
-
-    final choice = await showDialog<_Drill>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: navy,
-        child: SingleChildScrollView(
-          child: SizedBox(
-            width: 450,
-            child: _box([
-              _caption(
-                'STAMINA ${s.stamina} → ${s.staminaAfterTraining(free: s.freeCourts > 0)}',
+    final progress = s.training, free = s.freeCourts > 0;
+    final next = _Drill.values
+        .where((d) => !s.mastered.contains(d.name))
+        .firstOrNull;
+    final choice = await _showCase<_Drill>(
+      context,
+      (ctx) => _GameCase(
+        tone: _Tone.go,
+        width: 560,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _CaseHead(
+                tone: _Tone.go,
+                tag: 'Weekly training',
+                icon: Icons.fitness_center_rounded,
+                title:
+                    'Stamina ${s.stamina} → ${s.staminaAfterTraining(free: free)}',
               ),
-              _heading('Weekly training', 24),
-              _T(
-                "Finish five feeds to spend one week${s.freeCourts > 0 ? ' on your free court, which doubles the gain' : ''}. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.",
-              ),
-              for (final drill in _Drill.values) ...[
-                _cta(
-                  label(drill),
-                  () => Navigator.pop(ctx, drill),
-                  primary:
-                      drill ==
-                      _Drill.values
-                          .where((d) => !s.mastered.contains(d.name))
-                          .firstOrNull,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+                child: _T(
+                  "Finish five feeds to spend one week${free ? ' on your free court, which doubles the gain' : ''}. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.",
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: _ice,
+                  ),
                 ),
-                _T(drill.tip, style: const TextStyle(color: _muted)),
-              ],
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const _T("Back to career"),
               ),
-            ]),
+              for (final drill in _Drill.values)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 7),
+                  child: _drillRow(
+                    drill,
+                    progress[drill.name]?.length ?? 0,
+                    drill == next,
+                    () => Navigator.pop(ctx, drill),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -1533,6 +1523,54 @@ class _CareerMenuState extends State<CareerMenu> {
     await read(s.id);
   }
 
+  /// A drill to pick: its name and how to play it, then how far it is.
+  Widget _drillRow(_Drill drill, int count, bool on, VoidCallback tap) =>
+      _CaseRow(
+        tone: _Tone.go,
+        on: on,
+        onTap: tap,
+        height: 54,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(26, 0, 24, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _T(drill.title, style: _sport(16)),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _T(
+                        drill.tip,
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 11.5, color: _muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              _T(
+                count > 0 && count < 5
+                    ? 'Resume  ·  $count/5 played'
+                    : 'Goal  ${drill.target} of 5',
+                maxLines: 1,
+                style: _sport(13, on ? lime : _ice),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: on ? lime : _muted,
+              ),
+            ],
+          ),
+        ),
+      );
+
   void _tryItem(Season s, RowData i) {
     final outfit = _outfit(s, preview: i);
     if (i['category'] == 'Racket') {
@@ -1540,7 +1578,7 @@ class _CareerMenuState extends State<CareerMenu> {
       showDialog<void>(
         context: context,
         barrierColor: const Color(0xd9020811),
-        builder: (_) {
+        builder: (viewer) {
           final all = s.items.where((r) => r['category'] == 'Racket');
           return _RacketViewer(
             i,
@@ -1551,6 +1589,10 @@ class _CareerMenuState extends State<CareerMenu> {
               0,
               (m, r) => max(m, max(r.numAt('power'), r.numAt('accuracy'))),
             ),
+            // Stays open behind the purchase dialog until the player buys.
+            onTake: i['equipped'] != null
+                ? null
+                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
           );
         },
       );
@@ -1567,42 +1609,72 @@ class _CareerMenuState extends State<CareerMenu> {
       outfit: outfit,
     ).body;
     var angle = s.leftHanded ? .28 : -.28;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: navy,
-        child: StatefulBuilder(
-          builder: (ctx, refresh) => SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: _heading(i.str('name'), 19),
-                ),
-                Flexible(
-                  child: GestureDetector(
-                    onHorizontalDragUpdate: (d) =>
-                        refresh(() => angle += d.delta.dx * .015),
-                    child: CustomPaint(
-                      painter: Studio(
-                        body,
-                        angle,
-                        false,
-                        mirrored: s.leftHanded,
-                      ),
-                      size: const Size(420, 440),
-                    ),
+    final tier = i.numAt('tier').toInt(), tone = _Tone.tier(tier);
+    _showCase<void>(
+      context,
+      (ctx) => _GameCase(
+        tone: tone,
+        width: 560,
+        height: 336,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 290,
+              child: StatefulBuilder(
+                builder: (_, refresh) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: (d) =>
+                      refresh(() => angle += d.delta.dx * .015),
+                  child: CustomPaint(
+                    painter: Studio(body, angle, false, mirrored: s.leftHanded),
                   ),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const _T('Drag to rotate    ·    Close'),
-                ),
-              ],
+              ),
             ),
-          ),
+            SizedBox(width: 3, child: ColoredBox(color: tone.light)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 46, 22, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _RarityBadge(i.str('rarity'), size: 11.5, inset: 20),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              i.str('name').toUpperCase(),
+                              maxLines: 2,
+                              style: _sport(26),
+                            ),
+                            const SizedBox(height: 8),
+                            _T(_itemStats(i), style: _sport(14, tone.light)),
+                            const Spacer(),
+                            Row(
+                              spacing: 7,
+                              children: [
+                                const Icon(
+                                  Icons.threesixty,
+                                  size: 17,
+                                  color: _muted,
+                                ),
+                                _T('Drag to rotate', style: _sport(12, _muted)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

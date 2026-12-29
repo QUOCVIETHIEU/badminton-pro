@@ -189,6 +189,9 @@ On court|Trang bị thi đấu
 None|Chưa có
 Starter gear|Trang bị cơ bản
 Advance to event|Tới tuần thi đấu
+Skip ahead|Tua nhanh
+Weeks to skip|Số tuần bỏ qua
+No prize money or points while you skip. Eligibility is checked on arrival.|Trong thời gian này bạn không nhận tiền thưởng hay điểm. Điều kiện dự giải sẽ được kiểm tra khi đến tuần thi đấu.
 Skip|Bỏ qua
 weeks without competing. No prize money or points, and Form drops a star each week. Check eligibility on arrival.|tuần không thi đấu. Bạn không nhận tiền thưởng hay điểm, và Phong độ giảm một sao mỗi tuần. Điều kiện dự giải sẽ được kiểm tra lại khi đến tuần thi đấu.
 All milestones complete|Đã vượt qua mọi cột mốc
@@ -604,6 +607,8 @@ Court|Sân
 Free training|Tập tự do
 Weekly training|Tập hằng tuần
 First Night|Đêm đầu tiên
+Finish five feeds to spend one week. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.|Đánh đủ 5 lượt cầu là tập xong một tuần. Mỗi tuần tập tăng Thể lực và không bao giờ giảm. Bài tập đang dở sẽ hết hạn vào cuối tuần này.
+Finish five feeds to spend one week on your free court, which doubles the gain. Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.|Đánh đủ 5 lượt cầu là tập xong một tuần, và sân miễn phí của bạn nhân đôi phần tăng. Mỗi tuần tập tăng Thể lực và không bao giờ giảm. Bài tập đang dở sẽ hết hạn vào cuối tuần này.
 Finish five feeds to spend one week|Hoàn tất 5 lượt cầu trong một tuần
  on your free court, which doubles the gain| trên sân miễn phí, nhận gấp đôi
 . Resilience makes your energy drain more slowly in every rally, and it never fades. Paused drills expire at the end of this week.|. Độ dẻo dai giúp thể lực tụt chậm hơn trong mỗi pha cầu và không bao giờ giảm. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
@@ -756,6 +761,7 @@ Stamina: the energy every rally starts with and how slowly it drains. Raise it w
 . Each week adds Stamina, and it never fades. Paused drills expire at the end of this week.|. Mỗi tuần tập cộng Thể lực và không bao giờ giảm. Bài tập tạm dừng sẽ hết hạn vào cuối tuần.
 Work at the club  +$35|Làm thêm ở CLB  +$35
 Buy a racket|Mua vợt
+Buy racket|Mua vợt
 Buy shoes|Mua giày
 Buy a kit|Mua quần áo
 Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.
