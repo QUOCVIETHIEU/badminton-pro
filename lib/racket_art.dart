@@ -1345,6 +1345,98 @@ _Gear _craft(_Make make) {
     }
   }
 
+  // The H of the mark on Eclipse: three step-cut rubies, pink running into
+  // violet. [on] lays the mark on its surface, which faces [out].
+  void ruby(P Function((double, double)) on, P out, double rise) {
+    const pinks = [0xe23ba6, 0xa8147f, 0x8a1181, 0xc9208f];
+    void facet(List<(double, double, double)> k, int color) {
+      final [a, b, c, d] = [for (final (u, v, h) in k) on((u, v)) + out * h];
+      final n = (b - a).cross(c - a).unit;
+      g.patch(
+        2,
+        2,
+        (i, j) => i == 0 ? (j == 0 ? a : b) : (j == 0 ? c : d),
+        (_, _) => _mat(color, gloss: .85, metal: .25, glow: .30),
+        (_) => a,
+        normal: (_, _) => n.dot(out) < 0 ? n * -1 : n,
+      );
+    }
+
+    const bevel = .058;
+    for (final (left, right) in const [(-.338, -.138), (.138, .338)]) {
+      const low = -.354, high = .385;
+      final l = left + bevel, r = right - bevel;
+      const f = low + bevel, h = high - bevel;
+      facet([
+        (left, low, 0),
+        (left, high, 0),
+        (l, f, rise),
+        (l, h, rise),
+      ], 0xe05fb9);
+      facet([
+        (right, low, 0),
+        (right, high, 0),
+        (r, f, rise),
+        (r, h, rise),
+      ], 0x8a1181);
+      facet([
+        (left, high, 0),
+        (right, high, 0),
+        (l, h, rise),
+        (r, h, rise),
+      ], 0xc9208f);
+      facet([
+        (left, low, 0),
+        (right, low, 0),
+        (l, f, rise),
+        (r, f, rise),
+      ], 0x4f0a55);
+      // The table, cut across in steps that flash one after another.
+      const steps = 6;
+      double at(int n) => f + (h - f) * n / steps;
+      for (var n = 0; n < steps; n++) {
+        final slant = n + 1 < steps ? .035 : .0, from = n > 0 ? .035 : .0;
+        facet([
+          (l, at(n) - from, rise),
+          (r, at(n) + from, rise),
+          (l, at(n + 1) - slant, rise),
+          (r, at(n + 1) + slant, rise),
+        ], pinks[(n + (left > 0 ? 2 : 0)) % 4]);
+      }
+    }
+    // The bar runs up to the stems.
+    const from = -.138, to = .138, low = -.077, high = .108;
+    const f = low + bevel, h = high - bevel;
+    facet([
+      (from, high, 0),
+      (to, high, 0),
+      (from, h, rise),
+      (to, h, rise),
+    ], 0xe05fb9);
+    facet([
+      (from, low, 0),
+      (to, low, 0),
+      (from, f, rise),
+      (to, f, rise),
+    ], 0x4f0a55);
+    facet([
+      (from, f, rise),
+      (0, f, rise),
+      (from, h, rise),
+      (.03, h, rise),
+    ], 0xa8147f);
+    facet([
+      (0, f, rise),
+      (to, f, rise),
+      (.03, h, rise),
+      (to, h, rise),
+    ], 0xc9208f);
+  }
+
+  // On Eclipse the letter is cut from ruby, so only the blades are laid.
+  final marks = make.single
+      ? _markFacets.sublist(0, _markFacets.length - _markLetter)
+      : _markFacets;
   g.lift = .005;
   // The Rally Court mark inlaid on both faces. It stands upright when the
   // racket lies with its head to the right, like the names on the frame,
@@ -1355,6 +1447,17 @@ _Gear _craft(_Make make) {
   final unit = printed ? .0044 : .0050;
   const enamel = 0x0b111c;
   for (final front in [1.0, -1.0]) {
+    if (make.single) {
+      g.lift = .0055;
+      ruby(
+        (k) {
+          final z = at + unit * k.$1, x = unit * k.$2 * front;
+          return P(x, (proud(x, z) + .0002) * front, z);
+        },
+        P(0, front, 0),
+        .00015,
+      );
+    }
     for (final (:color, :shape) in [
       if (look.plate)
         (
@@ -1365,7 +1468,7 @@ _Gear _craft(_Make make) {
               (1.13 * cos(k * pi / 16), 1.13 * sin(k * pi / 16)),
           ],
         ),
-      ..._markFacets,
+      ...marks,
     ]) {
       // The plate lies under the whole mark.
       g.lift = color == enamel ? .0035 : .005;
@@ -1487,10 +1590,11 @@ _Gear _craft(_Make make) {
   // The tail of the Q reaches 1.31 times this far: on Eclipse it ends over
   // a millimetre short of the jade.
   final size = make.single ? .0067 : .0087;
-  for (final (:color, :shape) in _markFacets) {
+  P butt((double, double) k) => P(size * k.$2, size * k.$1, -.1162);
+  if (make.single) ruby(butt, const P(0, 0, -1), .0002);
+  for (final (:color, :shape) in marks) {
     // Seen from below the butt, upright when the racket lies as the inlay
     // on the throat reads.
-    P on((double, double) k) => P(size * k.$2, size * k.$1, -.1162);
     final m = printed
         ? _mat(make.trim, gloss: .2, glow: .1)
         : _mat(color, gloss: .5, glow: .3);
@@ -1498,7 +1602,7 @@ _Gear _craft(_Make make) {
       g.patch(
         2,
         2,
-        (r, c) => on(shape[r == 0 ? 0 : i + c]),
+        (r, c) => butt(shape[r == 0 ? 0 : i + c]),
         (_, _) => m,
         (_) => const P(0, 0, -.1),
       );
