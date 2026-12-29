@@ -695,6 +695,71 @@ class Body {
       normal[k + 1] = y * s;
       normal[k + 2] = z * s;
     }
+    final worn = outfit?[arm ? 'Sleeve' : 'Knee'];
+    // The sleeve goes on the arm that holds the racket.
+    if (worn == null || arm && side < 0) return;
+    // How far along it a point is, as a share of its bone: the joint is at 0.
+    final (top, foot) = arm ? (-.75, .60) : (-.27, .31);
+    final tint = colors.raw;
+    final front = (y + z).unit;
+    // How far the limb reaches at each end, to close it with a strap.
+    final ends = [_Reach(a, b, x, y, 1 + top), _Reach(b, c, x, z, foot)];
+    var cap = 0.0;
+    for (int i = 0, n = start; n < start + count; i += 7, n++) {
+      final w = shape[i + 6];
+      final at = (shape[i + 2] - 1) * (1 - w) + shape[i + 5] * w;
+      if (at < top - .04 || at > foot + .04) continue;
+      if (at > top && at < foot) {
+        // A cloth of some thickness.
+        final k = 3 * n;
+        for (int c = 0; c < 3; c++) {
+          p[k + c] += normal[k + c] * (arm ? .003 : .0055);
+        }
+        tint[n] = worn.base;
+      }
+      final q = points[n];
+      if (at.abs() < .06) cap = max(cap, (q - b).dot(front));
+      if ((at - top).abs() < .04) ends.first.add(q);
+      if ((at - foot).abs() < .04) ends.last.add(q);
+    }
+    final straps = points.length;
+    for (final end in ends) {
+      final long = arm ? .009 : .013;
+      const rows = [-1.0, -.96, -.36, -.3, .3, .36, .96, 1.0];
+      surface(detail ? 40 : 14, rows.length, (j, t) {
+        final out = j == 0 || j == rows.length - 1 ? .0005 : .0035;
+        return end.on(t, out) + end.along * (rows[j] * long);
+      }, (j, t) => j > 2 && j < 5 || arm ? worn.trim : worn.base);
+    }
+    lifts.add((start: straps, end: points.length, by: .006));
+    if (!arm) {
+      // The ring of gel, bent round the kneecap.
+      final down = x.cross(front), wide = detail ? 32 : 10;
+      final heart = b + front * (cap + .001);
+      surface(wide, 6, (j, t) {
+        final r = const [.0005, .025, .027, .034, .041, .043][j];
+        final u = r * .86 * cos(t), v = r * 1.12 * sin(t);
+        final high = const [.0005, .0005, .004, .0065, .004, -.003][j];
+        return heart +
+            x * u +
+            down * v +
+            front * (high - u * u / .085 - v * v / .16);
+      }, (j, t) => j < 2 ? worn.base : worn.trim);
+      // It faces the way the knee does.
+      final from = points.length - 6 * wide;
+      if (normals[from + wide].dot(front) < 0) {
+        for (int k = from; k < points.length; k++) {
+          normals[k] = normals[k] * -1;
+        }
+        final last = faces.length, face = faces.raw;
+        for (int f = last - 10 * wide; f < last; f++) {
+          final second = face[3 * f + 1];
+          face[3 * f + 1] = face[3 * f + 2];
+          face[3 * f + 2] = second;
+        }
+      }
+      lifts.add((start: from, end: points.length, by: .022));
+    }
   }
 
   void leg(
@@ -748,7 +813,10 @@ class Body {
           x * (at(a.$2, b.$2) * side) +
           z * at(a.$3, b.$3);
       final wide = at(a.$4, b.$4), deep = at(a.$5, b.$5);
-      final tone = n == 3 && (parts == 1 || u > 0) || n == 4 && u == 0
+      final brace = outfit?['Ankle'];
+      final tone = brace != null && n >= 4
+          ? (n == 5 ? brace.trim : brace.base)
+          : n == 3 && (parts == 1 || u > 0) || n == 4 && u == 0
           ? kit
           : snow;
       for (int i = 0; i < count; i++) {
@@ -1291,61 +1359,76 @@ class Body {
     }
   }
 
+  /// What the wrists wear: bands on both, and a smart band in place of the
+  /// one on the free arm.
   void wristwear(P elbow, P wrist, int side, {bool closing = false}) {
-    final accessory = outfit?['Accessory'];
-    if (accessory == null || side == 1) {
-      final rings = switch (accessory?.shape) {
-        'Sleeve' => const <Ring>[
-          (.08, .048, .047),
-          (.13, .049, .049),
-          (.32, .046, .046),
-          (.62, .04, .041),
-          (.84, .035, .036),
-          (.89, .034, .035),
-        ],
-        'Tape' => const <Ring>[
-          (.70, .037, .039),
-          (.74, .037, .039),
-          (.79, .036, .037),
-          (.84, .036, .036),
-          (.89, .034, .035),
-          (.94, .033, .034),
-        ],
-        'Band' => const <Ring>[
-          (.76, .037, .038),
-          (.78, .038, .039),
-          (.86, .036, .037),
-          (.88, .034, .035),
-        ],
-        _ => const <Ring>[
-          (.68, .037, .039),
-          (.72, .038, .04),
-          (.88, .034, .035),
-          (.91, .033, .034),
-        ],
-      };
-      bone(
-        elbow,
-        wrist,
-        closing
-            ? [
-                (rings.first.$1 - .006, .029, .029),
-                for (final (t, w, h) in rings) (t, w + .005, h + .005),
-                (rings.last.$1 + .006, .025, .025),
-              ]
-            : rings,
-        snow,
-        segments: closing ? 18 : null,
-        paint: (j, t) {
-          if (closing) j = (j - 1).clamp(0, rings.length - 1);
-          if (accessory == null) return j == 1 ? kit : snow;
-          final trim = accessory.shape == 'Tape'
-              ? (j + sin(t) * .65).round().isEven
-              : j == 0 || j == rings.length - 1 || (j == 2 && cos(t * 2) > .82);
-          return trim ? accessory.trim : accessory.base;
-        },
-      );
+    final free = outfit?['Smartband'], smart = side < 0 ? free : null;
+    final band = outfit?['Wristband'];
+    final rings = smart != null
+        ? const <Ring>[
+            (.800, .033, .034),
+            (.803, .0365, .0375),
+            (.862, .036, .037),
+            (.865, .033, .034),
+          ]
+        : band != null
+        ? const <Ring>[
+            (.68, .037, .039),
+            (.70, .0385, .0405),
+            (.762, .0385, .040),
+            (.766, .0385, .040),
+            (.812, .0375, .039),
+            (.816, .0375, .039),
+            (.885, .0355, .0365),
+            (.91, .033, .034),
+          ]
+        : const <Ring>[
+            (.68, .037, .039),
+            (.72, .038, .04),
+            (.88, .034, .035),
+            (.91, .033, .034),
+          ];
+    final first = points.length;
+    bone(
+      elbow,
+      wrist,
+      closing
+          ? [
+              (rings.first.$1 - .006, .029, .029),
+              for (final (t, w, h) in rings) (t, w + .005, h + .005),
+              (rings.last.$1 + .006, .025, .025),
+            ]
+          : rings,
+      snow,
+      segments: closing ? 18 : null,
+      paint: (j, t) {
+        if (closing) j = (j - 1).clamp(0, rings.length - 1);
+        if (smart != null) return smart.base;
+        if (band != null) return j == 3 || j == 4 ? band.trim : band.base;
+        return j == 1 ? kit : snow;
+      },
+    );
+    if (band != null || smart != null) {
+      lifts.add((start: first, end: points.length, by: .005));
     }
+    if (smart == null) return;
+    // Its screen, on the back of the wrist.
+    final way = (wrist - elbow).unit;
+    var out = P(side.toDouble(), 0, .35);
+    out = (out - way * out.dot(way)).unit;
+    final heart = elbow.mix(wrist, .8325) + out * (closing ? .043 : .0385);
+    final start = points.length;
+    final round = detail ? 20 : 8;
+    oval(const P(0, 0), .0185, .0045, .025, smart.base, segments: round);
+    oval(const P(0, .0022), .014, .0036, .020, smart.trim, segments: round);
+    // Turned from upright and facing forward to the arm.
+    final aside = way.cross(out);
+    for (int k = start; k < points.length; k++) {
+      final p = points[k], n = normals[k];
+      points[k] = heart + aside * p.x + out * p.y + way * p.z;
+      normals[k] = aside * n.x + out * n.y + way * n.z;
+    }
+    lifts.add((start: start, end: points.length, by: .012));
   }
 
   void torso(
@@ -1721,7 +1804,28 @@ class Body {
         );
       }
     }
-    if ((lookId == 0 ? blue : lookId.isOdd) && !alternate) {
+    final band = outfit?['Headband'];
+    if (band != null) {
+      surface(detail ? 72 : 20, 8, (j, t) {
+        final r = const [
+          .997,
+          1.004,
+          1.010,
+          1.010,
+          1.010,
+          1.010,
+          1.004,
+          .997,
+        ][j];
+        final up = const [0, .0012, .0068, .0072, .0118, .0122, .0178, .019][j];
+        return origin +
+            P(
+              .083 * r * cos(t),
+              -.008 + .124 * r * sin(t),
+              .024 + up + .003 * sin(t),
+            );
+      }, (j, t) => j == 3 || j == 4 ? band.trim : band.base);
+    } else if ((lookId == 0 ? blue : lookId.isOdd) && !alternate) {
       surface(detail ? 72 : 16, 5, (j, t) {
         final r = [.997, 1.01, 1.012, 1.01, .997][j];
         return origin +
@@ -1785,4 +1889,27 @@ Body portrait(bool blue, {bool woman = false, Outfit? outfit, int lookId = 0}) {
     );
   }
   return body;
+}
+
+/// The oval a limb fills across [at] of the bone from [a] to [b].
+class _Reach {
+  _Reach(P a, P b, this.x, this.y, double at)
+    : along = (b - a).unit,
+      heart = a.mix(b, at);
+  final P x, y, along, heart;
+  double left = 0, right = 0, back = 0, front = 0;
+
+  void add(P p) {
+    final q = p - heart, u = q.dot(x), v = q.dot(y);
+    left = min(left, u);
+    right = max(right, u);
+    back = min(back, v);
+    front = max(front, v);
+  }
+
+  /// A point on it, [out] beyond the skin.
+  P on(double t, double out) =>
+      heart +
+      x * ((left + right) / 2 + ((right - left) / 2 + out) * cos(t)) +
+      y * ((back + front) / 2 + ((front - back) / 2 + out) * sin(t));
 }

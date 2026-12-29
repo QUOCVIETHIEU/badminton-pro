@@ -98,14 +98,20 @@ extension _Shop on _CareerMenuState {
         wearing = item['equipped'] != null;
     final accent = _rarityColor(item['rarity']);
     final buy = drink || !owned;
+    final extra = category == 'Accessory';
+    // Nothing more to do with one that is not worn.
+    final idle = wearing || extra && owned && _kindOf(item).slot == null;
     final finish = _outfit(s, preview: item)[category]!;
     // Phones: less padding, so the item keeps most of the card.
     final tight = MediaQuery.sizeOf(context).height < 500;
-    final racket = category == 'Racket';
     final note = owned ? '   ×${item['owned']}' : '';
     final button = FilledButton(
-      style: _classButton(item.numAt('tier').toInt()),
-      onPressed: wearing ? null : () => _acquire(s, item),
+      style: _classButton(
+        extra && owned && s.wears(item) && !idle
+            ? 0
+            : item.numAt('tier').toInt(),
+      ),
+      onPressed: idle ? null : () => _acquire(s, item),
       // One line always: a long price shrinks instead of wrapping.
       child: _fit(
         _T(
@@ -113,11 +119,13 @@ extension _Shop on _CareerMenuState {
               ? 'Equipped'
               : buy
               ? 'Buy  ${usd(item.numAt('price'))}'
+              : extra
+              ? _accessoryAct(s, item)
               : 'Equip',
         ),
       ),
     );
-    if (racket || category == 'Kit' || category == 'Shoes') {
+    if (!drink) {
       return _RacketCard(
         key: ValueKey(item.str('name')),
         item: item,
@@ -134,23 +142,8 @@ extension _Shop on _CareerMenuState {
       [
         _fit(_caption("T${item['tier']}   /   ${item['rarity']}$note", accent)),
         Expanded(
-          child: InkWell(
-            onTap: drink ? null : () => _tryItem(s, item),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _ProductMesh(category, finish, accent),
-                  ),
-                ),
-                if (!drink)
-                  const Align(
-                    alignment: Alignment.topRight,
-                    child: Icon(Icons.threed_rotation, color: _ice, size: 17),
-                  ),
-              ],
-            ),
+          child: RepaintBoundary(
+            child: CustomPaint(painter: _ProductMesh(category, finish, accent)),
           ),
         ),
         _fit(
@@ -266,8 +259,6 @@ class _ProductMesh extends CustomPainter {
     final b = Body(true, detail: true, outfit: {category: finish});
     const zero = P(0, 0);
     switch (category) {
-      case 'Accessory':
-        b.wristwear(zero, const P(-.09, 0, .27), 1);
       case 'Drink':
         b.bone(
           zero,
@@ -332,6 +323,15 @@ class _ProductMesh extends CustomPainter {
       category == 'Kit'
           ? _paintGarment(canvas, finish, area, bottoms: false)
           : _paintShoes(canvas, finish, area, pair: false);
+      return;
+    }
+    if (category == 'Accessory') {
+      _paintProp(
+        canvas,
+        finish,
+        rect.deflate(size.shortestSide * .06),
+        sheet: _KitPrint.court,
+      );
       return;
     }
     final b = _build();
@@ -402,6 +402,25 @@ class _ProductMesh extends CustomPainter {
   @override
   bool shouldRepaint(_ProductMesh old) =>
       old.category != category || old.finish != finish || old.accent != accent;
+}
+
+_Kind _kindOf(RowData item) => _Kind.of(item.str('shape'));
+
+/// What the button of an accessory does once it is owned.
+String _accessoryAct(Season s, RowData item) => item.numAt('owned') == 0
+    ? 'Buy now'
+    : _kindOf(item).slot == null
+    ? 'Already owned'
+    : s.wears(item)
+    ? 'Take off'
+    : 'Equip';
+
+/// The name on a card. An accessory says what it is in the player's own
+/// language, after the name of its design.
+String _gearName(RowData item) {
+  final name = item.str('name');
+  if (item['category'] != 'Accessory') return name;
+  return '${name.split(' ').first} ${_tr(_kindOf(item).label)}';
 }
 
 /// What an item does, by category: rackets give power and accuracy, shoes

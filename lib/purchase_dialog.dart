@@ -96,9 +96,9 @@ class _PurchaseDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     final tier = item.numAt('tier').toInt(), metal = _classMetal(max(1, tier));
-    final racket = item['category'] == 'Racket';
-    final worn = racket || const ['Kit', 'Shoes'].contains(item['category']);
-    final name = item.str('name');
+    final extra = item['category'] == 'Accessory';
+    final drawn = item['category'] != 'Drink';
+    final name = _gearName(item);
     final price = item.numAt('price').toInt(), left = money - price;
     final short = left < 0;
     final light = _classLight(tier);
@@ -123,7 +123,38 @@ class _PurchaseDialog extends StatelessWidget {
             style: _sport(13, light).copyWith(letterSpacing: .6),
           ),
         const Spacer(),
-        if (effects.isEmpty) _T(_itemStats(item), style: _sport(14, _ice)),
+        if (extra)
+          for (final (i, fact) in [
+            _kindOf(item).made,
+            _kindOf(item).does,
+            _kindOf(item).use,
+          ].indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 9),
+              child: Row(
+                spacing: 11,
+                children: [
+                  SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: const _Lean(),
+                        color: light,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _fit(_T(fact, style: _sport(15, white))),
+                    ),
+                  ),
+                ],
+              ),
+            )
+        else if (effects.isEmpty)
+          _T(_itemStats(item), style: _sport(14, _ice)),
         for (final (i, e) in effects.indexed) ...[
           if (i > 0) const SizedBox(height: 10),
           _GainBar(e, light),
@@ -212,7 +243,15 @@ class _PurchaseDialog extends StatelessWidget {
                     shape: const _Lean(),
                   ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
                   onPressed: () => Navigator.pop(context, !short),
-                  child: _fit(_T(short ? 'Got it' : 'Buy and equip')),
+                  child: _fit(
+                    _T(
+                      short
+                          ? 'Got it'
+                          : extra && _kindOf(item).slot == null
+                          ? 'Buy now'
+                          : 'Buy and equip',
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -233,7 +272,7 @@ class _PurchaseDialog extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
-                  child: worn
+                  child: drawn
                       ? CustomPaint(
                           painter: _CasePainter(
                             finish,
@@ -321,6 +360,9 @@ extension _Purchase on _CareerMenuState {
       if (!ok || !mounted) return;
     }
     before?.call();
+    if (item['category'] == 'Accessory' && !buy) {
+      return _wearAccessory(s, item, !s.wears(item));
+    }
     await change(() => s.purchase(item));
   }
 

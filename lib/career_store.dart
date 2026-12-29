@@ -48,7 +48,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 16;
+  static const catalogVersion = 18;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -142,6 +142,25 @@ class CareerStore {
             'UPDATE profile SET completed=CASE completed '
             '${[for (final (old, now) in road.indexed) 'WHEN $old THEN $now'].join(' ')} '
             'ELSE completed END',
+          );
+        }
+        // Version 17 has one premium design of each accessory. The older ones
+        // leave the bag, every owner gets their price back, and the rows stay
+        // for the events of old results.
+        if (from < 17) {
+          const old =
+              "category='Accessory' AND id NOT IN (SELECT id FROM seed.item)";
+          await t.execute(
+            'INSERT INTO ledger(owner,token,week_no,amount,reason) '
+            "SELECT v.owner,'accessories/17',p.week_no,sum(i.price*v.qty),'Old accessories' "
+            'FROM inventory v JOIN item i ON i.id=v.item JOIN profile p ON p.id=v.owner '
+            'WHERE v.item IN (SELECT id FROM item WHERE $old) GROUP BY v.owner',
+          );
+          await t.execute(
+            'DELETE FROM inventory WHERE item IN (SELECT id FROM item WHERE $old)',
+          );
+          await t.execute(
+            "UPDATE item SET category='Retired',tier=NULL WHERE $old",
           );
         }
         await t.execute('PRAGMA user_version=$catalogVersion');
@@ -510,14 +529,23 @@ class Season {
   });
 
   /// The shoes, by item id, the player closes with dials and not laces.
-  List<Object?> get _dials => appearance['dials'] as List? ?? const [];
-  bool hasDials(String item) => _dials.contains(item);
+  bool hasDials(String item) => _listed('dials').contains(item);
+
+  /// Accessories of different kinds are worn together. One that is owned is
+  /// on until the player takes it off.
+  bool wears(RowData item) =>
+      item.numAt('owned') > 0 && !_listed('off').contains(item['id']);
+
+  List<Object?> _listed(String key) => appearance[key] as List? ?? const [];
 
   /// A matter of taste, free at any time: it neither moves the season on nor
   /// touches a match in play.
-  Future<void> chooseDials(String item, bool on) async {
-    appearance['dials'] = [
-      for (final i in _dials)
+  Future<void> chooseDials(String item, bool on) => _list('dials', item, on);
+  Future<void> chooseWorn(String item, bool on) => _list('off', item, !on);
+
+  Future<void> _list(String key, String item, bool on) async {
+    appearance[key] = [
+      for (final i in _listed(key))
         if (i != item) i,
       if (on) item,
     ];
@@ -718,7 +746,7 @@ class Season {
     ];
     goalEvent = chapter < lastChapter ? roadEvents[goal.numAt('id') - 1] : null;
     items = await db.rawQuery(
-      'SELECT i.*,coalesce(v.qty,0) owned,v.equipped FROM item i LEFT JOIN inventory v ON i.id=v.item AND v.owner=? ORDER BY tier,price',
+      "SELECT i.*,coalesce(v.qty,0) owned,v.equipped FROM item i LEFT JOIN inventory v ON i.id=v.item AND v.owner=? WHERE i.category<>'Retired' ORDER BY tier,price",
       [id],
     );
     events = _home(
@@ -858,7 +886,8 @@ class Season {
           await cash(t, -i.numAt('price'), 'Purchase');
           await give(t, i.str('id'), 1);
         }
-        if (!drink) {
+        // Accessories have no slot to fight for: see [wears].
+        if (!drink && i['category'] != 'Accessory') {
           await _keepGear(t);
           await t.rawUpdate(
             'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',

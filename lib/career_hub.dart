@@ -70,11 +70,23 @@ extension _Hub on _CareerMenuState {
     final mine = pointsAt(rank), above = rank > 1 ? pointsAt(rank - 1) : mine;
     final outfit = _outfit(s);
     Widget kit(String key) {
-      final finish = outfit[key];
-      final item = s.items.where((i) => i['equipped'] == key).firstOrNull;
+      final mine = [
+        for (final i in s.items)
+          if (i['category'] == key && i.numAt('owned') > 0) i,
+      ];
+      // Of the accessories, the finest one owned stands for them all.
+      final extra = key == 'Accessory';
+      final item = extra
+          ? mine.lastOrNull
+          : mine.where((i) => i['equipped'] != null).firstOrNull;
+      final finish = extra && item != null
+          ? _outfit(s, preview: item)[key]
+          : outfit[key];
       final title = key == 'Kit' && s.teamKit
           ? 'National shirt'
-          : item?.str('name') ?? (key == 'Accessory' ? 'None' : 'Starter gear');
+          : item == null
+          ? (extra ? 'None' : 'Starter gear')
+          : _gearName(item);
       final shape = _cut.copyWith(
         side: const BorderSide(color: Color(0x774ea8df)),
       );
@@ -97,7 +109,13 @@ extension _Hub on _CareerMenuState {
                       // Clear of the bevelled top-left corner.
                       child: Padding(
                         padding: const EdgeInsets.only(left: 9),
-                        child: _fit(_caption(key.toUpperCase(), _aqua)),
+                        child: _fit(
+                          _caption(
+                            '${_tr(key.toUpperCase())}'
+                            '${extra && mine.isNotEmpty ? '   ${mine.length}/${_Kind.values.length}' : ''}',
+                            _aqua,
+                          ),
+                        ),
                       ),
                     ),
                     Expanded(

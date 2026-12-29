@@ -52,7 +52,7 @@ class _RacketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tier = item.numAt('tier').toInt();
     final metal = _classMetal(tier);
-    final name = item.str('name');
+    final name = _gearName(item);
     final pad = tight ? 11.0 : 16.0;
     final quiet = _isQuiet(tier);
     return Semantics(
@@ -157,7 +157,7 @@ class _RacketCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SeriesName(
-              item.str('name'),
+              _gearName(item),
               tier,
               size: tight ? 18 : 24,
               end: const Icon(
@@ -179,7 +179,16 @@ class _RacketCard extends StatelessWidget {
               Row(
                 spacing: tight ? 12 : 18,
                 children: [
-                  if (item['category'] == 'Kit')
+                  if (item['category'] == 'Accessory')
+                    for (final fact in [_kindOf(item).made, _kindOf(item).does])
+                      _T(
+                        fact,
+                        style: small.copyWith(
+                          fontSize: tight ? 10 : 12,
+                          color: const Color(0xffb4bac6),
+                        ),
+                      )
+                  else if (item['category'] == 'Kit')
                     figure('Stamina', 2 * item.numAt('endurance'))
                   else if (item['category'] == 'Shoes')
                     figure('Speed', item['speed'])
@@ -423,7 +432,7 @@ class _CasePainter extends CustomPainter {
   /// Only the item and its scene: no room for words, no frame.
   final bool bare;
 
-  /// What kind of gear it is: a racket, a kit or shoes.
+  /// What kind of gear it is: a racket, a kit, shoes or an accessory.
   final String slot;
 
   static const _kept = 24;
@@ -500,6 +509,24 @@ class _CasePainter extends CustomPainter {
     final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
     final racket = _picture(size, fine, (c) {
+      if (slot == 'Accessory') {
+        final top = bare
+            ? 44.0
+            : tight
+            ? 26.0
+            : 34.0;
+        (head, metre) = _paintProp(
+          c,
+          finish,
+          Rect.fromLTRB(
+            area.left + (bare ? 14 : 4),
+            area.top + top,
+            area.right - (bare ? 12 : 2),
+            area.bottom - (bare ? 14 : 6),
+          ),
+        );
+        return;
+      }
       if (slot == 'Shoes') {
         (head, metre) = _paintShoes(
           c,
@@ -762,6 +789,7 @@ class _CasePainter extends CustomPainter {
       ], reach: .95);
     }
 
+    if (slot == 'Accessory') return _booth(c, size);
     switch (tier) {
       // A slab of green marble.
       case 1:
@@ -960,6 +988,54 @@ class _CasePainter extends CustomPainter {
       Offset(size.width * .8, -size.height * .05),
       size.width * .8,
       const Color(0x30ffffff),
+    );
+  }
+
+  /// A photo booth in the accessory's own colour, crossed by blades of light.
+  void _booth(Canvas c, Size size) {
+    final own = Color(0xff000000 | finish.trim);
+    // Navy cloth is shown in the gold of its border.
+    final hue = own.computeLuminance() < .05 ? const Color(0xffc9983e) : own;
+    Color dim(double by) => Color.lerp(hue, const Color(0xff050a14), by)!;
+    final rect = Offset.zero & size, w = size.width, h = size.height;
+    c.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          rect.topRight,
+          rect.bottomLeft,
+          [dim(.50), dim(.78), dim(.93)],
+          const [0, .5, 1],
+        ),
+    );
+    for (final (at, wide, light) in const [
+      (.02, .30, .10), (.40, .07, .20), (.52, .44, .13), (1.02, .16, .16), //
+    ]) {
+      final x = w * at, lean = h * .34;
+      final blade = Path()
+        ..addPolygon([
+          Offset(x + lean, 0), Offset(x + lean + w * wide, 0), //
+          Offset(x + w * wide - lean, h), Offset(x - lean, h),
+        ], true);
+      c.drawPath(
+        blade,
+        Paint()
+          ..shader =
+              ui.Gradient.linear(rect.topCenter, Offset(w / 2, h * .86), [
+                Color.lerp(hue, white, .25)!.withValues(alpha: light * 1.7),
+                hue.withValues(alpha: 0),
+              ]),
+      );
+    }
+    c.drawLine(
+      Offset(w * .47 + h * .34, 0),
+      Offset(w * .47 - h * .34, h),
+      Paint()
+        ..strokeWidth = 1.2
+        ..shader = ui.Gradient.linear(rect.topCenter, Offset(w / 2, h * .8), [
+          Color.lerp(hue, white, .6)!,
+          hue.withValues(alpha: 0),
+        ]),
     );
   }
 

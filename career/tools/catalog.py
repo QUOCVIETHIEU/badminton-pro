@@ -70,8 +70,7 @@ racket_palettes=[('334155/E2E8F0',),
 for c,(group,shapes,weights,base) in enumerate([
  ('Racket',['Oval','Box','Isometric','Aero'],(3,2,1),100),
  ('Shoes',['Pivot','Glide','Flex','Dash'],(1,2,3),80),
- ('Kit',['Raglan','Chevron','Panel','Fade'],(1,1,2),60),
- ('Accessory',['Band','Wrap','Sleeve','Tape'],(1,2,1),40)]):
+ ('Kit',['Raglan','Chevron','Panel','Fade'],(1,1,2),60)]):
     for tier in range(8):
         for v in range(1 if tier==0 else 3):
             base=tier*3//2
@@ -85,7 +84,7 @@ for c,(group,shapes,weights,base) in enumerate([
             elif group=='Kit':
                 stamina=base+(v if tier else 0)
             stats=[power,accuracy,stamina]
-            key='RSKA'[c]+str(tier)+str(v)
+            key='RSK'[c]+str(tier)+str(v)
             shape=shapes[(tier+v)%4]
             price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
             rarity,palette=rarities[tier],palettes[tier]
@@ -103,6 +102,23 @@ for c,(group,shapes,weights,base) in enumerate([
 items.append(['R80','Racket','Eclipse Noir',8,'Immortal',12000,14,14,0,0,'Aero','050507/FFF1C9','Arc',9,0])
 items.append(['K80','Kit','Eclipse Noir',8,'Immortal',6000,0,0,14,0,'Panel','050507/FFF1C9','Arc',9,0])
 items.append(['S80','Shoes','Eclipse Noir',8,'Immortal',7400,0,0,0,0,'Dash','050507/FFF1C9','Arc',9,14])
+# Accessories: one design to each kind, all of them of the top classes, and
+# style only. The shape is the kind the app builds (_Kind in lib/prop.dart).
+# They climb by $110 from $120.
+for n,(no,kind,name,palette) in enumerate(extras:=[
+ (1,'grip','Tackline Overgrip','F2F7F5/35D3A4'),
+ (2,'wristband','Torrent Wristbands','0D1C54/35A8FF'),
+ (3,'headband','Halo Headband','15171D/F0274B'),
+ (4,'towel','Drift Towel','F5EFE0/14284F'),
+ (6,'flask','Basin Flask','131B33/D98A5E'),
+ (7,'sleeves','Tendon Arm sleeves','272B37/A06BFF'),
+ (8,'ankle','Anchor Ankle brace','2A2F3C/FF6A1F'),
+ (9,'knee','Pillar Knee brace','171A22/24CDF0'),
+ (10,'shoeBag','Dock Shoe bag','142550/E0A08C'),
+ (11,'smartBand','Vital Smart band','0D0F13/C8F53C'),
+ (12,'racketBag','Armory Backpack','0E3A44/D9A94E'),
+ (5,'tourBag','Voyager Tour bag','F1F3F7/E8274A')]):
+    items.append([f'X{no:02}','Accessory',name,5+n//4,rarities[5+n//4],120+110*n,0,0,0,0,kind,palette,'Mark',5,0])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
     items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)
@@ -154,6 +170,8 @@ def add(kind,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1,eid=None):
     item=('RSKA'[(num+order)%4]+str(min(7,order//3+1))+str(num%3))
     # A racket is a prize only at the majors; before those it is bought.
     if item[0]=='R' and order<15: item='SKA'[num%3]+item[1:]
+    # The one design of its kind: dearer ones at the later events.
+    if item[0]=='A': item=f'X{extras[min(11,order*11//20+num%2)][0]:02}'
     # Entry follows the world ranking. The level, accessory and fitness
     # columns are kept for older saves and are 0.
     events.append([eid,kind,name,week,period,offset,zone,fmt,draw,qm,qw,chapter,0,rank,*map(int,gear[:3]),0,0,fee,travel,

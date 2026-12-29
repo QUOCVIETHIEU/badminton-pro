@@ -13,6 +13,7 @@ class _ViewerCase extends StatelessWidget {
     required this.effects,
     required this.bar,
     this.onTake,
+    this.take,
     this.option,
   });
   final int tier;
@@ -29,6 +30,9 @@ class _ViewerCase extends StatelessWidget {
   /// Buys the item, or equips one already owned. Null while it is in use.
   final VoidCallback? onTake;
 
+  /// The words on its button, where the usual ones do not do.
+  final String? take;
+
   /// A choice the player has for this item, under its plate.
   final Widget? option;
 
@@ -43,13 +47,14 @@ class _ViewerCase extends StatelessWidget {
       onPressed: take,
       child: _fit(
         _T(
-          item.numAt('owned') > 0
-              ? 'Equip'
-              : switch (item['category']) {
-                  'Racket' => 'Buy racket',
-                  'Shoes' => 'Buy shoes',
-                  _ => 'Buy kit',
-                },
+          this.take ??
+              (item.numAt('owned') > 0
+                  ? 'Equip'
+                  : switch (item['category']) {
+                      'Racket' => 'Buy racket',
+                      'Shoes' => 'Buy shoes',
+                      _ => 'Buy kit',
+                    }),
         ),
       ),
     ),
@@ -161,7 +166,7 @@ class _GearPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = item.str('name'), cut = name.indexOf(' ');
+    final name = _gearName(item), cut = name.indexOf(' ');
     final tier = item.numAt('tier').toInt(), light = _classLight(tier);
     Widget effect(String label, String value) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -255,7 +260,7 @@ class _GearPlate extends StatelessWidget {
                               if (i > 0) const SizedBox(height: 8),
                               _GainBar(g, light),
                             ],
-                            const SizedBox(height: 11),
+                            if (gains.isNotEmpty) const SizedBox(height: 11),
                             _fit(
                               Row(
                                 spacing: 18,

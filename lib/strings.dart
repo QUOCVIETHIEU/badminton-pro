@@ -90,6 +90,50 @@ String _tr(String value) {
 }
 
 const _lexicon = r'''
+Overgrip|Quấn cán vợt
+Wristbands|Băng cổ tay
+Headband|Băng đô
+Towel|Khăn lau
+Flask|Bình giữ nhiệt
+Arm sleeves|Ống tay thể thao
+Ankle brace|Băng cổ chân
+Knee brace|Băng đầu gối
+Shoe bag|Túi giày
+Smart band|Vòng đeo sức khỏe
+Backpack|Balo vợt
+Tour bag|Túi vợt ngang
+Pearl leather|Da ngọc trai
+Holds 4|Đựng 4 vợt
+Tacky PU|PU bám dính
+Dry palm|Khô tay
+Terry cotton|Vải bông xù
+Sweat stop|Chặn mồ hôi
+Cool mesh|Lưới thoáng
+Clear eyes|Mồ hôi không vào mắt
+Pima cotton|Bông Pima
+Quick dry|Mau khô
+Vacuum steel|Thép chân không
+Cold 24 h|Lạnh 24 giờ
+Compression knit|Vải dệt nén
+Muscle hold|Ôm cơ
+Cross straps|Đai chéo
+No rolling|Giữ cổ chân
+Gel ring|Vòng gel
+Joint support|Nâng khớp gối
+Coated twill|Vải chéo phủ bóng
+Air vents|Lỗ thoáng khí
+Ceramic case|Vỏ gốm
+Heart rate|Đo nhịp tim
+Carbon twill|Vải vân carbon
+Holds 6|Đựng 6 vợt
+Shows on your player|Hiện trên người cầu thủ
+For your collection|Dành cho bộ sưu tập
+Take off|Tháo ra
+Buy now|Mua ngay
+Material|Chất liệu
+Feature|Điểm mạnh
+All of it|Toàn cảnh
+Detail|Cận cảnh
 Mastered|Đã thành thạo
 MEDAL|Huy chương
 Past|Đã qua

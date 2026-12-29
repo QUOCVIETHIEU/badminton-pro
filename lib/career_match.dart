@@ -570,9 +570,15 @@ class _CareerMatch extends Match {
 
 Outfit _outfit(Season s, {RowData? preview}) {
   final values = <String, Finish>{};
-  for (final i in [...s.items.where((i) => i['equipped'] != null), ?preview]) {
+  for (final i in [
+    ...s.items.where(
+      (i) =>
+          i['equipped'] != null || i['category'] == 'Accessory' && s.wears(i),
+    ),
+    ?preview,
+  ]) {
     final colors = i.str('colors').split('/');
-    values[i.str('category')] = (
+    final Finish finish = (
       base: int.parse(colors.first, radix: 16),
       trim: int.parse(colors.last, radix: 16),
       shape: i.str('shape'),
@@ -581,6 +587,13 @@ Outfit _outfit(Season s, {RowData? preview}) {
       name: i['category'] == 'Kit' ? s.p.str('display_name') : '',
       dials: s.hasDials(i.str('id')),
     );
+    if (i['category'] != 'Accessory') {
+      values[i.str('category')] = finish;
+      continue;
+    }
+    // Each accessory has a place of its own on the body, or none.
+    if (_Kind.of(finish.shape).slot case final slot?) values[slot] = finish;
+    if (i == preview) values['Accessory'] = finish;
   }
   if (s.teamKit && preview?['category'] != 'Kit') {
     values['Kit'] = (

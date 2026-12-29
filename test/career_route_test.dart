@@ -327,6 +327,108 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('old accessories are paid back and leave the bag', () async {
+    final dir = await Directory.systemTemp.createTemp('accessories');
+    await databaseFactory.setDatabasesPath(dir.path);
+    var store = await CareerStore.open();
+    Future<String> player(String name) =>
+        store.create(name, 'VN', 'AS', 'MS', 0, leftHanded: false);
+    final rich = await player('Rich'), plain = await player('Plain');
+    // A version 16 save: one item given at the start, others bought or won.
+    for (final (id, tier, price) in [
+      ('A00', 0, 0),
+      ('A10', 1, 25),
+      ('A32', 3, 640),
+    ]) {
+      await store.db.rawInsert(
+        "INSERT INTO item VALUES(?,'Accessory',?,?,'Rare',?,0,0,0,0,'Band','334155/E2E8F0','Arc',1,0)",
+        [id, 'Old $id', tier, price],
+      );
+    }
+    for (final (owner, id, on) in [
+      (rich, 'A00', null),
+      (rich, 'A10', null),
+      (rich, 'A32', 'Accessory'),
+      (plain, 'A00', 'Accessory'),
+    ]) {
+      await store.db.rawInsert('INSERT INTO inventory VALUES(?,?,1,?)', [
+        owner,
+        id,
+        on,
+      ]);
+    }
+    // An event of an old result may still name one as its prize.
+    await store.db.execute(
+      "INSERT INTO event SELECT 'OLD','Club','Old Cup',week,period,offset,'RETIRED',format,draw,q_ms,q_ws,chapter,level,max_rank,racket,shoes,kit,accessory,fitness,entry,travel,prize,points,'A32',repeat_item,qty,venue FROM event LIMIT 1",
+    );
+    await store.db.execute('PRAGMA user_version=16');
+    await store.db.close();
+    store = await CareerStore.open();
+    var s = await store.load(rich);
+    expect(s.money, 100 + 25 + 640);
+    expect((await store.load(plain)).money, 100);
+    final extras = s.items.where((i) => i['category'] == 'Accessory').toList();
+    expect(extras.length, 12);
+    expect(extras.map((i) => i['shape']).toSet().length, 12);
+    expect(extras.every((i) => i['owned'] == 0), isTrue);
+    expect(s.items.any((i) => i.str('id').startsWith('A')), isFalse);
+    expect(await store.db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+    // The three pieces of gear are still on, and a new player can start.
+    expect(s.items.where((i) => i['equipped'] != null).length, 3);
+    await player('New');
+    // It is paid back once only.
+    await store.db.close();
+    store = await CareerStore.open();
+    expect((await store.load(rich)).money, 765);
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('accessories are worn together until taken off', () async {
+    final dir = await Directory.systemTemp.createTemp('worn');
+    await databaseFactory.setDatabasesPath(dir.path);
+    final store = await CareerStore.open();
+    final id = await store.create(
+      'Dressed',
+      'VN',
+      'AS',
+      'MS',
+      0,
+      leftHanded: false,
+    );
+    var s = await store.load(id);
+    RowData of(String shape) => s.items.firstWhere((i) => i['shape'] == shape);
+    expect(s.wears(of('headband')), isFalse);
+    await store.db.insert('ledger', {
+      'owner': id,
+      'token': 'test',
+      'week_no': 1,
+      'amount': 5000,
+      'reason': 'Test',
+    });
+    for (final shape in ['headband', 'wristband', 'knee']) {
+      s = await store.load(id);
+      await s.purchase(of(shape));
+    }
+    s = await store.load(id);
+    expect(s.money, 5100 - 340 - 230 - 890);
+    expect(
+      ['headband', 'wristband', 'knee'].every((k) => s.wears(of(k))),
+      isTrue,
+    );
+    await s.chooseWorn(of('knee').str('id'), false);
+    s = await store.load(id);
+    expect([s.wears(of('knee')), s.wears(of('headband'))], [false, true]);
+    // Starting over keeps what was bought and how it is worn.
+    s = await store.load(await store.restart(id));
+    expect([s.wears(of('knee')), s.wears(of('headband'))], [false, true]);
+    expect(of('knee')['owned'], 1);
+    await s.chooseWorn(of('knee').str('id'), true);
+    expect(s.wears(of('knee')), isTrue);
+    await store.db.close();
+    await dir.delete(recursive: true);
+  });
+
   test('tour events pay BWF ranking points', () {
     RowData e(String tier) => {'tier': tier, 'points': 0};
     expect(Season.pointsFor(e('Crown'), 'WIN'), 12000);

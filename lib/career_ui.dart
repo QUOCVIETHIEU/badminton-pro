@@ -1604,6 +1604,18 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
+  /// Puts an accessory on or takes it off; as quick as [_chooseDials].
+  Future<void> _wearAccessory(Season s, RowData i, bool on) async {
+    try {
+      final saved = s.chooseWorn(i.str('id'), on);
+      setState(() => model = _standing(s));
+      await saved;
+    } catch (e, stack) {
+      debugPrint('$e\n$stack');
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   void _tryItem(Season s, RowData i) {
     final outfit = _outfit(s, preview: i);
     if (i['category'] == 'Racket') {
@@ -1679,84 +1691,16 @@ class _CareerMenuState extends State<CareerMenu> {
       );
       return;
     }
-    final body = pose(
-      blue: true,
-      time: 1,
-      contact: const P(0, 0),
-      shot: Shot.clear,
-      detail: true,
-      woman: s.woman,
-      lookId: s.lookId,
-      outfit: outfit,
-    ).body;
-    var angle = s.leftHanded ? .28 : -.28;
-    final tier = i.numAt('tier').toInt(), tone = _Tone.tier(tier);
-    _showCase<void>(
-      context,
-      (ctx) => _GameCase(
-        tone: tone,
-        width: 560,
-        height: 336,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 290,
-              child: StatefulBuilder(
-                builder: (_, refresh) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragUpdate: (d) =>
-                      refresh(() => angle += d.delta.dx * .015),
-                  child: CustomPaint(
-                    painter: Studio(body, angle, false, mirrored: s.leftHanded),
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(width: 3, child: ColoredBox(color: tone.light)),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 46, 22, 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _RarityBadge(i.str('rarity'), size: 11.5, inset: 20),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              i.str('name').toUpperCase(),
-                              maxLines: 2,
-                              style: _sport(26),
-                            ),
-                            const SizedBox(height: 8),
-                            _T(_itemStats(i), style: _sport(14, tone.light)),
-                            const Spacer(),
-                            Row(
-                              spacing: 7,
-                              children: [
-                                const Icon(
-                                  Icons.threesixty,
-                                  size: 17,
-                                  color: _muted,
-                                ),
-                                _T('Drag to rotate', style: _sport(12, _muted)),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xd9020811),
+      builder: (viewer) => _PropViewer(
+        i,
+        outfit['Accessory']!,
+        take: _accessoryAct(s, i),
+        onTake: i.numAt('owned') > 0 && _kindOf(i).slot == null
+            ? null
+            : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
       ),
     );
   }

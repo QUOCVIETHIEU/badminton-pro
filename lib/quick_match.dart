@@ -10,14 +10,14 @@ class _QuickMatch extends Match {
   /// The name on the player's back; a guest has none.
   String name = '';
 
-  // Tier 7 Solstice: Aero Force, Glide Endure, Chevron Force, Wrap Endure.
+  // Tier 7 Solstice: Aero Force, Glide Endure, Chevron Force, and wristbands.
   // Keep this preset usable on web, where the career database isn't loaded.
   late final Outfit outfit = {
     for (final (slot, shape, detail) in const [
       ('Racket', 'Aero', 4),
       ('Shoes', 'Glide', 7),
       ('Kit', 'Chevron', 8),
-      ('Accessory', 'Wrap', 9),
+      ('Wristband', 'wristband', 9),
     ])
       slot: (
         base: 0x101522,

@@ -35,7 +35,8 @@ class _MeshBuffers {
 /// turned and scaled onto the court gives [toCourt] and its [camera]
 /// instead, which places every point without a call for each. A printed
 /// kit comes from its [sheet] of so many pixels, and with [shine] its metal
-/// thread answers the light.
+/// thread answers the light. An accessory by itself is a [prop], with a
+/// print of its own all over.
 void drawBody(
   Canvas canvas,
   Body body,
@@ -45,6 +46,7 @@ void drawBody(
   bool mirrored = false,
   bool shine = false,
   int? sheet,
+  Finish? prop,
   CourtCamera? camera,
   P Function(P)? toCourt,
 }) {
@@ -60,8 +62,16 @@ void drawBody(
   final kit = bare ? null : body.outfit?['Kit'];
   final shoes = bare ? null : body.outfit?['Shoes'];
   sheet ??= body.detail ? _KitPrint.close : _KitPrint.court;
-  final print = bare ? null : _KitPrint.of(kit, sheet, shoes: shoes);
-  if (print != null) _wear(body, buffers, sheet, mirrored);
+  final print = bare
+      ? null
+      : prop != null
+      ? _PropPrint.of(prop, sheet)
+      : _KitPrint.of(kit, sheet, shoes: shoes);
+  if (print != null) {
+    prop != null
+        ? _wrap(body, buffers, sheet)
+        : _wear(body, buffers, sheet, mirrored);
+  }
   if (camera != null && toCourt != null) {
     final o = toCourt(const P(0, 0));
     final u = toCourt(const P(1, 0)) - o,
@@ -183,7 +193,9 @@ void drawBody(
   mesh.dispose();
   if (!shine || print == null) return;
   // What answers the light on top: metal thread, and the sheen of satin.
-  final foil = _KitPrint.of(kit, sheet, shoes: shoes, foil: true)!;
+  final foil = prop != null
+      ? _PropPrint.of(prop, sheet, foil: true)
+      : _KitPrint.of(kit, sheet, shoes: shoes, foil: true)!;
   final lamps = [
     (eye + P(mirrored ? .75 : -.75, 0, .62)).unit,
     (eye + P(mirrored ? -.95 : .95, 0, .10)).unit,
@@ -221,6 +233,18 @@ void drawBody(
     ..drawVertices(gleam, BlendMode.modulate, Paint()..shader = foil)
     ..restore();
   gleam.dispose();
+}
+
+/// Lays the print of an accessory on it, [sheet] pixels a side.
+void _wrap(Body body, _MeshBuffers buffers, int sheet) {
+  if (buffers.cloth.length < 2 * body.points.length) {
+    buffers.cloth = Float32List(buffers.xy.length);
+  }
+  for (final (:start, :at, shoe: _) in body.cloth) {
+    for (var k = 0; k < at.length; k++) {
+      buffers.cloth[2 * start + k] = at[k] * sheet;
+    }
+  }
 }
 
 /// Lays the print of [body]'s kit on its cloth, [sheet] pixels a side, and

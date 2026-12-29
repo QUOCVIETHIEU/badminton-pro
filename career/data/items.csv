@@ -65,31 +65,21 @@ K62,Kit,Vesper Raglan Endure,6,Legendary,3310,0,0,11,0,Raglan,5A2FB0/FF8FB8,Orbi
 K70,Kit,Solstice Fade Force,7,Mythic,3490,0,0,10,0,Fade,101522/D8FE50,Arc,6,0
 K71,Kit,Solstice Raglan Line,7,Mythic,3670,0,0,11,0,Raglan,D5DBE2/D8FE4F,Slash,7,0
 K72,Kit,Solstice Chevron Endure,7,Mythic,3850,0,0,12,0,Chevron,15181F/FFD166,Orbit,8,0
-A00,Accessory,Yard Band,0,Starter,0,0,0,0,0,Band,334155/E2E8F0,Arc,4,0
-A10,Accessory,Mica Wrap Force,1,Common,1,0,0,0,0,Wrap,045D67/7FFFD4,Arc,7,0
-A11,Accessory,Mica Sleeve Line,1,Common,1,0,0,0,0,Sleeve,045D67/7FFFD4,Slash,8,0
-A12,Accessory,Mica Tape Endure,1,Common,1,0,0,0,0,Tape,045D67/7FFFD4,Orbit,9,0
-A20,Accessory,Kite Sleeve Force,2,Uncommon,4,0,0,0,0,Sleeve,203358/FAB55C,Arc,1,0
-A21,Accessory,Kite Tape Line,2,Uncommon,5,0,0,0,0,Tape,203358/FAB55C,Slash,2,0
-A22,Accessory,Kite Band Endure,2,Uncommon,5,0,0,0,0,Band,203358/FAB55C,Orbit,3,0
-A30,Accessory,Gale Tape Force,3,Rare,14,0,0,0,0,Tape,711B46/FF92A9,Arc,4,0
-A31,Accessory,Gale Band Line,3,Rare,15,0,0,0,0,Band,711B46/FF92A9,Slash,5,0
-A32,Accessory,Gale Wrap Endure,3,Rare,16,0,0,0,0,Wrap,711B46/FF92A9,Orbit,6,0
-A40,Accessory,Fjord Band Force,4,Epic,54,0,0,0,0,Band,005C95/A3EEFF,Arc,7,0
-A41,Accessory,Fjord Wrap Line,4,Epic,57,0,0,0,0,Wrap,005C95/A3EEFF,Slash,8,0
-A42,Accessory,Fjord Sleeve Endure,4,Epic,60,0,0,0,0,Sleeve,005C95/A3EEFF,Orbit,9,0
-A50,Accessory,Comet Wrap Force,5,Elite,168,0,0,0,0,Wrap,8F290D/FFDB66,Arc,1,0
-A51,Accessory,Comet Sleeve Line,5,Elite,178,0,0,0,0,Sleeve,8F290D/FFDB66,Slash,2,0
-A52,Accessory,Comet Tape Endure,5,Elite,188,0,0,0,0,Tape,8F290D/FFDB66,Orbit,3,0
-A60,Accessory,Vesper Sleeve Force,6,Legendary,540,0,0,0,0,Sleeve,251954/DAB6FF,Arc,4,0
-A61,Accessory,Vesper Tape Line,6,Legendary,572,0,0,0,0,Tape,251954/DAB6FF,Slash,5,0
-A62,Accessory,Vesper Band Endure,6,Legendary,605,0,0,0,0,Band,251954/DAB6FF,Orbit,6,0
-A70,Accessory,Solstice Tape Force,7,Mythic,1400,0,0,0,0,Tape,101522/D8FE50,Arc,7,0
-A71,Accessory,Solstice Band Line,7,Mythic,1484,0,0,0,0,Band,101522/D8FE50,Slash,8,0
-A72,Accessory,Solstice Wrap Endure,7,Mythic,1568,0,0,0,0,Wrap,101522/D8FE50,Orbit,9,0
 R80,Racket,Eclipse Noir,8,Immortal,12000,14,14,0,0,Aero,050507/FFF1C9,Arc,9,0
 K80,Kit,Eclipse Noir,8,Immortal,6000,0,0,14,0,Panel,050507/FFF1C9,Arc,9,0
 S80,Shoes,Eclipse Noir,8,Immortal,7400,0,0,0,0,Dash,050507/FFF1C9,Arc,9,14
+X01,Accessory,Tackline Overgrip,5,Elite,120,0,0,0,0,grip,F2F7F5/35D3A4,Mark,5,0
+X02,Accessory,Torrent Wristbands,5,Elite,230,0,0,0,0,wristband,0D1C54/35A8FF,Mark,5,0
+X03,Accessory,Halo Headband,5,Elite,340,0,0,0,0,headband,15171D/F0274B,Mark,5,0
+X04,Accessory,Drift Towel,5,Elite,450,0,0,0,0,towel,F5EFE0/14284F,Mark,5,0
+X06,Accessory,Basin Flask,6,Legendary,560,0,0,0,0,flask,131B33/D98A5E,Mark,5,0
+X07,Accessory,Tendon Arm sleeves,6,Legendary,670,0,0,0,0,sleeves,272B37/A06BFF,Mark,5,0
+X08,Accessory,Anchor Ankle brace,6,Legendary,780,0,0,0,0,ankle,2A2F3C/FF6A1F,Mark,5,0
+X09,Accessory,Pillar Knee brace,6,Legendary,890,0,0,0,0,knee,171A22/24CDF0,Mark,5,0
+X10,Accessory,Dock Shoe bag,7,Mythic,1000,0,0,0,0,shoeBag,142550/E0A08C,Mark,5,0
+X11,Accessory,Vital Smart band,7,Mythic,1110,0,0,0,0,smartBand,0D0F13/C8F53C,Mark,5,0
+X12,Accessory,Armory Backpack,7,Mythic,1220,0,0,0,0,racketBag,0E3A44/D9A94E,Mark,5,0
+X05,Accessory,Voyager Tour bag,7,Mythic,1330,0,0,0,0,tourBag,F1F3F7/E8274A,Mark,5,0
 D0,Drink,Citrus Boost,1,Common,8,0,0,0,10,Bottle,045D67/7FFFD4,Drop,1,0
 D1,Drink,Mint Boost,2,Uncommon,17,0,0,0,18,Bottle,203358/FAB55C,Drop,2,0
 D2,Drink,Berry Boost,3,Rare,28,0,0,0,25,Bottle,711B46/FF92A9,Drop,3,0

@@ -90,7 +90,7 @@ void main() {
           const classes = {
             'Shoes': ['Basic', 'Rare', 'Mythic', 'All gear'],
             'Kit': <String>[],
-            'Accessory': <String>[],
+            'Accessory': ['Elite', 'Mythic', 'All gear'],
             'Drink': <String>[],
             'Racket': [
               'Rare',
@@ -109,8 +109,7 @@ void main() {
               await settle();
             }
           }
-          // The club's loan racket is not for sale; the cheapest is $750.
-          expect(find.text('Yard Oval'), findsNothing);
+          // The club's loan racket has no price; the cheapest is $750.
           expect(find.textContaining(r'$750'), findsOneWidget);
           Finder arrow(IconData icon) => find.widgetWithIcon(InkWell, icon);
           expect(arrow(Icons.chevron_left_rounded), findsNothing);
