@@ -30,15 +30,50 @@ enum _ShopStyle {
       };
 }
 
+/// What an accessory is for. Each kind has a single design, so these tabs
+/// say more than its rarity.
+enum _GearUse {
+  worn('On the body', Icons.accessibility_new_rounded, (
+    Color(0xffa8fff0),
+    Color(0xff149c8c),
+    Color(0xff064a45),
+  )),
+  bags('Bags', Icons.backpack_rounded, (
+    Color(0xffffd9a0),
+    Color(0xffcf7a1c),
+    Color(0xff6b3605),
+  )),
+  courtside('Courtside', Icons.water_drop_rounded, (
+    Color(0xffd3ccff),
+    Color(0xff6a5ae0),
+    Color(0xff2b2080),
+  ));
+
+  const _GearUse(this.label, this.icon, this.colors);
+  final String label;
+  final IconData icon;
+
+  /// Light, middle and deep, as in [_rarityLook].
+  final (Color, Color, Color) colors;
+
+  static _GearUse of(RowData item) => switch (_kindOf(item)) {
+    _Kind.shoeBag || _Kind.racketBag || _Kind.tourBag => bags,
+    _Kind(slot: != null) => worn,
+    _ => courtside,
+  };
+}
+
 /// What the Store shows and in which order. Null shows everything.
 class _ShopFilter {
   const _ShopFilter({
-    this.rarity,
+    this.group,
     this.play,
     this.affordable = false,
     this.order = _Order.cheap,
   });
-  final String? rarity;
+
+  /// The chosen tab on the left, one of [groups].
+  final String? group;
   final _ShopStyle? play;
   final bool affordable;
   final _Order order;
@@ -47,36 +82,42 @@ class _ShopFilter {
     'Basic', 'Rare', 'Epic', 'Elite', 'Legendary', 'Mythic', 'Immortal', //
   ];
 
-  /// The three plain rarities share one tab.
-  static String group(RowData item) =>
-      rarities.contains(item['rarity']) ? item.str('rarity') : 'Basic';
+  static final groups = [...rarities, for (final u in _GearUse.values) u.label];
 
-  _ShopFilter withRarity(String? rarity) => _ShopFilter(
-    rarity: rarity,
+  /// The tab of an item: what an accessory is for, the rarity of all other
+  /// gear. The three plain rarities share one tab.
+  static String groupOf(RowData item) => item['category'] == 'Accessory'
+      ? _GearUse.of(item).label
+      : rarities.contains(item['rarity'])
+      ? item.str('rarity')
+      : 'Basic';
+
+  _ShopFilter withGroup(String? group) => _ShopFilter(
+    group: group,
     play: play,
     affordable: affordable,
     order: order,
   );
   _ShopFilter withPlay(_ShopStyle? play) => _ShopFilter(
-    rarity: rarity,
+    group: group,
     play: play,
     affordable: affordable,
     order: order,
   );
   _ShopFilter withOrder(_Order order) => _ShopFilter(
-    rarity: rarity,
+    group: group,
     play: play,
     affordable: affordable,
     order: order,
   );
   _ShopFilter flipAffordable() => _ShopFilter(
-    rarity: rarity,
+    group: group,
     play: play,
     affordable: !affordable,
     order: order,
   );
 
-  /// Everything but the rarity, so the tabs can count what they would show.
+  /// Everything but the group, so the tabs can count what they would show.
   List<RowData> loose(List<RowData> items, int money) => [
     for (final i in items)
       if ((play == null ||
@@ -103,7 +144,7 @@ class _ShopFilter {
   }
 
   @override
-  String toString() => '$rarity/$play/$affordable/$order';
+  String toString() => '$group/$play/$affordable/$order';
 }
 
 /// One dark glass bar that holds filter buttons side by side.
@@ -263,15 +304,15 @@ extension _ShopFilters on _CareerMenuState {
   // ignore: invalid_use_of_protected_member
   void _filter(_ShopFilter next) => setState(() => filter = next);
 
-  /// The rarities on the left; on the right the style, what the money
+  /// The rarities on the left, or what accessories are for; on the right the style, what the money
   /// reaches and the order. Shrinks as one on narrow phones.
   Widget _filters(Season s, List<RowData> all, List<RowData> loose) {
     final racket = category == 'Racket';
     const plain = (Color(0xffd6ecff), Color(0xff2f7fb8), Color(0xff123b63));
     const sum = (Color(0xffefffb4), Color(0xff8fbf1f), Color(0xff3f5c06));
     final groups = [
-      for (final r in _ShopFilter.rarities)
-        if (all.any((i) => _ShopFilter.group(i) == r)) r,
+      for (final g in _ShopFilter.groups)
+        if (all.any((i) => _ShopFilter.groupOf(i) == g)) g,
     ];
     return LayoutBuilder(
       builder: (_, c) => FittedBox(
@@ -287,31 +328,37 @@ extension _ShopFilters on _CareerMenuState {
                 _FilterTab(
                   label: 'All gear',
                   count: loose.length,
-                  on: filter.rarity == null || !groups.contains(filter.rarity),
+                  on: filter.group == null || !groups.contains(filter.group),
                   colors: plain,
-                  onPressed: () => _filter(filter.withRarity(null)),
+                  onPressed: () => _filter(filter.withGroup(null)),
                 ),
-                for (final r in groups)
+                for (final g in groups)
                   () {
-                    final (rank, light, middle, deep) = _rarityLook(r);
+                    final on = filter.group == g;
                     final count = loose
-                        .where((i) => _ShopFilter.group(i) == r)
+                        .where((i) => _ShopFilter.groupOf(i) == g)
                         .length;
+                    final use = category == 'Accessory'
+                        ? _GearUse.values.firstWhere((u) => u.label == g)
+                        : null;
+                    final (rank, light, middle, deep) = _rarityLook(g);
                     return _FilterTab(
-                      label: r,
+                      label: g,
                       count: count,
-                      lead: _Blade(
-                        filter.rarity == r
-                            ? white
-                            : rank == 6
-                            ? light
-                            : middle,
-                      ),
-                      on: filter.rarity == r,
+                      lead: use != null
+                          ? Icon(use.icon, size: 15, color: on ? white : light)
+                          : _Blade(
+                              on
+                                  ? white
+                                  : rank == 6
+                                  ? light
+                                  : middle,
+                            ),
+                      on: on,
                       colors: (light, middle, deep),
-                      onPressed: count == 0 && filter.rarity != r
+                      onPressed: count == 0 && !on
                           ? null
-                          : () => _filter(filter.withRarity(r)),
+                          : () => _filter(filter.withGroup(g)),
                     );
                   }(),
               ]),

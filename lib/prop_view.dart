@@ -90,7 +90,7 @@ class _PropViewerState extends State<_PropViewer>
 
   @override
   Widget build(BuildContext context) {
-    final tier = widget.item.numAt('tier').toInt();
+    final tier = _classOf(widget.item);
     return _ViewerCase(
       tier: tier,
       closeUp: shot.aside < .5,

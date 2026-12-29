@@ -83,7 +83,13 @@ abstract final class _RacketBagSheet {
   static final zip = _bit(.01, .87, .72, .025);
   static final pocket = _bit(.75, .01, .24, .33);
   static final puller = _bit(.75, .54, .10, .04);
-  static final shoulder = _bit(.87, .54, .12, .44);
+  static final shoulder = _bit(.87, .64, .12, .34);
+  static final collar = _bit(.01, .91, .72, .075);
+  static final cap = _bit(.75, .36, .15, .15);
+  static final lining = _bit(.92, .36, .07, .15);
+  static final patch = _bit(.87, .54, .12, .08);
+  static final grip = _bit(.75, .60, .10, .17);
+  static final grip2 = _bit(.75, .79, .10, .17);
 }
 
 abstract final class _TourSheet {
@@ -1285,28 +1291,27 @@ class _PropPainter extends _KitPainter {
         poly([(m + .135, .10), (m - .02, .44), (m - .30, .52)], close: false),
         .0026,
       );
-      for (var k = 1; k < 5; k++) {
+      for (var k = 1; k < 4; k++) {
         final by = .012 * k;
         thread(
           poly([
-            (m + .135 - by * 1.3, .185), (m - .02 - by * 1.3, .44 - by * .9), //
+            (m + .081 - by * 1.3, .218), (m - .02 - by * 1.3, .44 - by * .9), //
             (m - .22, .4965 - by * 1.25),
           ], close: false),
           .0036 - k * .0007,
         );
       }
-      _mark(Offset(m - .066, .262), .040);
+      _mark(Offset(m - .074, .276), .036);
       // The reinforced foot and crown.
       _over(_band(.755, .3), tint(0x071317));
       thread(_row(.754), .0022);
       _seam(_row(.766), _metal[1]);
-      _over(_band(-.1, .270), tint(0x071317));
-      thread(_row(.171), .0022);
-      _seam(_row(.160), _metal[1]);
+      _over(_band(-.1, .292), tint(0x071317));
+      _seam(_row(.176), _metal[1]);
     });
     _on(
       _RacketBagSheet.zip,
-      .66,
+      .76,
       .016,
       () => _teeth(_metal[2], tint(0x081519)),
     );
@@ -1358,6 +1363,60 @@ class _PropPainter extends _KitPainter {
       ]) {
         _seam(poly([(x, -.01), (x, h + .01)], close: false), _metal[1]);
       }
+    });
+    _on(_RacketBagSheet.patch, .062, .049, () {
+      _ground([tint(0x0a1c22)], sheen: .05);
+      _seam(
+        Path()..addRRect(
+          RRect.fromLTRBR(
+            .008,
+            .008,
+            w - .008,
+            h - .008,
+            const Radius.circular(.004),
+          ),
+        ),
+        _metal[1],
+      );
+    });
+    _on(_RacketBagSheet.collar, .46, .052, () {
+      weave(.0042);
+      // A ribbon of ribbed satin binds the rim, sewn down along its edge.
+      _over(_band(-.1, .1165), tint(0x030c0f));
+      _over(_band(-.1, .1155), tint(0x23727c));
+      if (!foil) {
+        final ribs = Path();
+        for (var x = 0.0; x < w; x += .0017) {
+          ribs
+            ..moveTo(x, -.01)
+            ..lineTo(x, .0155);
+        }
+        c.drawPath(ribs, _pen(.0006, tint(0x15525b), 0));
+      }
+      _seam(_row(.0122), _metal[1], wide: .0008, gap: .0036);
+    });
+    _on(_RacketBagSheet.lining, .10, .05, () => _ground([tint(0x03090c)]));
+    // Tape wound round each grip, one turn over the other.
+    for (final (at, tape, edge) in [
+      (_RacketBagSheet.grip, tint(0xf1efe8), tint(0xa9a498)),
+      (_RacketBagSheet.grip2, tint(0x1b8f98), tint(0x0a4a52)),
+    ]) {
+      _on(at, .10, .155, () {
+        _ground([tape], sheen: .05);
+        for (var y = -.022; y < h + .022; y += .022) {
+          line(
+            poly([(-.01, y - .0022), (w + .01, y + .0242)], close: false),
+            .0016,
+            edge,
+          );
+        }
+        _over(_band(-.1, .108), tint(0x0b1114));
+        thread(_row(.0085), .0016);
+      });
+    }
+    _on(_RacketBagSheet.cap, .036, .036, () {
+      _ground([tint(0x0b1114)]);
+      _mark(Offset(w / 2, h / 2), .0105);
     });
   }
 

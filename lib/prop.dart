@@ -362,7 +362,7 @@ enum _Kind {
     .10,
     'Smartband',
   ),
-  racketBag('Backpack', 'Carbon twill', 'Holds 4', .66, .16, -.10),
+  racketBag('Backpack', 'Carbon twill', 'Holds 4', .60, .30, -.10),
   tourBag('Tour bag', 'Pearl leather', 'Holds 6', .62, .26, -.36);
 
   const _Kind(
@@ -1194,6 +1194,8 @@ enum _Kind {
   }
 
   // ── Racket bag ────────────────────────────────────────────────────────
+  // As tall as 55 cm at this size, so a racket stands in it head down with
+  // no more than its grip out of the mouth on top.
   static void _racketBag(_Prop p) {
     const high = .315, soft = .050;
     double z(double v) => _box(v, .1, .1, high, soft).$3;
@@ -1202,8 +1204,8 @@ enum _Kind {
       final t = v.clamp(0.0, 1.0);
       final h = z(t);
       // A little wider at the top, where the heads go.
-      final w = _table(const [(-.315, .118), (.02, .140), (.315, .136)], h);
-      final d = _table(const [(-.315, .078), (.05, .096), (.315, .086)], h);
+      final w = _table(const [(-.315, .124), (-.10, .140), (.315, .136)], h);
+      final d = _table(const [(-.315, .080), (.05, .098), (.315, .092)], h);
       final (a, b, _) = _box(t, w, d, high, soft);
       final (x, y) = _round(u, a, b, 4.2, 1.5);
       // Two compartments, parted by a seam down each side.
@@ -1229,25 +1231,54 @@ enum _Kind {
       square: 7,
       lift: .010,
     );
-    // Zips of the two compartments, and their pullers.
+    // The zip of the main compartment goes up one side, over the front and
+    // down the other side, so that the whole front folds open.
+    const around = .90, down = .94, side = .205, over = .192, bend = .045;
+    const foot = .760, rise = foot - over - bend, arc = bend * pi / 2;
+    const half = rise + arc + side - bend;
+    (Offset, Offset) zip(double t) {
+      final far = (2 * t - 1).abs(), s = t < .5 ? -1.0 : 1.0;
+      final go = (1 - far) * half;
+      final (at, way) = go < rise
+          ? (Offset(side, foot - go), const Offset(0, 1))
+          : go < rise + arc
+          ? () {
+              final a = (go - rise) / bend;
+              return (
+                Offset(
+                  side - bend + bend * cos(a),
+                  over + bend - bend * sin(a),
+                ),
+                Offset(-sin(a), cos(a)),
+              );
+            }()
+          : (Offset(half - go, over), const Offset(-1, 0));
+      return (Offset(at.dx * s, at.dy), Offset(way.dy * s, way.dx));
+    }
+
+    p.sheet(
+      220,
+      8,
+      (t, s) {
+        final (at, out) = zip(t);
+        final x = 2 * s - 1, q = at + out * (.0085 * x);
+        final (u, v) = (.5 + q.dx / around, q.dy / down);
+        return f(u, v) +
+            _Prop._out(f, u, v, core(v)) *
+                (.0062 * pow(1 - pow(x.abs(), 6), .5) - .0012);
+      },
+      _RacketBagSheet.zip,
+      core: (_) => _at(0, 0, 0),
+      uv: (t, s) => Offset(1 - (2 * t - 1).abs(), s),
+      lift: .005,
+    );
     for (final s in [-1.0, 1.0]) {
       p
-        ..strip(
-          80,
-          8,
-          f,
-          (t) => (.5 + s * .228, .16 + .68 * t),
-          (.0095, 0),
-          .0062,
-          _RacketBagSheet.zip,
-          core: core,
-          lift: .005,
-        )
         ..strip(
           10,
           16,
           f,
-          (t) => (.5 + s * .228 - .009 + .018 * t, .275),
+          (t) => (.5 + s * .228 - .009 + .018 * t, .345),
           (0, .030),
           .0140,
           _RacketBagSheet.puller,
@@ -1270,19 +1301,104 @@ enum _Kind {
           rows: 60,
         );
     }
+    // Patches where the straps are sewn on.
+    for (final s in [-1.0, 1.0]) {
+      p.strip(
+        12,
+        14,
+        f,
+        (t) => (s * .074 - .034 + .068 * t, .728),
+        (0, .026),
+        .0150,
+        _RacketBagSheet.patch,
+        core: core,
+        ends: true,
+        lift: .012,
+      );
+    }
+    // Something to carry it by, at the back.
     p.cord(
       [
-        _at(-.052, 0, .306), _at(-.050, 0, .336), _at(-.030, 0, .356), //
-        _at(0, 0, .360), _at(.030, 0, .356), _at(.050, 0, .336),
-        _at(.052, 0, .306),
+        _at(-.050, -.066, .300), _at(-.048, -.070, .330), //
+        _at(-.030, -.073, .350), _at(0, -.074, .355),
+        _at(.030, -.073, .350), _at(.048, -.070, .330),
+        _at(.050, -.066, .300),
       ],
-      .0165,
-      .0058,
+      .0130,
+      .0050,
       _RacketBagSheet.shoulder,
       up: const P(0, 0, 1),
       n: 4,
       rows: 60,
     );
+    // The open mouth of the racket compartment, its rim bound in cloth.
+    P mouth(double u, double v) {
+      // The binding is folded over the edge and stands out a little.
+      final fold = .0026 * (1 - _ease3(.27, .33, v));
+      final (x, y) = _round(
+        u,
+        .098 - .006 * v + fold,
+        .036 - .003 * v + fold,
+        3,
+        2.6,
+      );
+      return _at(x, y - .012, .352 - .052 * v);
+    }
+
+    P middle(double v) => _at(0, -.012, .352 - .052 * v);
+    p
+      ..shell(
+        96,
+        26,
+        mouth,
+        .0072,
+        _RacketBagSheet.collar,
+        core: middle,
+        lining: _RacketBagSheet.lining,
+      )
+      ..sheet(
+        48,
+        6,
+        (u, v) {
+          final (x, y) = _round(u, .090 * v, .029 * v, 3, 2.6);
+          return _at(x, y - .012, .3185);
+        },
+        _RacketBagSheet.lining,
+        core: (_) => _at(0, 0, .2),
+        round: true,
+      );
+    // Two rackets stand in it, crossed a little: grips out, heads down.
+    for (final (s, y, top, on) in [
+      (-1.0, -.022, .474, _RacketBagSheet.grip),
+      (1.0, -.004, .462, _RacketBagSheet.grip2),
+    ]) {
+      P axis(double z) => _at(s * .060 * (z + .18), y, z);
+      P skin(double u, double v) {
+        final z = top - (top - .319) * v, far = top - z;
+        // Eight soft sides, thicker toward the end.
+        final a = (u - .5) * 2 * pi;
+        final r =
+            (.0152 + .0026 * (1 - _ease3(.004, .034, far))) *
+            (1 + .022 * cos(8 * a)) *
+            (1 - .10 * pow(max(0, 1 - far / .003), 2));
+        return axis(z) + _at(sin(a) * r, cos(a) * r, 0);
+      }
+
+      p
+        ..sheet(32, 48, skin, on, core: (v) => axis(.4), round: true)
+        ..sheet(
+          32,
+          5,
+          (u, v) => axis(top).mix(skin(u, 0), v) + _at(0, 0, .002 * (1 - v)),
+          _RacketBagSheet.cap,
+          core: (_) => axis(top - .1),
+          round: true,
+          uv: (u, v) {
+            final a = (u - .5) * 2 * pi;
+            return Offset(.5 + .5 * v * sin(a), .5 + .5 * v * cos(a));
+          },
+        );
+    }
   }
 
   // ── Tour bag ──────────────────────────────────────────────────────────

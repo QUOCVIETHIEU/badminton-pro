@@ -50,7 +50,7 @@ class _RacketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tier = item.numAt('tier').toInt();
+    final tier = _classOf(item);
     final metal = _classMetal(tier);
     final name = _gearName(item);
     final pad = tight ? 11.0 : 16.0;
@@ -96,7 +96,7 @@ class _RacketCard extends StatelessWidget {
                 builder: (_, c) => Align(
                   alignment: Alignment.topLeft,
                   child: _RarityBadge(
-                    item.str('rarity'),
+                    _badgeOf(item),
                     size: min(13, c.maxWidth * .047),
                     inset: pad + 1,
                   ),

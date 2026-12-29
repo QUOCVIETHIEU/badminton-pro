@@ -41,7 +41,7 @@ class _ViewerCase extends StatelessWidget {
     height: 36,
     child: FilledButton(
       style: _classButton(
-        item.numAt('tier').toInt(),
+        _classOf(item),
         shape: const _Lean(),
       ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
       onPressed: take,
@@ -167,7 +167,7 @@ class _GearPlate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = _gearName(item), cut = name.indexOf(' ');
-    final tier = item.numAt('tier').toInt(), light = _classLight(tier);
+    final tier = _classOf(item), light = _classLight(tier);
     Widget effect(String label, String value) => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
@@ -196,7 +196,7 @@ class _GearPlate extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _RarityBadge(item.str('rarity'), size: 10, inset: 16),
+                  _RarityBadge(_badgeOf(item), size: 10, inset: 16),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Align(

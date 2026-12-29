@@ -95,7 +95,7 @@ class _PurchaseDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
-    final tier = item.numAt('tier').toInt(), metal = _classMetal(max(1, tier));
+    final tier = _classOf(item), metal = _classMetal(max(1, tier));
     final extra = item['category'] == 'Accessory';
     final drawn = item['category'] != 'Drink';
     final name = _gearName(item);
@@ -311,11 +311,7 @@ class _PurchaseDialog extends StatelessWidget {
                 Positioned(
                   left: 1,
                   top: 24,
-                  child: _RarityBadge(
-                    item.str('rarity'),
-                    size: 11.5,
-                    inset: 18,
-                  ),
+                  child: _RarityBadge(_badgeOf(item), size: 11.5, inset: 18),
                 ),
               ],
             ),

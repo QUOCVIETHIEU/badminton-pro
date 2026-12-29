@@ -15,12 +15,12 @@ extension _Shop on _CareerMenuState {
   Widget _shop(Season s) {
     final all = s.items.where((i) => i['category'] == category).toList();
     final loose = filter.loose(all, s.money);
-    // A rarity this kind of gear does not have falls back to all of it.
-    final rarity = filter.rarity;
-    final known = all.any((i) => _ShopFilter.group(i) == rarity);
+    // A group this kind of gear does not have falls back to all of it.
+    final group = filter.group;
+    final known = all.any((i) => _ShopFilter.groupOf(i) == group);
     final list = filter.withOrder(_order).sorted([
       for (final i in loose)
-        if (!known || _ShopFilter.group(i) == rarity) i,
+        if (!known || _ShopFilter.groupOf(i) == group) i,
     ]);
     if (category == 'Racket') {
       // Ready before the shelf slides to them.
@@ -107,9 +107,7 @@ extension _Shop on _CareerMenuState {
     final note = owned ? '   ×${item['owned']}' : '';
     final button = FilledButton(
       style: _classButton(
-        extra && owned && s.wears(item) && !idle
-            ? 0
-            : item.numAt('tier').toInt(),
+        extra && owned && s.wears(item) && !idle ? 0 : _classOf(item),
       ),
       onPressed: idle ? null : () => _acquire(s, item),
       // One line always: a long price shrinks instead of wrapping.
@@ -403,6 +401,16 @@ class _ProductMesh extends CustomPainter {
   bool shouldRepaint(_ProductMesh old) =>
       old.category != category || old.finish != finish || old.accent != accent;
 }
+
+/// The class whose metal and buttons an item wears. Accessories are not
+/// ranked, so all of them share the finest.
+int _classOf(RowData item) =>
+    item['category'] == 'Accessory' ? 7 : item.numAt('tier').toInt();
+
+/// The word on an item's badge: its rarity, or what an accessory is for.
+String _badgeOf(RowData item) => item['category'] == 'Accessory'
+    ? _GearUse.of(item).label
+    : item.str('rarity');
 
 _Kind _kindOf(RowData item) => _Kind.of(item.str('shape'));
 

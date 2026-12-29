@@ -891,6 +891,9 @@ Affordable|Đủ tiền mua
 Nothing here fits your money yet|Chưa có món nào vừa túi tiền
 Nothing matches these filters|Không có món nào hợp bộ lọc
 Clear filters|Xóa bộ lọc
+On the body|Đeo trên người
+Bags|Túi & balo
+Courtside|Đồ dùng bên sân
 Not now|Để sau
 Racket needed|Cần vợt
 or better|trở lên

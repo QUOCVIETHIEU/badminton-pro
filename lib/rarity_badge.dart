@@ -1,6 +1,6 @@
 part of 'main.dart';
 
-/// A rarity's rank and its light, middle and deep colour.
+/// The rank of a badge's word and its light, middle and deep colour.
 (int, Color, Color, Color) _rarityLook(Object? rarity) => switch (rarity) {
   'Rare' => (
     1,
@@ -38,13 +38,20 @@ part of 'main.dart';
     const Color(0xff2a241b),
     const Color(0xff000000),
   ),
-  _ => (
-    0,
-    const Color(0xffe3ebf5),
-    const Color(0xff6b7f9a),
-    const Color(0xff263448),
-  ),
+  _ => _useLook(rarity),
 };
+
+/// The same for what an accessory is for, which has no rank: two blades each.
+/// Anything else is plain.
+(int, Color, Color, Color) _useLook(Object? word) {
+  for (final use in _GearUse.values) {
+    if (use.label == word) {
+      final (light, middle, deep) = use.colors;
+      return (3, light, middle, deep);
+    }
+  }
+  return const (0, Color(0xffe3ebf5), Color(0xff6b7f9a), Color(0xff263448));
+}
 
 /// The rarity of an item as a slanted plate of lacquered metal. It grows out
 /// of the edge it stands on and ends in blades, more of them the rarer the

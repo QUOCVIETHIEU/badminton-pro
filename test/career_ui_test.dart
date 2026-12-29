@@ -90,7 +90,7 @@ void main() {
           const classes = {
             'Shoes': ['Basic', 'Rare', 'Mythic', 'All gear'],
             'Kit': <String>[],
-            'Accessory': ['Elite', 'Mythic', 'All gear'],
+            'Accessory': ['On the body', 'Bags', 'Courtside', 'All gear'],
             'Drink': <String>[],
             'Racket': [
               'Rare',
