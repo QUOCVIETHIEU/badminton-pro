@@ -73,7 +73,11 @@ SoundCue strikeSound(
 }
 
 class CourtAudio {
+  /// Android's own player, which starts sounds away from the drawing thread.
+  static const _channel = MethodChannel('rally_court/sounds');
+
   final _pools = <String, Future<AudioPool>>{};
+  final _loaded = <String, Future<int>>{};
   final _alternate = <CourtClip>{};
   bool _disposed = false;
   late final Future<bool> _indoor = _hasIndoorBank();
@@ -121,20 +125,15 @@ class CourtAudio {
     final pool = await AudioPool.create(
       source: AssetSource(name),
       maxPlayers: 1,
-      playerMode: _android ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
-      audioContext: _android
-          ? AudioContext(
-              android: const AudioContextAndroid(
-                contentType: AndroidContentType.sonification,
-                usageType: AndroidUsageType.game,
-                audioFocus: AndroidAudioFocus.none,
-              ),
-            )
-          : null,
     );
     _quiet(pool);
     return pool;
   });
+
+  Future<int> _load(String name) => _loaded.putIfAbsent(
+    name,
+    () async => (await _channel.invokeMethod<int>('load', 'assets/$name'))!,
+  );
 
   Future<void> warmUp() async {
     // Prepare the primary bank first, then the alternate recordings.
@@ -145,9 +144,10 @@ class CourtAudio {
         if (clip == CourtClip.floor && second) continue;
         final name = clip.fileName(second, indoor: indoor);
         try {
-          await _pool(name);
+          await (_android ? _load(name) : _pool(name));
         } catch (error) {
           _pools.remove(name);
+          _loaded.remove(name);
           debugPrint('Cannot prepare $name: $error');
         }
       }
@@ -162,20 +162,27 @@ class CourtAudio {
     final name = clip.fileName(second, indoor: await _indoor);
     if (_disposed || !enabled) return;
     try {
-      final pool = await _pool(name);
-      if (_disposed || !enabled) return;
-      final stop = await pool.start(volume: cue.volume);
-      _quiet(pool);
-      // Android SoundPool has no completion callback.
       if (_android) {
+        final id = await _load(name);
+        if (_disposed || !enabled) return;
+        final stream = await _channel.invokeMethod<int>('play', {
+          'id': id,
+          'volume': cue.volume,
+        });
+        // Android SoundPool has no completion callback.
         final ms = switch (clip) {
           CourtClip.applause => 1900,
           CourtClip.sigh => 1450,
           _ => 630,
         };
         await Future<void>.delayed(Duration(milliseconds: ms));
-        if (!_disposed) await stop();
+        await _channel.invokeMethod<void>('stop', stream);
+        return;
       }
+      final pool = await _pool(name);
+      if (_disposed || !enabled) return;
+      await pool.start(volume: cue.volume);
+      _quiet(pool);
     } catch (error) {
       debugPrint('Cannot play $name: $error');
     }
@@ -192,5 +199,13 @@ class CourtAudio {
       }
     }
     _pools.clear();
+    for (final pending in _loaded.values.toList()) {
+      try {
+        await _channel.invokeMethod<void>('unload', await pending);
+      } catch (error) {
+        debugPrint('Cannot release court audio: $error');
+      }
+    }
+    _loaded.clear();
   }
 }

@@ -8,6 +8,8 @@ final _studioBuffers = _MeshBuffers();
 class _MeshBuffers {
   static const slots = 8192;
   final counts = Int32List(slots);
+  // The faces that show: where each starts among all, and how far it is.
+  var shown = Int32List(0);
   var bins = Int32List(0);
   var order = Uint16List(0);
   var xy = Float32List(0);
@@ -25,6 +27,7 @@ class _MeshBuffers {
       seen = Uint8List(n);
     }
     if (bins.length < f) {
+      shown = Int32List(f);
       bins = Int32List(f);
       order = Uint16List(3 * f);
     }
@@ -67,11 +70,12 @@ void drawBody(
       : prop != null
       ? _PropPrint.of(prop, sheet)
       : _KitPrint.of(kit, sheet, shoes: shoes);
-  if (print != null) {
-    prop != null
-        ? _wrap(body, buffers, sheet)
-        : _wear(body, buffers, sheet, mirrored);
-  }
+  final laid = print == null
+      ? null
+      : prop != null
+      ? _wrap(body, buffers, sheet)
+      : _wear(body, sheet, mirrored);
+  final ex = eye.x, ey = eye.y, ez = eye.z;
   if (camera != null && toCourt != null) {
     final o = toCourt(const P(0, 0));
     final u = toCourt(const P(1, 0)) - o,
@@ -87,6 +91,7 @@ void drawBody(
       final f = focal / (range + ahead * y - vertical * z);
       positions[i] = left + x * f;
       positions[i + 1] = top - (vertical * y + ahead * z) * f;
+      depth[i >> 1] = a * ex + b * ey + c * ez;
     }
   } else {
     for (int i = 0; i < n; i++) {
@@ -94,10 +99,9 @@ void drawBody(
       positions[2 * i] = xy.dx;
       positions[2 * i + 1] = xy.dy;
     }
-  }
-  final ex = eye.x, ey = eye.y, ez = eye.z;
-  for (int i = 0, k = 0; i < n; i++, k += 3) {
-    depth[i] = points[k] * ex + points[k + 1] * ey + points[k + 2] * ez;
+    for (int i = 0, k = 0; i < n; i++, k += 3) {
+      depth[i] = points[k] * ex + points[k + 1] * ey + points[k + 2] * ez;
+    }
   }
   // A sleeve lies over the shirt it is sewn to.
   for (final (:start, :end, :by) in body.lifts) {
@@ -106,27 +110,25 @@ void drawBody(
     }
   }
   // Stable back-to-front counting sort with half-millimetre depth bins.
-  final counts = buffers.counts, bins = buffers.bins;
-  int first = counts.length, last = -1;
-  final count = body.faces.length;
-  for (int i = 0, k = 0; i < count; i++, k += 3) {
+  final counts = buffers.counts, bins = buffers.bins, shown = buffers.shown;
+  int first = counts.length, last = -1, showing = 0;
+  final corners = 3 * body.faces.length;
+  for (int k = 0; k < corners; k += 3) {
     final a = faces[k], b = faces[k + 1], c = faces[k + 2];
     final x = positions[2 * a], y = positions[2 * a + 1];
     // Reflection reverses projected triangle winding, including the strings.
     final area =
         (positions[2 * b] - x) * (positions[2 * c + 1] - y) -
         (positions[2 * b + 1] - y) * (positions[2 * c] - x);
-    if (mirrored ? area <= 0 : area >= 0) {
-      bins[i] = -1;
-      continue;
-    }
+    if (mirrored ? area <= 0 : area >= 0) continue;
     final place = 3200.5 + (depth[a] + depth[b] + depth[c]) * (2000 / 3);
     final bin = place <= 0
         ? 0
         : place >= _MeshBuffers.slots
         ? _MeshBuffers.slots - 1
         : place.toInt();
-    bins[i] = bin;
+    shown[showing] = k;
+    bins[showing++] = bin;
     seen[a] = seen[b] = seen[c] = 1;
     counts[bin] += 3;
     if (bin < first) first = bin;
@@ -140,7 +142,8 @@ void drawBody(
     final x = normals[k], y = normals[k + 1], z = normals[k + 2];
     var diffuse = x * lx + y * ly + z * lz;
     if (diffuse < 0) diffuse = 0;
-    var grazing = 1 - (x * ex + y * ey + z * ez).abs();
+    final facing = x * ex + y * ey + z * ez;
+    var grazing = facing < 0 ? 1 + facing : 1 - facing;
     if (grazing < 0) grazing = 0;
     final edge = z > -.2 ? grazing * grazing * (z + .2) * 38 : 0.0;
     final shade = bright ? .84 + .21 * diffuse : .49 + .61 * diffuse + .085 * z;
@@ -162,13 +165,12 @@ void drawBody(
     size += length;
   }
   final indices = buffers.order;
-  for (int i = 0; i < count; i++) {
-    final bin = bins[i];
-    if (bin < 0) continue;
+  for (int i = 0; i < showing; i++) {
+    final bin = bins[i], k = shown[i];
     final base = counts[bin];
-    indices[base] = faces[3 * i];
-    indices[base + 1] = faces[3 * i + 1];
-    indices[base + 2] = faces[3 * i + 2];
+    indices[base] = faces[k];
+    indices[base + 1] = faces[k + 1];
+    indices[base + 2] = faces[k + 2];
     counts[bin] = base + 3;
   }
   // Clean for the next body, which finds only zeros.
@@ -179,9 +181,9 @@ void drawBody(
     ui.VertexMode.triangles,
     Float32List.sublistView(positions, 0, 2 * n),
     colors: Int32List.sublistView(colors, 0, n),
-    textureCoordinates: print == null
+    textureCoordinates: laid == null
         ? null
-        : Float32List.sublistView(buffers.cloth, 0, 2 * n),
+        : Float32List.sublistView(laid, 0, 2 * n),
     indices: Uint16List.sublistView(indices, 0, size),
   );
   // Colours shade the print; all that is not cloth lies on its white spot.
@@ -224,7 +226,7 @@ void drawBody(
     ui.VertexMode.triangles,
     Float32List.sublistView(positions, 0, 2 * n),
     colors: Int32List.sublistView(colors, 0, n),
-    textureCoordinates: Float32List.sublistView(buffers.cloth, 0, 2 * n),
+    textureCoordinates: Float32List.sublistView(laid!, 0, 2 * n),
     indices: Uint16List.sublistView(indices, 0, size),
   );
   // On a layer of its own, so an arm in front still hides it.
@@ -236,7 +238,7 @@ void drawBody(
 }
 
 /// Lays the print of an accessory on it, [sheet] pixels a side.
-void _wrap(Body body, _MeshBuffers buffers, int sheet) {
+Float32List _wrap(Body body, _MeshBuffers buffers, int sheet) {
   if (buffers.cloth.length < 2 * body.points.length) {
     buffers.cloth = Float32List(buffers.xy.length);
   }
@@ -245,18 +247,58 @@ void _wrap(Body body, _MeshBuffers buffers, int sheet) {
       buffers.cloth[2 * start + k] = at[k] * sheet;
     }
   }
+  return buffers.cloth;
+}
+
+/// Where the points of a body lie on the print of its kit. That goes by how
+/// the body is put together, not by its pose, so it holds from one frame to
+/// the next: of these the last few are kept.
+typedef _Laid = ({
+  List<Cloth> cloth,
+  int points,
+  int sheet,
+  bool alone,
+  bool mirrored,
+  Float32List at,
+});
+final _laid = <_Laid>[];
+
+bool _alike(List<Cloth> a, List<Cloth> b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i].start != b[i].start || !identical(a[i].at, b[i].at)) return false;
+  }
+  return true;
 }
 
 /// Lays the print of [body]'s kit on its cloth, [sheet] pixels a side, and
 /// leaves the cloth itself white under it.
-void _wear(Body body, _MeshBuffers buffers, int sheet, bool mirrored) {
-  final n = body.points.length;
-  if (buffers.cloth.length < 2 * n) {
-    buffers.cloth = Float32List(buffers.xy.length);
+Float32List _wear(Body body, int sheet, bool mirrored) {
+  final n = body.points.length, tints = body.colors.raw;
+  for (final (:start, :at, shoe: _) in body.cloth) {
+    tints.fillRange(start, start + at.length ~/ 2, 0xffffff);
   }
-  final on = buffers.cloth, tints = body.colors.raw;
-  // Shoes by themselves have the whole sheet.
   final alone = body.outfit?['Kit'] == null;
+  for (final l in _laid) {
+    if (l.points == n &&
+        l.sheet == sheet &&
+        l.alone == alone &&
+        l.mirrored == mirrored &&
+        _alike(l.cloth, body.cloth)) {
+      return l.at;
+    }
+  }
+  final on = Float32List(2 * n);
+  if (_laid.length > 11) _laid.removeAt(0);
+  _laid.add((
+    cloth: [...body.cloth],
+    points: n,
+    sheet: sheet,
+    alone: alone,
+    mirrored: mirrored,
+    at: on,
+  ));
+  // Shoes by themselves have the whole sheet.
   final shoeScale = alone ? 1 / ShoeSheet.side : ShoeSheet.onKit.scale;
   final shoeX = alone ? 0.0 : ShoeSheet.onKit.x;
   final shoeY = alone ? 0.0 : ShoeSheet.onKit.y;
@@ -269,8 +311,6 @@ void _wear(Body body, _MeshBuffers buffers, int sheet, bool mirrored) {
     on[i + 1] = blankY;
   }
   for (final (:start, :at, :shoe) in body.cloth) {
-    final count = at.length ~/ 2;
-    tints.fillRange(start, start + count, 0xffffff);
     if (shoe) {
       for (int k = 0, i = 2 * start; k < at.length; k += 2, i += 2) {
         var x = at[k], y = at[k + 1];
@@ -299,6 +339,7 @@ void _wear(Body body, _MeshBuffers buffers, int sheet, bool mirrored) {
       on[i + 1] = y * sheet;
     }
   }
+  return on;
 }
 
 class Studio extends CustomPainter {

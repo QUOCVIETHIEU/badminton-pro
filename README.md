@@ -146,7 +146,7 @@ To rebuild locally, obtain both recordings from the [badminton collection](https
 
 The 20 fallback stereo clips use seven contacts from [Badminton.wav by 13FPanska_Marval_Lukas](https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379325/) (CC0). The mix keeps the recorded reflections, attenuates frame knocks and brings out the short string attack. To rebuild the clips and preview, install FFmpeg, NumPy and SciPy, download the [HQ MP3](https://cdn.freesound.org/previews/379/379325_7020229-hq.mp3) and run `python3 tool/court_audio.py /path/to/379325_7020229-hq.mp3`.
 
-`lib/court_audio.dart` preloads the clips and alternates two takes per sound. It selects a sound at contact using the resolved shot, contact height, backhand stance, effort and landing depth.
+`lib/court_audio.dart` preloads the clips and alternates two takes per sound. On Android, `CourtSounds.kt` plays them away from the main thread; other systems use audioplayers. It selects a sound at contact using the resolved shot, contact height, backhand stance, effort and landing depth.
 
 ## Implementation
 

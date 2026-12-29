@@ -330,6 +330,8 @@ class Arena extends CustomPainter {
     oval(at(0, 0, _socketHeight), scale * .072, scale * .043, navy);
   }
 
+  /// The paint of a shadow for each strength, a point from middle to edge.
+  static final _shades = <int, Paint>{};
   void shadow(
     Offset center,
     double radius,
@@ -340,11 +342,11 @@ class Arena extends CustomPainter {
     final c = canvas ?? this.c;
     c.save();
     c.translate(center.dx, center.dy);
-    c.scale(1, ratio);
-    final bounds = Rect.fromCircle(center: Offset.zero, radius: radius);
+    c.scale(radius, radius * ratio);
+    const bounds = Rect.fromLTRB(-1, -1, 1, 1);
     c.drawOval(
       bounds,
-      Paint()
+      _shades[opacity] ??= Paint()
         ..shader = RadialGradient(
           colors: [Color.fromARGB(opacity, 0, 18, 28), const Color(0x0000121c)],
         ).createShader(bounds),

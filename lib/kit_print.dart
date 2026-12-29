@@ -578,7 +578,7 @@ class _KitPainter {
   }
 
   /// Where the mark sits on the back, just above the shorts, and its size.
-  static const _markAt = .468, _markSize = .044;
+  static const _markAt = .468, _markSize = .036;
 
   void _tell(Rect area, _Part part, int side) {
     switch (tier) {

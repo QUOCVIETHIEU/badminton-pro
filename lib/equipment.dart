@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'model.dart';
 
 const serveDuration = .21;
@@ -23,6 +24,9 @@ final holdingHand =
     serviceCork(-serveDuration) +
     serveTail * (featherHeight * heldScale) +
     const P(-.084, 0, .017);
+
+/// How the skirt of the shuttle waves, for each number of points round it.
+final _ridges = <int, Float64List>{};
 
 extension Equipment on Body {
   void heldShuttle(P cork) => shuttlecock(cork, serveTail, size: heldScale);
@@ -69,18 +73,34 @@ extension Equipment on Body {
       0xe2decd,
       segments: 16,
     );
-    final offset = faces.length;
-    surface(detail ? 128 : 64, 4, (j, t) {
-      final ridge = cos(16 * t);
-      final z = [.038, .047, .077, .082 + .0016 * ridge][j];
-      final radius = [.019, .022, .032, .033][j] + .0008 * ridge;
-      return at(spin + t + .14 * j / 3, z, radius);
-    }, (j, t) => cos(16 * t) < -.8 ? 0xbacbd2 : 0xfffef5);
+    final offset = faces.length, count = detail ? 128 : 64;
+    final ridges = _ridges[count] ??= Float64List.fromList([
+      for (int i = 0; i < count; i++) cos(16 * (i * 2 * pi / count)),
+    ]);
+    final start = points.length;
+    var k = points.extend(4 * count), c = colors.extend(4 * count);
+    final p = points.raw, tint = colors.raw;
+    for (int j = 0; j < 4; j++) {
+      for (int i = 0; i < count; i++) {
+        final ridge = ridges[i];
+        final z = j == 3 ? .082 + .0016 * ridge : const [.038, .047, .077][j];
+        final radius = const [.019, .022, .032, .033][j] + .0008 * ridge;
+        final a = spin + i * 2 * pi / count + .14 * j / 3;
+        final x = cos(a) * radius, y = sin(a) * radius;
+        p[k++] = cork.x + (n.x * z + right.x * x + forward.x * y) * size;
+        p[k++] = cork.y + (n.y * z + right.y * x + forward.y * y) * size;
+        p[k++] = cork.z + (n.z * z + right.z * x + forward.z * y) * size;
+        tint[c++] = ridge < -.8 ? 0xbacbd2 : 0xfffef5;
+      }
+    }
+    sew(start, count, 4);
     // The shuttle is hollow and the feather interiors are visible during flips.
-    final count = faces.length;
-    for (int i = offset; i < count; i++) {
-      final (a, b, c) = faces[i];
-      faces.add((a, c, b));
+    final outer = 3 * offset, size3 = 3 * (faces.length - offset);
+    final inner = faces.extend(size3 ~/ 3), face = faces.raw;
+    for (int i = 0; i < size3; i += 3) {
+      face[inner + i] = face[outer + i];
+      face[inner + i + 1] = face[outer + i + 2];
+      face[inner + i + 2] = face[outer + i + 1];
     }
   }
 

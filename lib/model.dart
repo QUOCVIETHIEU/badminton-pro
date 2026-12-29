@@ -5,6 +5,14 @@ import 'dart:math';
 import 'dye.dart';
 part 'shoe.dart';
 
+/// [v] kept from 0 to 1. Much quicker than [num.clamp], which matters for
+/// what is done for every point of a body.
+double _share(double v) => v < 0
+    ? 0
+    : v > 1
+    ? 1
+    : v;
+
 class P {
   final double x, y, z;
   const P(this.x, this.y, [this.z = 0]);
@@ -353,25 +361,27 @@ class _Fit {
     return (x, y, x.cross(y).unit);
   }();
 
-  /// [q], or where it comes out if it is inside the shirt.
-  P outside(P q) {
-    if (along.z < .15) return q;
-    final o = q - pelvis;
-    var f = o.z / along.z, x = 0.0, y = 0.0, cy = 1.0, sy = 0.0, cr = 1.0;
+  /// Moves the point at [k] of [p] out of the shirt if it is inside.
+  void outside(Float64List p, int k) {
+    if (along.z < .15) return;
+    final ox = p[k] - pelvis.x,
+        oy = p[k + 1] - pelvis.y,
+        oz = p[k + 2] - pelvis.z;
+    var f = oz / along.z, x = 0.0, y = 0.0, cy = 1.0, sy = 0.0, cr = 1.0;
     var sr = 0.0;
-    for (int k = 0; k < 2; k++) {
-      if (f < 0 || f > 1.1) return q;
+    for (int turn = 0; turn < 2; turn++) {
+      if (f < 0 || f > 1.1) return;
       final a = _angle(f);
       cy = cos(a) * d;
       sy = sin(a) * d;
       cr = cos(roll * f) * scale;
       sr = sin(roll * f) * scale * d;
-      final dx = o.x - along.x * f, dy = o.y - along.y * f;
+      final dx = ox - along.x * f, dy = oy - along.y * f;
       x = (dx * cy + dy * sy) / cr;
       y = -dx * sy + dy * cy;
-      if (k == 0) f = (o.z - x * sr) / along.z;
+      if (turn == 0) f = (oz - x * sr) / along.z;
     }
-    if (f < 0 || f > 1.1) return q;
+    if (f < 0 || f > 1.1) return;
     var i = 0;
     while (f > _Shirt.shape[i + 1].$1) {
       i++;
@@ -381,10 +391,12 @@ class _Fit {
     final w = a.$2 + (b.$2 - a.$2) * u + .004;
     final h = a.$3 + (b.$3 - a.$3) * u + .004;
     final level = sqrt(x * x / (w * w) + y * y / (h * h));
-    if (level >= 1 || level < .3) return q;
+    if (level >= 1 || level < .3) return;
     final by = 1 / level - 1;
     final mx = x * by * cr, my = y * by;
-    return q + P(mx * cy - my * sy, mx * sy + my * cy, x * by * sr);
+    p[k] += mx * cy - my * sy;
+    p[k + 1] += mx * sy + my * cy;
+    p[k + 2] += x * by * sr;
   }
 }
 
@@ -563,6 +575,9 @@ class Body {
     _sew(offset, count, rows);
   }
 
+  /// See [_sew].
+  void sew(int offset, int count, int rows) => _sew(offset, count, rows);
+
   static final _fine = <(List<Ring>, int), List<Ring>>{};
 
   /// A printed sleeve or leg close up: more rings, each gap cut in [parts],
@@ -666,12 +681,9 @@ class Body {
     for (int i = 0, k = from; i < shape.length; i += 7, k += 3) {
       final ux = shape[i], uy = shape[i + 1], uz = shape[i + 2];
       final lz = shape[i + 5];
-      // Inside the sock the leg is a little slimmer than it.
-      final hidden = arm || lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
-      final lx = shape[i + 3] * side * hidden, ly = shape[i + 4] * hidden;
+      final lx = shape[i + 3] * side, ly = shape[i + 4];
       final w = shape[i + 6];
-      final size = arm ? 1.0 : .62 + .38 * ((uz - .53) / .17).clamp(0.0, 1.0);
-      final m = uy * size, n = ux * side * size;
+      final m = uy, n = ux * side;
       final px = a.x + upper.x * uz + y.x * m - x.x * n,
           py = a.y + upper.y * uz + y.y * m - x.y * n,
           pz = a.z + upper.z * uz + y.z * m - x.z * n;
@@ -750,10 +762,33 @@ class Body {
     for (final end in ends) {
       final long = arm ? .009 : .013;
       const rows = [-1.0, -.96, -.36, -.3, .3, .36, .96, 1.0];
-      surface(detail ? 40 : 14, rows.length, (j, t) {
+      final round = detail ? 40 : 14;
+      final (cosine, sine) = _circle(round);
+      final offset = points.length, main = worn.body, edge = worn.edge;
+      var k = points.extend(round * rows.length);
+      final tone = colors.extend(round * rows.length);
+      final p = points.raw;
+      final _Reach(:heart, :along, :left, :right, :back, :front) = end;
+      final y = end.y;
+      final mu = (left + right) / 2, mv = (back + front) / 2;
+      final wu = (right - left) / 2, wv = (front - back) / 2;
+      for (int j = 0; j < rows.length; j++) {
         final out = j == 0 || j == rows.length - 1 ? .0005 : .0035;
-        return end.on(t, out) + end.along * (rows[j] * long);
-      }, (j, t) => j > 2 && j < 5 || arm ? worn.edge : worn.body);
+        final r = rows[j] * long;
+        final ax = along.x * r, ay = along.y * r, az = along.z * r;
+        for (int i = 0; i < round; i++) {
+          final u = mu + (wu + out) * cosine[i], v = mv + (wv + out) * sine[i];
+          p[k++] = heart.x + x.x * u + y.x * v + ax;
+          p[k++] = heart.y + x.y * u + y.y * v + ay;
+          p[k++] = heart.z + x.z * u + y.z * v + az;
+        }
+        colors.raw.fillRange(
+          tone + j * round,
+          tone + (j + 1) * round,
+          j > 2 && j < 5 || arm ? edge : main,
+        );
+      }
+      _sew(offset, round, rows.length);
     }
     lifts.add((start: straps, end: points.length, by: .006));
     if (!arm) {
@@ -986,17 +1021,20 @@ class Body {
     final down = (along - out * along.dot(out)).unit;
     final ahead = down.cross(across);
     _stride = max(_stride, ((-down.z - .92) / -.22).clamp(0.0, 1.0));
-    final weights = Float64List(count * rows);
+    final weights = Float64List(count * rows), p = points.raw;
     for (int j = 0; j < rows; j++) {
       final (f, w, h) = cut[j];
       final u = ((f - .19) / .21).clamp(0.0, 1.0);
       final close = 1 - u * u * (3 - 2 * u);
       if (f > .5) break;
       final centre = hip + along * f, far = (centre - middle).dot(out);
-      for (int i = 0; i < count; i++) {
-        final k = start + j * count + i, o = points[k] - centre;
-        final x = o.dot(out), y = o.dot(ahead);
+      for (int i = 0, k = 3 * (start + j * count); i < count; i++, k += 3) {
+        final px = p[k] - centre.x,
+            py = p[k + 1] - centre.y,
+            pz = p[k + 2] - centre.z;
+        final x = px * out.x + py * out.y + pz * out.z;
         if (x >= 0) continue;
+        final y = px * ahead.x + py * ahead.y + pz * ahead.z;
         // From the front (or the back) of the thigh round to its inside.
         final round = atan2(-x / w, y.abs() / h) / (pi / 2);
         // First flat to the seam, then back along it.
@@ -1004,7 +1042,10 @@ class Body {
         final deep = max(0.0, (round - .62) / .38);
         final nx = -far * flat;
         final ny = y.sign * h * (1 - .05 * flat * flat) * (1 - deep);
-        points[k] = points[k] + (out * (nx - x) + ahead * (ny - y)) * close;
+        final s = nx - x, t = ny - y;
+        p[k] += (out.x * s + ahead.x * t) * close;
+        p[k + 1] += (out.y * s + ahead.y * t) * close;
+        p[k + 2] += (out.z * s + ahead.z * t) * close;
         weights[j * count + i] = max(close, .5) * (1 - deep);
       }
     }
@@ -1015,12 +1056,21 @@ class Body {
       by: detail ? .010 : .030,
     ));
     _sew(start, count, rows, again: true);
+    final normal = normals.raw;
     // The cloth runs on over the seam, with only a soft crease there.
     for (int i = 0; i < weights.length; i++) {
       if (weights[i] == 0) continue;
-      final n = normals[start + i], inward = n.dot(out);
+      final k = 3 * (start + i);
+      final nx = normal[k], ny = normal[k + 1], nz = normal[k + 2];
+      final inward = nx * out.x + ny * out.y + nz * out.z;
       if (inward < 0) {
-        normals[start + i] = (n - out * (inward * .88 * weights[i])).unit;
+        final s = inward * .88 * weights[i];
+        final x = nx - out.x * s, y = ny - out.y * s, z = nz - out.z * s;
+        final length = sqrt(x * x + y * y + z * z);
+        final one = 1 / (length > 1e-9 ? length : 1e-9);
+        normal[k] = x * one;
+        normal[k + 1] = y * one;
+        normal[k + 2] = z * one;
       }
     }
   }
@@ -1063,17 +1113,24 @@ class Body {
     final u0 = turned(u), v0 = turned(v);
     final u1 = u0.dot(above), v1 = v0.dot(above);
     final u2 = u0.dot(ahead), v2 = v0.dot(ahead);
-    P on(Points of, double high, double round) {
+    // Reads what the shirt has there into [to] at [at].
+    void on(Float64List of, double high, double round, Float64List to, int at) {
       final row = shirt.rowAt(_Shirt.holeAt + _Shirt.holeTall * high);
       final t = side > 0
           ? _Shirt.holeWide * round
           : pi - _Shirt.holeWide * round;
       final c = (t / (2 * pi) * columns) % columns;
       final j = row.floor(), i = c.floor() % columns, k = (i + 1) % columns;
-      final a = fit.start + j * columns, b = a + columns, s = c - c.floor();
-      return of[a + i]
-          .mix(of[a + k], s)
-          .mix(of[b + i].mix(of[b + k], s), row - j);
+      final a = fit.start + j * columns, b = a + columns;
+      final s = c - c.floor(), r = row - j;
+      final ai = 3 * (a + i), ak = 3 * (a + k);
+      final bi = 3 * (b + i), bk = 3 * (b + k);
+      for (int m = 0; m < 3; m++) {
+        final low = of[ai + m], next = of[bi + m];
+        final near = low + (of[ak + m] - low) * s;
+        final over = next + (of[bk + m] - next) * s;
+        to[at + m] = near + (over - near) * r;
+      }
     }
 
     // From here on down it is a tube round the arm.
@@ -1090,54 +1147,96 @@ class Body {
           : kit;
       tint.fillRange(c + j * count, c + (j + 1) * count, tone);
     }
-    final edges = <P>[];
+    final p = points.raw, shade = normals.raw;
+    final edges = Float64List(3 * count), q = Float64List(9);
     for (int i = 0; i < count; i++) {
-      final e = u * cosine[i], n = v * sine[i];
-      var high = u1 * cosine[i] + v1 * sine[i];
-      var round = u2 * cosine[i] + v2 * sine[i];
+      final ci = cosine[i], si = sine[i];
+      final ex = u.x * ci, ey = u.y * ci, ez = u.z * ci;
+      final nx = v.x * si, ny = v.y * si, nz = v.z * si;
+      var high = u1 * ci + v1 * si;
+      var round = u2 * ci + v2 * si;
       final size = max(.2, sqrt(high * high + round * round));
       high /= size;
       round /= size;
-      final from = on(points, high, round);
-      edges.add(on(normals, high, round));
-      final to = fit.outside(shoulder + along * sewn + e * wide + n * deep);
+      on(p, high, round, q, 0);
+      on(shade, high, round, edges, 3 * i);
+      q[3] = shoulder.x + along.x * sewn + ex * wide + nx * deep;
+      q[4] = shoulder.y + along.y * sewn + ey * wide + ny * deep;
+      q[5] = shoulder.z + along.z * sewn + ez * wide + nz * deep;
+      fit.outside(q, 3);
+      final fx = q[0], fy = q[1], fz = q[2], tx = q[3], ty = q[4], tz = q[5];
       // It leaves the shirt the way the shirt runs, where that is its way.
-      final span = to - from, far = span.length, way = span * (1 / far);
-      final flow = (on(points, high * .8, round * .8) - from).unit;
-      final keep = max(0.0, flow.dot(way));
-      final leave = way.mix(flow, keep).unit * (far * 1.25),
-          reach = axis * (far * .8);
-      for (int j = 0; j < rows; j++) {
+      final sx = tx - fx, sy = ty - fy, sz = tz - fz;
+      final far = sqrt(sx * sx + sy * sy + sz * sz), each = 1 / far;
+      final wx = sx * each, wy = sy * each, wz = sz * each;
+      on(p, high * .8, round * .8, q, 6);
+      var gx = q[6] - fx, gy = q[7] - fy, gz = q[8] - fz;
+      final flow = 1 / max(1e-9, sqrt(gx * gx + gy * gy + gz * gz));
+      gx *= flow;
+      gy *= flow;
+      gz *= flow;
+      final keep = max(0.0, gx * wx + gy * wy + gz * wz);
+      var lx = wx + (gx - wx) * keep,
+          ly = wy + (gy - wy) * keep,
+          lz = wz + (gz - wz) * keep;
+      final leave = 1 / max(1e-9, sqrt(lx * lx + ly * ly + lz * lz));
+      final pull = far * 1.25, reach = far * .8;
+      lx = lx * leave * pull;
+      ly = ly * leave * pull;
+      lz = lz * leave * pull;
+      final rx = axis.x * reach, ry = axis.y * reach, rz = axis.z * reach;
+      // Over the hole there is no shirt to keep clear of.
+      final open = _share(1.6 * high + .3);
+      for (int j = 0, k = 3 * (sleeveStart + i); j < rows; j++) {
         final (f, w, h) = cut[j];
-        final P at;
+        final double x, y, z;
         if (f < sewn - 1e-9) {
           final s = (f - first) / (sewn - first), s2 = s * s, s3 = s2 * s;
-          at =
-              from * (2 * s3 - 3 * s2 + 1) +
-              leave * (s3 - 2 * s2 + s) +
-              to * (3 * s2 - 2 * s3) +
-              reach * (s3 - s2);
+          final a = 2 * s3 - 3 * s2 + 1, b = s3 - 2 * s2 + s;
+          final c = 3 * s2 - 2 * s3, d = s3 - s2;
+          x = fx * a + lx * b + tx * c + rx * d;
+          y = fy * a + ly * b + ty * c + ry * d;
+          z = fz * a + lz * b + tz * c + rz * d;
         } else {
-          at = shoulder + along * f + e * w + n * h;
+          x = shoulder.x + along.x * f + ex * w + nx * h;
+          y = shoulder.y + along.y * f + ey * w + ny * h;
+          z = shoulder.z + along.z * f + ez * w + nz * h;
         }
-        // Over the hole there is no shirt to keep clear of.
-        points[sleeveStart + j * count + i] = j == 0
-            ? at
-            : f < sewn
-            ? fit.outside(at).mix(at, (1.6 * high + .3).clamp(0.0, 1.0))
-            : fit.outside(at);
+        p[k] = x;
+        p[k + 1] = y;
+        p[k + 2] = z;
+        if (j > 0) {
+          fit.outside(p, k);
+          if (f < sewn) {
+            p[k] += (x - p[k]) * open;
+            p[k + 1] += (y - p[k + 1]) * open;
+            p[k + 2] += (z - p[k + 2]) * open;
+          }
+        }
+        k += 3 * count;
       }
     }
     _sew(sleeveStart, count, rows);
     // The light runs on over the seam.
+    final normal = normals.raw;
     for (int j = 0; j < rows; j++) {
       final s = (cut[j].$1 - first) / (sewn - first);
       if (s > .8) break;
       final u = s / .8, keep = 1 - u * u * (3 - 2 * u);
-      for (int i = 0; i < count; i++) {
-        final k = sleeveStart + j * count + i, n = normals[k], m = edges[i];
-        final w = keep * max(0.0, min(1.0, 2 * n.dot(m)));
-        normals[k] = n.mix(m, w).unit;
+      for (int m = 0, k = 3 * (sleeveStart + j * count); m < 3 * count;) {
+        final nx = normal[k], ny = normal[k + 1], nz = normal[k + 2];
+        final mx = edges[m], my = edges[m + 1], mz = edges[m + 2];
+        final w = keep * _share(2 * (nx * mx + ny * my + nz * mz));
+        final x = nx + (mx - nx) * w,
+            y = ny + (my - ny) * w,
+            z = nz + (mz - nz) * w;
+        final length = sqrt(x * x + y * y + z * z);
+        final one = 1 / (length > 1e-9 ? length : 1e-9);
+        normal[k] = x * one;
+        normal[k + 1] = y * one;
+        normal[k + 2] = z * one;
+        m += 3;
+        k += 3;
       }
     }
     lifts.add((
@@ -1608,7 +1707,7 @@ class Body {
         x *= 1 + jaw * lower + cheek * mid;
         z *= 1 + crown;
       }
-      final anchor = ((-z - .123) / .079).clamp(0.0, 1.0);
+      final anchor = _share((-z - .123) / .079);
       final ty = y * cl - z * sl;
       final px = head.x + x * cy - ty * sy,
           py = head.y + x * sy + ty * cy,
@@ -1789,7 +1888,22 @@ class Body {
       for (int i = 0; i < triangles.length; i++) {
         triangles[i] = index();
       }
+      if (k.isOdd) _slim(shape);
       _limbs.add((shape, triangles));
+    }
+  }
+
+  /// Makes the [shape] of a leg fit its clothes.
+  static void _slim(Float64List shape) {
+    for (int i = 0; i < shape.length; i += 7) {
+      final uz = shape[i + 2], lz = shape[i + 5];
+      final size = .62 + .38 * _share((uz - .53) / .17);
+      shape[i] *= size;
+      shape[i + 1] *= size;
+      // Inside the sock the leg is a little slimmer than it.
+      final hidden = lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
+      shape[i + 3] *= hidden;
+      shape[i + 4] *= hidden;
     }
   }
 
@@ -1925,10 +2039,10 @@ class _Reach {
 
   void add(P p) {
     final q = p - heart, u = q.dot(x), v = q.dot(y);
-    left = min(left, u);
-    right = max(right, u);
-    back = min(back, v);
-    front = max(front, v);
+    if (u < left) left = u;
+    if (u > right) right = u;
+    if (v < back) back = v;
+    if (v > front) front = v;
   }
 
   /// A point on it, [out] beyond the skin.
