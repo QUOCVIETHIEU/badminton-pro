@@ -48,10 +48,11 @@ items=[]
 series=['Yard','Mica','Kite','Gale','Fjord','Comet','Vesper','Solstice']
 rarities='Starter Common Uncommon Rare Epic Elite Legendary Mythic'.split()
 palettes=['334155/E2E8F0','045D67/7FFFD4','203358/FAB55C','711B46/FF92A9','005C95/A3EEFF','8F290D/FFDB66','251954/DAB6FF','101522/D8FE50']
-# The store sells no budget rackets: seven series from $750 to $3,650, each a
+# The store sells no budget rackets: seven series from $750 to $7,750, each a
 # step up in materials (see lib/racket_makes.dart). Prices by variant: Force,
-# Line, Endure, so a series ends with its Force. Tier 0 is the club's loan.
-racket_prices=[(0,),(830,790,750),(1090,1040,990),(1410,1350,1290),(1790,1720,1650),(2230,2140,2050),(2810,2700,2590),(3650,3470,3290)]
+# Line, Endure, so a series ends with its Force. Every racket costs $350 more
+# than the one before it. Tier 0 is the club's loan.
+racket_prices=[(0,)]+[tuple(750+350*(3*s+k) for k in (2,1,0)) for s in range(7)]
 racket_rarities='Starter Rare Rare Epic Epic Elite Legendary Mythic'.split()
 racket_base=[0,3,4,5,6,7,9,10]
 # Force, Line, Endure of each series; the store builds its model by these pairs.

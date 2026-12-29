@@ -18,6 +18,10 @@ List<Color> _classMetal(int tier) => switch (tier) {
   ],
 };
 
+/// The two top series are shown the way a fine watch is: dark cut
+/// stone, a thread of metal on a few of its edges, and nothing else.
+bool _isQuiet(int tier) => tier >= 6;
+
 /// A racket in the Store: a display case that shows its class before a word
 /// is read. The scene behind the racket tells the story of its series, and
 /// the frame, the marks and the light on it grow richer with the tier.
@@ -26,20 +30,12 @@ class _RacketCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.finish,
-    required this.color,
-    required this.note,
     required this.open,
     required this.button,
     required this.tight,
   });
   final RowData item;
   final Finish finish;
-
-  /// The colour of its rarity.
-  final Color color;
-
-  /// What follows the rarity, such as the price during an event.
-  final String note;
   final VoidCallback open;
   final Widget button;
   final bool tight;
@@ -48,20 +44,9 @@ class _RacketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tier = item.numAt('tier').toInt();
     final metal = _classMetal(tier);
-    final name = item.str('name'), cut = name.indexOf(' ');
-    Widget engraved(Widget child) => tier < 5
-        ? child
-        : ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (r) => LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [metal[0], metal[4], metal[1]],
-              stops: const [.1, .55, 1],
-            ).createShader(r),
-            child: child,
-          );
+    final name = item.str('name');
     final pad = tight ? 11.0 : 16.0;
+    final quiet = _isQuiet(tier);
     return Semantics(
       label: name,
       child: Stack(
@@ -70,7 +55,10 @@ class _RacketCard extends StatelessWidget {
           RepaintBoundary(
             child: CustomPaint(painter: _CasePainter(finish, tier, tight)),
           ),
-          if (tier >= 5) const IgnorePointer(child: _Gleam()),
+          if (tier >= 5)
+            IgnorePointer(
+              child: Opacity(opacity: quiet ? .4 : 1, child: const _Gleam()),
+            ),
           Material(
             type: MaterialType.transparency,
             child: InkWell(customBorder: _cut, onTap: open),
@@ -79,90 +67,26 @@ class _RacketCard extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(pad + 2, pad, pad + 2, pad),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                IgnorePointer(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 5,
-                    children: [
-                      _fit(
-                        DefaultTextStyle.merge(
-                          style: const TextStyle(
-                            shadows: [
-                              Shadow(color: Color(0xe6000000), blurRadius: 4),
-                              Shadow(color: Color(0xb3000000), blurRadius: 9),
-                            ],
-                          ),
-                          child: _caption('${item['rarity']}$note', color),
-                        ),
-                      ),
-                      if (tier > 0)
-                        CustomPaint(
-                          size: const Size(50, 5),
-                          painter: _PipPainter(tier, metal),
-                        ),
-                    ],
+              children: _words(tier, metal),
+            ),
+          ),
+          // From the edge of the case. Sized by the card, never by the word,
+          // so every rarity has the same height; the longest one still stops
+          // short of the racket's head.
+          Positioned.fill(
+            left: 1,
+            top: tight ? 17 : 22,
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (_, c) => Align(
+                  alignment: Alignment.topLeft,
+                  child: _RarityBadge(
+                    item.str('rarity'),
+                    size: min(13, c.maxWidth * .047),
+                    inset: pad + 1,
                   ),
                 ),
-                const Spacer(),
-                IgnorePointer(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: engraved(
-                              _fit(
-                                Text(
-                                  (cut < 0 ? name : name.substring(0, cut))
-                                      .toUpperCase(),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontStyle: FontStyle.italic,
-                                    fontSize: tight ? 19 : 25,
-                                    height: 1.15,
-                                    letterSpacing: 1.6,
-                                    color: white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const Icon(
-                            Icons.threed_rotation,
-                            color: _ice,
-                            size: 18,
-                          ),
-                        ],
-                      ),
-                      _fit(
-                        Text(
-                          cut < 0 ? '' : name.substring(cut + 1),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: tight ? 11.5 : 14,
-                            letterSpacing: .4,
-                            color: const Color(0xffd5dfeb),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: tight ? 3 : 6),
-                      _fit(
-                        _T(
-                          _itemStats(item),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: tight ? 11 : 13,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: tight ? 6 : 10),
-                SizedBox(height: tight ? 33 : 44, child: button),
-              ],
+              ),
             ),
           ),
         ],
@@ -170,60 +94,77 @@ class _RacketCard extends StatelessWidget {
     );
   }
 
-  /// The button: lime when it can be pressed, else dark glass edged in the
-  /// metal of the class, so a price out of reach still looks its worth.
-  static ButtonStyle buttonStyle(int tier) {
-    final metal = _classMetal(tier);
-    return FilledButton.styleFrom(
-      shape: _cut,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: lime,
-      foregroundColor: navy,
-      disabledBackgroundColor: const Color(0xa6050911),
-      disabledForegroundColor: tier == 0 ? _muted : metal[2],
-      side: BorderSide(color: metal[1].withAlpha(150)),
-      textStyle: const TextStyle(
-        fontWeight: FontWeight.w900,
-        fontStyle: FontStyle.italic,
-        fontSize: 14,
-      ),
+  /// The words of the case: the name, the numbers and the button, on the
+  /// dark floor.
+  List<Widget> _words(int tier, List<Color> metal) {
+    final small = TextStyle(
+      fontWeight: FontWeight.w500,
+      fontSize: tight ? 11 : 13.5,
+      letterSpacing: .3,
+      color: const Color(0xffc9ced8),
     );
-  }
-}
-
-/// Seven marks, as many of them lit as the racket's tier.
-class _PipPainter extends CustomPainter {
-  const _PipPainter(this.tier, this.metal);
-  final int tier;
-  final List<Color> metal;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wide = size.width / 7;
-    for (var k = 0; k < 7; k++) {
-      final x = k * wide, on = k < tier;
-      canvas.drawPath(
-        Path()..addPolygon([
-          Offset(x + 2, 0),
-          Offset(x + wide - .5, 0),
-          Offset(x + wide - 2.5, size.height),
-          Offset(x, size.height),
-        ], true),
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset.zero,
-            Offset(0, size.height),
-            on
-                ? [metal[0], metal[1]]
-                : const [Color(0x38ffffff), Color(0x20ffffff)],
+    Widget figure(String label, Object value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        _T(
+          label,
+          style: small.copyWith(
+            fontSize: tight ? 10 : 12,
+            color: const Color(0xff9298a6),
           ),
-      );
-    }
+        ),
+        Text(
+          '+$value',
+          style: small.copyWith(
+            fontWeight: FontWeight.w700,
+            color: metal[2],
+            fontFeatures: const [ui.FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+    return [
+      const Spacer(),
+      IgnorePointer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SeriesName(
+              item.str('name'),
+              tier,
+              size: tight ? 18 : 24,
+              end: const Icon(
+                Icons.threed_rotation,
+                color: Color(0xff9298a6),
+                size: 15,
+              ),
+            ),
+            Container(
+              height: .7,
+              margin: EdgeInsets.symmetric(vertical: tight ? 5 : 8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [metal[1], metal[1].withAlpha(0)],
+                ),
+              ),
+            ),
+            _fit(
+              Row(
+                spacing: tight ? 12 : 18,
+                children: [
+                  figure('Power', item['power']),
+                  figure('Accuracy', item['accuracy']),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      SizedBox(height: tight ? 7 : 11),
+      SizedBox(height: tight ? 31 : 42, child: button),
+    ];
   }
-
-  @override
-  bool shouldRepaint(_PipPainter old) => old.tier != tier;
 }
 
 /// A band of light that now and then crosses the richest cases.
@@ -308,26 +249,29 @@ class _GleamPainter extends CustomPainter {
 /// The case itself, painted once for each racket and size and then kept as a
 /// picture, so the shelf slides without drawing a mesh again.
 class _CasePainter extends CustomPainter {
-  _CasePainter(this.finish, this.tier, this.tight)
+  _CasePainter(this.finish, this.tier, this.tight, {this.bare = false})
     : super(repaint: _Gear.arrivals);
   final Finish finish;
   final int tier;
   final bool tight;
 
+  /// Only the racket and its scene: no room for words, no frame.
+  final bool bare;
+
   static const _kept = 24;
-  static final _cases = <(Finish, Size, double, bool), ui.Image>{};
+  static final _cases = <(Finish, Size, double, bool, bool), ui.Image>{};
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final key = (finish, size, sharp, tight);
+    final key = (finish, size, sharp, tight, bare);
     if (!_cases.containsKey(key) && !_Gear.ready(finish)) {
       // An empty case until the racket is built.
       _Gear.prepare(finish, urgent: true);
-      final shape = _cut.getOuterPath(Offset.zero & size);
+      final shape = _outline(size);
       canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
-      _frame(canvas, size, shape);
+      if (!bare) _frame(canvas, size, shape);
       return;
     }
     // Taken out and put back, so the oldest key is the one least used.
@@ -345,6 +289,11 @@ class _CasePainter extends CustomPainter {
   @override
   bool shouldRepaint(_CasePainter old) =>
       old.finish != finish || old.tight != tight;
+
+  Path _outline(Size size) {
+    final rect = Offset.zero & size;
+    return bare ? (Path()..addRect(rect)) : _cut.getOuterPath(rect);
+  }
 
   static ui.Image _picture(
     Size size,
@@ -366,8 +315,13 @@ class _CasePainter extends CustomPainter {
     // The racket is drawn larger and shrunk, which keeps its strings and
     // edges fine and even.
     final fine = min(sharp * 2.5, 3000 / size.longestSide);
-    final foot = tight ? 98.0 : 134.0;
-    final area = Rect.fromLTRB(6, 13, size.width - 10, size.height - foot + 2);
+    final quiet = _isQuiet(tier);
+    final foot = bare
+        ? 12.0
+        : tight
+        ? 108.0
+        : 144.0;
+    final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
     final racket = _picture(size, fine, (c) {
       (head, metre) = _paintRacket(
@@ -378,28 +332,30 @@ class _CasePainter extends CustomPainter {
         spin: .30,
         roll: null,
         density: fine / sharp,
-        glints: const [0, 0, 1, 1, 2, 3, 3, 4][tier],
+        glints: const [0, 0, 1, 1, 2, 3, 0, 0][tier],
       );
     });
     final from = Offset.zero & Size(racket.width + .0, racket.height + .0);
-    final rect = Offset.zero & size, shape = _cut.getOuterPath(rect);
+    final rect = Offset.zero & size, shape = _outline(size);
     final image = _picture(size, sharp, (c) {
       c
         ..save()
         ..clipPath(shape);
       _scene(c, size, head, metre);
       // Words and button stand on a dark floor.
-      c.drawRect(
-        rect,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            Offset(0, size.height - foot - 34),
-            Offset(0, size.height),
-            const [Color(0x00040810), Color(0xb8040810), Color(0xf0040810)],
-            const [0, .42, 1],
-          ),
-      );
-      if (tier >= 5) _corner(c, rect);
+      if (!bare) {
+        c.drawRect(
+          rect,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(0, size.height - foot - 34),
+              Offset(0, size.height),
+              const [Color(0x00040810), Color(0xdc040810), Color(0xf6040810)],
+              const [0, .42, 1],
+            ),
+        );
+      }
+      if (tier >= 5 && !quiet && !bare) _corner(c, rect);
       void lay(Offset by, Paint paint) => c.drawImageRect(
         racket,
         from,
@@ -422,10 +378,15 @@ class _CasePainter extends CustomPainter {
         Paint()
           ..blendMode = BlendMode.plus
           ..imageFilter = ui.ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5)
-          ..color = Color.fromRGBO(255, 255, 255, .16 + .05 * tier),
+          ..color = Color.fromRGBO(
+            255,
+            255,
+            255,
+            quiet ? .15 : .16 + .05 * tier,
+          ),
       );
       c.restore();
-      _frame(c, size, shape);
+      if (!bare) _frame(c, size, shape);
     });
     racket.dispose();
     return image;
@@ -495,21 +456,108 @@ class _CasePainter extends CustomPainter {
       c.drawPath(path, paint);
     }
 
+    // Broad facets of dark crystal, each lit by how it leans. Only the few
+    // edges that catch the lamp show a thread of the class metal.
+    void obsidian(Color lit, Color deep) {
+      const wide = 3, tall = 5;
+      final knots = [
+        for (var y = 0; y <= tall; y++)
+          for (var x = 0; x <= wide; x++)
+            P(
+              (x + (x % wide == 0 ? 0 : any(-.38, .38))) * size.width / wide,
+              (y + (y % tall == 0 ? 0 : any(-.38, .38))) * size.height / tall,
+              any(-1, 1) * size.width * .14,
+            ),
+      ];
+      Offset at(int k) => Offset(knots[k].x, knots[k].y);
+      final lamp = const P(.55, -.62, .56).unit;
+      final metal = _classMetal(tier);
+      c.drawRect(rect, Paint()..color = const Color(0xff02050b));
+      for (var y = 0; y < tall; y++) {
+        for (var x = 0; x < wide; x++) {
+          final k = y * (wide + 1) + x, down = k + wide + 1;
+          for (final f
+              in (x + y).isEven
+                  ? [
+                      [k, k + 1, down],
+                      [k + 1, down + 1, down],
+                    ]
+                  : [
+                      [k, k + 1, down + 1],
+                      [k, down + 1, down],
+                    ]) {
+            final a = knots[f[0]], b = knots[f[1]] - a, d = knots[f[2]] - a;
+            final n = P(
+              b.y * d.z - b.z * d.y,
+              b.z * d.x - b.x * d.z,
+              b.x * d.y - b.y * d.x,
+            ).unit;
+            final light = ease(.12, .98, n.dot(lamp));
+            final middle = (at(f[0]) + at(f[1]) + at(f[2])) / 3;
+            // Brighter at the side nearer the lamp, as polished stone is.
+            final reach = Offset(size.width * .22, -size.width * .24);
+            c.drawPath(
+              Path()..addPolygon([for (final v in f) at(v)], true),
+              Paint()
+                ..shader = ui.Gradient.linear(middle + reach, middle - reach, [
+                  Color.lerp(deep, lit, .06 + .62 * light * light)!,
+                  Color.lerp(const Color(0xff02050b), deep, .25 + .75 * light)!,
+                ]),
+            );
+            final from = at(f[0]), to = at(f[1]);
+            // Never behind the strings or the words at the top.
+            final clear =
+                [
+                  for (var s = 0; s <= 8; s++) from + (to - from) * (s / 8),
+                ].every(
+                  (o) =>
+                      (o - head).distance > metre * .17 &&
+                      (o.dy > size.height * .12 || o.dx > size.width * .5),
+                );
+            if (light > .62 && clear) {
+              c.drawLine(
+                from,
+                to,
+                Paint()
+                  ..strokeWidth = .7
+                  ..shader = ui.Gradient.linear(
+                    from,
+                    to,
+                    [
+                      metal[1].withValues(alpha: 0),
+                      metal[2].withValues(alpha: .75 * light),
+                      metal[1].withValues(alpha: 0),
+                    ],
+                    const [0, .4, 1],
+                  ),
+              );
+            }
+          }
+        }
+      }
+      // Mist behind the head lifts the racket off the stone, and the edges
+      // of the case sink into the dark.
+      glow(head, metre * .34, lit.withValues(alpha: .30));
+      wash(const [
+        Color(0x00000000), Color(0x00000000), Color(0xa6010308), //
+      ], reach: .95);
+    }
+
     switch (tier) {
       // A slab of green marble.
       case 1:
         wash(const [Color(0xff1d5e51), Color(0xff0b2f2a), Color(0xff051615)]);
-        for (var k = 0; k < 9; k++) {
+        for (var k = 0; k < 4; k++) {
           final path = vein(
             Offset(any(-20, size.width * .7), any(-10, size.height * .8)),
-            any(.5, 1.0),
-            22,
-            9,
-            .7,
+            any(.6, .9),
+            44,
+            8,
+            .28,
             soft: true,
           );
-          line(path, any(3, 8), const Color(0x16c8fff0), 5);
-          line(path, any(.4, 1.1), const Color(0x4de6fff8));
+          line(path, any(6, 14), const Color(0x1cc8fff0), 8);
+          line(path, any(.4, .8), const Color(0x38e6fff8));
         }
       // Two skies, cut corner to corner.
       case 2:
@@ -633,88 +681,16 @@ class _CasePainter extends CustomPainter {
           final o = spot();
           glow(o, any(1.2, 3.4), const Color(0xccffa838));
         }
-      // Night, with the moon rising behind the racket.
+      // Cut obsidian: midnight blue for Vesper, a colder teal for Solstice.
       case 6:
-        c.drawRect(
-          rect,
-          Paint()
-            ..shader = ui.Gradient.linear(
-              Offset.zero,
-              Offset(0, size.height),
-              const [
-                Color(0xff130a3a), Color(0xff3c1f8a), Color(0xffa8489c), //
-                Color(0xff1a0c2c),
-              ],
-              const [0, .36, .62, .9],
-            ),
-        );
-        for (var k = 0; k < 90; k++) {
-          final o = spot(), r = .25 + 1.1 * pow(dice.nextDouble(), 4);
-          c.drawCircle(
-            o,
-            r,
-            Paint()..color = white.withValues(alpha: any(.3, 1)),
-          );
-          if (r > .8) glow(o, r * 5, const Color(0x99e8d8ff));
-        }
-        final moon = head, size0 = metre * .156;
-        glow(moon, size0 * 1.7, const Color(0x80ffc4e4));
-        c.drawCircle(
-          moon,
-          size0,
-          Paint()
-            ..shader = ui.Gradient.linear(
-              moon - Offset(size0, size0),
-              moon + Offset(size0, size0),
-              const [Color(0xffffe9dd), Color(0xffd98a9a), Color(0xff4a2a7c)],
-              const [0, .4, .85],
-            ),
-        );
-        c.drawCircle(
-          moon + Offset(size0 * .10, size0 * .10),
-          size0 * .93,
-          Paint()..color = const Color(0xff1c0f4c),
-        );
-      // The eclipse: the head of the racket hides the sun.
+        obsidian(const Color(0xff223f86), const Color(0xff090f28));
       case 7:
-        wash(const [Color(0xff2e2712), Color(0xff0d0c0c), Color(0xff030507)]);
-        final r = metre * .152;
-        glow(head, r * 2.5, const Color(0x66ffc04a));
-        for (var k = 0; k < 110; k++) {
-          final a = any(0, 2 * pi), long = r * (1.15 + 1.5 * pow(any(0, 1), 3));
-          final from = head + Offset.fromDirection(a, r);
-          final to =
-              head + Offset.fromDirection(a + any(-.05, .05), long * 1.25);
-          c.drawLine(
-            from,
-            to,
-            Paint()
-              ..blendMode = BlendMode.plus
-              ..strokeWidth = any(.4, 1.8)
-              ..shader = ui.Gradient.linear(from, to, [
-                (k % 5 == 0 ? const Color(0xffe6ff7a) : const Color(0xffffcf5a))
-                    .withValues(alpha: any(.25, .8)),
-                const Color(0x00d8fe50),
-              ]),
-          );
-        }
-        final sun = Path()..addOval(Rect.fromCircle(center: head, radius: r));
-        line(sun, 9, const Color(0xaaffcf5a), 6);
-        c.drawPath(
-          sun,
-          Paint()
-            ..shader = ui.Gradient.radial(head, r, const [
-              Color(0xff10151c), Color(0xff05070a), //
-            ]),
-        );
-        line(sun, 2.2, const Color(0xfff1ffb0));
-        // The last of the sun, where the ring breaks.
-        final bead = head + Offset.fromDirection(-.75, r);
-        glow(bead, r * .55, const Color(0xffffffff));
+        obsidian(const Color(0xff1a5a74), const Color(0xff05141c));
       default:
         wash(const [Color(0xff34465e), Color(0xff16243a), Color(0xff0a1424)]);
     }
-    // One lamp from above, on every case.
+    if (_isQuiet(tier)) return;
+    // One lamp from above, on every other case.
     glow(
       Offset(size.width * .8, -size.height * .05),
       size.width * .8,
@@ -771,23 +747,16 @@ class _CasePainter extends CustomPainter {
         ..color = Color.fromARGB(alpha, 255, 255, 255)
         ..shader = polish(flip),
     );
-    final thick = const [1.0, 1.2, 1.4, 1.7, 2.0, 2.6, 2.8, 3.2][tier];
+    if (_isQuiet(tier)) {
+      rule(.8, 1.6);
+      rule(5, .5, flip: true, alpha: 105);
+      return;
+    }
+    final thick = const [1.0, 1.2, 1.4, 1.7, 2.0, 2.6][tier];
     rule(thick / 2, thick, alpha: tier == 0 ? 160 : 255);
     if (tier < 3) return;
     // From tier 3 a second, finer rule.
     final second = thick + 2.4;
     rule(second, .8, flip: true, alpha: tier < 5 ? 130 : 220);
-    if (tier < 5) return;
-    if (tier < 7) return;
-    // The flagship's case is lit from inside the frame.
-    c.drawPath(
-      edge(second + 1),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..blendMode = BlendMode.plus
-        ..color = const Color(0x66d8fe50)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
   }
 }

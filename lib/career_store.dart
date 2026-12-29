@@ -48,7 +48,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 9;
+  static const catalogVersion = 10;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -832,15 +832,13 @@ class Season {
       i.str('category'),
       extra: () => buy ? {'item': i['id']} : {},
       (t) async {
-        if (event != null && !drink) {
-          throw StateError('Equipment locked during competition');
-        }
         if (buy) {
           if (money < i.numAt('price')) throw StateError('Insufficient funds');
           await cash(t, -i.numAt('price'), 'Purchase');
           await give(t, i.str('id'), 1);
         }
         if (!drink) {
+          await _keepGear(t);
           await t.rawUpdate(
             'UPDATE inventory SET equipped=NULL WHERE owner=? AND equipped=?',
             [id, i['category']],
@@ -853,6 +851,45 @@ class Season {
         return "${buy ? 'Bought' : 'Equipped'} ${i['name']}";
       },
     );
+  }
+
+  /// What the worn gear adds to a match: power, accuracy, speed, stamina.
+  List<int> get gear => [
+    stat('power'),
+    stat('accuracy'),
+    stat('speed'),
+    stamina,
+  ];
+
+  /// A saved match plays its open rally again from the inputs, so that rally
+  /// must keep the gear it was played with. Saves made before the gear was
+  /// written down get it here, just before it changes.
+  Future<void> _keepGear(Transaction t) async {
+    if (event == null) return;
+    final key = [id, week, gameId];
+    const where = 'owner=? AND week_no=? AND match_id=?';
+    for (final row in await t.query(
+      'checkpoint',
+      columns: ['seq', 'state_json'],
+      where: where,
+      whereArgs: key,
+    )) {
+      final RowData state;
+      try {
+        state = jsonDecode(row.str('state_json')) as RowData;
+      } on FormatException {
+        continue; // A damaged save is skipped when the match is loaded too.
+      }
+      final base = state['base'];
+      if (base is! RowData || base['gear'] != null) continue;
+      base['gear'] = gear;
+      await t.update(
+        'checkpoint',
+        {'state_json': jsonEncode(state)},
+        where: '$where AND seq=?',
+        whereArgs: [...key, row['seq']],
+      );
+    }
   }
 
   /// A week working at the club for \$35. The planner uses it for weeks

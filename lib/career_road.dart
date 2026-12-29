@@ -438,6 +438,56 @@ class CareerRoadMapState extends State<CareerRoadMap>
     );
   }
 
+  /// The racket an event asks for, by its series, and whether the one in
+  /// hand is good enough.
+  Widget _racketNeed(int tier, bool won) {
+    final ok = won || s.p.numAt('racket') >= tier;
+    final series = s.items
+        .firstWhere((i) => i['category'] == 'Racket' && i['tier'] == tier)
+        .str('name')
+        .split(' ')
+        .first;
+    final color = ok ? lime : const Color(0xffffbf68);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Row(
+        children: [
+          Icon(Icons.sports_tennis_rounded, size: 12, color: color),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _fit(
+                Row(
+                  spacing: 5,
+                  children: [
+                    const _T(
+                      'Racket needed',
+                      style: TextStyle(fontSize: 10.5, color: _muted),
+                    ),
+                    _T(
+                      '$series or better',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            size: 14,
+            color: color,
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------- Card
 
   Widget _card(int id) {
@@ -849,6 +899,10 @@ class CareerRoadMapState extends State<CareerRoadMap>
                                   ],
                                 ),
                               ),
+                              if (e.numAt('racket') > 0) ...[
+                                const Divider(height: 1, color: rule),
+                                _racketNeed(e.numAt('racket').toInt(), won),
+                              ],
                             ],
                           ),
                         ),

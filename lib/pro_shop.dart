@@ -161,55 +161,22 @@ extension _Shop on _CareerMenuState {
         wearing = item['equipped'] != null;
     final accent = _rarityColor(item['rarity']);
     final buy = drink || !owned;
-    // Gear cannot change hands during an event: its button says so, and the
-    // price moves up to the header line.
-    final frozen = !drink && !wearing && s.event != null;
-    final locked =
-        (!drink && (s.event != null || wearing)) ||
-        (buy && s.money < item.numAt('price'));
     final finish = _outfit(s, preview: item)[category]!;
     // Phones: less padding, so the item keeps most of the card.
     final tight = MediaQuery.sizeOf(context).height < 500;
     final racket = category == 'Racket';
-    final note =
-        "${owned ? '   ×${item['owned']}' : ''}"
-        "${frozen && buy ? '   ${usd(item.numAt('price'))}' : ''}";
+    final note = owned ? '   ×${item['owned']}' : '';
     final button = FilledButton(
-      style: racket
-          ? _RacketCard.buttonStyle(item.numAt('tier').toInt())
-          : FilledButton.styleFrom(
-              shape: _cut,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: lime,
-              foregroundColor: navy,
-              textStyle: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-                fontSize: 14,
-              ),
-            ),
-      onPressed: locked ? null : () => change(() => s.purchase(item)),
+      style: _classButton(item.numAt('tier').toInt()),
+      onPressed: wearing ? null : () => _acquire(s, item),
       // One line always: a long price shrinks instead of wrapping.
       child: _fit(
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            if (frozen) const Icon(Icons.lock_rounded, size: 14, color: _gold),
-            _T(
-              frozen
-                  ? 'Locked for the event'
-                  : wearing
-                  ? 'Equipped'
-                  : buy
-                  ? 'Buy  ${usd(item.numAt('price'))}'
-                  : 'Equip',
-              style: frozen
-                  ? const TextStyle(color: _gold, fontSize: 12.5)
-                  : null,
-            ),
-          ],
+        _T(
+          wearing
+              ? 'Equipped'
+              : buy
+              ? 'Buy  ${usd(item.numAt('price'))}'
+              : 'Equip',
         ),
       ),
     );
@@ -218,8 +185,6 @@ extension _Shop on _CareerMenuState {
         key: ValueKey(item.str('name')),
         item: item,
         finish: finish,
-        color: accent,
-        note: note,
         open: () => _tryItem(s, item),
         button: button,
         tight: tight,

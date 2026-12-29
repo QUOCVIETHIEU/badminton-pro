@@ -1584,7 +1584,6 @@ Future<void> _showGearNeed(
         final has = item.numAt('owned') > 0;
         final wearing = item['equipped'] != null;
         final price = item.numAt('price');
-        final locked = s.event != null || (!has && s.money < price);
         return Container(
           height: 50,
           padding: const EdgeInsets.fromLTRB(4, 3, 6, 3),
@@ -1638,13 +1637,8 @@ Future<void> _showGearNeed(
                     ? _hubButton('Equipped', null)
                     : _hubButton(
                         has ? 'Equip' : 'Buy  ${usd(price)}',
-                        locked
-                            ? null
-                            : () {
-                                close();
-                                menu.change(() => s.purchase(item));
-                              },
-                        primary: true,
+                        () => menu._acquire(s, item, before: close),
+                        primary: has || s.money >= price,
                       ),
               ),
             ],
@@ -1747,14 +1741,6 @@ Future<void> _showGearNeed(
                     for (final (i, item) in items.take(4).indexed) ...[
                       if (i > 0) const SizedBox(height: 5),
                       row(item),
-                    ],
-                    if (s.event != null) ...[
-                      const SizedBox(height: 6),
-                      _T(
-                        'Equipment locked during competition',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, color: _muted),
-                      ),
                     ],
                     const SizedBox(height: 10),
                     SizedBox(

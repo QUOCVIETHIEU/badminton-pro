@@ -167,6 +167,10 @@ class _CareerMatch extends Match {
   int look(bool near) => near ? season.lookId : season.rival['face_seed'] ?? 0;
   late final outfit = _outfit(season);
   bool restoring = true, longRally = false;
+
+  /// The gear in play. A rally restored from a save keeps the gear it was
+  /// played with; the next one takes what is worn now.
+  late List<int> _gear = season.gear;
   int frame = 0;
   final commands = <List<dynamic>>[];
   final pointers = <Object, int>{};
@@ -309,6 +313,13 @@ class _CareerMatch extends Match {
       if (ai.length > 10) _nextBotSlice = ai[10];
       if (saved['frame'] > 0) _tacticsVersion = state['tacticsVersion'] ?? 1;
       longRally = saved['long'];
+      final gear = state['gear'];
+      if (saved['version'] == 1 &&
+          saved['frame'] > 0 &&
+          gear is List &&
+          gear.length == 4) {
+        _gear = List<int>.from(gear);
+      }
     }
     setup();
     // Checkpoints replay the current rally from inputs. Keep its original
@@ -385,6 +396,7 @@ class _CareerMatch extends Match {
       'recentTricks': [for (final move in _recentTricks) move.name],
       'openingEnergy': me.rallyEnergy,
       'botOpeningEnergy': cpu.rallyEnergy,
+      'gear': _gear,
       'boost': _boost,
       'boostSet': _boostSet,
       'a': a,
@@ -502,15 +514,16 @@ class _CareerMatch extends Match {
   @override
   bool isWoman(Player p) => season.woman;
   @override
-  int get _powerBonus => season.stat('power');
+  int get _powerBonus => _gear[0];
   @override
-  int get _accuracyBonus => season.stat('accuracy');
+  int get _accuracyBonus => _gear[1];
   @override
   void setup() {
     super.setup();
+    if (!restoring) _gear = season.gear;
     // Stamina above the base 50 slows the drain; shoes add foot speed.
-    me.effortScale = 1 - .007 * (season.stamina - 50);
-    me.speedScale = 1 + .007 * season.stat('speed');
+    me.effortScale = 1 - .007 * (_gear[3] - 50);
+    me.speedScale = 1 + .007 * _gear[2];
   }
 
   List<(String, int)> _drinks = [];
@@ -522,7 +535,7 @@ class _CareerMatch extends Match {
   @override
   double openingEnergy(Player p, int played) {
     if (p != me) return super.openingEnergy(p, played);
-    final extra = season.stamina - 50;
+    final extra = _gear[3] - 50;
     final floor = 80 + .34 * extra;
     final slide = played * (1 - .014 * extra).clamp(.3, 1.0);
     final boost = _boostSet == setScores.length ? _boost / 2 : 0;

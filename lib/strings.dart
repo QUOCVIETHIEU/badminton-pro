@@ -804,8 +804,15 @@ needed|cần có
 Need|Cần
 Top 8 in Race needed|Cần vào tốp 8 đua điểm
 Save changed. Please reopen your profile.|Bản lưu đã thay đổi. Vui lòng mở lại hồ sơ.
-Equipment locked during competition|Trang bị bị khóa khi đang thi đấu
-Locked for the event|Khóa khi thi đấu
+Still missing|Còn thiếu
+Money left|Còn lại
+Good up to milestone|Dự được tới mốc
+Buy and equip|Mua và dùng ngay
+You have|Bạn có
+Got it|Đã hiểu
+Not now|Để sau
+Racket needed|Cần vợt
+or better|trở lên
 Cannot use this item|Không thể dùng vật phẩm này
 Used|Đã dùng
 Insufficient funds|Không đủ tiền

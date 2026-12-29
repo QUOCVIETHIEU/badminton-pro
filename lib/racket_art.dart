@@ -512,6 +512,7 @@ class _Gear {
     double radius,
     _Mat Function(int i) mat, {
     int sides = 6,
+    double Function(int i)? swell,
   }) => patch(
     rows,
     sides + 1,
@@ -519,7 +520,8 @@ class _Gear {
       final axis = (path(min(rows - 1, i + 1)) - path(max(0, i - 1))).unit;
       final u = axis.cross(const P(0, 1, 0)).unit, v = axis.cross(u);
       final t = 2 * pi * j / sides;
-      return path(i) + u * (radius * cos(t)) + v * (radius * sin(t));
+      final r = radius * (swell?.call(i) ?? 1);
+      return path(i) + u * (r * cos(t)) + v * (r * sin(t));
     },
     (i, _) => mat(i),
     path,
@@ -886,30 +888,26 @@ _Gear _craft(_Make make) {
   );
   const mains = 22, crosses = 23;
   const mainGap = .0081, crossGap = .0104;
-  // The brand mark inked on the strings, the same way up as the inlay: the
-  // blades in lime and the H in white, so the two stay apart on the grid.
-  // Only the flagship carries it there.
+  // The brand mark inked on the strings of the two top series, the same way
+  // up as the inlay. The H is white and the blades take the colour of the
+  // series, so the two stay apart on the grid.
+  const inked = .066;
+  final blades = make.flagship
+      ? _mat(0xd8fe50, gloss: .4, glow: .55)
+      : _mat(0xf5917f, gloss: .3, glow: .3);
+  final letter = _mat(0xffffff, gloss: .4, glow: .75);
+  bool? marked(P p) =>
+      make.tier < 6 ? null : _markAt((p.z - mid) / inked, p.x / inked);
   final plain = _mat(look.string, gloss: .4, glow: .06);
   final cross = _mat(look.string2, gloss: .4, glow: .06);
-  // From tier 4 the strings are dyed in a fade, and Vesper has a crescent on
-  // them.
+  // Paint sits thick on a string. Fine steps keep the mark's edges sharp.
+  final fine = make.tier < 6 ? 1.0 : 1.7;
+  double coat(P p) => marked(p) == null ? 1 : 1.55;
+  // From tier 4 the strings are dyed in a fade.
   final fade = look.fade;
   _Mat ink(P p, _Mat plain) {
-    if (make.flagship) {
-      return switch (_markAt((p.z - mid) / .080, p.x / .080)) {
-        true => _mat(0xffffff, gloss: .4, glow: .75),
-        false => _mat(0xd8fe50, gloss: .4, glow: .55),
-        null => plain,
-      };
-    }
+    if (marked(p) case final on?) return on ? letter : blades;
     if (fade == null) return plain;
-    if (make.tier == 6) {
-      final z = p.z - mid, x = p.x;
-      if (sqrt(x * x + z * z) < .058 &&
-          sqrt(pow(x - .022, 2) + pow(z - .014, 2)) > .049) {
-        return _mat(0xffe3d2, gloss: .4, glow: .6);
-      }
-    }
     final t = ((p.z - mid) / tall + 1) / 2;
     return _mat(_mixRgb(fade.$1, fade.$2, t), gloss: .4, glow: .14);
   }
@@ -931,13 +929,20 @@ _Gear _craft(_Make make) {
     final x = (m - (mains - 1) / 2) * mainGap;
     final top = wall(solve(0, widest, (s) => wall(s, 1).x - x.abs()), x.sign);
     final low = wall(solve(widest, pi, (s) => wall(s, 1).x - x.abs()), x.sign);
-    const rows = 60;
+    final rows = (60 * fine).round();
     P at(int i) {
       final z = low.z + (top.z - low.z) * i / (rows - 1);
       return P(x, .00055 * cos(pi * ((z - mid) / crossGap + m)), z);
     }
 
-    g.tube(rows, at, .00052, (i) => ink(at(i), plain), sides: 4);
+    g.tube(
+      rows,
+      at,
+      .00052,
+      (i) => ink(at(i), plain),
+      sides: 4,
+      swell: (i) => coat(at(i)),
+    );
     grommet(top, const P(0, 0, 1));
     grommet(low, const P(0, 0, -1));
   }
@@ -946,14 +951,21 @@ _Gear _craft(_Make make) {
     if ((z - mid).abs() > tall * .92) continue;
     final s = solve(0, pi, (s) => wall(s, 1).z - z);
     final half = wall(s, 1).x;
-    const rows = 56;
+    final rows = (56 * fine).round();
     P at(int i) {
       final x = half * (2 * i / (rows - 1) - 1);
       final n = x / mainGap + (mains - 1) / 2;
       return P(x, -.00055 * cos(pi * (n + c - (crosses - 1) / 2)), z);
     }
 
-    g.tube(rows, at, .00052, (i) => ink(at(i), cross), sides: 4);
+    g.tube(
+      rows,
+      at,
+      .00052,
+      (i) => ink(at(i), cross),
+      sides: 4,
+      swell: (i) => coat(at(i)),
+    );
     for (final side in [-1.0, 1.0]) {
       grommet(P(side * half, 0, z), P(side, 0, 0));
     }
