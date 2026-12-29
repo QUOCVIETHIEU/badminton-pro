@@ -1346,10 +1346,11 @@ class _KitPainter {
   }
 
   void _marks() {
-    // The nation over the heart, always, whatever the shirt.
+    // The nation on the chest, always, whatever the shirt, and the mark of
+    // the house over the heart: level, and as far from the middle.
     const wide = .081, high = .054;
     final badge = Rect.fromCenter(
-      center: const Offset(.081, .150),
+      center: const Offset(-.081, .150),
       width: wide,
       height: high,
     );
@@ -1382,7 +1383,8 @@ class _KitPainter {
         );
       }
     }
-    _mark(const Offset(-.081, .150), .027);
+    // Round against a rectangle, so a little taller to weigh the same.
+    _mark(const Offset(.081, .150), .030);
     // The nation's name across the shoulders.
     final name = _countryNames[finish.nation]?.$1.toUpperCase();
     if (name != null) {
