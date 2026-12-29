@@ -39,6 +39,7 @@ part 'racket_card.dart';
 part 'rarity_badge.dart';
 part 'series_name.dart';
 part 'career_calendar.dart';
+part 'case_frame.dart';
 part 'career_road.dart';
 part 'trophy.dart';
 part 'game_dialog.dart';

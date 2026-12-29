@@ -18,6 +18,9 @@ typedef _Mat = ({
   int? pearl,
 });
 
+/// The polish of a cut stone, which sparkles by itself.
+const _stone = 1.3;
+
 _Mat _mat(
   int color, {
   double gloss = .25,
@@ -570,6 +573,55 @@ class _Gear {
     for (final (i, m) in mats.indexed)
       if (m.metal > .7 && m.gloss >= .8) i,
   ];
+
+  /// The few fixed spots that sparkle as the racket turns: on the metal,
+  /// clear of any stones, and on the stones themselves.
+  late final metalSpots = _spots([
+    for (final i in metal)
+      if (!stoneSpots.any((s) => (points[s] - points[i]).length < .012)) i,
+  ], 12);
+  late final stoneSpots = _spots(_stones, 9);
+
+  /// Spots on lacquer and carbon: round the head and down the shaft.
+  late final glossSpots = _spots(
+    [
+      for (final (i, m) in mats.indexed)
+        if (m.metal <= .5 &&
+            m.gloss >= .5 &&
+            m.gloss < 1.2 &&
+            (points[i].z > .33 || (points[i].z > .09 && points[i].z < .27)))
+          i,
+    ],
+    24,
+    reach: .04,
+  );
+
+  late final _stones = [
+    for (final (i, m) in mats.indexed)
+      if (m.gloss == _stone) i,
+  ];
+
+  /// Up to [count] of the points [from], far apart and facing every way: [reach] is the
+  /// distance that counts as much as a turn of 60 degrees.
+  List<int> _spots(List<int> from, int count, {double reach = .06}) {
+    if (from.isEmpty) return const [];
+    final set = [from.first];
+    final gap = List.filled(from.length, double.infinity);
+    while (set.length < count) {
+      var far = 0;
+      for (final (k, i) in from.indexed) {
+        final last = set.last;
+        gap[k] = min(
+          gap[k],
+          (points[i] - points[last]).length / reach +
+              (normals[i] - normals[last]).length,
+        );
+        if (gap[k] > gap[far]) far = k;
+      }
+      set.add(from[far]);
+    }
+    return set;
+  }
 
   /// Butt and tip, along the racket.
   late final low = points.map((p) => p.z).reduce(min);
@@ -1345,95 +1397,75 @@ _Gear _craft(_Make make) {
     }
   }
 
-  // The H of the mark on Eclipse: three step-cut rubies, pink running into
-  // violet. [on] lays the mark on its surface, which faces [out].
-  void ruby(P Function((double, double)) on, P out, double rise) {
-    const pinks = [0xe23ba6, 0xa8147f, 0x8a1181, 0xc9208f];
-    void facet(List<(double, double, double)> k, int color) {
-      final [a, b, c, d] = [for (final (u, v, h) in k) on((u, v)) + out * h];
-      final n = (b - a).cross(c - a).unit;
-      g.patch(
-        2,
-        2,
-        (i, j) => i == 0 ? (j == 0 ? a : b) : (j == 0 ? c : d),
-        (_, _) => _mat(color, gloss: .85, metal: .25, glow: .30),
-        (_) => a,
-        normal: (_, _) => n.dot(out) < 0 ? n * -1 : n,
-      );
-    }
+  // The H of the mark on Eclipse, cut from three diamonds. Small facets lean
+  // every way round a narrow table, hard white beside deep ice, so they flash
+  // in turn as the racket moves. [on] lays the mark on its surface, which
+  // faces [out].
+  void diamondH(P Function((double, double)) on, P out, double rise) {
+    const ices = [0xffffff, 0x3f78b4, 0xd4ebff, 0x7db2e6, 0xffffff, 0x9fd0fa];
+    // A stone along a line, [n] facets long, from [from] to [to], and [half]
+    // wide either side of [mid].
+    void stone(
+      (double, double) Function(double along, double across) lay,
+      double from,
+      double to,
+      double mid,
+      double half,
+      int n,
+    ) {
+      P edge(int k, int side) =>
+          on(lay(from + (to - from) * k / n, mid + half * side));
+      P table(int k, int side) =>
+          on(lay(from + (to - from) * (k + .5) / n, mid + half * .42 * side)) +
+          out * rise;
+      void cut(P a, P b, P c, int ice) {
+        final n = (b - a).cross(c - a).unit, faces = n.dot(out) > 0;
+        // The corners go round the right way, as on the small stones.
+        g.patch(
+          2,
+          2,
+          (i, j) => i == 0 ? a : ((j == 0) == faces ? c : b),
+          (_, _) => _mat(ices[ice % 6], gloss: _stone, metal: .2, glow: .18),
+          (_) => a - out * .01,
+          normal: (_, _) => faces ? n : n * -1,
+        );
+      }
 
-    const bevel = .058;
-    for (final (left, right) in const [(-.338, -.138), (.138, .338)]) {
-      const low = -.354, high = .385;
-      final l = left + bevel, r = right - bevel;
-      const f = low + bevel, h = high - bevel;
-      facet([
-        (left, low, 0),
-        (left, high, 0),
-        (l, f, rise),
-        (l, h, rise),
-      ], 0xe05fb9);
-      facet([
-        (right, low, 0),
-        (right, high, 0),
-        (r, f, rise),
-        (r, h, rise),
-      ], 0x8a1181);
-      facet([
-        (left, high, 0),
-        (right, high, 0),
-        (l, h, rise),
-        (r, h, rise),
-      ], 0xc9208f);
-      facet([
-        (left, low, 0),
-        (right, low, 0),
-        (l, f, rise),
-        (r, f, rise),
-      ], 0x4f0a55);
-      // The table, cut across in steps that flash one after another.
-      const steps = 6;
-      double at(int n) => f + (h - f) * n / steps;
-      for (var n = 0; n < steps; n++) {
-        final slant = n + 1 < steps ? .035 : .0, from = n > 0 ? .035 : .0;
-        facet([
-          (l, at(n) - from, rise),
-          (r, at(n) + from, rise),
-          (l, at(n + 1) - slant, rise),
-          (r, at(n + 1) + slant, rise),
-        ], pinks[(n + (left > 0 ? 2 : 0)) % 4]);
+      for (final side in [-1, 1]) {
+        final turn = side > 0 ? 3 : 0;
+        for (var k = 0; k < n; k++) {
+          cut(edge(k, side), edge(k + 1, side), table(k, side), 2 * k + turn);
+          if (k + 1 == n) continue;
+          cut(
+            table(k, side),
+            table(k + 1, side),
+            edge(k + 1, side),
+            2 * k + 1 + turn,
+          );
+        }
+      }
+      for (final (end, row, ice) in [(0, 0, 3), (n, n - 1, 0)]) {
+        cut(edge(end, -1), edge(end, 1), table(row, -1), ice);
+        cut(edge(end, 1), table(row, 1), table(row, -1), ice + 2);
+      }
+      for (var k = 0; k + 1 < n; k++) {
+        final side = k.isEven ? 1 : -1;
+        cut(table(k, -side), table(k, side), table(k + 1, side), 2 * k);
+        cut(
+          table(k, -side),
+          table(k + 1, side),
+          table(k + 1, -side),
+          2 * k + 5,
+        );
       }
     }
-    // The bar runs up to the stems.
-    const from = -.138, to = .138, low = -.077, high = .108;
-    const f = low + bevel, h = high - bevel;
-    facet([
-      (from, high, 0),
-      (to, high, 0),
-      (from, h, rise),
-      (to, h, rise),
-    ], 0xe05fb9);
-    facet([
-      (from, low, 0),
-      (to, low, 0),
-      (from, f, rise),
-      (to, f, rise),
-    ], 0x4f0a55);
-    facet([
-      (from, f, rise),
-      (0, f, rise),
-      (from, h, rise),
-      (.03, h, rise),
-    ], 0xa8147f);
-    facet([
-      (0, f, rise),
-      (to, f, rise),
-      (.03, h, rise),
-      (to, h, rise),
-    ], 0xc9208f);
+
+    stone((a, c) => (c, a), -.354, .385, -.238, .1, 5);
+    stone((a, c) => (c, a), -.354, .385, .238, .1, 5);
+    stone((a, c) => (a, c), -.138, .138, .0155, .0925, 2);
   }
 
-  // On Eclipse the letter is cut from ruby, so only the blades are laid.
+  // On Eclipse the letter is cut from diamond, so only the blades are laid.
   final marks = make.single
       ? _markFacets.sublist(0, _markFacets.length - _markLetter)
       : _markFacets;
@@ -1443,19 +1475,23 @@ _Gear _craft(_Make make) {
   // and stays clear of the frame, which stands prouder than the throat.
   // The loan racket has it printed in one colour, the others inlaid.
   final printed = make.loan;
-  const at = .2940;
-  final unit = printed ? .0044 : .0050;
+  // The tail of the Q reaches 1.31 times as far as the blades, so the mark
+  // sits a little off the middle: then its plate holds all of it, and both
+  // stay clear of the collar.
+  const at = .2922, disc = .0053, unit = .0043;
+  (double, double) centred((double, double) k) => (k.$1 - .100, k.$2 + .118);
   const enamel = 0x0b111c;
   for (final front in [1.0, -1.0]) {
     if (make.single) {
       g.lift = .0055;
-      ruby(
+      diamondH(
         (k) {
-          final z = at + unit * k.$1, x = unit * k.$2 * front;
+          final (u, v) = centred(k);
+          final z = at + unit * u, x = unit * v * front;
           return P(x, (proud(x, z) + .0002) * front, z);
         },
         P(0, front, 0),
-        .00015,
+        .00022,
       );
     }
     for (final (:color, :shape) in [
@@ -1465,7 +1501,7 @@ _Gear _craft(_Make make) {
           shape: [
             (.0, .0),
             for (var k = 0; k <= 32; k++)
-              (1.13 * cos(k * pi / 16), 1.13 * sin(k * pi / 16)),
+              (disc / unit * cos(k * pi / 16), disc / unit * sin(k * pi / 16)),
           ],
         ),
       ...marks,
@@ -1473,7 +1509,8 @@ _Gear _craft(_Make make) {
       // The plate lies under the whole mark.
       g.lift = color == enamel ? .0035 : .005;
       P on((double, double) k) {
-        final z = at + unit * k.$1, x = unit * k.$2 * front;
+        final (u, v) = color == enamel ? k : centred(k);
+        final z = at + unit * u, x = unit * v * front;
         return P(x, (proud(x, z) + .0002) * front, z);
       }
 
@@ -1587,11 +1624,11 @@ _Gear _craft(_Make make) {
     ring(.01122, .01140, (_) => thread);
   }
   g.lift = .035;
-  // The tail of the Q reaches 1.31 times this far: on Eclipse it ends over
-  // a millimetre short of the jade.
-  final size = make.single ? .0067 : .0087;
+  // Its tail ends over a millimetre short of the metal ring, and on Eclipse
+  // of the jade.
+  final size = make.single ? .0067 : .0079;
   P butt((double, double) k) => P(size * k.$2, size * k.$1, -.1162);
-  if (make.single) ruby(butt, const P(0, 0, -1), .0002);
+  if (make.single) diamondH(butt, const P(0, 0, -1), .00032);
   for (final (:color, :shape) in marks) {
     // Seen from below the butt, upright when the racket lies as the inlay
     // on the throat reads.
@@ -1934,11 +1971,38 @@ P Function(P) _gearView(double spin, double tilt, double roll) {
   };
 }
 
+/// Halfway between the viewer and the lamp whose flash runs over a turning
+/// racket. It lies square to the racket's resting line, so every face of it
+/// meets the flash once a turn.
+final _flash = const P(-.02, .90, .40).unit;
+
+/// The flash and two weaker ones, before and after it in the turn.
+final _flashes = [
+  (_flash, 1.0),
+  for (final turn in [-.85, .85])
+    (
+      _flash * cos(turn) +
+          const P(.95, -.10, .29).unit.cross(_flash) * sin(turn),
+      .7,
+    ),
+];
+
 /// Light from a studio around the product: a soft box overhead, a tall
 /// strip light at each side and a dark floor.
-double _studioLight(double x, double z) {
-  final box = ease(.30, .48, z) * (1 - ease(.80, .97, z));
-  final strip = ease(.52, .66, x.abs()) * (1 - ease(.82, .95, x.abs()));
+///
+/// A racket that turns wants [soft] lamps: their light swells and fades over
+/// a wider angle and stay short of glare, so no face jumps from dark to white.
+double _studioLight(double x, double z, {bool soft = false}) {
+  final side = x.abs();
+  final (box, strip) = soft
+      ? (
+          ease(.10, .62, z) * (1 - ease(.66, 1, z)) * .50,
+          ease(.34, .74, side) * (1 - ease(.74, 1, side)) * .6,
+        )
+      : (
+          ease(.30, .48, z) * (1 - ease(.80, .97, z)),
+          ease(.52, .66, side) * (1 - ease(.82, .95, side)),
+        );
   return .10 + .16 * (z + 1) / 2 + .95 * box + .5 * strip;
 }
 
@@ -1952,6 +2016,7 @@ void _drawGear(
   Offset Function(P) place, {
   double density = 1,
   int glints = 0,
+  bool moving = false,
 }) {
   final n = g.points.length;
   _gearBuffers.reserve(n, g.faces.length);
@@ -1959,6 +2024,7 @@ void _drawGear(
   final colors = Int32List.sublistView(_gearBuffers.shades, 0, n);
   final depth = _gearBuffers.distances;
   final key = const P(-.45, .62, .64).unit, fill = const P(.8, .45, -.2).unit;
+  final collar = moving ? view(const P(0, 0, .296)) : const P(0, 0);
   for (var i = 0; i < n; i++) {
     final p = view(g.points[i]), q = place(p), v = turn(g.normals[i]);
     xy[2 * i] = q.dx;
@@ -1967,7 +2033,11 @@ void _drawGear(
     final m = g.mats[i];
     // Mirror direction for a viewer straight ahead.
     final facing = max(.0, v.y);
-    final shine = _studioLight(2 * facing * v.x, 2 * facing * v.z);
+    final shine = _studioLight(
+      2 * facing * v.x,
+      2 * facing * v.z,
+      soft: moving,
+    );
     final diffuse =
         .34 + .72 * max(.0, v.dot(key)) + .20 * max(.0, v.dot(fill));
     final rimLight = pow(1 - facing, 3) * .30;
@@ -1975,15 +2045,31 @@ void _drawGear(
     final color = m.pearl == null
         ? m.color
         : _mixRgb(m.color, m.pearl!, ease(.05, .62, 1 - facing));
+    // The lamp stands close, so even a flat face meets it at a slightly
+    // different angle from end to end: the flash runs across it.
+    var gleam = .0;
+    // The brand mark and its plate (gloss .8) stay out of it, to read clearly.
+    if (moving && (m.metal > .5 || m.gloss > .8)) {
+      final lean = .20 * sin(34 * (p.x - collar.x + p.z - collar.z));
+      final n = P(v.x + lean, v.y, v.z + lean).unit;
+      for (final (lamp, power) in _flashes) {
+        gleam = max(gleam, power * ease(.955, 1, n.dot(lamp)));
+      }
+      gleam *= m.metal > .5 || m.gloss >= 1.2 ? .95 : .28;
+    }
     int channel(int shift, double tint) {
       final c = ((color >> shift) & 255) / 255;
       final mirror = (1 - m.metal) * .55 + c * m.metal * 1.25;
-      return (255 *
-              (c * body +
-                  mirror * m.gloss * shine * (m.metal > .5 ? 1.05 : .42) +
-                  rimLight * m.gloss * tint))
-          .round()
-          .clamp(0, 255);
+      final light =
+          c * body +
+          mirror * m.gloss * shine * (m.metal > .5 ? 1.05 : .42) +
+          rimLight * m.gloss * tint;
+      // Metal in motion rolls off into its highlights instead of burning
+      // out, so its colour and curve still show.
+      final seen = moving && m.metal > .5 && light > .7
+          ? .7 + .3 * (1 - exp((.7 - light) / .3))
+          : light;
+      return (255 * (seen + gleam)).round().clamp(0, 255);
     }
 
     colors[i] =
@@ -2053,11 +2139,67 @@ void _drawGear(
     Paint()..shader = _Cloth.shader(tow),
   );
   mesh.dispose();
-  if (glints > 0) _drawGlints(canvas, g, view, turn, place, glints);
+  if (glints == 0) return;
+  moving
+      ? _drawSparkles(canvas, g, view, turn, place, glints)
+      : _drawGlints(canvas, g, view, turn, place, glints);
 }
 
-/// Stars of light on the polished metal, where it throws a lamp straight
-/// back. They come and go as the racket turns.
+/// Sparkles for a racket that turns. Each belongs to one spot of metal or
+/// stone and moves with it; it swells as the spot turns into the light and
+/// dies away as it turns out, so nothing jumps or blinks.
+void _drawSparkles(
+  Canvas canvas,
+  _Gear g,
+  P Function(P) view,
+  P Function(P) turn,
+  Offset Function(P) place,
+  int count,
+) {
+  final metre = (place(const P(0, 0, .1)) - place(const P(0, 0))).distance * 10;
+  void shine(int i, double size, double strength) {
+    final power = ease(.90, 1, turn(g.normals[i]).dot(_flash)) * strength;
+    if (power < .02) return;
+    final at = place(view(g.points[i])), long = size * (.5 + .5 * power);
+    final light = Paint()..blendMode = BlendMode.plus;
+    canvas.drawCircle(
+      at,
+      long * .6,
+      light
+        ..shader = ui.Gradient.radial(at, long * .6, [
+          white.withValues(alpha: .45 * power),
+          white.withValues(alpha: 0),
+        ]),
+    );
+    canvas.drawPath(
+      Path()..addPolygon([
+        for (var k = 0; k < 8; k++)
+          at +
+              Offset.fromDirection(
+                k * pi / 4 + .2,
+                k.isOdd ? long * .06 : long * (k % 4 == 0 ? .6 : 1),
+              ),
+      ], true),
+      light
+        ..shader = null
+        ..color = white.withValues(alpha: .95 * power),
+    );
+  }
+
+  final size = (metre * .024).clamp(10.0, 30.0);
+  for (final i in g.metalSpots.take(count)) {
+    shine(i, size, 1);
+  }
+  for (final i in g.glossSpots.take(2 * count)) {
+    shine(i, size * .75, .85);
+  }
+  for (final i in g.stoneSpots) {
+    shine(i, min(metre * .0040, 26), 1);
+  }
+}
+
+/// Stars of light on the polished metal in a still picture, where it throws
+/// a lamp straight back.
 void _drawGlints(
   Canvas canvas,
   _Gear g,
@@ -2337,7 +2479,8 @@ class _RacketStage extends CustomPainter {
       pose.call,
       pose.call,
       place,
-      glints: const [0, 1, 1, 2, 3, 4, 5, 6, 7][tier],
+      glints: const [0, 3, 4, 5, 6, 8, 9, 10, 12][tier],
+      moving: true,
     );
     canvas.restore();
   }
@@ -2535,14 +2678,44 @@ class _RacketViewerState extends State<_RacketViewer>
 
   /// One bar for the whole view: the quick views, then turning and zoom.
   Widget _controls() {
-    const rule = SizedBox(
-      width: 1,
-      height: 14,
-      child: ColoredBox(color: Color(0x26ffffff)),
+    final metal = _classMetal(_tier);
+    // A blade of the frame's metal between the groups.
+    final rule = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: SizedBox(
+        width: 9,
+        height: 17,
+        child: CustomPaint(
+          painter: _LeanPainter([
+            metal[1].withAlpha(170),
+            metal[1].withAlpha(90),
+          ], blade: 1.8),
+        ),
+      ),
     );
     final target = _goal ?? zoom;
     return DecoratedBox(
-      decoration: _track,
+      // Solid, so the racket passing behind never shows through the labels.
+      decoration: ShapeDecoration(
+        shape: _cut.copyWith(
+          side: BorderSide(
+            color: Color.lerp(metal[1], const Color(0xff0a101b), .35)!,
+            width: 1.2,
+          ),
+        ),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff152033), Color(0xff0a111d)],
+        ),
+        shadows: const [
+          BoxShadow(
+            color: Color(0x80000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
       child: Material(
         type: MaterialType.transparency,
         child: Row(
@@ -2551,7 +2724,7 @@ class _RacketViewerState extends State<_RacketViewer>
             _views(),
             rule,
             _control(
-              auto ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              auto ? Icons.pause_sharp : Icons.play_arrow_sharp,
               auto ? 'Stop turning' : 'Turn by itself',
               () => setState(() {
                 _flight = null;
@@ -2562,31 +2735,26 @@ class _RacketViewerState extends State<_RacketViewer>
             ),
             rule,
             _control(
-              Icons.remove_rounded,
+              Icons.remove_sharp,
               'Zoom out',
               target > _minZoom + .001 ? () => _step(1 / 1.5) : null,
             ),
             SizedBox(
-              width: 34,
+              width: 38,
               child: Text(
                 '${zoom.toStringAsFixed(1)}×',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: [ui.FontFeature.tabularFigures()],
-                ),
+                style: _sport(13),
               ),
             ),
             _control(
-              Icons.add_rounded,
+              Icons.add_sharp,
               'Zoom in',
               target < _maxZoom - .001 ? () => _step(1.5) : null,
             ),
             rule,
             _control(
-              Icons.restart_alt_rounded,
+              Icons.restart_alt_sharp,
               'Reset view',
               () => _open(_RacketView.full),
             ),
@@ -2654,95 +2822,76 @@ class _RacketViewerState extends State<_RacketViewer>
     ),
   );
 
-  /// The quick views as one segmented control: a raised
-  /// segment that glides to the view on show, and fades once the player has
-  /// turned the racket away from it.
+  int get _tier => _Make.of(widget.finish)?.tier ?? 0;
+
+  /// The quick views as one segmented control: a slanted plate in the
+  /// colours of the close button glides to the view on show, and fades once
+  /// the player has turned the racket away from it.
   Widget _views() {
-    const cell = 55.0, height = 30.0;
-    const all = _RacketView.values;
+    const height = 28.0, all = _RacketView.values;
     _segment = view ?? _segment;
-    return Container(
-      width: cell * all.length + 8,
-      height: height + 8,
-      padding: const EdgeInsets.all(4),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 380),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment(2 * _segment.index / (all.length - 1) - 1, 0),
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 220),
-              opacity: view == null ? 0 : 1,
-              child: Container(
-                width: cell,
-                height: height,
-                alignment: Alignment.bottomCenter,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(height / 2),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xff34475c), Color(0xff1c2a3b)],
-                  ),
-                  border: Border.all(color: const Color(0x4dd5e4f2), width: .8),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x80000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: const SizedBox(
-                  width: 14,
-                  height: 1.5,
-                  child: ColoredBox(color: lime),
-                ),
+    final (top, foot, ink) = _classFill(_tier);
+    final style = Theme.of(context).textTheme.labelLarge!.merge(_sport(11.5));
+    // Each segment is as wide as its word, so the gaps are even.
+    final widths = [
+      for (final v in all)
+        19 +
+            (TextPainter(
+              text: TextSpan(text: _tr(v.label), style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout()).width.ceilToDouble(),
+    ];
+    const glide = Duration(milliseconds: 380);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(7, 4, 0, 4),
+      child: SizedBox(
+        width: widths.fold(0, (sum, w) => sum! + w),
+        height: height,
+        child: Stack(
+          children: [
+            AnimatedPositioned(
+              duration: glide,
+              curve: Curves.easeOutCubic,
+              left: widths.take(_segment.index).fold(0, (sum, w) => sum! + w),
+              width: widths[_segment.index],
+              top: 0,
+              bottom: 0,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 220),
+                opacity: view == null ? 0 : 1,
+                child: CustomPaint(painter: _LeanPainter([top, foot])),
               ),
             ),
-          ),
-          Row(
-            children: [
-              for (final v in all)
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => _open(v),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, height),
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: v == view ? white : _muted,
-                      shape: const StadiumBorder(),
-                      textStyle: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: .1,
+            Row(
+              children: [
+                for (final (i, v) in all.indexed)
+                  SizedBox(
+                    width: widths[i],
+                    height: height,
+                    child: TextButton(
+                      onPressed: () => _open(v),
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: v == view
+                            ? ink
+                            : const Color(0xffa9bad0),
+                        shape: const RoundedRectangleBorder(),
+                        textStyle: style,
                       ),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
                       child: _T(v.label, maxLines: 1),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  /// The base of the view and zoom controls. Solid, so the racket passing
-  /// behind never shows through the labels.
-  static final _track = BoxDecoration(
-    color: const Color(0xf70a1320),
-    borderRadius: BorderRadius.circular(19),
-    border: Border.all(color: const Color(0x2ed5e4f2)),
-    boxShadow: const [
-      BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4)),
-    ],
-  );
 
   /// The racket's plate, in the style of the purchase dialog: its rarity and
   /// price, its name, its two figures as bars of blocks and, on one quiet
@@ -2890,88 +3039,67 @@ class _RacketViewerState extends State<_RacketViewer>
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final tier = _tier;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: EdgeInsets.zero,
-      child: Container(
+      child: SizedBox(
         // Smaller than the screen, so it reads as a display case over the
         // store rather than another page.
         width: min(920, screen.width * .8),
         height: min(540, screen.height * .84),
-        // A hairline frame that catches the light at two corners.
-        padding: const EdgeInsets.all(1),
-        decoration: ShapeDecoration(
-          shape: _cut,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: const [
-              Color(0xb3d5e4f2),
-              Color(0xff1d2c3f),
-              Color(0xff1d2c3f),
-              Color(0x80d5e4f2),
-            ],
-            stops: const [0, .3, .75, 1],
-          ),
-          shadows: const [
-            BoxShadow(
-              color: Color(0xb3000000),
-              blurRadius: 36,
-              offset: Offset(0, 14),
-            ),
-          ],
-        ),
-        child: ClipPath(
-          clipper: const ShapeBorderClipper(shape: _cut),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              LayoutBuilder(builder: (_, box) => _stage(_size = box.biggest)),
-              // Out of the way while looking at a detail.
-              Positioned(
-                left: 11,
-                top: 9,
-                child: IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: zoom > 1.3 || view?.close(widget.gear) != null
-                        ? 0
-                        : 1,
-                    duration: const Duration(milliseconds: 180),
-                    child: SizedBox(
-                      // Smaller on narrow phones, to stay off the racket.
-                      width: 289 * min(1, screen.width / 874),
-                      child: FittedBox(child: _card()),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _CaseFrame(tier)),
+            ClipPath(
+              clipper: const _CaseClip(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LayoutBuilder(
+                    builder: (_, box) => _stage(_size = box.biggest),
+                  ),
+                  // Out of the way while looking at a detail.
+                  Positioned(
+                    left: 11,
+                    top: 9,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: zoom > 1.3 || view?.close(widget.gear) != null
+                            ? 0
+                            : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: SizedBox(
+                          // Smaller on narrow phones, to stay off the racket.
+                          width: 289 * min(1, screen.width / 874),
+                          child: FittedBox(child: _card()),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 12,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _controls()),
-                ),
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    color: _ice,
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 15,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _controls(),
+                      ),
+                    ),
                   ),
-                ),
+                  // The racket passes behind the frame, never over it.
+                  IgnorePointer(
+                    child: CustomPaint(painter: _CaseFrame(tier, front: true)),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            Positioned(right: 4, top: 0, child: _CaseClose(tier)),
+          ],
         ),
       ),
     );
