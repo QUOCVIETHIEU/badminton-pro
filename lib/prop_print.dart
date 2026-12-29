@@ -62,12 +62,21 @@ abstract final class _KneeSheet {
 }
 
 abstract final class _BagSheet {
-  static final body = _bit(.01, .01, .98, .50);
-  static final zip = _bit(.01, .53, .98, .03);
-  static final puller = _bit(.01, .58, .05, .12);
-  static final plate = _bit(.10, .58, .50, .15);
-  static final strap = _bit(.65, .58, .08, .40);
-  static final anchor = _bit(.76, .58, .20, .15);
+  static final body = _bit(.01, .01, .98, .34);
+  static final zip = _bit(.01, .365, .98, .03);
+  static final puller = _bit(.01, .41, .05, .12);
+  static final plate = _bit(.08, .41, .47, .14);
+  static final strap = _bit(.01, .57, .08, .40);
+  static final anchor = _bit(.11, .57, .17, .16);
+  static final satin = _bit(.31, .57, .24, .22);
+  static final lining = _bit(.11, .82, .44, .10);
+  static final binding = _bit(.11, .94, .44, .03);
+  static final shoes = _bit(.57, .41, .42, .42);
+}
+
+/// The pair packed in the shoe bag: light ones, which show in any bag.
+abstract final class _ShoeBagPair {
+  static const base = 0xe6f5fb, trim = 0x6fd0ff, shape = 'Glide';
 }
 
 abstract final class _WatchSheet {
@@ -1138,6 +1147,49 @@ class _PropPainter extends _KitPainter {
         _seam(poly([(x, -.01), (x, h + .01)], close: false), _metal[1]);
       }
     });
+    // Quilted satin, soft on the shoes.
+    _on(_BagSheet.satin, .56, .38, () {
+      _ground([tint(0x35508f), tint(0x24396f)], sheen: .16);
+      for (var k = -11; k < 16; k++) {
+        for (final way in [1.0, -1.0]) {
+          final x = k * .038;
+          _seam(
+            poly([
+              (x, way > 0 ? 0 : h), (x + h, way > 0 ? h : 0), //
+            ], close: false),
+            _metal[foil ? 2 : 1],
+            wide: .0008,
+            gap: .0036,
+          );
+        }
+      }
+    });
+    _on(_BagSheet.lining, 1.1, .12, () {
+      _ground([tint(0x35508f), tint(0x1a2b58)], sheen: .10);
+    });
+    _on(_BagSheet.binding, 1.1, .010, () {
+      _ground([tint(0x14224a)], sheen: .10);
+    });
+    c
+      ..save()
+      ..clipRect(_BagSheet.shoes)
+      ..translate(_BagSheet.shoes.left, _BagSheet.shoes.top)
+      ..scale(_BagSheet.shoes.width / ShoeSheet.side);
+    _ShoePainter(
+      (
+        base: _ShoeBagPair.base,
+        trim: _ShoeBagPair.trim,
+        shape: _ShoeBagPair.shape,
+        detail: 6,
+        nation: '',
+        name: '',
+        dials: false,
+        dye: finish.dye,
+      ),
+      c,
+      foil: foil,
+    ).drawPair();
+    c.restore();
     _on(_BagSheet.anchor, .056, .052, () {
       _forged();
       line(

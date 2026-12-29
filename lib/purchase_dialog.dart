@@ -243,9 +243,9 @@ class _PurchaseDialog extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 13),
+        const SizedBox(height: 11),
         SizedBox(
-          height: 38,
+          height: 42,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -263,24 +263,24 @@ class _PurchaseDialog extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: FilledButton(
-                  style: _classButton(
-                    tier,
-                    shape: const _Lean(),
-                  ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
-                  onPressed: () => Navigator.pop(context, !short),
-                  child: _fit(
-                    _T(
-                      short
-                          ? 'Got it'
-                          : recolour
-                          ? 'Change colour'
-                          : extra && _kindOf(item).slot == null
-                          ? 'Buy now'
-                          : 'Buy and equip',
-                    ),
-                  ),
-                ),
+                child: short
+                    ? FilledButton(
+                        style: _classButton(tier, shape: const _Lean())
+                            .copyWith(
+                              textStyle: WidgetStatePropertyAll(_sport(15)),
+                            ),
+                        onPressed: () => Navigator.pop(context, false),
+                        child: _fit(const _T('Got it')),
+                      )
+                    : _PrimeButton(
+                        recolour
+                            ? 'Change colour'
+                            : extra && _kindOf(item).slot == null
+                            ? 'Buy now'
+                            : 'Buy and equip',
+                        tier,
+                        () => Navigator.pop(context, true),
+                      ),
               ),
             ],
           ),

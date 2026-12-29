@@ -320,6 +320,32 @@ class _Prop {
     );
   }
 
+  /// One shoe of a pair, its ankle over [at] on the floor and its toe [ahead],
+  /// at [size] of its own. Its print fills the square [on].
+  void shoe(ShoeLast last, bool right, P at, P ahead, double size, Rect on) {
+    final b = body, start = b.points.length, side = right ? 1.0 : -1.0;
+    final outer = ahead.cross(Body.up) * side;
+    P turn(List<double> v, int k) =>
+        outer * v[k] + ahead * v[k + 1] + Body.up * v[k + 2];
+    final uv = right ? last.right : last.left;
+    for (var k = 0, i = 0; k < last.points.length; k += 3, i += 2) {
+      b.points.add(at + turn(last.points, k) * size);
+      b.normals.add(turn(last.normals, k));
+      b.colors.add(0xffffff);
+      _on
+        ..add(on.left + on.width * uv[i] / ShoeSheet.side)
+        ..add(on.top + on.height * uv[i + 1] / ShoeSheet.side);
+    }
+    for (var k = 0; k < last.faces.length; k += 3) {
+      final x = start + last.faces[k];
+      final y = start + last.faces[k + 1], z = start + last.faces[k + 2];
+      b.faces.add(right ? (x, y, z) : (x, z, y));
+    }
+    for (final (start: first, :end, :by) in last.lifts) {
+      b.lifts.add((start: start + first, end: start + end, by: by));
+    }
+  }
+
   Body done() {
     body.cloth.add((start: 0, at: Float32List.fromList(_on), shoe: false));
     return body;
@@ -352,7 +378,7 @@ enum _Kind {
   ),
   ankle('Ankle brace', 'Cross straps', 'No rolling', .95, .22, 0, 'Ankle'),
   knee('Knee brace', 'Gel ring', 'Joint support', .45, .14, 0, 'Knee'),
-  shoeBag('Shoe bag', 'Coated twill', 'Air vents', .48, .26, 0),
+  shoeBag('Shoe bag', 'Coated twill', 'Air vents', .42, .50, 0),
   smartBand(
     'Smart band',
     'Ceramic case',
@@ -391,9 +417,12 @@ enum _Kind {
 
   static _Kind of(String shape) => values.byName(shape);
 
+  /// Whether it has a lid to try.
+  bool get opens => this == racketBag || this == shoeBag;
+
   static final _made = <_Kind, Body>{};
   static final _reaches = <_Kind, ({P heart, double wide, double high})>{};
-  Body get body => _made[this] ??= this == racketBag ? _Flap().body : _build();
+  Body get body => _made[this] ??= opens ? _Flap(this).body : _build();
 
   /// Its middle, how far it reaches from the upright there, and half its
   /// height.
@@ -1017,85 +1046,241 @@ enum _Kind {
   }
 
   // ── Shoe bag ──────────────────────────────────────────────────────────
-  static void _shoeBag(_Prop p) {
-    P core(double v) => _at(0, 0, _box(v, .2, .11, .135, .034).$3 * .55);
-    P f(double u, double v) {
-      final (w, d, z) = _box(v.clamp(0, 1), .200, .108, .135, .034);
-      final (x, y) = _round(u, w, d, 3.8, 1.85);
-      // Packed: its sides swell, the bottom stays flat.
-      final belly = 1 + .055 * max(0, 1 - pow(z / .135, 2));
-      return _at(x * belly, y * (belly + .05 * (belly - 1) / .055), z);
-    }
+  // Shoes are of life size here, and so is the bag round them.
 
-    p.sheet(112, 72, f, _BagSheet.body, core: core, round: true);
-    // A zip runs round under the lid; its puller hangs at the front.
-    p
-      ..strip(
-        112,
-        8,
-        f,
-        (t) => (t, .285),
-        (0, .020),
-        .0062,
-        _BagSheet.zip,
-        core: core,
-        round: true,
-        lift: .004,
-      )
-      ..strip(
+  /// Where the lid parts from the box, down the print.
+  static const _cutAt = .285, _zipEnd = .385;
+
+  /// The first point of the two sliders.
+  static int _slider = 0;
+
+  static P _bagCore(double v) =>
+      _at(0, 0, _box(v, .2, .11, .135, .034).$3 * .55);
+
+  /// The skin of the bag, [thin] metres in from its outside.
+  static P _bag(double u, double v, [double thin = 0]) {
+    final (w, d, z) = _box(v.clamp(0, 1), .200, .108, .135, .034);
+    // In the flat top it shrinks toward the middle, never past it.
+    final (x, y) = _round(
+      u,
+      w - thin * min(1, w / .166),
+      d - thin * min(1, d / .074),
+      3.8,
+      1.85,
+    );
+    // Packed: its sides swell, the bottom stays flat.
+    final belly = 1 + .055 * max(0, 1 - pow(z / .135, 2));
+    return _at(
+      x * belly,
+      y * (belly + .05 * (belly - 1) / .055),
+      z.clamp(thin - .135, .135 - thin),
+    );
+  }
+
+  /// Two sliders that meet in front and run [apart] to where the zip ends.
+  static void _sliders(_Prop p, double apart) {
+    for (final s in [-1.0, 1.0]) {
+      final u = .5 + s * (.0135 + (_zipEnd - .0135) * apart);
+      p.strip(
         8,
         14,
-        f,
-        (t) => (.585 + .022 * t, .345),
-        (0, .058),
+        _bag,
+        (t) => (u - .011 + .022 * t, .350),
+        (0, .050),
         .0130,
         _BagSheet.puller,
-        core: core,
+        core: _bagCore,
         ends: true,
-        lift: .009,
-      )
-      // The mark on a plate of metal.
-      ..strip(
-        18,
-        14,
-        f,
-        (t) => (.415 + .17 * t, .53),
-        (0, .085),
-        .0085,
-        _BagSheet.plate,
-        core: core,
-        ends: true,
-        square: 9,
-        lift: .008,
-      )
-      ..cord(
-        [
-          _at(-.118, 0, .128), _at(-.112, 0, .165), _at(-.070, 0, .196), //
-          _at(0, 0, .204), _at(.070, 0, .196), _at(.112, 0, .165),
-          _at(.118, 0, .128),
-        ],
-        .0175,
-        .0060,
-        _BagSheet.strap,
-        up: const P(0, 0, 1),
-        n: 4,
-        rows: 60,
-      );
-    for (final s in [1.0, -1.0]) {
-      p.strip(
-        10,
-        10,
-        (u, v) => _at(s * .118 + (u - .5) * .1, (v - .5) * -.1, .1345),
-        (t) => (.22 + .56 * t, .5),
-        (0, .26),
-        .0070,
-        _BagSheet.anchor,
-        core: (_) => _at(0, 0, 0),
-        ends: true,
-        square: 8,
-        lift: .006,
+        lift: .012,
       );
     }
+  }
+
+  static void _shoeBag(_Prop p) {
+    const cut = _cutAt;
+    Rect part(Rect on, double from, double to) => Rect.fromLTRB(
+      on.left,
+      on.top + on.height * from,
+      on.right,
+      on.top + on.height * to,
+    );
+    // Cloth of some thickness between the outside and the lining, at the
+    // mouth of the box or of the lid.
+    void rim(double v, double way) => p.sheet(
+      112,
+      5,
+      (u, s) => _bag(u, v, .0085 * s) + _at(0, 0, way * .0028 * sin(pi * s)),
+      _BagSheet.binding,
+      core: (_) => _at(0, 0, _bag(0, v).z - way * .3),
+      round: true,
+      lift: .002,
+    );
+    // Half of the zip on each side of the cut. It runs round to the hinge.
+    void teeth(double v, double from, double to) => p.strip(
+      112,
+      6,
+      _bag,
+      (t) => (.5 - _zipEnd + 2 * _zipEnd * t, v),
+      (0, .010),
+      .0058,
+      part(_BagSheet.zip, from, to),
+      core: _bagCore,
+      lift: .004,
+    );
+
+    // Quilting runs straight through, and on down the walls, [deep] below.
+    Offset quilt(P p, [double deep = 0]) {
+      final k = 1 + deep / max(.01, p.flat.length);
+      return Offset(.5 - p.x * k / .56, .5 - p.y * k / .38);
+    }
+
+    // The box, its lining, and a cushion on a floor above the vents.
+    const floor = .548;
+    p
+      ..sheet(
+        112,
+        54,
+        (u, v) => _bag(u, cut + (1 - cut) * v),
+        part(_BagSheet.body, cut, 1),
+        core: (v) => _bagCore(cut + (1 - cut) * v),
+        round: true,
+      )
+      ..sheet(
+        112,
+        22,
+        (u, v) => _bag(u, cut + (floor - cut) * v, .0085),
+        _BagSheet.lining,
+        core: (v) => _bagCore(cut + (floor - cut) * v),
+        round: true,
+        inside: true,
+      )
+      ..sheet(
+        72,
+        16,
+        (u, v) {
+          final edge = _bag(u, floor, .0085);
+          return P(
+            edge.x * v,
+            edge.y * v,
+            edge.z + .008 * pow(1 - pow(v, 6), .5),
+          );
+        },
+        _BagSheet.satin,
+        core: (_) => _at(0, 0, -.3),
+        round: true,
+        uv: (u, v) => quilt(_bag(u, floor, .0085) * v),
+      );
+    rim(cut, 1);
+    teeth(cut + .0102, .5, 1);
+    _slider = p.body.points.length;
+    _sliders(p, 1);
+    // The pair lies heel to toe, as shoes are packed.
+    final sole = _bag(0, floor).z + .007;
+    for (final s in [1.0, -1.0]) {
+      p.shoe(
+        ShoeLast.of(_ShoeBagPair.shape, 1),
+        s > 0,
+        _at(s * -.056, s * .0465, sole),
+        _at(s, s * .02, 0).unit,
+        .94,
+        _BagSheet.shoes,
+      );
+    }
+    // The mark on a plate of metal.
+    p.strip(
+      18,
+      14,
+      _bag,
+      (t) => (.415 + .17 * t, .53),
+      (0, .085),
+      .0085,
+      _BagSheet.plate,
+      core: _bagCore,
+      ends: true,
+      square: 9,
+      lift: .008,
+    );
+    // The roll of cloth the lid turns on.
+    final back = _bag(0, cut);
+    p.cord(
+      [
+        for (final x in [-.105, -.035, .035, .105]) _at(x, back.y, back.z),
+      ],
+      .0058,
+      .0058,
+      _BagSheet.binding,
+      up: const P(0, 0, 1),
+    );
+
+    final from = p.body.points.length;
+    p
+      ..sheet(
+        112,
+        30,
+        (u, v) => _bag(u, cut * v),
+        part(_BagSheet.body, 0, cut),
+        core: (_) => _at(0, 0, .04),
+        round: true,
+      )
+      ..sheet(
+        112,
+        24,
+        (u, v) => _bag(u, cut * v, .0085),
+        _BagSheet.satin,
+        core: (_) => _at(0, 0, .04),
+        round: true,
+        inside: true,
+        uv: (u, v) {
+          final at = _bag(u, cut * v, .0085);
+          return quilt(at, .1265 - at.z);
+        },
+      );
+    rim(cut, -1);
+    teeth(cut - .0102, 0, .5);
+    // The handle, each end in a plate of metal with a bevelled edge.
+    p.cord(
+      [
+        _at(-.118, 0, .128), _at(-.112, 0, .165), _at(-.070, 0, .196), //
+        _at(0, 0, .204), _at(.070, 0, .196), _at(.112, 0, .165),
+        _at(.118, 0, .128),
+      ],
+      .0175,
+      .0060,
+      _BagSheet.strap,
+      up: const P(0, 0, 1),
+      n: 4,
+      rows: 60,
+    );
+    const bevel = [
+      (0.0, .0070), (.45, .0070), (.84, .0070), (.92, .0062), //
+      (.97, .0044), (1.0, .0022), (1.0, .0002),
+    ];
+    for (final s in [1.0, -1.0]) {
+      p.sheet(
+        48,
+        bevel.length - 1,
+        (u, v) {
+          final (k, z) = bevel[(v * (bevel.length - 1)).round()];
+          final (x, y) = _round(u, .0270 * k, .0255 * k, 4.5);
+          return _at(s * .118 + x, y, .135 + z);
+        },
+        _BagSheet.anchor,
+        core: (_) => _at(s * .118, 0, .1),
+        round: true,
+        uv: (u, v) {
+          final k = bevel[(v * (bevel.length - 1)).round()].$1;
+          final (x, y) = _round(u, .5 * k, .5 * k, 4.5);
+          return Offset(.5 + x, .5 + y);
+        },
+        lift: .003,
+      );
+    }
+    _lids[shoeBag] = (
+      from: from,
+      to: p.body.points.length,
+      hinge: back,
+      wide: 1.80,
+    );
   }
 
   // ── Smart band ────────────────────────────────────────────────────────
@@ -1423,12 +1608,9 @@ enum _Kind {
     _lid(p);
   }
 
-  /// Where the lid turns, and how far back it falls.
-  static final _hinge = _at(0, -.0800, .334);
-  static const _wide = 1.72;
-
-  /// The points of the backpack's lid, built shut.
-  static late ({int from, int to}) _flap;
+  /// The points of each lid, built shut, where it turns and how far back it
+  /// falls.
+  static final _lids = <_Kind, ({int from, int to, P hinge, double wide})>{};
 
   /// A hood over the grips. Its rim reaches down outside the mouth, so rain
   /// runs off it.
@@ -1501,7 +1683,12 @@ enum _Kind {
       round: true,
       lift: .014,
     );
-    _flap = (from: from, to: p.body.points.length);
+    _lids[racketBag] = (
+      from: from,
+      to: p.body.points.length,
+      hinge: _at(0, -.0800, .334),
+      wide: 1.72,
+    );
     // The roll of cloth it turns on.
     p.cord(
       [
@@ -1816,26 +2003,45 @@ enum _Kind {
   }
 }
 
-/// A backpack whose lid moves; it starts open.
+/// A bag whose lid moves; it starts open.
 class _Flap {
-  _Flap() {
-    final (:from, :to) = _Kind._flap;
+  _Flap(this.kind) : body = kind._build() {
     _shut = [
-      for (var k = from; k < to; k++)
-        (body.points[k] - _Kind._hinge, body.normals[k]),
+      for (var k = _lid.from; k < _lid.to; k++)
+        (body.points[k] - _lid.hinge, body.normals[k]),
     ];
     turn(1);
   }
-  final Body body = _Kind.racketBag._build();
+  final _Kind kind;
+  final Body body;
+  late final _lid = _Kind._lids[kind]!;
   late final List<(P, P)> _shut;
+
+  /// How many seconds it takes to open.
+  double get time => kind == _Kind.shoeBag ? 1.0 : .55;
 
   /// Lays the lid [open]: 0 is shut, 1 all the way back.
   void turn(double open) {
-    final a = open * _Kind._wide, c = cos(a), s = sin(a);
+    if (kind == _Kind.shoeBag) {
+      // First the zip runs apart, then the lid comes up.
+      _zip(_ease3(0, .45, open));
+      open = _ease3(.38, 1, open);
+    }
+    final a = open * _lid.wide, c = cos(a), s = sin(a);
     P by(P p) => P(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
     for (final (k, (at, out)) in _shut.indexed) {
-      body.points[_Kind._flap.from + k] = _Kind._hinge + by(at);
-      body.normals[_Kind._flap.from + k] = by(out);
+      body.points[_lid.from + k] = _lid.hinge + by(at);
+      body.normals[_lid.from + k] = by(out);
+    }
+  }
+
+  /// Pulls both sliders of the shoe bag [apart], from the front to the back.
+  void _zip(double apart) {
+    final p = _Prop();
+    _Kind._sliders(p, apart);
+    for (var k = 0; k < p.body.points.length; k++) {
+      body.points[_Kind._slider + k] = p.body.points[k];
+      body.normals[_Kind._slider + k] = p.body.normals[k];
     }
   }
 }

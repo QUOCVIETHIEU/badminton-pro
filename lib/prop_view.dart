@@ -82,7 +82,13 @@ class _PropViewerState extends State<_PropViewer>
     (label: 'Side', turn: pi / 2, tilt: .10, zoom: _near),
     (label: 'Rear', turn: pi, tilt: .10, zoom: _near),
     (label: 'From above', turn: kind.turn, tilt: 1.15, zoom: 1.0),
-    (label: 'Detail', turn: kind.turn * .5, tilt: .16, zoom: 2.4),
+    (
+      label: 'Detail',
+      turn: kind.turn * .5,
+      // Down into the shoe bag, onto the pair in it.
+      tilt: kind == _Kind.shoeBag ? .72 : .16,
+      zoom: kind == _Kind.shoeBag ? 1.9 : 2.4,
+    ),
   ];
 
   @override
@@ -93,8 +99,8 @@ class _PropViewerState extends State<_PropViewer>
     Curves.easeInOutCubic.transform(_ajar),
   );
 
-  /// The backpack has a lid to try: 1 is open, 0 shut.
-  late final _flap = kind == _Kind.racketBag ? _Flap() : null;
+  /// Some bags have a lid to try: 1 is open, 0 shut.
+  late final _flap = kind.opens ? _Flap(kind) : null;
   bool _lidOpen = true;
   double _ajar = 1;
 
@@ -102,10 +108,10 @@ class _PropViewerState extends State<_PropViewer>
   void pass(double dt) {
     final goal = _lidOpen ? 1.0 : 0.0;
     if (_ajar == goal) return;
-    final by = dt / .55;
+    final by = dt / _flap!.time;
     setState(() {
       _ajar = (_ajar + (_lidOpen ? by : -by)).clamp(0.0, 1.0);
-      _flap?.turn(Curves.easeInOutCubic.transform(_ajar));
+      _flap.turn(Curves.easeInOutCubic.transform(_ajar));
     });
   }
 

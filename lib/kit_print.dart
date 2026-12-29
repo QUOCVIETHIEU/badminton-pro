@@ -353,14 +353,14 @@ class _KitPainter {
   Rect get _all =>
       const Rect.fromLTRB(left - .01, -.02, right + .01, tall + .02);
 
-  /// The same on the front and on the back.
-  void both(void Function() draw) {
+  /// The same on the front and on the back; [draw] is told which it is.
+  void both(void Function(bool behind) draw) {
     for (final at in [0.0, back]) {
       c
         ..save()
         ..clipRect(Rect.fromLTRB(at - round / 4, -.03, at + round / 4, 1))
         ..translate(at, 0);
-      draw();
+      draw(at > 0);
       c.restore();
     }
   }
@@ -516,6 +516,49 @@ class _KitPainter {
   /// What the series is about, over the ground of one part.
   void _story(Rect area, _Part part, {int side = 1}) {
     if (national) return _banner(area, part);
+    if (part == _Part.shirt && tier != 2 && tier < 7) {
+      return _spare(() => _tell(area, part, side));
+    }
+    _tell(area, part, side);
+  }
+
+  /// Draws a pattern that fades away round the name and the mark on the back,
+  /// so nothing runs through them.
+  void _spare(void Function() draw) {
+    c.saveLayer(_all, Paint());
+    draw();
+    final gone = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .010);
+    c
+      ..drawPath(
+        Path.combine(
+          PathOperation.union,
+          Path()..addRRect(
+            RRect.fromLTRBR(
+              back - .175,
+              .078,
+              back + .175,
+              .188,
+              const Radius.circular(.03),
+            ),
+          ),
+          Path()..addOval(
+            Rect.fromCircle(
+              center: const Offset(back, _markAt),
+              radius: _markSize * 1.5,
+            ),
+          ),
+        ),
+        gone,
+      )
+      ..restore();
+  }
+
+  /// Where the mark sits on the back, under the name, and its size.
+  static const _markAt = .240, _markSize = .044;
+
+  void _tell(Rect area, _Part part, int side) {
     switch (tier) {
       case 1:
         _jade(area, part);
@@ -535,10 +578,11 @@ class _KitPainter {
         _eclipse(area, part);
       default:
         if (part == _Part.shirt) {
-          // Plain cloth, one quiet band across the chest.
+          // Plain cloth, one quiet band under the chest and the
+          // mark on the back.
           both(
-            () => fill(
-              poly([(-.4, .235), (.4, .235), (.4, .262), (-.4, .262)]),
+            (_) => fill(
+              poly([(-.4, .305), (.4, .305), (.4, .332), (-.4, .332)]),
               tint(look.second, .55),
             ),
           );
@@ -594,7 +638,7 @@ class _KitPainter {
             ]),
             other,
           );
-          both(() {
+          both((_) {
             fill(
               poly([(-.4, .30), (.4, .47), (.4, .505), (-.4, .335)]),
               tint(look.trim, .9),
@@ -606,43 +650,48 @@ class _KitPainter {
           });
           return;
         }
-        for (final (at, way) in [(0.0, 1.0), (back, -1.0)]) {
-          c
-            ..save()
-            ..clipRect(Rect.fromLTRB(at - round / 4, -.05, at + round / 4, 1))
-            ..translate(at, 0)
-            ..scale(way, 1);
-          // From the right shoulder of the wearer down to the left hip.
-          fill(
+        void halves(void Function() draw) {
+          for (final (at, way) in [(0.0, 1.0), (back, -1.0)]) {
+            c
+              ..save()
+              ..clipRect(Rect.fromLTRB(at - round / 4, -.05, at + round / 4, 1))
+              ..translate(at, 0)
+              ..scale(way, 1);
+            draw();
+            c.restore();
+          }
+        }
+
+        // From the right shoulder of the wearer down to the left hip.
+        halves(
+          () => fill(
             poly([(-.078, -.05), (-.4, -.05), (-.4, .62), (.155, .62)]),
             other,
-          );
-          line(
-            poly([(-.078, -.05), (.155, .62)], close: false),
-            play == _Play.force ? .013 : .005,
-            tint(look.trim),
-          );
-          if (play == _Play.force) {
-            for (var k = 1; k < 5; k++) {
-              final o = .012 + .017 * k;
-              line(
-                poly([(-.078 + o, -.05), (.155 + o, .62)], close: false),
-                .0062 - .0012 * k,
-                tint(look.second, 1 - .16 * k),
-              );
+          ),
+        );
+        void slant(double aside, double wide, Color color) => line(
+          poly([(-.078 + aside, -.05), (.155 + aside, .62)], close: false),
+          wide,
+          color,
+        );
+        _spare(
+          () => halves(() {
+            slant(0, play == _Play.force ? .013 : .005, tint(look.trim));
+            if (play == _Play.force) {
+              for (var k = 1; k < 5; k++) {
+                slant(
+                  .012 + .017 * k,
+                  .0062 - .0012 * k,
+                  tint(look.second, 1 - .16 * k),
+                );
+              }
+            } else {
+              for (var k = 1; k < 3; k++) {
+                slant(-.013 * k, .0016, tint(look.top));
+              }
             }
-          } else {
-            for (var k = 1; k < 3; k++) {
-              final o = -.013 * k;
-              line(
-                poly([(-.078 + o, -.05), (.155 + o, .62)], close: false),
-                .0016,
-                tint(look.top),
-              );
-            }
-          }
-          c.restore();
-        }
+          }),
+        );
       case _Part.sleeve:
         // Each arm wears the colour of the other side.
         if (play == _Play.endure ? true : side > 0) {
@@ -658,18 +707,20 @@ class _KitPainter {
     final many = (area.width * (part == _Part.shirt ? 52 : 40)).round();
     const way = Offset(.56, -.83), across = Offset(.83, .56);
     if (play == _Play.endure && part == _Part.shirt) {
-      // The dark half is cut away in one stroke.
-      both(() {
+      // The dark half is cut away in one stroke, lower on the back, clear of
+      // the mark there.
+      both((behind) {
+        final o = behind ? .075 : .0;
         fill(
-          poly([(-.4, .60), (-.4, .37), (.4, .16), (.4, .60)]),
+          poly([(-.4, .60), (-.4, .37 + o), (.4, .16 + o), (.4, .60)]),
           tint(look.second),
         );
         line(
-          poly([(-.4, .37), (.4, .16)], close: false),
+          poly([(-.4, .37 + o), (.4, .16 + o)], close: false),
           .004,
           tint(look.trim),
         );
-        thread(poly([(-.4, .380), (.4, .170)], close: false), .0016);
+        thread(poly([(-.4, .380 + o), (.4, .170 + o)], close: false), .0016);
       });
     }
     for (var k = 0; k < many; k++) {
@@ -817,7 +868,7 @@ class _KitPainter {
   void _night(Rect area, _Part part) {
     final star = play == _Play.line ? 0x4a2fa8 : 0xfff3ea;
     if (part == _Part.shirt) {
-      both(() {
+      both((_) {
         for (final (wide, alpha) in [(.12, .16), (.05, .22)]) {
           line(
             poly([(-.4, .55), (.4, .19)], close: false),
@@ -844,7 +895,7 @@ class _KitPainter {
       }
     }
     if (part != _Part.shirt) return;
-    both(() {
+    both((_) {
       const figure = [
         (-.21, .47), (-.12, .395), (-.045, .425), (.03, .34), //
         (.115, .355), (.20, .265),
@@ -1050,7 +1101,7 @@ class _KitPainter {
       ], true);
     }
 
-    both(() {
+    both((_) {
       final ys = [
         for (var k = 0; k <= steps; k++) low + (tip - low) * k / steps,
       ];
@@ -1137,7 +1188,7 @@ class _KitPainter {
   /// The team shirt: the two colours of its flag in broad wings.
   void _banner(Rect area, _Part part) {
     if (part != _Part.shirt) return;
-    both(() {
+    both((_) {
       fill(
         poly([(-.4, .20), (0, .345), (.4, .20), (.4, .6), (-.4, .6)]),
         tint(look.second, .55),
@@ -1177,7 +1228,7 @@ class _KitPainter {
     switch (finish.shape) {
       // Sleeves run up to the collar in the second cloth.
       case 'Raglan':
-        both(() {
+        both((_) {
           for (final s in [-1.0, 1.0]) {
             final seam = Path()
               ..moveTo(s * .052, -.02)
@@ -1199,7 +1250,11 @@ class _KitPainter {
         });
       // An arrow across the chest.
       case 'Chevron':
-        both(() {
+        both((behind) {
+          // It dips lower on the back, clear of the mark there, and meets the
+          // front at the sides.
+          const x = round / 4, y = .300 - .305 * x;
+          final tip = behind ? .335 : .300;
           for (final (k, (at, wide)) in [
             (.0, .034 * bold),
             (.034 * bold + .010, .012 * bold),
@@ -1207,16 +1262,20 @@ class _KitPainter {
           ].indexed) {
             fill(
               poly([
-                (-.4, .178 + at), (0, .30 + at), (.4, .178 + at), //
-                (.4, .178 + at + wide), (0, .30 + at + wide),
-                (-.4, .178 + at + wide),
+                (-x, y + at), (0, tip + at), (x, y + at), //
+                (x, y + at + wide), (0, tip + at + wide),
+                (-x, y + at + wide),
               ]),
               tint(look.trim, 1 - .25 * k),
             );
           }
           if (tier >= 3) {
             thread(
-              poly([(-.4, .172), (0, .294), (.4, .172)], close: false),
+              poly([
+                (-x, y - .006),
+                (0, tip - .006),
+                (x, y - .006),
+              ], close: false),
               .0020,
             );
           }
@@ -1389,14 +1448,21 @@ class _KitPainter {
       }
     }
     _mark(const Offset(-aside, chest), .024);
-    // As in tournaments: the player's name across the shoulders and the
-    // nation's below it. A shirt of nobody in particular has the nation's.
+    // As in tournaments: the player's name across the shoulders, the nation's
+    // below it and the mark of the house below both. A shirt of nobody in
+    // particular has the nation's name alone. Letters stand on the line [y],
+    // capitals [high], and shrink to keep within [wide].
     void words(String text, double y, double high, double wide, int spaced) {
-      const em = 100.0;
+      const em = 100.0, capital = em * .66;
       final line = TextPainter(
         text: TextSpan(
           text: text.toUpperCase(),
-          style: _sport(em, foil ? Colors.black : tint(look.ink)).copyWith(
+          style: TextStyle(
+            fontFamily: 'Kanit',
+            fontSize: em,
+            fontWeight: FontWeight.w900,
+            fontStyle: FontStyle.italic,
+            color: foil ? Colors.black : tint(look.ink),
             letterSpacing: spaced + .0,
             // Keeps light letters clear of a light stripe under them.
             shadows: [
@@ -1408,12 +1474,19 @@ class _KitPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final scale = min(high / em, wide / line.width);
+      final long = line.width - spaced;
+      final scale = min(high / capital, wide / long);
       c
         ..save()
-        ..translate(back, y)
+        ..translate(back, y - (high - capital * scale) / 2)
         ..scale(scale);
-      line.paint(c, Offset(-line.width / 2, -line.height / 2));
+      line.paint(
+        c,
+        Offset(
+          -long / 2,
+          -line.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+        ),
+      );
       c.restore();
       line.dispose();
     }
@@ -1421,22 +1494,38 @@ class _KitPainter {
     final nation = _countryNames[finish.nation]?.$1;
     final player = finish.name.trim();
     if (player.isEmpty) {
-      if (nation != null) words(nation, .148, .054, .265, 5);
+      if (nation != null) words(nation, .160, .044, .300, 3);
     } else {
-      words(player, .136, .052, .300, 4);
-      if (nation != null) words(nation, .187, .027, .180, 14);
+      // Clear of the seams that run up to the collar.
+      final room = tier == 8 || finish.shape == 'Raglan' ? .285 : .330;
+      words(player, .139, .044, room, 2);
+      if (nation != null) words(nation, .180, .019, .200, 14);
     }
-    // The mark of the house below it, tone on tone, in metal at the top.
-    if (tier >= 6) {
+    // In its own colours; in metal at the top, unless the cloth is so light
+    // that the shine would wash it out.
+    const at = Offset(back, _markAt);
+    final pale = tint(look.top).computeLuminance() > .5;
+    if (look.ink > 0x888888) {
+      for (final facet in _markFacets) {
+        fill(
+          Path()..addPolygon([
+            for (final (x, y) in facet.shape) at + Offset(x, -y) * _markSize,
+          ], true),
+          tint(look.shorts, .6),
+          blur: .005,
+        );
+      }
+    }
+    if (tier >= 6 && !pale) {
       _mark(
-        Offset(back, tier == 7 ? .285 : .325),
-        const [.085, .058, .070][tier - 6],
-        color: tint(look.trim, play == _Play.line ? .9 : .95),
+        at,
+        _markSize,
+        color: tint(look.trim, .95),
         letter: tier == 8 ? white : null,
         shine: true,
       );
-    } else if (tier >= 3) {
-      _mark(const Offset(back, .315), .055, color: tint(look.ink, .9));
+    } else {
+      _mark(at, _markSize);
     }
   }
 }

@@ -16,3 +16,6 @@ https://freesound.org/people/13FPanska_Marval_Lukas/sounds/379325/
 https://creativecommons.org/publicdomain/zero/1.0/
 Stereo excerpts trimmed, equalized, retuned, layered and level matched.
 Source preview: https://cdn.freesound.org/previews/379/379325_7020229-hq.mp3
+
+Kanit Black Italic by Cadson Demak (SIL Open Font License 1.1, fonts/Kanit-OFL.txt)
+https://fonts.google.com/specimen/Kanit

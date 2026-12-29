@@ -38,6 +38,7 @@ part 'ceremony.dart';
 part 'career_ui.dart';
 part 'countries.dart';
 part 'career_hub.dart';
+part 'prime_button.dart';
 part 'pro_shop.dart';
 part 'shop_filter.dart';
 part 'racket_art.dart';

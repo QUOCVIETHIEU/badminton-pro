@@ -38,27 +38,20 @@ class _ViewerCase extends StatelessWidget {
 
   /// Under the plate, which already has the price.
   Widget _takeButton(VoidCallback take, {bool dye = false}) => SizedBox(
-    height: 36,
-    child: FilledButton(
-      style: _classButton(
-        _classOf(item),
-        shape: const _Lean(),
-      ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
-      onPressed: take,
-      child: _fit(
-        _T(
-          dye
-              ? 'Change colour'
-              : this.take ??
-                    (item.numAt('owned') > 0
-                        ? 'Equip'
-                        : switch (item['category']) {
-                            'Racket' => 'Buy racket',
-                            'Shoes' => 'Buy shoes',
-                            _ => 'Buy kit',
-                          }),
-        ),
-      ),
+    height: 43,
+    child: _PrimeButton(
+      dye
+          ? 'Change colour'
+          : this.take ??
+                (item.numAt('owned') > 0
+                    ? 'Equip'
+                    : switch (item['category']) {
+                        'Racket' => 'Buy racket',
+                        'Shoes' => 'Buy shoes',
+                        _ => 'Buy kit',
+                      }),
+      _classOf(item),
+      take,
     ),
   );
 
@@ -126,7 +119,7 @@ class _ViewerCase extends StatelessWidget {
                                       if (act case final take?)
                                         ConstrainedBox(
                                           constraints: const BoxConstraints(
-                                            minWidth: 128,
+                                            minWidth: 150,
                                           ),
                                           child: _takeButton(
                                             take,
@@ -140,7 +133,7 @@ class _ViewerCase extends StatelessWidget {
                                 // Short of the grip, which lies below.
                                 FractionallySizedBox(
                                   alignment: Alignment.centerLeft,
-                                  widthFactor: .6,
+                                  widthFactor: .68,
                                   child: _takeButton(take, dye: dye != null),
                                 ),
                             ],
