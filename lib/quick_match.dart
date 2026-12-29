@@ -27,6 +27,7 @@ class _QuickMatch extends Match {
         nation: slot == 'Kit' ? nation : '',
         name: slot == 'Kit' ? name : '',
         dials: false,
+        dye: 0,
       ),
   };
   late final _partner = _plainKit(nation, ally: true);

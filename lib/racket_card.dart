@@ -247,7 +247,7 @@ class _DialButton extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 child: CustomPaint(
                   size: const Size.square(21),
-                  painter: _DialIcon(finish.trim, _classMetal(tier), on),
+                  painter: _DialIcon(finish.edge, _classMetal(tier), on),
                 ),
               ),
             ),
@@ -585,7 +585,11 @@ class _CasePainter extends CustomPainter {
       c
         ..save()
         ..clipPath(shape);
+      // The scene turns to the chosen colour with the item.
+      final turned = finish.dye != 0 && slot != 'Accessory';
+      if (turned) c.saveLayer(rect, Paint()..colorFilter = _turned(finish));
       _scene(c, size, head, metre);
+      if (turned) c.restore();
       // Words and button stand on a dark floor.
       if (!bare) {
         c.drawRect(
@@ -636,6 +640,26 @@ class _CasePainter extends CustomPainter {
     });
     racket.dispose();
     return image;
+  }
+
+  /// Turns every hue by as much as the main colour of [finish] was turned.
+  static ColorFilter _turned(Finish finish) {
+    final to = shadeOf(finish.dye);
+    final own = shadeOf(finish.trim), body = shadeOf(finish.base);
+    final from = body.strong > .035 || body.strong > own.strong ? body : own;
+    final a = to.hue - from.hue, c = cos(a), s = sin(a);
+    // How much colour is left: none for a grey one.
+    final k = to.strong < .05 ? .12 : 1.0;
+    const r = .213, g = .715, b = .072;
+    return ColorFilter.matrix([
+      r + k * (c * (1 - r) - s * r), g + k * (-c * g - s * g), //
+      b + k * (-c * b + s * (1 - b)), 0, 0,
+      r + k * (-c * r + s * .143), g + k * (c * (1 - g) + s * .140), //
+      b + k * (-c * b - s * .283), 0, 0,
+      r + k * (-c * r - s * (1 - r)), g + k * (-c * g + s * g), //
+      b + k * (c * (1 - b) + s * b), 0, 0,
+      0, 0, 0, 1, 0,
+    ]);
   }
 
   // ── Scenes ────────────────────────────────────────────────────────────
@@ -993,7 +1017,7 @@ class _CasePainter extends CustomPainter {
 
   /// A photo booth in the accessory's own colour, crossed by blades of light.
   void _booth(Canvas c, Size size) {
-    final own = Color(0xff000000 | finish.trim);
+    final own = Color(0xff000000 | finish.edge);
     // Navy cloth is shown in the gold of its border.
     final hue = own.computeLuminance() < .05 ? const Color(0xffc9983e) : own;
     Color dim(double by) => Color.lerp(hue, const Color(0xff050a14), by)!;

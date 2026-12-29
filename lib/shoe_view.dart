@@ -115,6 +115,7 @@ class _ShoeViewerState extends State<_ShoeViewer>
       nation: own.nation,
       name: own.name,
       dials: dials,
+      dye: own.dye,
     );
     final b = Body(true, detail: true, outfit: {'Shoes': finish});
     for (final side in [1, -1]) {
@@ -131,6 +132,12 @@ class _ShoeViewerState extends State<_ShoeViewer>
       body = _pair();
     });
     widget.onDials(on);
+  }
+
+  @override
+  void didUpdateWidget(_ShoeViewer old) {
+    super.didUpdateWidget(old);
+    if (old.finish.dye != widget.finish.dye) body = _pair();
   }
 
   @override
@@ -205,7 +212,7 @@ class _ShoeStage extends CustomPainter {
       size.width * (.5 + .165 * shot.aside),
       12 + (size.height - _Orbit.bar - 12) / 2,
     );
-    final trim = body.outfit!['Shoes']!.trim;
+    final trim = body.outfit!['Shoes']!.edge;
     void lamp(Offset at, double reach, Color color) => canvas.drawRect(
       rect,
       Paint()
@@ -217,7 +224,7 @@ class _ShoeStage extends CustomPainter {
         ),
     );
     // Black shoes need more light behind them to stand out.
-    final dark = body.outfit!['Shoes']!.base < 0x202030;
+    final dark = body.outfit!['Shoes']!.body < 0x202030;
     lamp(middle, size.width * .55, Color(dark ? 0xff4a6684 : 0xff2a4058));
     lamp(
       middle + Offset(size.width * .14, -size.height * .3),

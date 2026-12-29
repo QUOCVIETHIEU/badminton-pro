@@ -543,12 +543,28 @@ class Season {
   Future<void> chooseDials(String item, bool on) => _list('dials', item, on);
   Future<void> chooseWorn(String item, bool on) => _list('off', item, !on);
 
-  Future<void> _list(String key, String item, bool on) async {
+  /// The main colour chosen for an item, or 0 for the colours it came in.
+  int dyeOf(String item) => (appearance['dyes'] as Map?)?[item] as int? ?? 0;
+  Future<void> chooseDye(String item, int dye) {
+    appearance['dyes'] = {
+      for (final MapEntry(:key, :value)
+          in (appearance['dyes'] as Map? ?? const {}).entries)
+        if (key != item) key: value,
+      if (dye != 0) item: dye,
+    };
+    return _saveLook();
+  }
+
+  Future<void> _list(String key, String item, bool on) {
     appearance[key] = [
       for (final i in _listed(key))
         if (i != item) i,
       if (on) item,
     ];
+    return _saveLook();
+  }
+
+  Future<void> _saveLook() async {
     await db.update(
       'profile',
       {'appearance': jsonEncode(appearance)},

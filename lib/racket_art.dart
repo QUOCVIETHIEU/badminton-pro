@@ -385,26 +385,66 @@ int _mixRgb(int a, int b, double t) {
 /// A detailed product mesh for the store. It is built once per design and
 /// kept, so a card or a turntable only rotates and lights it.
 class _Gear {
-  final points = <P>[], normals = <P>[];
-  final mats = <_Mat>[];
-  final faces = <Face>[];
+  _Gear();
+
+  /// The mesh of [of] in the colours of [finish]. What it is cut from stays:
+  /// only its paint is mixed anew.
+  _Gear.dyed(_Gear of, Finish finish)
+    : points = of.points,
+      normals = of.normals,
+      faces = of.faces,
+      cloth = of.cloth,
+      lifts = of.lifts,
+      sections = of.sections,
+      kept = of.kept,
+      mats = [...of.mats] {
+    clothing = of.clothing;
+    final known = <_Mat, _Mat>{};
+    var next = 0;
+    for (final (i, m) in mats.indexed) {
+      while (next < kept.length && i >= kept[next].$2) {
+        next++;
+      }
+      if (next < kept.length && i >= kept[next].$1 || m.gloss == _stone) {
+        continue;
+      }
+      mats[i] = known[m] ??= (
+        color: finish.dyed(m.color),
+        gloss: m.gloss,
+        metal: m.metal,
+        glow: m.glow,
+        grain: m.grain,
+        pearl: switch (m.pearl) {
+          final pearl? => finish.dyed(pearl),
+          null => null,
+        },
+      );
+    }
+  }
+
+  /// Points from one to before another whose colours never change: the marks
+  /// of the house.
+  List<(int, int)> kept = [];
+  List<P> points = <P>[], normals = <P>[];
+  List<_Mat> mats = <_Mat>[];
+  List<Face> faces = <Face>[];
 
   /// Where each point lies on the [_Cloth].
-  final cloth = <Offset>[];
-  late final clothing = Float32List.fromList([
+  List<Offset> cloth = <Offset>[];
+  late Float32List clothing = Float32List.fromList([
     for (final o in cloth) ...[o.dx, o.dy],
   ]);
 
   /// Draw order nudge, in metres toward the viewer, for the faces added
   /// next. Parts set into one another need it: faces are sorted whole.
   double lift = 0;
-  final lifts = <double>[];
+  List<double> lifts = <double>[];
 
   /// How far down the handle, in metres, the faces added next count as lying
   /// when they are sorted. Sections that follow each other along the racket
   /// each get their own, so the nearer one always covers the seam cleanly.
   double section = 0;
-  final sections = <double>[];
+  List<double> sections = <double>[];
 
   /// Adds a grid of [rows] by [cols] points. Separate patches never share
   /// vertices, so colours and bevels meet at a crisp edge. Normals point
@@ -634,6 +674,7 @@ class _Gear {
   static _Gear closeUp(Finish f) =>
       racket(f) ??
       _plain.putIfAbsent(f, () {
+        // Its two colours are dyed where the mesh is made.
         final b = Body(
           true,
           detail: true,
@@ -667,21 +708,32 @@ class _Gear {
 
   /// The showpiece mesh of a racket, or null for designs that still use
   /// the simple one.
-  static _Gear? racket(Finish f) => _made.putIfAbsent(f, () {
-    final make = _Make.of(f);
-    return make == null ? null : _craft(make);
-  });
+  static _Gear? racket(Finish f) {
+    final own = _made.putIfAbsent(f.undyed, () {
+      final make = _Make.of(f.undyed);
+      return make == null ? null : _craft(make);
+    });
+    if (own == null || f.dye == 0) return own;
+    final kept = _dyed.remove(f) ?? _Gear.dyed(own, f);
+    _dyed[f] = kept;
+    // Only the last few looked at stay.
+    if (_dyed.length > 6) _dyed.remove(_dyed.keys.first);
+    return kept;
+  }
+
+  static final _dyed = <Finish, _Gear>{};
 
   /// Tells each time a mesh asked for with [prepare] is ready.
   static final arrivals = ValueNotifier(0);
   static final _wanted = <Finish>[];
   static bool _crafting = false;
 
-  static bool ready(Finish f) => _made.containsKey(f);
+  static bool ready(Finish f) => _made.containsKey(f.undyed);
 
-  /// Builds the mesh of [f] away from the main thread, which would miss
+  /// Builds the mesh of [dyed], in its own colours, away from the main thread, which would miss
   /// frames over it. One at a time; [urgent] ones, on show now, go first.
-  static void prepare(Finish f, {bool urgent = false}) {
+  static void prepare(Finish dyed, {bool urgent = false}) {
+    final f = dyed.undyed;
     if (ready(f) || !urgent && _wanted.contains(f)) return;
     _wanted.remove(f);
     urgent ? _wanted.insert(0, f) : _wanted.add(f);
@@ -1482,6 +1534,7 @@ _Gear _craft(_Make make) {
   (double, double) centred((double, double) k) => (k.$1 - .100, k.$2 + .118);
   const enamel = 0x0b111c;
   for (final front in [1.0, -1.0]) {
+    final from = g.points.length;
     if (make.single) {
       g.lift = .0055;
       diamondH(
@@ -1527,6 +1580,7 @@ _Gear _craft(_Make make) {
         );
       }
     }
+    if (!printed) g.kept.add((from, g.points.length));
   }
 
   // ── Handle ────────────────────────────────────────────────────────────
@@ -1628,6 +1682,7 @@ _Gear _craft(_Make make) {
   // of the jade.
   final size = make.single ? .0067 : .0079;
   P butt((double, double) k) => P(size * k.$2, size * k.$1, -.1162);
+  final plate = g.points.length;
   if (make.single) diamondH(butt, const P(0, 0, -1), .00032);
   for (final (:color, :shape) in marks) {
     // Seen from below the butt, upright when the racket lies as the inlay
@@ -1645,6 +1700,7 @@ _Gear _craft(_Make make) {
       );
     }
   }
+  if (!printed) g.kept.add((plate, g.points.length));
   // Faces are drawn with 16-bit indices.
   assert(g.points.length < 65536, '${make.series} ${g.points.length}');
   return g;
@@ -2443,7 +2499,7 @@ class _RacketStage extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final tint = Color(0xff000000 | finish.trim);
+    final tint = Color(0xff000000 | finish.edge);
     canvas.save();
     canvas.clipRect(rect);
     // A dark room with one soft lamp behind the racket and a breath of its

@@ -1,6 +1,8 @@
 import 'dart:collection';
 import 'dart:typed_data';
 import 'dart:math';
+
+import 'dye.dart';
 part 'shoe.dart';
 
 class P {
@@ -29,7 +31,8 @@ typedef Face = (int, int, int);
 
 /// How an item is made. [nation] is whose flag a kit carries and [name] the
 /// player printed on its back; other gear leaves both empty. Shoes close with
-/// laces, or with [dials] that wind in a cable.
+/// laces, or with [dials] that wind in a cable. [base] and [trim] tell which
+/// design it is; [dye] is the main colour the player chose instead, or 0.
 typedef Finish = ({
   int base,
   int trim,
@@ -38,7 +41,28 @@ typedef Finish = ({
   String nation,
   String name,
   bool dials,
+  int dye,
 });
+
+extension Dyed on Finish {
+  /// A colour of this design as the player had it dyed.
+  int dyed(int color) =>
+      dye == 0 ? color : Dye.of(base, trim, dye & 0xffffff)(color);
+  int get body => dyed(base);
+  int get edge => dyed(trim);
+
+  /// The design itself, in its own colours.
+  Finish get undyed => (
+    base: base,
+    trim: trim,
+    shape: shape,
+    detail: detail,
+    nation: nation,
+    name: name,
+    dials: dials,
+    dye: 0,
+  );
+}
 
 /// Points from [start] on that wear the printed cloth of a kit, and where
 /// each lies on the print: two numbers a point, both from 0 to 1. For a
@@ -430,8 +454,8 @@ class Body {
     this.lookId = 0,
   });
   int get skin => blue ? 0xb97d62 : 0xcb9271;
-  int get kit => outfit?['Kit']?.base ?? (blue ? 0x185393 : 0xffd459);
-  int get accent => outfit?['Kit']?.trim ?? (blue ? 0x97dfed : 0xfff1be);
+  int get kit => outfit?['Kit']?.body ?? (blue ? 0x185393 : 0xffd459);
+  int get accent => outfit?['Kit']?.edge ?? (blue ? 0x97dfed : 0xfff1be);
   int get hair => blue ? 0x201a21 : 0x382427;
   static const shorts = 0x18202b, snow = 0xf1f6ff;
   static const up = P(0, 0, 1);
@@ -715,7 +739,7 @@ class Body {
         for (int c = 0; c < 3; c++) {
           p[k + c] += normal[k + c] * (arm ? .003 : .0055);
         }
-        tint[n] = worn.base;
+        tint[n] = worn.body;
       }
       final q = points[n];
       if (at.abs() < .06) cap = max(cap, (q - b).dot(front));
@@ -729,7 +753,7 @@ class Body {
       surface(detail ? 40 : 14, rows.length, (j, t) {
         final out = j == 0 || j == rows.length - 1 ? .0005 : .0035;
         return end.on(t, out) + end.along * (rows[j] * long);
-      }, (j, t) => j > 2 && j < 5 || arm ? worn.trim : worn.base);
+      }, (j, t) => j > 2 && j < 5 || arm ? worn.edge : worn.body);
     }
     lifts.add((start: straps, end: points.length, by: .006));
     if (!arm) {
@@ -744,7 +768,7 @@ class Body {
             x * u +
             down * v +
             front * (high - u * u / .085 - v * v / .16);
-      }, (j, t) => j < 2 ? worn.base : worn.trim);
+      }, (j, t) => j < 2 ? worn.body : worn.edge);
       // It faces the way the knee does.
       final from = points.length - 6 * wide;
       if (normals[from + wide].dot(front) < 0) {
@@ -815,7 +839,7 @@ class Body {
       final wide = at(a.$4, b.$4), deep = at(a.$5, b.$5);
       final brace = outfit?['Ankle'];
       final tone = brace != null && n >= 4
-          ? (n == 5 ? brace.trim : brace.base)
+          ? (n == 5 ? brace.edge : brace.body)
           : n == 3 && (parts == 1 || u > 0) || n == 4 && u == 0
           ? kit
           : snow;
@@ -1403,8 +1427,8 @@ class Body {
       segments: closing ? 18 : null,
       paint: (j, t) {
         if (closing) j = (j - 1).clamp(0, rings.length - 1);
-        if (smart != null) return smart.base;
-        if (band != null) return j == 3 || j == 4 ? band.trim : band.base;
+        if (smart != null) return smart.body;
+        if (band != null) return j == 3 || j == 4 ? band.edge : band.body;
         return j == 1 ? kit : snow;
       },
     );
@@ -1419,8 +1443,8 @@ class Body {
     final heart = elbow.mix(wrist, .8325) + out * (closing ? .043 : .0385);
     final start = points.length;
     final round = detail ? 20 : 8;
-    oval(const P(0, 0), .0185, .0045, .025, smart.base, segments: round);
-    oval(const P(0, .0022), .014, .0036, .020, smart.trim, segments: round);
+    oval(const P(0, 0), .0185, .0045, .025, smart.body, segments: round);
+    oval(const P(0, .0022), .014, .0036, .020, smart.edge, segments: round);
     // Turned from upright and facing forward to the arm.
     final aside = way.cross(out);
     for (int k = start; k < points.length; k++) {
@@ -1475,7 +1499,7 @@ class Body {
     final count = columns * shirt.rows, back = points.length;
     final worn = outfit?['Kit'];
     final print =
-        _Shirt.prints[(blue, alternate, detail, worn?.base, worn?.trim)] ??=
+        _Shirt.prints[(blue, alternate, detail, worn?.body, worn?.edge)] ??=
             _print(shirt);
     colors.extend(count);
     colors.raw.setAll(back, print);
@@ -1824,7 +1848,7 @@ class Body {
               -.008 + .124 * r * sin(t),
               .024 + up + .003 * sin(t),
             );
-      }, (j, t) => j == 3 || j == 4 ? band.trim : band.base);
+      }, (j, t) => j == 3 || j == 4 ? band.edge : band.body);
     } else if ((lookId == 0 ? blue : lookId.isOdd) && !alternate) {
       surface(detail ? 72 : 16, 5, (j, t) {
         final r = [.997, 1.01, 1.012, 1.01, .997][j];

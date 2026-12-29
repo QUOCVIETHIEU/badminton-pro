@@ -586,6 +586,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       nation: i['category'] == 'Kit' ? s.p.str('nation') : '',
       name: i['category'] == 'Kit' ? s.p.str('display_name') : '',
       dials: s.hasDials(i.str('id')),
+      dye: s.dyeOf(i.str('id')),
     );
     if (i['category'] != 'Accessory') {
       values[i.str('category')] = finish;
@@ -604,6 +605,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       nation: s.p.str('nation'),
       name: s.p.str('display_name'),
       dials: false,
+      dye: 0,
     );
   }
   return values;

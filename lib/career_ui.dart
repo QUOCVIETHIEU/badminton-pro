@@ -112,6 +112,7 @@ class _CareerMenuState extends State<CareerMenu> {
         nation: nation,
         name: '',
         dials: false,
+        dye: 0,
       ),
     },
   ).body;
@@ -1616,93 +1617,85 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
-  void _tryItem(Season s, RowData i) {
-    final outfit = _outfit(s, preview: i);
-    if (i['category'] == 'Racket') {
-      final finish = outfit['Racket']!;
-      showDialog<void>(
-        context: context,
-        barrierColor: const Color(0xd9020811),
-        builder: (viewer) {
-          final all = s.items.where((r) => r['category'] == 'Racket');
-          return _RacketViewer(
-            i,
-            _Gear.closeUp(finish),
-            finish,
-            worn: all.where((r) => r['equipped'] != null).firstOrNull,
-            best: all.fold(
-              0,
-              (m, r) => max(m, max(r.numAt('power'), r.numAt('accuracy'))),
-            ),
-            // Stays open behind the purchase dialog until the player buys.
-            onTake: i['equipped'] != null
-                ? null
-                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
-          );
-        },
-      );
-      return;
+  /// Dyes an item; as quick as [_chooseDials].
+  Future<void> _dye(Season s, RowData i, int color) async {
+    try {
+      final saved = s.chooseDye(i.str('id'), color);
+      setState(() {
+        if (i['equipped'] != null || s.wears(i)) model = _standing(s);
+      });
+      await saved;
+    } catch (e, stack) {
+      debugPrint('$e\n$stack');
+      if (mounted) setState(() => error = e.toString());
     }
-    if (i['category'] == 'Kit') {
-      showDialog<void>(
-        context: context,
-        barrierColor: const Color(0xd9020811),
-        builder: (viewer) {
-          final all = s.items.where((r) => r['category'] == 'Kit');
-          return _KitViewer(
-            i,
-            portrait(true, woman: s.woman, lookId: s.lookId, outfit: outfit),
-            mirrored: s.leftHanded,
-            worn: all.where((r) => r['equipped'] != null).firstOrNull,
-            best: all.fold(1, (m, r) => max(m, r.numAt('endurance'))),
-            reach: s.roadEvents
-                .takeWhile((e) => (e?.numAt('kit') ?? 0) <= i.numAt('tier'))
-                .length,
-            road: s.roadEvents.length,
-            onTake: i['equipped'] != null
-                ? null
-                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
-          );
-        },
-      );
-      return;
-    }
-    if (i['category'] == 'Shoes') {
-      showDialog<void>(
-        context: context,
-        barrierColor: const Color(0xd9020811),
-        builder: (viewer) {
-          final all = s.items.where((r) => r['category'] == 'Shoes');
-          return _ShoeViewer(
-            i,
-            outfit['Shoes']!,
-            onDials: (on) => _chooseDials(s, i, on),
-            worn: all.where((r) => r['equipped'] != null).firstOrNull,
-            best: all.fold(1, (m, r) => max(m, r.numAt('speed'))),
-            reach: s.roadEvents
-                .takeWhile((e) => (e?.numAt('shoes') ?? 0) <= i.numAt('tier'))
-                .length,
-            road: s.roadEvents.length,
-            onTake: i['equipped'] != null
-                ? null
-                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
-          );
-        },
-      );
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      barrierColor: const Color(0xd9020811),
-      builder: (viewer) => _PropViewer(
+  }
+
+  void _tryItem(Season s, RowData i) => showDialog<void>(
+    context: context,
+    barrierColor: const Color(0xd9020811),
+    builder: (viewer) => StatefulBuilder(
+      builder: (_, refresh) {
+        final outfit = _outfit(s, preview: i);
+        return _Dyer(
+          finish: outfit[i.str('category')]!,
+          onPick: (color) {
+            _dye(s, i, color);
+            refresh(() {});
+          },
+          child: _closeLook(s, i, outfit, () => Navigator.pop(viewer)),
+        );
+      },
+    ),
+  );
+
+  Widget _closeLook(Season s, RowData i, Outfit outfit, VoidCallback close) {
+    final all = s.items.where((r) => r['category'] == i['category']);
+    final worn = all.where((r) => r['equipped'] != null).firstOrNull;
+    int best(String key) => all.fold(1, (m, r) => max(m, r.numAt(key)));
+    int reach(String key) => s.roadEvents
+        .takeWhile((e) => (e?.numAt(key) ?? 0) <= i.numAt('tier'))
+        .length;
+    // Stays open behind the purchase dialog until the player buys.
+    void take() => _acquire(s, i, before: close);
+    final onTake = i['equipped'] != null ? null : take;
+    final finish = outfit[i.str('category')]!;
+    return switch (i['category']) {
+      'Racket' => _RacketViewer(
         i,
-        outfit['Accessory']!,
-        take: _accessoryAct(s, i),
-        onTake: i.numAt('owned') > 0 && _kindOf(i).slot == null
-            ? null
-            : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
+        _Gear.closeUp(finish),
+        finish,
+        worn: worn,
+        best: max(best('power'), best('accuracy')),
+        onTake: onTake,
       ),
-    );
+      'Kit' => _KitViewer(
+        i,
+        portrait(true, woman: s.woman, lookId: s.lookId, outfit: outfit),
+        mirrored: s.leftHanded,
+        worn: worn,
+        best: best('endurance'),
+        reach: reach('kit'),
+        road: s.roadEvents.length,
+        onTake: onTake,
+      ),
+      'Shoes' => _ShoeViewer(
+        i,
+        finish,
+        onDials: (on) => _chooseDials(s, i, on),
+        worn: worn,
+        best: best('speed'),
+        reach: reach('shoes'),
+        road: s.roadEvents.length,
+        onTake: onTake,
+      ),
+      _ => _PropViewer(
+        i,
+        finish,
+        take: _accessoryAct(s, i),
+        onTake: i.numAt('owned') > 0 && _kindOf(i).slot == null ? null : take,
+      ),
+    };
   }
 }
 

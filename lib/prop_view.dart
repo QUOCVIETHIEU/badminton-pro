@@ -168,7 +168,7 @@ class _PropStage extends CustomPainter {
     lamp(
       middle + Offset(size.width * .14, -size.height * .3),
       size.width * .35,
-      Color(0xff000000 | finish.trim).withAlpha(34),
+      Color(0xff000000 | finish.edge).withAlpha(34),
     );
     final scale =
         min(tall * .96 / (2 * high + .5 * wide), size.width * .5 / (2 * wide)) *

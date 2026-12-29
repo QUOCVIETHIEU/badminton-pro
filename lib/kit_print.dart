@@ -234,7 +234,7 @@ class _KitPainter {
   static const tall = KitSheet.shirtHeight;
 
   Color tint(int color, [double alpha = 1]) =>
-      Color(0xff000000 | color).withValues(alpha: alpha);
+      Color(0xff000000 | finish.dyed(color)).withValues(alpha: alpha);
 
   void draw(double side) {
     c.scale(side);
@@ -332,9 +332,9 @@ class _KitPainter {
     7 =>
       play == _Play.endure
           ? _classMetal(7)
-          : const [
-              Color(0xfff6ffd0), Color(0xffc4ee35), Color(0xffe2ff7a), //
-              Color(0xff7d9c12), Color(0xffd8fe50),
+          : [
+              tint(0xf6ffd0), tint(0xc4ee35), tint(0xe2ff7a), //
+              tint(0x7d9c12), tint(0xd8fe50),
             ],
     _ => _classMetal(max(1, tier)),
   };
@@ -942,7 +942,12 @@ class _KitPainter {
 
   /// The light behind the dark, from the last ember (0) to white (1), as on
   /// the racket (see [_Make.corona]).
-  static Color _fire(double t, [double alpha = 1]) {
+  Color _fire(double t, [double alpha = 1]) {
+    final c = _ember(t, 1);
+    return tint(c.toARGB32() & 0xffffff, alpha);
+  }
+
+  static Color _ember(double t, [double alpha = 1]) {
     const run = [0x7a3006, 0xd0761a, 0xeda348, 0xffd7a0, 0xfffaf0];
     final at = t.clamp(0.0, 1.0) * (run.length - 1);
     final k = min(at.floor(), run.length - 2);
@@ -1333,7 +1338,7 @@ class _KitPainter {
           (n >= 12 ? letter : null) ??
           color ??
           (tail && look.ink > 0x888888
-              ? tint(tier == 8 ? look.trim : 0xd4ff49)
+              ? (tier == 8 ? tint(look.trim) : const Color(0xffd4ff49))
               : tint(look.ink));
       if (shine) {
         thread(path, size * .012, color: foil ? null : paint, shine: .8);
@@ -1462,12 +1467,13 @@ abstract final class _KitPrint {
         shoes ??
         (
           base: 0xf3f6fa,
-          trim: kit!.base,
+          trim: kit!.body,
           shape: 'Glide',
           detail: 0,
           nation: '',
           name: '',
           dials: false,
+          dye: 0,
         );
     final image = _CasePainter._picture(Size.square(size + .0), 1, (c) {
       c.save();
@@ -1511,7 +1517,7 @@ Outfit _plainKit(
   Finish? against,
   bool ally = false,
 }) {
-  final own = HSVColor.fromColor(Color(0xff000000 | (against?.base ?? 0)));
+  final own = HSVColor.fromColor(Color(0xff000000 | (against?.body ?? 0)));
   final warm = own.saturation > .3 && own.hue > 14 && own.hue < 75;
   final (base, trim) = ally
       ? (0x185393, 0x97dfed)
@@ -1527,6 +1533,7 @@ Outfit _plainKit(
       nation: nation,
       name: name,
       dials: false,
+      dye: 0,
     ),
   };
 }

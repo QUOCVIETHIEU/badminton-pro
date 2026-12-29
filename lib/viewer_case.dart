@@ -100,19 +100,35 @@ class _ViewerCase extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             spacing: 9,
                             children: [
-                              // The item can be turned through the plate.
-                              IgnorePointer(
-                                child: FittedBox(
-                                  child: _GearPlate(
-                                    item: item,
-                                    style: style,
-                                    gains: gains,
-                                    effects: effects,
-                                  ),
+                              FittedBox(
+                                child: _GearPlate(
+                                  item: item,
+                                  style: style,
+                                  gains: gains,
+                                  effects: effects,
                                 ),
                               ),
-                              ?option,
-                              if (onTake case final take?)
+                              // Side by side where there is a choice, so the
+                              // two stay clear of the controls below.
+                              if (option case final option?)
+                                FittedBox(
+                                  alignment: Alignment.centerLeft,
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    spacing: 6,
+                                    children: [
+                                      option,
+                                      if (onTake case final take?)
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 128,
+                                          ),
+                                          child: _takeButton(take),
+                                        ),
+                                    ],
+                                  ),
+                                )
+                              else if (onTake case final take?)
                                 // Short of the grip, which lies below.
                                 FractionallySizedBox(
                                   alignment: Alignment.centerLeft,
@@ -155,23 +171,21 @@ Widget _optionTabs(
   List<String> labels,
   int lit,
   ValueChanged<int> onPick,
-) => Align(
-  alignment: Alignment.centerLeft,
-  child: DecoratedBox(
-    decoration: ShapeDecoration(
-      color: const Color(0xff101929),
-      shape: _Lean(side: BorderSide(color: _classLight(tier).withAlpha(90))),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      child: _LeanTabs(tier: tier, labels: labels, lit: lit, onPick: onPick),
-    ),
+) => DecoratedBox(
+  decoration: ShapeDecoration(
+    color: const Color(0xff101929),
+    shape: _Lean(side: BorderSide(color: _classLight(tier).withAlpha(90))),
+  ),
+  child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    child: _LeanTabs(tier: tier, labels: labels, lit: lit, onPick: onPick),
   ),
 );
 
 /// The item's plate, in the style of the purchase dialog: its rarity and
 /// price, its name, its figures as bars of blocks and, on one quiet
-/// line, what those do in a match. Nothing is said twice.
+/// line, what those do in a match. Its last row chooses the main colour.
+/// Nothing is said twice.
 class _GearPlate extends StatelessWidget {
   const _GearPlate({
     required this.item,
@@ -197,7 +211,8 @@ class _GearPlate extends StatelessWidget {
       ],
     );
     final price = _sport(19);
-    return Container(
+    final dyer = _Dyer.of(context);
+    final plate = Container(
       width: 304,
       clipBehavior: Clip.antiAlias,
       decoration: const ShapeDecoration(shape: _cut),
@@ -209,7 +224,12 @@ class _GearPlate extends StatelessWidget {
       child: CustomPaint(
         painter: _WallPainter(tier),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 13, 16, 13),
+          padding: EdgeInsets.fromLTRB(
+            0,
+            13,
+            16,
+            dyer == null ? 13 : 20 + _DyeRow.height,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -301,6 +321,15 @@ class _GearPlate extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // The item can be turned through the plate, but not through the colours.
+    final still = IgnorePointer(child: plate);
+    if (dyer == null) return still;
+    return Stack(
+      children: [
+        still,
+        Positioned(left: 16, right: 16, bottom: 9, child: _DyeRow(dyer, light)),
+      ],
     );
   }
 }

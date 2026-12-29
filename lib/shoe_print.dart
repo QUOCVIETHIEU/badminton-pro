@@ -334,7 +334,7 @@ class _ShoePainter extends _KitPainter {
           path,
           quiet ? .0007 : .0005,
           quiet
-              ? (tier == 8 ? _KitPainter._fire(.4, .8) : tint(look.trim, .55))
+              ? (tier == 8 ? _fire(.4, .8) : tint(look.trim, .55))
               : white.withValues(alpha: .25),
         );
       }
@@ -480,10 +480,7 @@ class _ShoePainter extends _KitPainter {
     Shader burn(double alpha) => ui.Gradient.linear(
       const Offset(.19, 0),
       const Offset(-.09, 0),
-      [
-        for (var k = 0; k <= 6; k++)
-          _KitPainter._fire(.12 + .82 * k / 6, alpha),
-      ],
+      [for (var k = 0; k <= 6; k++) _fire(.12 + .82 * k / 6, alpha)],
       [for (var k = 0; k <= 6; k++) k / 6],
     );
     const coats = 26, reach = .30;
@@ -618,7 +615,7 @@ class _ShoePainter extends _KitPainter {
       thread(
         _curve(foot),
         .0010,
-        color: tier == 8 && !foil ? _KitPainter._fire(.42) : null,
+        color: tier == 8 && !foil ? _fire(.42) : null,
       );
     }
     _stitch(under, tint(tier >= 7 ? 0x6b7078 : look.trim, .75));
@@ -788,10 +785,7 @@ class _ShoePainter extends _KitPainter {
       Shader run(double alpha) => ui.Gradient.linear(
         Offset.zero,
         const Offset(_long, 0),
-        [
-          for (var k = 0; k <= 6; k++)
-            _KitPainter._fire(.12 + .82 * k / 6, alpha),
-        ],
+        [for (var k = 0; k <= 6; k++) _fire(.12 + .82 * k / 6, alpha)],
         [for (var k = 0; k <= 6; k++) k / 6],
       );
       if (!foil) {

@@ -835,6 +835,19 @@ Sole|Đế giày
 Buy shoes|Mua giày
 Laces|Dây buộc
 Dials|Núm vặn
+Main colour|Màu chủ đạo
+Original|Nguyên bản
+Ruby|Đỏ ruby
+Amber|Cam
+Gold|Vàng kim
+Lime|Xanh chanh
+Emerald|Lục bảo
+Teal|Ngọc lam
+Sky|Xanh trời
+Royal|Xanh hoàng gia
+Violet|Tím
+Pink|Hồng
+Graphite|Than chì
 Lid open|Mở nắp
 Lid closed|Đóng nắp
 Buy a kit|Mua quần áo

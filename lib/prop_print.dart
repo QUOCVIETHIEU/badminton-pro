@@ -139,7 +139,7 @@ class _PropPainter extends _KitPainter {
         ..addPolygon([
           for (final (x, y) in facet.shape) at + Offset(x, -y) * size,
         ], true);
-      final paint = n == 10 || n == 11 ? tint(0xd4ff49) : white;
+      final paint = n == 10 || n == 11 ? const Color(0xffd4ff49) : white;
       foil
           ? c.drawPath(path, Paint()..color = Colors.black)
           : fill(path, paint);

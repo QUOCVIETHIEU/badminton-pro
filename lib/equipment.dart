@@ -143,9 +143,9 @@ extension Equipment on Body {
         b + inset,
         detail ? .005 : .009,
         patch < (frame?.detail ?? 3)
-            ? frame?.trim ?? 0xe9f0f6
+            ? frame?.edge ?? 0xe9f0f6
             : patch >= 6 && patch < 11
-            ? frame?.base ?? accent
+            ? frame?.body ?? accent
             : 0x17222f,
       );
     }
