@@ -179,7 +179,26 @@ class _RacketCard extends StatelessWidget {
               Row(
                 spacing: tight ? 12 : 18,
                 children: [
-                  if (item['category'] == 'Accessory')
+                  if (item['category'] == 'Drink') ...[
+                    figure('Energy', item['recovery']),
+                    if (item.numAt('owned') > 0)
+                      _T(
+                        '${_tr('Owned')} ×${item['owned']}',
+                        style: small.copyWith(
+                          fontSize: tight ? 10 : 12,
+                          fontWeight: FontWeight.w700,
+                          color: lime,
+                        ),
+                      )
+                    else
+                      _T(
+                        _kindOf(item).label,
+                        style: small.copyWith(
+                          fontSize: tight ? 10 : 12,
+                          color: const Color(0xffb4bac6),
+                        ),
+                      ),
+                  ] else if (item['category'] == 'Accessory')
                     for (final fact in [_kindOf(item).made, _kindOf(item).does])
                       _T(
                         fact,
@@ -480,6 +499,9 @@ class _CasePainter extends CustomPainter {
     return bare ? (Path()..addRect(rect)) : _cut.getOuterPath(rect);
   }
 
+  /// Accessories and drinks stand in a photo booth of their own colour.
+  bool get _booths => slot == 'Accessory' || slot == 'Drink';
+
   static ui.Image _picture(
     Size size,
     double scale,
@@ -509,7 +531,7 @@ class _CasePainter extends CustomPainter {
     final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
     final racket = _picture(size, fine, (c) {
-      if (slot == 'Accessory') {
+      if (_booths) {
         final top = bare
             ? 44.0
             : tight
@@ -586,7 +608,7 @@ class _CasePainter extends CustomPainter {
         ..save()
         ..clipPath(shape);
       // The scene turns to the chosen colour with the item.
-      final turned = finish.dye != 0 && slot != 'Accessory' && tier != 2;
+      final turned = finish.dye != 0 && !_booths && tier != 2;
       if (turned) c.saveLayer(rect, Paint()..colorFilter = _turned(finish));
       _scene(c, size, head, metre);
       if (turned) c.restore();
@@ -822,7 +844,7 @@ class _CasePainter extends CustomPainter {
       ], reach: .95);
     }
 
-    if (slot == 'Accessory') return _booth(c, size);
+    if (_booths) return _booth(c, size);
     switch (tier) {
       // A slab of green marble.
       case 1:

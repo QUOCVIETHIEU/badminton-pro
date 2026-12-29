@@ -55,6 +55,7 @@ class _PropViewer extends StatefulWidget {
     this.finish, {
     required this.take,
     required this.onTake,
+    this.gains = const [],
   });
   final RowData item;
   final Finish finish;
@@ -63,6 +64,9 @@ class _PropViewer extends StatefulWidget {
   /// is not worn is owned.
   final String take;
   final VoidCallback? onTake;
+
+  /// The energy of a drink.
+  final List<_Gain> gains;
 
   @override
   State<_PropViewer> createState() => _PropViewerState();
@@ -133,9 +137,14 @@ class _PropViewerState extends State<_PropViewer>
               _lidOpen ? 0 : 1,
               (i) => setState(() => _lidOpen = i == 0),
             ),
-      style: kind.use,
-      gains: const [],
-      effects: [('Material', _tr(kind.made)), ('Feature', _tr(kind.does))],
+      style: kind.drink ? kind.label : kind.use,
+      gains: widget.gains,
+      effects: [
+        (kind.drink ? 'Taste' : 'Material', _tr(kind.made)),
+        kind.drink
+            ? ('Owned', '×${widget.item['owned']}')
+            : ('Feature', _tr(kind.does)),
+      ],
       bar: controls(tier),
     );
   }

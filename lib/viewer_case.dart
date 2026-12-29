@@ -246,7 +246,8 @@ class _GearPlate extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: item['equipped'] != null
                             ? _T('Equipped', style: _sport(13, lime))
-                            : item.numAt('owned') > 0
+                            : item['category'] != 'Drink' &&
+                                  item.numAt('owned') > 0
                             ? _T('Already owned', style: _sport(13, lime))
                             : Text(
                                 usd(item.numAt('price') + (dyer?.cost ?? 0)),

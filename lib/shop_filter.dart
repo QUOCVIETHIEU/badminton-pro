@@ -30,7 +30,7 @@ enum _ShopStyle {
       };
 }
 
-/// What an accessory is for. Each kind has a single design, so these tabs
+/// What an accessory is for, or how strong a drink is. Each kind has a single design, so these tabs
 /// say more than its rarity.
 enum _GearUse {
   worn('On the body', Icons.accessibility_new_rounded, (
@@ -47,6 +47,22 @@ enum _GearUse {
     Color(0xffd3ccff),
     Color(0xff6a5ae0),
     Color(0xff2b2080),
+  )),
+  // Drinks, by how much energy they give back.
+  light('Light boost', Icons.battery_2_bar_rounded, (
+    Color(0xffdcffb0),
+    Color(0xff5fae1e),
+    Color(0xff234f06),
+  )),
+  strong('Strong boost', Icons.battery_5_bar_rounded, (
+    Color(0xffffe08a),
+    Color(0xffd98a12),
+    Color(0xff6b3c02),
+  )),
+  top('Top boost', Icons.battery_charging_full_rounded, (
+    Color(0xffffc0a8),
+    Color(0xffee4a20),
+    Color(0xff6b1405),
   ));
 
   const _GearUse(this.label, this.icon, this.colors);
@@ -59,6 +75,11 @@ enum _GearUse {
   static _GearUse of(RowData item) => switch (_kindOf(item)) {
     _Kind.shoeBag || _Kind.racketBag || _Kind.tourBag => bags,
     _Kind(slot: != null) => worn,
+    _Kind(drink: true) => switch (item.numAt('recovery')) {
+      <= 18 => light,
+      <= 30 => strong,
+      _ => top,
+    },
     _ => courtside,
   };
 }
@@ -86,7 +107,7 @@ class _ShopFilter {
 
   /// The tab of an item: what an accessory is for, the rarity of all other
   /// gear. The three plain rarities share one tab.
-  static String groupOf(RowData item) => item['category'] == 'Accessory'
+  static String groupOf(RowData item) => _isKind(item)
       ? _GearUse.of(item).label
       : rarities.contains(item['rarity'])
       ? item.str('rarity')
@@ -338,9 +359,9 @@ extension _ShopFilters on _CareerMenuState {
                     final count = loose
                         .where((i) => _ShopFilter.groupOf(i) == g)
                         .length;
-                    final use = category == 'Accessory'
-                        ? _GearUse.values.firstWhere((u) => u.label == g)
-                        : null;
+                    final use = _GearUse.values
+                        .where((u) => u.label == g)
+                        .firstOrNull;
                     final (rank, light, middle, deep) = _rarityLook(g);
                     return _FilterTab(
                       label: g,

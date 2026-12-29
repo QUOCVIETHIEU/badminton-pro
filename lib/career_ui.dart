@@ -1645,6 +1645,28 @@ class _CareerMenuState extends State<CareerMenu> {
           final owned = i.numAt('owned') > 0;
           final dye = tried ?? s.dyeOf(i), cost = s.dyeCost(i, dye);
           final outfit = _outfit(s, preview: i, dye: dye);
+          // A drink has one look, and one buys several in a row.
+          if (i['category'] == 'Drink') {
+            return _PropViewer(
+              i,
+              _outfit(s, preview: i)['Drink']!,
+              take: _accessoryAct(s, i),
+              onTake: () async {
+                await _acquire(s, i);
+                if (viewer.mounted) refresh(() {});
+              },
+              gains: [
+                (
+                  label: 'Energy',
+                  // Nothing to compare with: every bottle adds to the bag.
+                  had: i.numAt('recovery').toInt(),
+                  now: i.numAt('recovery').toInt(),
+                  top: 50,
+                  share: false,
+                ),
+              ],
+            );
+          }
           Future<void> recolour() async {
             if (!await _askPurchase(s, i, dye: dye) || !mounted) return;
             await change(() => s.chooseDye(i, dye));

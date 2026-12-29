@@ -81,9 +81,9 @@ X11,Accessory,Vital Smart band,7,Mythic,1110,0,0,0,0,smartBand,0D0F13/C8F53C,Mar
 X12,Accessory,Armory Backpack,7,Mythic,1220,0,0,0,0,racketBag,0E3A44/D9A94E,Mark,5,0
 X05,Accessory,Voyager Tour bag,7,Mythic,1330,0,0,0,0,tourBag,F1F3F7/E8274A,Mark,5,0
 X13,Accessory,Glacier Hand chalk,5,Elite,180,0,0,0,0,chalk,1A2029/9FD8FF,Mark,5,0
-D0,Drink,Citrus Boost,1,Common,8,0,0,0,10,Bottle,045D67/7FFFD4,Drop,1,0
-D1,Drink,Mint Boost,2,Uncommon,17,0,0,0,18,Bottle,203358/FAB55C,Drop,2,0
-D2,Drink,Berry Boost,3,Rare,28,0,0,0,25,Bottle,711B46/FF92A9,Drop,3,0
-D3,Drink,Ginger Boost,4,Epic,45,0,0,0,30,Bottle,005C95/A3EEFF,Drop,4,0
-D4,Drink,Polar Boost,5,Elite,70,0,0,0,40,Bottle,8F290D/FFDB66,Drop,5,0
-D5,Drink,Ember Boost,6,Legendary,95,0,0,0,50,Bottle,251954/DAB6FF,Drop,6,0
+D0,Drink,Citrus Boost,1,Common,8,0,0,0,10,can,123012/D9F53A,Drop,1,0
+D1,Drink,Mint Boost,2,Uncommon,17,0,0,0,18,squeeze,0C3B3A/5CF2C4,Drop,2,0
+D2,Drink,Berry Boost,3,Rare,28,0,0,0,25,pouch,3A0D3E/FF4F9A,Drop,3,0
+D3,Drink,Ginger Boost,4,Epic,45,0,0,0,30,shot,26140A/FFA62E,Drop,4,0
+D4,Drink,Polar Boost,5,Elite,70,0,0,0,40,alloy,0E2C55/8FDCFF,Drop,5,0
+D5,Drink,Ember Boost,6,Legendary,95,0,0,0,50,twist,120B0D/FF6A1F,Drop,6,0

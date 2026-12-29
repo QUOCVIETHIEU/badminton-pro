@@ -121,8 +121,16 @@ for n,(no,kind,name,palette) in enumerate(extras:=[
     items.append([f'X{no:02}','Accessory',name,5+n//4,rarities[5+n//4],120+110*n,0,0,0,0,kind,palette,'Mark',5,0])
 # Came later, between the grip and the wristbands, so nothing else moved.
 items.append(['X13','Accessory','Glacier Hand chalk',5,'Elite',180,0,0,0,0,'chalk','1A2029/9FD8FF','Mark',5,0])
-for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
-    items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
+# Drinks: one pack to each taste, not ranked either. They give energy, nothing
+# else. The shape is the pack the app builds (lib/drink.dart).
+for v,(label,pack,palette) in enumerate([
+ ('Citrus','can','123012/D9F53A'),
+ ('Mint','squeeze','0C3B3A/5CF2C4'),
+ ('Berry','pouch','3A0D3E/FF4F9A'),
+ ('Ginger','shot','26140A/FFA62E'),
+ ('Polar','alloy','0E2C55/8FDCFF'),
+ ('Ember','twist','120B0D/FF6A1F')]):
+    items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],pack,palette,'Drop',v+1,0])
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)
 # The road follows badminton_roadmap_spec.md: five acts from the local club
 # to the World Games. Names are invented for the game and never copy a real

@@ -101,9 +101,8 @@ class _PurchaseDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
-    final tier = _classOf(item), metal = _classMetal(max(1, tier));
+    final tier = _classOf(item);
     final extra = item['category'] == 'Accessory';
-    final drawn = item['category'] != 'Drink';
     final name = _gearName(item);
     final left = money - price;
     final dye = dyes.where((d) => d.$2 == finish.dye).firstOrNull;
@@ -275,7 +274,7 @@ class _PurchaseDialog extends StatelessWidget {
                     : _PrimeButton(
                         recolour
                             ? 'Change colour'
-                            : extra && _kindOf(item).slot == null
+                            : _isKind(item) && _kindOf(item).slot == null
                             ? 'Buy now'
                             : 'Buy and equip',
                         tier,
@@ -300,41 +299,15 @@ class _PurchaseDialog extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
-                  child: drawn
-                      ? CustomPaint(
-                          painter: _CasePainter(
-                            finish,
-                            tier,
-                            true,
-                            bare: true,
-                            slot: item.str('category'),
-                          ),
-                        )
-                      : DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              radius: .95,
-                              colors: [
-                                _classFill(tier).$2,
-                                Color.lerp(
-                                  _classFill(tier).$2,
-                                  const Color(0xff05080f),
-                                  .82,
-                                )!,
-                              ],
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: CustomPaint(
-                              painter: _ProductMesh(
-                                item.str('category'),
-                                finish,
-                                metal[2],
-                              ),
-                            ),
-                          ),
-                        ),
+                  child: CustomPaint(
+                    painter: _CasePainter(
+                      finish,
+                      tier,
+                      true,
+                      bare: true,
+                      slot: item.str('category'),
+                    ),
+                  ),
                 ),
                 Positioned(
                   left: 1,
@@ -439,7 +412,7 @@ extension _Purchase on _CareerMenuState {
               ],
               if (slot == 'Shoes') gain('Speed', 'speed'),
               if (slot == 'Kit') gain('Stamina', 'endurance', 2),
-              if (slot == 'Drink') gain('Match energy', 'recovery'),
+              if (slot == 'Drink') gain('Energy', 'recovery'),
               if (reach > 0)
                 (
                   label: 'Good up to milestone',

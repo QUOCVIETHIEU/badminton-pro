@@ -352,7 +352,7 @@ class _Prop {
   }
 }
 
-/// The accessories, one design to each kind.
+/// The accessories and the drinks, one design to each kind.
 enum _Kind {
   grip('Overgrip', 'Tacky PU', 'Dry palm', .62, .22, 0),
   wristband(
@@ -390,7 +390,14 @@ enum _Kind {
   ),
   racketBag('Backpack', 'Carbon twill', 'Holds 4', .60, .30, -.10),
   tourBag('Tour bag', 'Pearl leather', 'Holds 6', .62, .26, -.36),
-  chalk('Hand chalk', 'Magnesium powder', 'No slipping', -.12, .52, 0);
+  chalk('Hand chalk', 'Magnesium powder', 'No slipping', -.12, .52, 0),
+  // The drinks: what they come in, and their taste.
+  can('Slim can', 'Lime and lemon', '', .18, .34, -.12),
+  squeeze('Squeeze bottle', 'Fresh mint', '', .18, .14, -.12),
+  pouch('Drink pouch', 'Wild berries', '', .32, .10, -.10),
+  shot('Energy shot', 'Hot ginger', '', .16, .20, -.10),
+  alloy('Aluminium bottle', 'Ice and blue citrus', '', .16, .12, -.14),
+  twist('Twist bottle', 'Chilli and orange', '', .20, .14, -.12);
 
   const _Kind(
     this.label,
@@ -416,6 +423,9 @@ enum _Kind {
       slot == null ? 'For your collection' : 'Shows on your player';
 
   static _Kind of(String shape) => values.byName(shape);
+
+  /// Whether one drinks it.
+  bool get drink => index >= can.index;
 
   /// Whether it has a lid to try.
   bool get opens => this == racketBag || this == shoeBag;
@@ -469,6 +479,8 @@ enum _Kind {
         _tourBag(p);
       case chalk:
         _chalk(p);
+      default:
+        _Pack.build(p, this);
     }
     return p.done();
   }

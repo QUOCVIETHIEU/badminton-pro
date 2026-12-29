@@ -91,7 +91,7 @@ void main() {
             'Shoes': ['Basic', 'Rare', 'Mythic', 'All gear'],
             'Kit': <String>[],
             'Accessory': ['On the body', 'Bags', 'Courtside', 'All gear'],
-            'Drink': <String>[],
+            'Drink': ['Light boost', 'Top boost', 'All gear'],
             'Racket': [
               'Rare',
               'Legendary',

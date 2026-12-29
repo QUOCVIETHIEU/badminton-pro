@@ -1,16 +1,5 @@
 part of 'main.dart';
 
-/// The colour of a rarity, on Store cards and in the racket viewer.
-Color _rarityColor(Object? rarity) => switch (rarity) {
-  'Immortal' => const Color(0xfffff1cf),
-  'Mythic' => const Color(0xffff7473),
-  'Legendary' => _gold,
-  'Epic' || 'Elite' => const Color(0xffc4a4ff),
-  'Rare' => _aqua,
-  'Uncommon' => lime,
-  _ => _ice,
-};
-
 extension _Shop on _CareerMenuState {
   Widget _shop(Season s) {
     final all = s.items.where((i) => i['category'] == category).toList();
@@ -96,7 +85,6 @@ extension _Shop on _CareerMenuState {
     final drink = category == 'Drink',
         owned = item.numAt('owned') > 0,
         wearing = item['equipped'] != null;
-    final accent = _rarityColor(item['rarity']);
     final buy = drink || !owned;
     final extra = category == 'Accessory';
     // Nothing more to do with one that is not worn.
@@ -104,7 +92,6 @@ extension _Shop on _CareerMenuState {
     final finish = _outfit(s, preview: item)[category]!;
     // Phones: less padding, so the item keeps most of the card.
     final tight = MediaQuery.sizeOf(context).height < 500;
-    final note = owned ? '   ×${item['owned']}' : '';
     final button = FilledButton(
       style: _classButton(
         extra && owned && s.wears(item) && !idle ? 0 : _classOf(item),
@@ -123,51 +110,16 @@ extension _Shop on _CareerMenuState {
         ),
       ),
     );
-    if (!drink) {
-      return _RacketCard(
-        key: ValueKey(item.str('name')),
-        item: item,
-        finish: finish,
-        open: () => _tryItem(s, item),
-        onDials: category == 'Shoes'
-            ? () => _chooseDials(s, item, !finish.dials)
-            : null,
-        button: button,
-        tight: tight,
-      );
-    }
-    return _box(
-      [
-        _fit(_caption("T${item['tier']}   /   ${item['rarity']}$note", accent)),
-        Expanded(
-          child: RepaintBoundary(
-            child: CustomPaint(painter: _ProductMesh(category, finish, accent)),
-          ),
-        ),
-        _fit(
-          _T(
-            item.str('name'),
-            maxLines: 1,
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              fontSize: tight ? 16 : 18,
-            ),
-          ),
-        ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: _T(
-            _itemStats(item),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        SizedBox(height: tight ? 36 : 44, child: button),
-      ],
-      color: Color.lerp(_panel, accent, .12)!,
-      pad: tight ? 11 : 16,
-      gap: tight ? 5 : 9,
+    return _RacketCard(
+      key: ValueKey(item.str('name')),
+      item: item,
+      finish: finish,
+      open: () => _tryItem(s, item),
+      onDials: category == 'Shoes'
+          ? () => _chooseDials(s, item, !finish.dials)
+          : null,
+      button: button,
+      tight: tight,
     );
   }
 }
@@ -253,39 +205,6 @@ class _ProductMesh extends CustomPainter {
   final Color accent;
   _ProductMesh(this.category, this.finish, this.accent)
     : super(repaint: category == 'Kit' ? _FlagArt.arrivals : null);
-  Body _build() {
-    final b = Body(true, detail: true, outfit: {category: finish});
-    const zero = P(0, 0);
-    switch (category) {
-      case 'Drink':
-        b.bone(
-          zero,
-          Body.up,
-          const [
-            (0, .04, .04),
-            (.008, .046, .046),
-            (.035, .046, .046),
-            (.041, .043, .043),
-            (.105, .043, .043),
-            (.11, .046, .046),
-            (.15, .046, .046),
-            (.17, .028, .028),
-            (.175, .028, .028),
-            (.18, .031, .031),
-            (.20, .031, .031),
-            (.202, .007, .007),
-          ],
-          finish.base,
-          segments: 32,
-          paint: (j, t) =>
-              j == 3 || j == 5 || j >= 8 || j == 4 && cos(3 * t) > .6
-              ? finish.trim
-              : finish.base,
-        );
-    }
-    return b;
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -323,7 +242,7 @@ class _ProductMesh extends CustomPainter {
           : _paintShoes(canvas, finish, area, pair: false);
       return;
     }
-    if (category == 'Accessory') {
+    if (category == 'Accessory' || category == 'Drink') {
       _paintProp(
         canvas,
         finish,
@@ -332,69 +251,6 @@ class _ProductMesh extends CustomPainter {
       );
       return;
     }
-    final b = _build();
-    const turn = .28;
-    const tilt = .16;
-    Offset project(P p) {
-      final a = p.yaw(turn);
-      return Offset(-a.x, tilt * a.y - a.z);
-    }
-
-    var bounds = Rect.fromPoints(
-      project(b.points.first),
-      project(b.points.last),
-    );
-    for (final p in b.points) {
-      final q = project(p);
-      bounds = bounds.expandToInclude(Rect.fromPoints(q, q));
-    }
-    final scale = min(
-      .91 * size.width / bounds.width,
-      .84 * size.height / bounds.height,
-    );
-    final middle = rect.center - Offset(0, .04 * size.height);
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [accent.withAlpha(76), Colors.transparent],
-        radius: .66,
-      ).createShader(rect);
-    canvas.drawRect(rect, paint);
-    // The floor ring sits right under the item, however tall the card.
-    final depth = min(size.height * .14, size.width * .16);
-    final ring = Rect.fromCenter(
-      center: Offset(
-        rect.center.dx,
-        min(
-          size.height * .89,
-          middle.dy + bounds.height * scale / 2 + depth * .4,
-        ),
-      ),
-      width: size.width * .74,
-      height: depth,
-    );
-    canvas.drawOval(
-      ring,
-      paint
-        ..shader = null
-        ..color = Colors.black38,
-    );
-    canvas.drawArc(
-      ring,
-      .15,
-      pi - .3,
-      false,
-      paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = accent,
-    );
-    drawBody(
-      canvas,
-      b,
-      (p) => middle + (project(p) - bounds.center) * scale,
-      P(0, 1, tilt).yaw(-turn).unit,
-      bright: true,
-    );
   }
 
   @override
@@ -402,20 +258,24 @@ class _ProductMesh extends CustomPainter {
       old.category != category || old.finish != finish || old.accent != accent;
 }
 
+/// Accessories and drinks: each a kind of its own, none ranked.
+bool _isKind(RowData item) =>
+    item['category'] == 'Accessory' || item['category'] == 'Drink';
+
 /// The class whose metal and buttons an item wears. Accessories are not
 /// ranked, so all of them share the finest.
-int _classOf(RowData item) =>
-    item['category'] == 'Accessory' ? 7 : item.numAt('tier').toInt();
+int _classOf(RowData item) => _isKind(item) ? 7 : item.numAt('tier').toInt();
 
-/// The word on an item's badge: its rarity, or what an accessory is for.
-String _badgeOf(RowData item) => item['category'] == 'Accessory'
-    ? _GearUse.of(item).label
-    : item.str('rarity');
+/// The word on an item's badge: its rarity, what an accessory is for, or how
+/// strong a drink is.
+String _badgeOf(RowData item) =>
+    _isKind(item) ? _GearUse.of(item).label : item.str('rarity');
 
 _Kind _kindOf(RowData item) => _Kind.of(item.str('shape'));
 
 /// What the button of an accessory does once it is owned.
-String _accessoryAct(Season s, RowData item) => item.numAt('owned') == 0
+String _accessoryAct(Season s, RowData item) =>
+    item.numAt('owned') == 0 || item['category'] == 'Drink'
     ? 'Buy now'
     : _kindOf(item).slot == null
     ? 'Already owned'
@@ -437,6 +297,6 @@ String _itemStats(RowData item) => switch (item['category']) {
   'Racket' => "Power +${item['power']}   Accuracy +${item['accuracy']}",
   'Shoes' => "Speed +${item['speed']}",
   'Kit' => "Stamina +${2 * (item['endurance'] as int)}",
-  'Drink' => "Match energy +${item['recovery']}  ·  owned ${item['owned']}",
+  'Drink' => "Energy +${item['recovery']}",
   _ => 'Style only',
 };

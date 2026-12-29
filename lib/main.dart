@@ -52,6 +52,7 @@ part 'case_frame.dart';
 part 'career_road.dart';
 part 'trophy.dart';
 part 'game_dialog.dart';
+part 'drink.dart';
 part 'prop.dart';
 part 'prop_print.dart';
 part 'prop_view.dart';

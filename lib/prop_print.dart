@@ -188,7 +188,7 @@ class _PropPainter extends _KitPainter {
   List<Color> get _metal => switch (kind) {
     _Kind.flask => _copper,
     _Kind.shoeBag => _rose,
-    _Kind.towel || _Kind.racketBag => _gold,
+    _Kind.towel || _Kind.racketBag || _Kind.shot || _Kind.twist => _gold,
     _ => _steel,
   };
 
@@ -229,6 +229,8 @@ class _PropPainter extends _KitPainter {
         _tourBag();
       case _Kind.chalk:
         _chalk();
+      default:
+        _drink();
     }
   }
 

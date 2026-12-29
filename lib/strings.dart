@@ -914,6 +914,23 @@ Clear filters|Xóa bộ lọc
 On the body|Đeo trên người
 Bags|Túi & balo
 Courtside|Đồ dùng bên sân
+Light boost|Hồi nhẹ
+Strong boost|Hồi mạnh
+Top boost|Hồi cực mạnh
+Owned|Đang có
+Taste|Hương vị
+Slim can|Lon cao
+Squeeze bottle|Bình bóp
+Drink pouch|Túi nước
+Energy shot|Chai cô đặc
+Aluminium bottle|Chai nhôm
+Twist bottle|Chai xoắn
+Lime and lemon|Chanh vàng xanh
+Fresh mint|Bạc hà tươi
+Wild berries|Dâu rừng
+Hot ginger|Gừng cay
+Ice and blue citrus|Cam xanh mát lạnh
+Chilli and orange|Cam ớt
 Not now|Để sau
 Racket needed|Cần vợt
 or better|trở lên
