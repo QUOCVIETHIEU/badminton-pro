@@ -177,6 +177,18 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
+  /// The player as they stand on the home page.
+  static Body _standing(Season s) => pose(
+    blue: true,
+    woman: s.woman,
+    lookId: s.lookId,
+    time: 1,
+    contact: const P(0, 0),
+    shot: Shot.clear,
+    detail: true,
+    outfit: _outfit(s),
+  ).body;
+
   Future<void> read(String owner) async {
     final s = await store!.load(owner);
     final checkpoint = s.event == null ? null : await s.checkpoint();
@@ -184,16 +196,7 @@ class _CareerMenuState extends State<CareerMenu> {
       await SharedPreferencesAsync().setString(_chosenProfile, owner);
     }
     if (!mounted) return;
-    model = pose(
-      blue: true,
-      woman: s.woman,
-      lookId: s.lookId,
-      time: 1,
-      contact: const P(0, 0),
-      shot: Shot.clear,
-      detail: true,
-      outfit: _outfit(s),
-    ).body;
+    model = _standing(s);
     setState(() {
       current = s;
       saved = checkpoint;
@@ -1587,6 +1590,20 @@ class _CareerMenuState extends State<CareerMenu> {
         ),
       );
 
+  /// Shown at once, and saved behind it, so quick taps are never lost.
+  Future<void> _chooseDials(Season s, RowData i, bool on) async {
+    try {
+      final saved = s.chooseDials(i.str('id'), on);
+      setState(() {
+        if (i['equipped'] != null) model = _standing(s);
+      });
+      await saved;
+    } catch (e, stack) {
+      debugPrint('$e\n$stack');
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   void _tryItem(Season s, RowData i) {
     final outfit = _outfit(s, preview: i);
     if (i['category'] == 'Racket') {
@@ -1647,7 +1664,7 @@ class _CareerMenuState extends State<CareerMenu> {
           return _ShoeViewer(
             i,
             outfit['Shoes']!,
-            onDials: (on) => run(() => s.chooseDials(i.str('id'), on)),
+            onDials: (on) => _chooseDials(s, i, on),
             worn: all.where((r) => r['equipped'] != null).firstOrNull,
             best: all.fold(1, (m, r) => max(m, r.numAt('speed'))),
             reach: s.roadEvents

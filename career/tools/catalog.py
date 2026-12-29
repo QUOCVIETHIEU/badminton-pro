@@ -53,6 +53,9 @@ palettes=['334155/E2E8F0','045D67/7FFFD4','203358/FAB55C','711B46/FF92A9','005C9
 # Line, Endure, so a series ends with its Force. Every racket costs $350 more
 # than the one before it. Tier 0 is the club's loan.
 racket_prices=[(0,)]+[tuple(750+350*(3*s+k) for k in (2,1,0)) for s in range(7)]
+# Kits climb in the same way by $180 from $250, shoes by $220 from $360, but
+# there the last variant is the best, so a series ends with its Endure.
+gear_prices={'Kit':(250,180),'Shoes':(360,220)}
 racket_rarities='Starter Rare Rare Epic Epic Elite Legendary Mythic'.split()
 racket_base=[0,3,4,5,6,7,9,10]
 # Force, Line, Endure of each series; the store builds its model by these pairs.
@@ -87,7 +90,10 @@ for c,(group,shapes,weights,base) in enumerate([
             price=round(base*[0,.55,1.5,3.6,9,24,60,140][tier]*(1+.06*v))
             rarity,palette=rarities[tier],palettes[tier]
             # Kits and shoes wear the colours of the racket of their series.
-            if group in ('Kit','Shoes'): palette=racket_palettes[tier][v]
+            if group in ('Kit','Shoes'):
+                palette=racket_palettes[tier][v]
+                start,step=gear_prices[group]
+                price=start+step*(3*(tier-1)+v) if tier else 0
             if group=='Racket':
                 price,rarity,palette=racket_prices[tier][v],racket_rarities[tier],racket_palettes[tier][v]
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
@@ -95,8 +101,8 @@ for c,(group,shapes,weights,base) in enumerate([
 # Above every series stands one racket, made once: the best of both figures,
 # and never asked for by an event. One kit and one pair of shoes go with it.
 items.append(['R80','Racket','Eclipse Noir',8,'Immortal',12000,14,14,0,0,'Aero','050507/FFF1C9','Arc',9,0])
-items.append(['K80','Kit','Eclipse Noir',8,'Immortal',2450,0,0,14,0,'Panel','050507/FFF1C9','Arc',9,0])
-items.append(['S80','Shoes','Eclipse Noir',8,'Immortal',3250,0,0,0,0,'Dash','050507/FFF1C9','Arc',9,14])
+items.append(['K80','Kit','Eclipse Noir',8,'Immortal',6000,0,0,14,0,'Panel','050507/FFF1C9','Arc',9,0])
+items.append(['S80','Shoes','Eclipse Noir',8,'Immortal',7400,0,0,0,0,'Dash','050507/FFF1C9','Arc',9,14])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
     items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)

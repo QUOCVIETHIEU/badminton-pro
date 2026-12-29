@@ -130,6 +130,9 @@ extension _Shop on _CareerMenuState {
         item: item,
         finish: finish,
         open: () => _tryItem(s, item),
+        onDials: category == 'Shoes'
+            ? () => _chooseDials(s, item, !finish.dials)
+            : null,
         button: button,
         tight: tight,
       );

@@ -37,11 +37,15 @@ class _RacketCard extends StatelessWidget {
     required this.open,
     required this.button,
     required this.tight,
+    this.onDials,
   });
   final RowData item;
   final Finish finish;
   final VoidCallback open;
   final Widget button;
+
+  /// Changes a pair of shoes from laces to dials and back.
+  final VoidCallback? onDials;
   final bool tight;
 
   @override
@@ -100,6 +104,17 @@ class _RacketCard extends StatelessWidget {
               ),
             ),
           ),
+          if (onDials case final change?)
+            Positioned(
+              right: tight ? 3 : 7,
+              top: tight ? 5 : 9,
+              child: _DialButton(
+                on: finish.dials,
+                finish: finish,
+                tier: tier,
+                onTap: change,
+              ),
+            ),
         ],
       ),
     );
@@ -182,6 +197,128 @@ class _RacketCard extends StatelessWidget {
       SizedBox(height: tight ? 31 : 42, child: button),
     ];
   }
+}
+
+/// The very dial of the shoes, small, in the corner of their card: lit while
+/// they close with dials, dimmed while they are laced.
+class _DialButton extends StatelessWidget {
+  const _DialButton({
+    required this.on,
+    required this.finish,
+    required this.tier,
+    required this.onTap,
+  });
+  final bool on;
+  final Finish finish;
+  final int tier;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    toggled: on,
+    label: _tr('Dials'),
+    child: Tooltip(
+      message: _tr(on ? 'Laces' : 'Dials'),
+      excludeFromSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // The finger gets more room than the eye sees.
+        child: SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: AnimatedOpacity(
+              opacity: on ? 1 : .5,
+              duration: const Duration(milliseconds: 220),
+              // It turns as it is switched, and ends upright.
+              child: AnimatedRotation(
+                turns: on ? 1 : 0,
+                duration: const Duration(milliseconds: 520),
+                curve: Curves.easeOutCubic,
+                child: CustomPaint(
+                  size: const Size.square(21),
+                  painter: _DialIcon(finish.trim, _classMetal(tier), on),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A dial as it sits on the shoe: the foot with its ring in the [trim] of the
+/// pair, the grip, a ring of [metal] and the cap with the mark.
+class _DialIcon extends CustomPainter {
+  const _DialIcon(this.trim, this.metal, this.on);
+  final int trim;
+  final List<Color> metal;
+  final bool on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final o = size.center(Offset.zero), r = size.shortestSide / 2;
+    final ring = Color(0xff000000 | trim);
+    Shader fall(double r, List<Color> colors) => ui.Gradient.linear(
+      o + Offset(-r * .6, -r),
+      o + Offset(r * .6, r),
+      colors,
+      [for (var k = 0; k < colors.length; k++) k / (colors.length - 1)],
+    );
+    canvas
+      ..drawCircle(
+        o,
+        r,
+        Paint()
+          ..color = on ? ring.withAlpha(150) : const Color(0x99000000)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .28),
+      )
+      ..drawCircle(o, r, Paint()..color = const Color(0xff11141b))
+      ..drawCircle(
+        o,
+        r * .93,
+        Paint()
+          ..color = ring
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * .08,
+      )
+      ..drawPath(
+        Path()..addPolygon([
+          for (var k = 0; k < 144; k++)
+            o +
+                Offset.fromDirection(
+                  k * pi / 72,
+                  r * (.80 + .035 * cos(k * pi / 72 * ShoeLast.grips)),
+                ),
+        ], true),
+        Paint()
+          ..shader = fall(r * .8, const [Color(0xff4c5565), Color(0xff0c0e13)]),
+      )
+      ..drawCircle(o, r * .66, Paint()..shader = fall(r * .66, metal))
+      ..drawCircle(
+        o,
+        r * .53,
+        Paint()
+          ..shader = fall(r * .53, const [
+            Color(0xff2b3240),
+            Color(0xff07080c),
+          ]),
+      );
+    for (final facet in _markFacets) {
+      canvas.drawPath(
+        Path()..addPolygon([
+          for (final (x, y) in facet.shape) o + Offset(x, -y) * (r * .44),
+        ], true),
+        Paint()..color = white,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DialIcon old) =>
+      old.trim != trim || old.metal != metal || old.on != on;
 }
 
 /// A band of light that now and then crosses the richest cases.

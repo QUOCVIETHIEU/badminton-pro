@@ -140,3 +140,4 @@ The Trials route assumes three group wins, a semifinal win and a final win. Chec
 - Catalog version 10: racket prices climb in even steps of $350, from $750 (Mica Endure) to $7,750 (Solstice Force). Stats and gates are unchanged.
 - Catalog version 11: adds Eclipse Noir (R80), the single tier 8 racket: Immortal, $12,000, Power 14 and Accuracy 14. No event asks for it or gives it.
 - Catalog version 12: Eclipse Noir takes the slim Aero head of Solstice Force.
+- Catalog version 16: kits climb in steps of $180 from $250 to $3,850, shoes in steps of $220 from $360 to $4,760; Eclipse Noir kit $6,000 and shoes $7,400. Stats, gates and rewards are unchanged, but a duplicate reward still pays back 25% of the price, so early kits and shoes now pay back more.
