@@ -2595,7 +2595,7 @@ class _RacketViewerState extends State<_RacketViewer>
                     item['equipped'] != null
                         ? const _T('Equipped', style: strong)
                         : item.numAt('owned') > 0
-                        ? const _T('In your locker', style: strong)
+                        ? const _T('Already owned', style: strong)
                         : Text(usd(item.numAt('price')), style: strong),
                   ],
                 ),

@@ -32,6 +32,7 @@ part 'career_ui.dart';
 part 'countries.dart';
 part 'career_hub.dart';
 part 'pro_shop.dart';
+part 'shop_filter.dart';
 part 'racket_art.dart';
 part 'racket_makes.dart';
 part 'racket_card.dart';

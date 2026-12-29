@@ -7,7 +7,7 @@ const _gearCategory = {
   'accessory': 'Accessory',
 };
 String _prepLabel(String key) => _gearCategory.containsKey(key)
-    ? 'Locker'
+    ? 'Store'
     : switch (key) {
         'chapter' => 'Road',
         'rank' || 'race' => 'Rankings',

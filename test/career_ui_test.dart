@@ -22,14 +22,13 @@ void main() {
   );
 
   // Road swaps the header to Tour map, Calendar and Journal; the back arrow
-  // (null) returns to the main menu. The Store swaps it to the Locker and
+  // (null) returns to the main menu. The Store swaps it to
   // each kind of gear.
   const pages = [
     'Road',
     'Calendar',
     null,
     'Store',
-    'Locker',
     null,
     'Rankings',
     'Event standings',
@@ -82,8 +81,6 @@ void main() {
         await press(
           title == null
               ? find.byIcon(Icons.arrow_back_rounded)
-              : title == 'Locker'
-              ? find.byIcon(Icons.inventory_2_rounded)
               : find.widgetWithText(TextButton, title),
         );
         await settle();
@@ -91,11 +88,18 @@ void main() {
         if (title == 'Store') {
           // The class tabs narrow the rail, which shows four cards at once.
           const classes = {
-            'Shoes': ['Basic', 'Advanced', 'Premium', 'All gear'],
+            'Shoes': ['Basic', 'Rare', 'Mythic', 'All gear'],
             'Kit': <String>[],
             'Accessory': <String>[],
             'Drink': <String>[],
-            'Racket': ['Premium', 'Ultra premium', 'All gear'],
+            'Racket': [
+              'Rare',
+              'Legendary',
+              'All gear',
+              // Nothing for \$100: the empty shelf offers a way back.
+              'Affordable',
+              'Affordable',
+            ],
           };
           for (final MapEntry(key: cat, value: grades) in classes.entries) {
             await press(find.widgetWithText(TextButton, cat));

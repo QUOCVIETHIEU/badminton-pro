@@ -84,8 +84,8 @@ class _CareerMenuState extends State<CareerMenu> {
   final name = TextEditingController();
   int tab = 0;
 
-  /// Class of gear the Store shows; null shows them all.
-  _Grade? grade;
+  /// What the Store shows, and in which order.
+  _ShopFilter filter = const _ShopFilter();
   void go(int page, {String? gear}) => setState(() {
     tab = page;
     if (gear != null) category = gear;
@@ -585,7 +585,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                   ),
                                 ),
                                 Expanded(child: _navigation()),
-                                if (_shopPages.contains(tab)) ...[
+                                if (tab == 3) ...[
                                   const SizedBox(width: 8),
                                   _moneyChip(s.money),
                                   const SizedBox(width: 4),
@@ -1181,22 +1181,19 @@ class _CareerMenuState extends State<CareerMenu> {
   static const _roadPages = {6, 1, 7, 5};
   // Rankings has two pages: the world ranking and the event in progress.
   static const _rankPages = {4, 8};
-  // The store, and the same shelves showing only what the player owns.
-  static const _shopPages = {3, 2};
 
   /// The section the open page belongs to, or null on the main menu.
   (IconData, String)? get _section => _roadPages.contains(tab)
       ? (Icons.route_rounded, 'Road')
       : _rankPages.contains(tab)
       ? (Icons.leaderboard_rounded, 'Rankings')
-      : _shopPages.contains(tab)
+      : tab == 3
       ? (Icons.shopping_bag_rounded, 'Store')
       : null;
 
-  /// The store's tray: the locker switch, then a page for each kind of
-  /// gear. On a phone only the open pages keep their icons, so all fit.
+  /// The store's tray: a page for each kind of gear. On a phone only the
+  /// open page keeps its icon, so all fit.
   Widget _shopTray() {
-    final owned = tab == 2;
     return LayoutBuilder(
       builder: (context, box) {
         final roomy = box.maxWidth > 590;
@@ -1205,38 +1202,12 @@ class _CareerMenuState extends State<CareerMenu> {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: _trayBox([
-              // The locker is its icon alone; the name shows on a long press.
-              IconButton(
-                tooltip: _tr('Locker'),
-                isSelected: owned,
-                onPressed: () => go(owned ? 3 : 2),
-                icon: const Icon(Icons.inventory_2_rounded, size: 16),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(36, 28),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: owned
-                      ? const Color(0xff1f5f88)
-                      : Colors.transparent,
-                  foregroundColor: owned ? _aqua : _muted,
-                  shape: owned
-                      ? _cut.copyWith(
-                          side: const BorderSide(color: Color(0x997fd6ff)),
-                        )
-                      : _cut,
-                ),
-              ),
-              const SizedBox(
-                width: 1,
-                height: 18,
-                child: ColoredBox(color: Color(0x554ea8df)),
-              ),
               for (final k in _gearIcons.keys)
                 _subNav(
                   k,
                   _gearIcons[k]!,
                   k == category,
-                  () => go(tab, gear: k),
+                  () => go(3, gear: k),
                   glyph: _GearIcon(
                     k,
                     size: 15,
@@ -1252,7 +1223,7 @@ class _CareerMenuState extends State<CareerMenu> {
   }
 
   Widget _navigation() {
-    if (_shopPages.contains(tab)) return _shopTray();
+    if (tab == 3) return _shopTray();
     if (_rankPages.contains(tab)) {
       return _tray([
         (4, 'World ranking', Icons.public_rounded),
@@ -1444,7 +1415,7 @@ class _CareerMenuState extends State<CareerMenu> {
 
   Widget _content(Season s) {
     if (tab == 0) return _home(s);
-    if (tab == 2 || tab == 3) return _shop(s);
+    if (tab == 3) return _shop(s);
     return Column(
       children: [
         Expanded(

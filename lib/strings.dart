@@ -171,7 +171,6 @@ Entry fee|Lệ phí
 Travel cost|Đi lại
 Current / required|Hiện tại / Yêu cầu
 Eligibility is checked again when registration opens.|Điều kiện sẽ được kiểm tra lại khi giải mở đăng ký.
-Locker|Tủ đồ
 Store|Cửa hàng
 Rankings|Xếp hạng
 Journal|Thành tích
@@ -187,7 +186,6 @@ Rest one week (+45)|Nghỉ một tuần (+45)
 Rest before competing|Hãy nghỉ để hồi thể lực
 Play this week|Thi đấu tuần này
 On court|Trang bị thi đấu
-Browse gear|Xem cửa hàng
 None|Chưa có
 Starter gear|Trang bị cơ bản
 Advance to event|Tới tuần thi đấu
@@ -331,7 +329,7 @@ Late control|Kiểm soát
 Control on late shots|Kiểm soát khi đánh muộn
 Attacking|Tấn công
 Precise|Chính xác
-In your locker|Đã có trong tủ
+Already owned|Đã có
 Your figures|Chỉ số của bạn
 Stop turning|Dừng tự xoay
 Turn by itself|Tự xoay
@@ -810,6 +808,17 @@ Good up to milestone|Dự được tới mốc
 Buy and equip|Mua và dùng ngay
 You have|Bạn có
 Got it|Đã hiểu
+Price: low to high|Giá: thấp đến cao
+Price: high to low|Giá: cao đến thấp
+Low price|Giá thấp
+High price|Giá cao
+Most power|Sức mạnh cao nhất
+Most accuracy|Chính xác cao nhất
+Every style|Mọi lối chơi
+Affordable|Đủ tiền mua
+Nothing here fits your money yet|Chưa có món nào vừa túi tiền
+Nothing matches these filters|Không có món nào hợp bộ lọc
+Clear filters|Xóa bộ lọc
 Not now|Để sau
 Racket needed|Cần vợt
 or better|trở lên

@@ -10,49 +10,24 @@ Color _rarityColor(Object? rarity) => switch (rarity) {
   _ => _ice,
 };
 
-/// The Store's classes of gear: the tiers grouped into three filter tabs.
-enum _Grade {
-  basic('Basic', 0, 2, _ice),
-  advanced('Advanced', 3, 4, _aqua),
-  premium('Premium', 5, 7, _gold),
-  // Rackets start where the others end, so they have two classes of their own.
-  fine('Premium', 1, 4, _aqua),
-  ultra('Ultra premium', 5, 7, _gold);
-
-  const _Grade(this.label, this.low, this.high, this.color);
-  static List<_Grade> of(String category) => category == 'Racket'
-      ? const [fine, ultra]
-      : const [basic, advanced, premium];
-
-  final String label;
-  final int low, high;
-  final Color color;
-  bool holds(RowData item) =>
-      item.numAt('tier') >= low && item.numAt('tier') <= high;
-}
-
 extension _Shop on _CareerMenuState {
   Widget _shop(Season s) {
-    final owned = tab == 2;
     final all = s.items
         .where(
           // The club's loan racket is never for sale.
           (i) =>
               i['category'] == category &&
-              (owned
-                  ? i.numAt('owned') > 0
-                  : category != 'Racket' || i.numAt('tier') > 0),
+              (category != 'Racket' || i.numAt('tier') > 0),
         )
         .toList();
-    // A class with nothing in it falls back to all gear.
-    final grades = _Grade.of(category);
-    final chosen = grades.contains(grade) && all.any((i) => grade!.holds(i))
-        ? grade
-        : null;
-    final list = [
-      for (final i in all)
-        if (chosen?.holds(i) ?? true) i,
-    ];
+    final loose = filter.loose(all, s.money);
+    // A rarity this kind of gear does not have falls back to all of it.
+    final rarity = filter.rarity;
+    final known = all.any((i) => _ShopFilter.group(i) == rarity);
+    final list = filter.withOrder(_order).sorted([
+      for (final i in loose)
+        if (!known || _ShopFilter.group(i) == rarity) i,
+    ]);
     if (category == 'Racket') {
       // Ready before the shelf slides to them.
       for (final item in list) {
@@ -64,25 +39,31 @@ extension _Shop on _CareerMenuState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 32,
-            child: Row(
-              children: [
-                _gradeTab(null, chosen == null, all.length),
-                for (final g in grades)
-                  _gradeTab(g, chosen == g, all.where(g.holds).length),
-                const SizedBox(width: 10),
-                Expanded(child: _shopNote(s)),
-              ],
-            ),
-          ),
+          SizedBox(height: _FilterBar.height, child: _filters(s, all, loose)),
           const SizedBox(height: 8),
           Expanded(
             child: list.isEmpty
-                ? Center(child: _cta('Browse gear', () => go(3)))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 12,
+                      children: [
+                        _T(
+                          filter.affordable
+                              ? 'Nothing here fits your money yet'
+                              : 'Nothing matches these filters',
+                          style: _sport(16),
+                        ),
+                        _cta(
+                          'Clear filters',
+                          () => _filter(const _ShopFilter()),
+                        ),
+                      ],
+                    ),
+                  )
                 : _ShopRail(
                     // Another list starts again from its first card.
-                    key: ValueKey('$category/$owned/$chosen'),
+                    key: ValueKey('$category/$filter'),
                     count: list.length,
                     card: (i) => _product(s, list[i]),
                   ),
@@ -113,44 +94,6 @@ extension _Shop on _CareerMenuState {
                 : (v) => change(() => s.chooseTeamKit(v)),
           ),
         ],
-      ),
-    );
-  }
-
-  /// One filter tab: the class in its colour and how many items it holds.
-  Widget _gradeTab(_Grade? g, bool on, int count) {
-    final color = g?.color ?? lime;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 32),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          backgroundColor: on ? color.withAlpha(38) : const Color(0x66102338),
-          foregroundColor: on ? color : _muted,
-          disabledForegroundColor: _muted.withAlpha(90),
-          shape: _cut.copyWith(
-            side: BorderSide(
-              color: on ? color.withAlpha(200) : const Color(0x334ea8df),
-            ),
-          ),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontStyle: FontStyle.italic,
-            fontSize: 12.5,
-          ),
-        ),
-        // ignore: invalid_use_of_protected_member
-        onPressed: count == 0 ? null : () => setState(() => grade = g),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            _T(g?.label ?? 'All gear'),
-            Text('$count', style: const TextStyle(fontSize: 10.5)),
-          ],
-        ),
       ),
     );
   }

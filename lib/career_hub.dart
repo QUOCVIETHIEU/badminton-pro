@@ -1127,7 +1127,7 @@ Widget _hubButton(
 }) {
   final icon = switch (title) {
     'Journal' => Icons.emoji_events_outlined,
-    'Locker' => Icons.checkroom,
+    'Store' => Icons.shopping_bag_outlined,
     'Calendar' => Icons.calendar_month_outlined,
     'View draw' => Icons.account_tree_outlined,
     'Withdraw' => Icons.logout,
