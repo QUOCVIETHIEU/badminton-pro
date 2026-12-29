@@ -32,6 +32,12 @@ part of 'main.dart';
     const Color(0xfff0263f),
     const Color(0xff62041f),
   ),
+  'Immortal' => (
+    6,
+    const Color(0xffffe9b4),
+    const Color(0xff2a241b),
+    const Color(0xff000000),
+  ),
   _ => (
     0,
     const Color(0xffe3ebf5),
@@ -42,7 +48,8 @@ part of 'main.dart';
 
 /// The rarity of an item as a slanted plate of lacquered metal. It grows out
 /// of the edge it stands on and ends in blades, more of them the rarer the
-/// item is; the two highest ranks also glow.
+/// item is; the highest ranks also glow, and the last
+/// one is black with the light behind it.
 class _RarityBadge extends StatelessWidget {
   const _RarityBadge(this.rarity, {this.size = 11, this.inset = 14});
   final String rarity;
@@ -105,7 +112,7 @@ class _BadgePainter extends CustomPainter {
   const _BadgePainter(this.rarity);
   final String rarity;
 
-  static int blades(int rank) => const [0, 1, 1, 2, 2, 3][rank];
+  static int blades(int rank) => const [0, 1, 1, 2, 2, 3, 3][rank];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -131,8 +138,10 @@ class _BadgePainter extends CustomPainter {
       canvas.drawPath(
         plate,
         Paint()
-          ..color = middle.withAlpha(rank == 5 ? 190 : 140)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rank == 5 ? 8 : 6),
+          ..color = rank == 6
+              ? light.withAlpha(150)
+              : middle.withAlpha(rank == 5 ? 190 : 140)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rank >= 5 ? 8 : 6),
       );
     }
     canvas
@@ -174,7 +183,7 @@ class _BadgePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1
           ..shader = ui.Gradient.linear(Offset.zero, Offset(end, 0), [
-            light.withAlpha(60),
+            light.withAlpha(rank == 6 ? 190 : 60),
             light,
           ]),
       )
@@ -183,7 +192,7 @@ class _BadgePainter extends CustomPainter {
         Offset(end - lean, h - .4),
         Paint()
           ..strokeWidth = .8
-          ..color = deep,
+          ..color = rank == 6 ? light : deep,
       );
     for (var k = 0; k < count; k++) {
       final from = end - lean + step * (k + .38);
@@ -194,7 +203,7 @@ class _BadgePainter extends CustomPainter {
         Paint()
           ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, h), [
             light.withValues(alpha: fade),
-            middle.withValues(alpha: fade),
+            (rank == 6 ? _gold : middle).withValues(alpha: fade),
           ]),
       );
     }

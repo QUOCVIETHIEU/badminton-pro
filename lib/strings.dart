@@ -904,6 +904,7 @@ Elite|Tinh anh
 Epic|Sử thi
 Legendary|Huyền thoại
 Mythic|Thần thoại
+Immortal|Bất tử
 Challenge|Thử thách
 Continental|Châu lục
 Crown|Vương miện

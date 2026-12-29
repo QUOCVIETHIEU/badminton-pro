@@ -9,7 +9,7 @@
 | Hành trình, cách đấu, điểm, điều kiện, thua và chơi tiếp | Tài liệu này |
 | Toàn bộ 24 cảnh, mục tiêu, thoại thắng/thua, thưởng lần đầu | [Chapters](data/chapters.csv) |
 | 107 giải, lịch, phí, vật phẩm, điều kiện từng giải | [Events](data/events.csv) |
-| 94 sản phẩm, giá, chỉ số, hình dáng và bảng màu | [Items](data/items.csv) |
+| 95 sản phẩm, giá, chỉ số, hình dáng và bảng màu | [Items](data/items.csv) |
 | 500 đối thủ hư cấu mỗi nội dung | [Opponents](data/opponents.csv) |
 | 1.010 hồ sơ ngoài đời, tách khỏi bản phát hành | [Ranking 22/12/2026](reference/rank-2026-12-22.csv) |
 | Tên giải ngoài đời tương ứng, nguồn, giới hạn | [Đối chiếu](reference/events.csv) · [Nguồn](reference/README.md) |

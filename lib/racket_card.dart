@@ -12,13 +12,17 @@ List<Color> _classMetal(int tier) => switch (tier) {
     Color(0xfffff3c4), Color(0xffc08a2a), Color(0xffffe390), //
     Color(0xff8f5c14), Color(0xfff6d074),
   ],
+  8 => const [
+    Color(0xfffffdf6), Color(0xffc9ac74), Color(0xfffff4d8), //
+    Color(0xff8a7040), Color(0xfff7e4b8),
+  ],
   _ => const [
     Color(0xfff4f9ff), Color(0xff8797ad), Color(0xffe6eef6), //
     Color(0xff5f7086), Color(0xffc9d5e2),
   ],
 };
 
-/// The two top series are shown the way a fine watch is: dark cut
+/// The top series and Eclipse are shown the way a fine watch is: dark cut
 /// stone, a thread of metal on a few of its edges, and nothing else.
 bool _isQuiet(int tier) => tier >= 6;
 
@@ -332,7 +336,7 @@ class _CasePainter extends CustomPainter {
         spin: .30,
         roll: null,
         density: fine / sharp,
-        glints: const [0, 0, 1, 1, 2, 3, 0, 0][tier],
+        glints: const [0, 0, 1, 1, 2, 3, 0, 0, 0][tier],
       );
     });
     final from = Offset.zero & Size(racket.width + .0, racket.height + .0);
@@ -372,19 +376,21 @@ class _CasePainter extends CustomPainter {
           ),
       );
       lay(Offset.zero, Paint());
-      // Light spills from the brightest parts.
-      lay(
+      // Light spills from the brightest parts; round Eclipse it hangs like
+      // the glow about a covered sun.
+      void spill(double reach, double strength) => lay(
         Offset.zero,
         Paint()
           ..blendMode = BlendMode.plus
-          ..imageFilter = ui.ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5)
-          ..color = Color.fromRGBO(
-            255,
-            255,
-            255,
-            quiet ? .15 : .16 + .05 * tier,
-          ),
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: reach, sigmaY: reach)
+          ..color = Color.fromRGBO(255, 255, 255, strength),
       );
+      if (tier == 8) {
+        spill(2, .55);
+        spill(9, .95);
+      } else {
+        spill(3.5, quiet ? .15 : .16 + .05 * tier);
+      }
       c.restore();
       if (!bare) _frame(c, size, shape);
     });
@@ -686,6 +692,52 @@ class _CasePainter extends CustomPainter {
         obsidian(const Color(0xff223f86), const Color(0xff090f28));
       case 7:
         obsidian(const Color(0xff1a5a74), const Color(0xff05141c));
+      // Black silk in a room with no light but the racket's own.
+      case 8:
+        c.drawRect(rect, Paint()..color = const Color(0xff020203));
+        const folds = [
+          (-.10, .34, .13), (.16, .20, .07), (.34, .40, .17), //
+          (.70, .22, .08), (.86, .44, .14),
+        ];
+        for (final (at, wide, light) in folds) {
+          final x = size.width * at, w = size.width * wide;
+          final h = size.height, lean = size.width * .55;
+          final fold = Path()
+            ..moveTo(x + lean, 0)
+            ..cubicTo(
+              x + lean * .2,
+              h * .35,
+              x + lean * .9,
+              h * .6,
+              x,
+              h, //
+            )
+            ..lineTo(x + w, h)
+            ..cubicTo(
+              x + w + lean * .7,
+              h * .6,
+              x + w + lean * .3,
+              h * .35, //
+              x + w + lean,
+              0,
+            )
+            ..close();
+          c.drawPath(
+            fold,
+            Paint()
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+              ..shader = ui.Gradient.linear(
+                Offset(x + lean * .5, h * .4),
+                Offset(x + lean * .5 + w, h * .5),
+                [
+                  const Color(0x00fff0d0),
+                  Color.fromRGBO(255, 240, 214, light),
+                  const Color(0x00fff0d0),
+                ],
+                const [0, .72, 1],
+              ),
+          );
+        }
       default:
         wash(const [Color(0xff34465e), Color(0xff16243a), Color(0xff0a1424)]);
     }

@@ -2,6 +2,7 @@ part of 'main.dart';
 
 /// The colour of a rarity, on Store cards and in the racket viewer.
 Color _rarityColor(Object? rarity) => switch (rarity) {
+  'Immortal' => const Color(0xfffff1cf),
   'Mythic' => const Color(0xffff7473),
   'Legendary' => _gold,
   'Epic' || 'Elite' => const Color(0xffc4a4ff),

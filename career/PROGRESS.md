@@ -138,3 +138,5 @@ The Trials route assumes three group wins, a semifinal win and a final win. Chec
 - Catalog version 8: rackets are premium only, $750 to $3,650, with new palettes, rarities and stats (tiers 1 to 7 start at 3/3). The Yard is the club's loan, no longer in the Store, and is enough until the National Open. Racket gates: National to Future 1, Series and Challenge 2, Lift100/300 3, Lift500/750 4, Crown to Continental 5, Intercontinental to Games 6. Rackets are prizes only from Crown up; the World Games gives Solstice Aero Force.
 - Catalog version 9: each of the 21 rackets for sale has its own colour pair, matching the seven series stories in DESIGN.md. Prices and stats are unchanged.
 - Catalog version 10: racket prices climb in even steps of $350, from $750 (Mica Endure) to $7,750 (Solstice Force). Stats and gates are unchanged.
+- Catalog version 11: adds Eclipse Noir (R80), the single tier 8 racket: Immortal, $12,000, Power 14 and Accuracy 14. No event asks for it or gives it.
+- Catalog version 12: Eclipse Noir takes the slim Aero head of Solstice Force.

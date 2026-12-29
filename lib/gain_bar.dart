@@ -13,6 +13,7 @@ Color _classLight(int tier) => switch (tier) {
   5 => const Color(0xffffdc82),
   6 => const Color(0xffffcbb6),
   7 => const Color(0xffffe894),
+  8 => const Color(0xfffff3d6),
   _ => const Color(0xffc5d3e6),
 };
 
@@ -150,6 +151,7 @@ class _WallPainter extends CustomPainter {
       5 => const Color(0xffb4501a),
       6 => const Color(0xff3a5fc4),
       7 => const Color(0xff1f7f9e),
+      8 => const Color(0xffb08a4a),
       _ => _classFill(tier).$1,
     };
     canvas

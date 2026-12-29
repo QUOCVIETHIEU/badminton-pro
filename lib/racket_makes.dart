@@ -6,7 +6,7 @@ part of 'main.dart';
 enum _Play { force, line, endure }
 
 /// How the handle is dressed, plainest first: a series each.
-enum _Wrap { smooth, twin, ribbed, cut, stitched, crossed, bound }
+enum _Wrap { smooth, twin, ribbed, cut, stitched, crossed, bound, lit }
 
 /// How a make is finished. Every series tells its own story, so each has its
 /// own paint, frame, throat, strings, metal and grip; what they share is the
@@ -139,6 +139,8 @@ class _Make {
         (0x15181f, 0xffd166, 'Box'),
       ],
     ),
+    // One of a kind, above every series.
+    ('ECLIPSE', [(0x050507, 0xfff1c9, 'Aero')]),
   ];
 
   /// The make sold in this finish, which no two of them share.
@@ -158,16 +160,17 @@ class _Make {
   /// The club's loan racket, the only one that is not for sale.
   bool get loan => tier == 0;
 
-  /// The flagship series wears the mark on its strings.
-  bool get flagship => tier == 7;
+  /// The one racket above every series.
+  bool get single => tier == 8;
 
   /// The richer the series, the more work in its grip.
   _Wrap get wrap => _Wrap.values[max(0, tier - 1)];
 
   /// The names on the frame.
-  String get model =>
-      '${finish.shape == 'Isometric' ? 'ISO' : finish.shape.toUpperCase()} '
-      '${play.name.toUpperCase()}';
+  String get model => single
+      ? 'NOIR'
+      : '${finish.shape == 'Isometric' ? 'ISO' : finish.shape.toUpperCase()} '
+            '${play.name.toUpperCase()}';
 
   // ── Build ─────────────────────────────────────────────────────────────
   /// Half the width of the head, and how far its shoulders and its lower
@@ -233,7 +236,8 @@ class _Make {
     4 => _fjord(),
     5 => _comet(),
     6 => _vesper(),
-    _ => _solstice(),
+    7 => _solstice(),
+    _ => _eclipse(),
   };
 
   /// Glossy lacquer.
@@ -683,7 +687,7 @@ class _Make {
     };
   }
 
-  /// The eclipse: a black mirror with one ring of light round the strings.
+  /// The high sun: a black mirror with one ring of light round the strings.
   _Look _solstice() {
     final gold = _shine(_gold, .9);
     final black = _mat(0x06080c, gloss: 2.7);
@@ -741,5 +745,39 @@ class _Make {
         gripEdge: _mat(0x0b0d12, gloss: .8),
       ),
     };
+  }
+
+  /// The light behind the dark: how a corona burns at [t], from the last
+  /// ember (0) to white (1).
+  static _Mat corona(double t) => _mat(
+    // Kept deep until the end: lit up, a paler gold would turn to lemon.
+    _run(t, const [0x6b3208, 0xc97a1e, 0xda9650, 0xe6bd96, 0xfff6e8]),
+    gloss: .15,
+    glow: .12 + .7 * pow(t.clamp(0, 1), 4),
+  );
+
+  /// The total eclipse: a body that gives no light back, and round its outer
+  /// edge one line of fire that starts at the grip and burns white at the tip.
+  _Look _eclipse() {
+    final night = _mat(0x050506, gloss: .55);
+    return _Look(
+      cuts: const [0, 1.30, 2.36, pi],
+      slant: 0,
+      paint: (b, s, side, f) => f == 7 || f == 0 || f == 6
+          ? corona(1 - .62 * ease(.35, 3.0, s))
+          : night,
+      rod: (x, y, z) => x.abs() > .94
+          ? corona(.06 + .34 * ease(.08, .29, z)).on(_Grain.twill)
+          : _dyed(0x1b1b1f),
+      metal: _shine(0xf3dfb4, .9),
+      accent: night,
+      blade: corona(.40),
+      cone: _mat(0x0a0a0c, gloss: 1.5, metal: .3),
+      ink: 0xffe7b4,
+      string: 0x8f8778,
+      fade: (0x4d463b, 0xfff3d9),
+      grip: _mat(0x0c0c0f, gloss: .75),
+      gripEdge: corona(.8),
+    );
   }
 }

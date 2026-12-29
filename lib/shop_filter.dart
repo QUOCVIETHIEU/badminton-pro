@@ -44,7 +44,7 @@ class _ShopFilter {
   final _Order order;
 
   static const rarities = [
-    'Basic', 'Rare', 'Epic', 'Elite', 'Legendary', 'Mythic', //
+    'Basic', 'Rare', 'Epic', 'Elite', 'Legendary', 'Mythic', 'Immortal', //
   ];
 
   /// The three plain rarities share one tab.
@@ -293,14 +293,20 @@ extension _ShopFilters on _CareerMenuState {
                 ),
                 for (final r in groups)
                   () {
-                    final (_, light, middle, deep) = _rarityLook(r);
+                    final (rank, light, middle, deep) = _rarityLook(r);
                     final count = loose
                         .where((i) => _ShopFilter.group(i) == r)
                         .length;
                     return _FilterTab(
                       label: r,
                       count: count,
-                      lead: _Blade(filter.rarity == r ? white : middle),
+                      lead: _Blade(
+                        filter.rarity == r
+                            ? white
+                            : rank == 6
+                            ? light
+                            : middle,
+                      ),
                       on: filter.rarity == r,
                       colors: (light, middle, deep),
                       onPressed: count == 0 && filter.rarity != r

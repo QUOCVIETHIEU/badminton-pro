@@ -90,6 +90,9 @@ for c,(group,shapes,weights,base) in enumerate([
                 price,rarity,palette=racket_prices[tier][v],racket_rarities[tier],racket_palettes[tier][v]
             items.append([key,group,series[tier]+' '+shape+' '+['Force','Line','Endure'][v] if tier else 'Yard '+shape,
                 tier,rarity,price,*stats,0,shape,palette,['Arc','Slash','Orbit'][v],(tier*3+v+c)%9+1,speed])
+# Above every series stands one racket, made once: the best of both figures,
+# and never asked for by an event.
+items.append(['R80','Racket','Eclipse Noir',8,'Immortal',12000,14,14,0,0,'Aero','050507/FFF1C9','Arc',9,0])
 for v,label in enumerate(['Citrus','Mint','Berry','Ginger','Polar','Ember']):
     items.append(['D'+str(v),'Drink',label+' Boost',v+1,rarities[v+1],[8,17,28,45,70,95][v],0,0,0,[10,18,25,30,40,50][v],'Bottle',palettes[v+1],'Drop',v+1,0])
 write(DATA/'items.csv','id category name tier rarity price power accuracy endurance recovery shape colors motif detail speed',items)

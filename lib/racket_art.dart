@@ -888,13 +888,15 @@ _Gear _craft(_Make make) {
   );
   const mains = 22, crosses = 23;
   const mainGap = .0081, crossGap = .0104;
-  // The brand mark inked on the strings of the two top series, the same way
+  // The brand mark inked on the strings from tier 6 up, the same way
   // up as the inlay. The H is white and the blades take the colour of the
   // series, so the two stay apart on the grid.
   const inked = .066;
-  final blades = make.flagship
-      ? _mat(0xd8fe50, gloss: .4, glow: .55)
-      : _mat(0xf5917f, gloss: .3, glow: .3);
+  final blades = switch (make.tier) {
+    8 => _mat(0xf0a23c, gloss: .3, glow: .22),
+    7 => _mat(0xd8fe50, gloss: .4, glow: .55),
+    _ => _mat(0xf5917f, gloss: .3, glow: .3),
+  };
   final letter = _mat(0xffffff, gloss: .4, glow: .75);
   bool? marked(P p) =>
       make.tier < 6 ? null : _markAt((p.z - mid) / inked, p.x / inked);
@@ -1128,7 +1130,82 @@ _Gear _craft(_Make make) {
       );
     }
   }
-  // The two top series have a braid of fine metal engraved in the frame.
+  // Eclipse alone has three tiny diamonds sunk into the collar on each face,
+  // little over 1 mm across, the middle one a touch larger. Nothing stands
+  // proud: the table lies level with the metal round it.
+  if (make.single) {
+    g.lift = .006;
+    for (final face in [1, -1]) {
+      for (final (turn, size) in [
+        (-.72, .00052),
+        (.0, .00068),
+        (.72, .00052),
+      ]) {
+        final a = face * pi / 2 + turn;
+        final z = crown - (.0032 + .0085 * pow(cos(a), 2)) * .5;
+        final out = smooth(z, a);
+        final across = (rod(z, a + .02) - rod(z, a - .02)).unit;
+        final up = out.cross(across).unit;
+        final seat = rod(z, a) + out * .0005;
+        P at(int k, double reach, double rise, [double shift = 0]) {
+          final turn = 2 * pi * (k + shift) / 8;
+          return seat +
+              (across * cos(turn) + up * sin(turn)) * (size * reach) +
+              out * (size * rise);
+        }
+
+        void cut(P a, P b, P c, _Mat mat) {
+          final n = (b - a).cross(c - a).unit, faces = n.dot(out) > 0;
+          // A patch with a point for its first row cannot tell its own
+          // front, so the corners go round the right way from the start.
+          g.patch(
+            2,
+            2,
+            (i, j) => i == 0 ? a : ((j == 0) == faces ? c : b),
+            (_, _) => mat,
+            (_) => seat - out * .01,
+            normal: (_, _) => faces ? n : n * -1,
+          );
+        }
+
+        // Neighbouring facets mirror light and dark, as a real stone does.
+        // The shaded wall of the hole the stone sits in.
+        final hole = _mat(0x5a4726, gloss: .3, metal: .2);
+        const fires = [0xffffff, 0x8fb4dc, 0xe8f3ff, 0x54708f];
+        for (var k = 0; k < 8; k++) {
+          _Mat fire(int n) =>
+              _mat(fires[(k * 3 + n) % 4], gloss: 1.2, metal: .3, glow: .3);
+          // The hole, then the crown rising back to the surface.
+          cut(at(k, 1.24, 0), at(k + 1, 1.24, 0), at(k, 1, -.28), hole);
+          cut(at(k + 1, 1.24, 0), at(k + 1, 1, -.28), at(k, 1, -.28), hole);
+          cut(
+            at(k, 1, -.28),
+            at(k + 1, 1, -.28),
+            at(k, .58, -.04, .5),
+            fire(0),
+          );
+          cut(
+            at(k + 1, 1, -.28),
+            at(k + 1, .58, -.04, .5),
+            at(k, .58, -.04, .5),
+            fire(1),
+          );
+          cut(
+            seat + out * (size * -.02),
+            at(k, .58, -.04, .5),
+            at(k + 1, .58, -.04, .5),
+            _mat(
+              k.isEven ? 0xffffff : 0xb9d6f4,
+              gloss: 1.2,
+              metal: .5,
+              glow: .3,
+            ),
+          );
+        }
+      }
+    }
+  }
+  // From tier 6 there is a braid of fine metal engraved in the frame.
   if (make.tier >= 6) {
     g.lift = .009;
     for (final side in [-1.0, 1.0]) {
@@ -1536,6 +1613,57 @@ void _wrapGrip(_Gear g, _Look look, _Wrap wrap) {
             (z + .0048, .0112),
           ],
           (b, _) => b == 2 || b == 3 ? look.gripEdge : look.metal,
+          sides: 36,
+        );
+      }
+    // Cut black stones with the fire showing in the seams between them, an
+    // ember at the butt and bright where the shaft takes it up.
+    case _Wrap.lit:
+      const around = 12, rows = 15, tall = (high - low) / rows;
+      g.patch(
+        rows + 1,
+        37,
+        (i, j) => round(2 * pi * j / 36, low + tall * i, -.0009),
+        (i, _) => _Make.corona(.12 + .5 * i / rows),
+        (i) => P(0, 0, low + tall * i),
+        wrap: true,
+      );
+      g.lift = .0006;
+      for (var row = -1; row < rows; row++) {
+        for (var k = 0; k < around; k++) {
+          final a = 2 * pi * (k + (row.isEven ? 0 : .5)) / around;
+          final z = low + tall * (row + 1);
+          P at(double da, double dz, double lift) => round(
+            a + da * pi / around,
+            (z + tall * dz).clamp(low, high),
+            lift,
+          );
+          // A flat table with four slopes round it, as a stone is cut.
+          const seam = .90, table = .42;
+          const corners = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+          final foot = [
+            for (final (x, y) in corners) at(x * seam, y * seam, .0002),
+          ];
+          final top = [
+            for (final (x, y) in corners) at(x * table, y * table, .0017),
+          ];
+          for (var n = 0; n < 4; n++) {
+            final next = (n + 1) % 4;
+            facet(top[n], foot[n], foot[next], look.grip);
+            facet(top[n], foot[next], top[next], look.grip);
+          }
+          facet(top[0], top[1], top[2], look.grip);
+          facet(top[0], top[2], top[3], look.grip);
+        }
+      }
+      g.lift = .002;
+      for (final z in [low + .002, high - .0065]) {
+        g.lathe(
+          [
+            (z, .0112), (z + .0006, .0130), (z + .0042, .0130), //
+            (z + .0048, .0112),
+          ],
+          (_, _) => look.metal,
           sides: 36,
         );
       }
@@ -1959,7 +2087,7 @@ class _RacketStage extends CustomPainter {
       pose.call,
       pose.call,
       place,
-      glints: const [0, 1, 1, 2, 3, 4, 5, 6][tier],
+      glints: const [0, 1, 1, 2, 3, 4, 5, 6, 7][tier],
     );
     canvas.restore();
   }

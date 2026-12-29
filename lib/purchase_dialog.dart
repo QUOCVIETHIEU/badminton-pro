@@ -22,6 +22,11 @@ part of 'main.dart';
     const Color(0xffdcae46),
     const Color(0xff241a05),
   ),
+  8 => (
+    const Color(0xffffffff),
+    const Color(0xffe9d3a0),
+    const Color(0xff0b0a08),
+  ),
   _ => (const Color(0xff4a6485), const Color(0xff2b3e58), white),
 };
 
