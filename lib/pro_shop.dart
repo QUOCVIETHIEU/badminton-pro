@@ -13,14 +13,7 @@ Color _rarityColor(Object? rarity) => switch (rarity) {
 
 extension _Shop on _CareerMenuState {
   Widget _shop(Season s) {
-    final all = s.items
-        .where(
-          // The club's loan racket is never for sale.
-          (i) =>
-              i['category'] == category &&
-              (category != 'Racket' || i.numAt('tier') > 0),
-        )
-        .toList();
+    final all = s.items.where((i) => i['category'] == category).toList();
     final loose = filter.loose(all, s.money);
     // A rarity this kind of gear does not have falls back to all of it.
     final rarity = filter.rarity;

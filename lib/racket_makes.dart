@@ -157,7 +157,7 @@ class _Make {
 
   int get trim => finish.trim;
 
-  /// The club's loan racket, the only one that is not for sale.
+  /// The racket every player starts with, the only one that is not for sale.
   bool get loan => tier == 0;
 
   /// The one racket above every series.
