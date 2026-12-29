@@ -149,6 +149,26 @@ class _ViewerCase extends StatelessWidget {
   }
 }
 
+/// A choice of a few words under the plate, for the [_ViewerCase.option].
+Widget _optionTabs(
+  int tier,
+  List<String> labels,
+  int lit,
+  ValueChanged<int> onPick,
+) => Align(
+  alignment: Alignment.centerLeft,
+  child: DecoratedBox(
+    decoration: ShapeDecoration(
+      color: const Color(0xff101929),
+      shape: _Lean(side: BorderSide(color: _classLight(tier).withAlpha(90))),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: _LeanTabs(tier: tier, labels: labels, lit: lit, onPick: onPick),
+    ),
+  ),
+);
+
 /// The item's plate, in the style of the purchase dialog: its rarity and
 /// price, its name, its figures as bars of blocks and, on one quiet
 /// line, what those do in a match. Nothing is said twice.

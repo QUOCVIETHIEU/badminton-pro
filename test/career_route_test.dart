@@ -368,8 +368,8 @@ void main() {
     expect(s.money, 100 + 25 + 640);
     expect((await store.load(plain)).money, 100);
     final extras = s.items.where((i) => i['category'] == 'Accessory').toList();
-    expect(extras.length, 12);
-    expect(extras.map((i) => i['shape']).toSet().length, 12);
+    expect(extras.length, 13);
+    expect(extras.map((i) => i['shape']).toSet().length, 13);
     expect(extras.every((i) => i['owned'] == 0), isTrue);
     expect(s.items.any((i) => i.str('id').startsWith('A')), isFalse);
     expect(await store.db.rawQuery('PRAGMA foreign_key_check'), isEmpty);

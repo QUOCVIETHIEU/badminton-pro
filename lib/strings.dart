@@ -106,6 +106,9 @@ Pearl leather|Da ngọc trai
 Holds 4|Đựng 4 vợt
 Tacky PU|PU bám dính
 Dry palm|Khô tay
+Hand chalk|Phấn tay
+Magnesium powder|Bột magie
+No slipping|Tay không trơn
 Terry cotton|Vải bông xù
 Sweat stop|Chặn mồ hôi
 Cool mesh|Lưới thoáng
@@ -832,6 +835,8 @@ Sole|Đế giày
 Buy shoes|Mua giày
 Laces|Dây buộc
 Dials|Núm vặn
+Lid open|Mở nắp
+Lid closed|Đóng nắp
 Buy a kit|Mua quần áo
 Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.
 More events in the Calendar|Xem thêm giải trong Lịch đấu

@@ -158,25 +158,11 @@ class _ShoeViewerState extends State<_ShoeViewer>
       stage: orbitStage,
       item: item,
       onTake: widget.onTake,
-      option: Align(
-        alignment: Alignment.centerLeft,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: const Color(0xff101929),
-            shape: _Lean(
-              side: BorderSide(color: _classLight(tier).withAlpha(90)),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-            child: _LeanTabs(
-              tier: tier,
-              labels: const ['Laces', 'Dials'],
-              lit: dials ? 1 : 0,
-              onPick: (i) => _close(i == 1),
-            ),
-          ),
-        ),
+      option: _optionTabs(
+        tier,
+        const ['Laces', 'Dials'],
+        dials ? 1 : 0,
+        (i) => _close(i == 1),
       ),
       style: _ShoeViewer._stories[tier],
       gains: [

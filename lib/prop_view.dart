@@ -86,7 +86,28 @@ class _PropViewerState extends State<_PropViewer>
   ];
 
   @override
-  CustomPainter scene() => _PropStage(widget.finish, shot);
+  CustomPainter scene() => _PropStage(
+    widget.finish,
+    shot,
+    _flap?.body ?? kind.body,
+    Curves.easeInOutCubic.transform(_ajar),
+  );
+
+  /// The backpack has a lid to try: 1 is open, 0 shut.
+  late final _flap = kind == _Kind.racketBag ? _Flap() : null;
+  bool _lidOpen = true;
+  double _ajar = 1;
+
+  @override
+  void pass(double dt) {
+    final goal = _lidOpen ? 1.0 : 0.0;
+    if (_ajar == goal) return;
+    final by = dt / .55;
+    setState(() {
+      _ajar = (_ajar + (_lidOpen ? by : -by)).clamp(0.0, 1.0);
+      _flap?.turn(Curves.easeInOutCubic.transform(_ajar));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +119,14 @@ class _PropViewerState extends State<_PropViewer>
       item: widget.item,
       take: widget.take,
       onTake: widget.onTake,
+      option: _flap == null
+          ? null
+          : _optionTabs(
+              tier,
+              const ['Lid open', 'Lid closed'],
+              _lidOpen ? 0 : 1,
+              (i) => setState(() => _lidOpen = i == 0),
+            ),
       style: kind.use,
       gains: const [],
       effects: [('Material', _tr(kind.made)), ('Feature', _tr(kind.does))],
@@ -107,9 +136,13 @@ class _PropViewerState extends State<_PropViewer>
 }
 
 class _PropStage extends CustomPainter {
-  _PropStage(this.finish, this.shot);
+  _PropStage(this.finish, this.shot, this.body, this.open);
   final Finish finish;
   final _OrbitShot shot;
+  final Body body;
+
+  /// How far its lid is open, which the [body] already shows.
+  final double open;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -164,7 +197,7 @@ class _PropStage extends CustomPainter {
     }
     drawBody(
       canvas,
-      kind.body,
+      body,
       (p) => middle + on(p - heart) * scale,
       eye,
       shine: true,
@@ -176,5 +209,5 @@ class _PropStage extends CustomPainter {
 
   @override
   bool shouldRepaint(_PropStage old) =>
-      old.shot != shot || old.finish != finish;
+      old.shot != shot || old.open != open || old.finish != finish;
 }

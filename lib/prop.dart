@@ -363,7 +363,8 @@ enum _Kind {
     'Smartband',
   ),
   racketBag('Backpack', 'Carbon twill', 'Holds 4', .60, .30, -.10),
-  tourBag('Tour bag', 'Pearl leather', 'Holds 6', .62, .26, -.36);
+  tourBag('Tour bag', 'Pearl leather', 'Holds 6', .62, .26, -.36),
+  chalk('Hand chalk', 'Magnesium powder', 'No slipping', -.12, .52, 0);
 
   const _Kind(
     this.label,
@@ -392,7 +393,7 @@ enum _Kind {
 
   static final _made = <_Kind, Body>{};
   static final _reaches = <_Kind, ({P heart, double wide, double high})>{};
-  Body get body => _made[this] ??= _build();
+  Body get body => _made[this] ??= this == racketBag ? _Flap().body : _build();
 
   /// Its middle, how far it reaches from the upright there, and half its
   /// height.
@@ -437,6 +438,8 @@ enum _Kind {
         _racketBag(p);
       case tourBag:
         _tourBag(p);
+      case chalk:
+        _chalk(p);
     }
     return p.done();
   }
@@ -1194,8 +1197,8 @@ enum _Kind {
   }
 
   // ── Racket bag ────────────────────────────────────────────────────────
-  // As tall as 55 cm at this size, so a racket stands in it head down with
-  // no more than its grip out of the mouth on top.
+  // As tall as 60 cm at this size, so a racket stands in it head down with
+  // only the end of its grip out of the mouth, and the lid closes over it.
   static void _racketBag(_Prop p) {
     const high = .315, soft = .050;
     double z(double v) => _box(v, .1, .1, high, soft).$3;
@@ -1290,8 +1293,8 @@ enum _Kind {
         ..cord(
           [
             _at(s * .045, -.070, .270), _at(s * .072, -.125, .235), //
-            _at(s * .092, -.150, .090), _at(s * .090, -.130, -.070),
-            _at(s * .070, -.082, -.200), _at(s * .052, -.058, -.250),
+            _at(s * .092, -.152, .090), _at(s * .094, -.138, -.070),
+            _at(s * .091, -.096, -.180), _at(s * .088, -.066, -.225),
           ],
           .023,
           .0085,
@@ -1301,31 +1304,49 @@ enum _Kind {
           rows: 60,
         );
     }
-    // Patches where the straps are sewn on.
     for (final s in [-1.0, 1.0]) {
-      p.strip(
-        12,
-        14,
-        f,
-        (t) => (s * .074 - .034 + .068 * t, .728),
-        (0, .026),
-        .0150,
-        _RacketBagSheet.patch,
-        core: core,
-        ends: true,
-        lift: .012,
-      );
+      // Patches where the straps are sewn on.
+      for (final (u, v) in [(.064, .216), (.107, .732)]) {
+        p.strip(
+          12,
+          14,
+          f,
+          (t) => (s * u - .030 + .060 * t, v),
+          (0, .026),
+          .0160,
+          _RacketBagSheet.patch,
+          core: core,
+          ends: true,
+          lift: .012,
+        );
+      }
+      // Foam pads for the back, in two columns with a channel for air.
+      for (var k = 0; k < 3; k++) {
+        p.strip(
+          26,
+          26,
+          f,
+          (t) => (s * (.014 + .094 * t), .366 + .131 * k - .020 * t),
+          (0, .060),
+          .0190,
+          _RacketBagSheet.pad,
+          core: core,
+          ends: true,
+          square: 3.4,
+          lift: .008,
+        );
+      }
     }
     // Something to carry it by, at the back.
     p.cord(
       [
-        _at(-.050, -.066, .300), _at(-.048, -.070, .330), //
-        _at(-.030, -.073, .350), _at(0, -.074, .355),
-        _at(.030, -.073, .350), _at(.048, -.070, .330),
-        _at(.050, -.066, .300),
+        _at(-.050, -.080, .280), _at(-.048, -.099, .304), //
+        _at(-.030, -.107, .311), _at(0, -.109, .314),
+        _at(.030, -.107, .311), _at(.048, -.099, .304),
+        _at(.050, -.080, .280),
       ],
-      .0130,
-      .0050,
+      .0110,
+      .0045,
       _RacketBagSheet.shoulder,
       up: const P(0, 0, 1),
       n: 4,
@@ -1337,15 +1358,15 @@ enum _Kind {
       final fold = .0026 * (1 - _ease3(.27, .33, v));
       final (x, y) = _round(
         u,
-        .098 - .006 * v + fold,
-        .036 - .003 * v + fold,
+        .118 - .004 * v + fold,
+        .062 - .003 * v + fold,
         3,
-        2.6,
+        1.9,
       );
-      return _at(x, y - .012, .352 - .052 * v);
+      return _at(x, y - .006, .340 - .060 * v);
     }
 
-    P middle(double v) => _at(0, -.012, .352 - .052 * v);
+    P middle(double v) => _at(0, -.006, .340 - .060 * v);
     p
       ..shell(
         96,
@@ -1360,8 +1381,8 @@ enum _Kind {
         48,
         6,
         (u, v) {
-          final (x, y) = _round(u, .090 * v, .029 * v, 3, 2.6);
-          return _at(x, y - .012, .3185);
+          final (x, y) = _round(u, .110 * v, .055 * v, 3, 1.9);
+          return _at(x, y - .006, .3165);
         },
         _RacketBagSheet.lining,
         core: (_) => _at(0, 0, .2),
@@ -1369,10 +1390,10 @@ enum _Kind {
       );
     // Two rackets stand in it, crossed a little: grips out, heads down.
     for (final (s, y, top, on) in [
-      (-1.0, -.022, .474, _RacketBagSheet.grip),
-      (1.0, -.004, .462, _RacketBagSheet.grip2),
+      (-1.0, -.022, .414, _RacketBagSheet.grip),
+      (1.0, -.004, .406, _RacketBagSheet.grip2),
     ]) {
-      P axis(double z) => _at(s * .060 * (z + .18), y, z);
+      P axis(double z) => _at(s * .060 * (z + .20), y, z);
       P skin(double u, double v) {
         final z = top - (top - .319) * v, far = top - z;
         // Eight soft sides, thicker toward the end.
@@ -1399,6 +1420,293 @@ enum _Kind {
           },
         );
     }
+    _lid(p);
+  }
+
+  /// Where the lid turns, and how far back it falls.
+  static final _hinge = _at(0, -.0800, .334);
+  static const _wide = 1.72;
+
+  /// The points of the backpack's lid, built shut.
+  static late ({int from, int to}) _flap;
+
+  /// A hood over the grips. Its rim reaches down outside the mouth, so rain
+  /// runs off it.
+  static void _lid(_Prop p) {
+    final from = p.body.points.length;
+    P middle(double v) => _at(0, -.006, .323 + .06 * v);
+    _Skin dome(double thin) => (u, v) {
+      final a = v * pi / 2, k = pow(max(0, cos(a)), .55);
+      final (x, y) = _round(u, (.1285 - thin) * k, (.0730 - thin) * k, 3, 1.8);
+      return _at(x, y - .006, .323 + (.112 - thin) * pow(sin(a), .8));
+    };
+    p
+      ..sheet(
+        96,
+        40,
+        dome(0),
+        _RacketBagSheet.lid,
+        core: middle,
+        round: true,
+        uv: (u, v) => Offset(u, 1 - v),
+      )
+      ..sheet(
+        96,
+        24,
+        dome(.0060),
+        _RacketBagSheet.satin,
+        core: middle,
+        round: true,
+        inside: true,
+      );
+    // Its rim is bound like the mouth.
+    final rim = p.body.points.length;
+    p.shell(
+      96,
+      8,
+      (u, v) {
+        final (x, y) = _round(u, .1302, .0747, 3, 1.8);
+        return _at(x, y - .006, .335 - .014 * v);
+      },
+      .0085,
+      _RacketBagSheet.binding,
+      core: (v) => _at(0, -.006, .335 - .014 * v),
+      lining: _RacketBagSheet.binding,
+    );
+    p.body.lifts.add((start: rim, end: p.body.points.length, by: .006));
+    // A tab with a snap holds it down in front.
+    final tab = p.body.points.length;
+    p.cord(
+      [
+        _at(0, .0655, .362), _at(0, .0695, .345), //
+        _at(0, .0712, .329), _at(0, .0725, .309),
+      ],
+      .0130,
+      .0026,
+      _RacketBagSheet.shoulder,
+      up: const P(0, 1),
+      n: 5,
+    );
+    p.body.lifts.add((start: tab, end: p.body.points.length, by: .011));
+    p.sheet(
+      24,
+      14,
+      (u, v) {
+        final s = 1 - 2 * v, r = pow(1 - pow(s.abs(), 7), .5);
+        final (x, y) = _round(u, .0150 * r, .0052 * r, 5, 3);
+        return _at(x, .0725 + y, .3125 + .0085 * s);
+      },
+      _RacketBagSheet.puller,
+      core: (_) => _at(0, .0725, .3125),
+      round: true,
+      lift: .014,
+    );
+    _flap = (from: from, to: p.body.points.length);
+    // The roll of cloth it turns on.
+    p.cord(
+      [
+        _at(-.050, -.0800, .334), _at(-.017, -.0820, .334), //
+        _at(.017, -.0820, .334), _at(.050, -.0800, .334),
+      ],
+      .0052,
+      .0052,
+      _RacketBagSheet.shoulder,
+      up: const P(0, 0, 1),
+    );
+  }
+
+  // ── Hand chalk ────────────────────────────────────────────────────────
+  static void _chalk(_Prop p) {
+    const r = .118, floor = -.112;
+    // The tin, with a rolled rim and a foot.
+    p
+      ..lathe(
+        [
+          (.1150, -.0060), (r - .0010, -.0075), (r, -.0110), //
+          for (var k = 0; k <= 20; k++) (r, -.014 - .086 * k / 20),
+          (r - .0012, -.1050), (r - .0050, -.1095), (r - .0110, floor),
+          (.0004, floor),
+        ],
+        _ChalkSheet.side,
+        cols: 112,
+      )
+      ..sheet(
+        112,
+        12,
+        (u, v) {
+          final a = v * 2 * pi;
+          final (x, y) = _round(
+            u,
+            .1125 + .0050 * cos(a),
+            .1125 + .0050 * cos(a),
+          );
+          return _at(x, y, -.0030 + .0050 * sin(a));
+        },
+        _ChalkSheet.rim,
+        core: (_) => _at(0, 0, -.05),
+        round: true,
+        lift: .002,
+      )
+      ..sheet(
+        96,
+        5,
+        (u, v) {
+          final (x, y) = _round(u, .1078, .1078);
+          return _at(x, y, -.003 - .034 * v);
+        },
+        _ChalkSheet.rim,
+        core: (v) => _at(0, 0, -.003 - .034 * v),
+        round: true,
+        inside: true,
+      );
+    // Powder, heaped and pressed by fingers.
+    double heap(double x, double y) =>
+        -.024 +
+        .017 * exp(-(x * x + y * y) / .0040) +
+        .0030 * sin(x * 62 + 1) * cos(y * 55) +
+        .0016 * sin(x * 141 + y * 97) -
+        .0100 * exp(-(pow(x - .062, 2) + pow(y - .040, 2)) / .0006);
+    p.sheet(
+      96,
+      36,
+      (u, v) {
+        final (x, y) = _round(u, .1076 * v, .1076 * v);
+        return _at(x, y, heap(x, y));
+      },
+      _ChalkSheet.powder,
+      core: (_) => _at(0, 0, -.4),
+      round: true,
+      uv: (u, v) {
+        final (x, y) = _round(u, .5 * v, .5 * v);
+        return Offset(.5 + x, .5 + y);
+      },
+    );
+    // A chalk ball lies in it: powder in a net, tied at the neck.
+    const lean = .34;
+    p.place = (q) => _at(
+      -.026 - q.x * cos(lean) - q.z * sin(lean),
+      -.012 + q.y,
+      .024 - q.x * sin(lean) + q.z * cos(lean),
+    );
+    double neck(double v) => _ease3(.34, .20, v);
+    p
+      ..sheet(
+        96,
+        64,
+        (u, v) {
+          // From the tuft over the knot and down the ball.
+          final (at, z) = v < .20
+              ? (
+                  _table(const [(0, .021), (.10, .0165), (.20, .0085)], v),
+                  .088 - .024 * v / .20,
+                )
+              : () {
+                  final a = .17 + (pi - .17) * (v - .20) / .80;
+                  return (.0545 * sin(a), .0105 + .0545 * cos(a));
+                }();
+          final a = (u - .5) * 2 * pi;
+          final fold = 1 + .10 * neck(v) * cos(13 * a);
+          final soft = 1 + .018 * (1 - neck(v)) * sin(3 * a + 1) * sin(v * 9);
+          final (x, y) = _round(u, at * fold * soft, at * fold * soft);
+          return _at(x, y, z);
+        },
+        _ChalkSheet.ball,
+        core: (v) => _at(0, 0, v < .20 ? .070 : .0105),
+        round: true,
+      )
+      ..sheet(
+        96,
+        3,
+        (u, v) {
+          final fold = 1 + .10 * cos(13 * (u - .5) * 2 * pi);
+          final (x, y) = _round(u, .0206 * v * fold, .0206 * v * fold);
+          return _at(x, y, .0835 + .0043 * v);
+        },
+        _ChalkSheet.ball,
+        core: (_) => _at(0, 0, .05),
+        round: true,
+        lift: .003,
+        uv: (u, v) => Offset(u, .02),
+      )
+      ..cord(
+        [
+          for (var k = 0; k <= 12; k++)
+            _at(
+              .0112 * sin(k * pi / 6),
+              .0112 * cos(k * pi / 6),
+              .0640 + .0022 * cos(k * pi / 3),
+            ),
+        ],
+        .0034,
+        .0034,
+        _ChalkSheet.cord,
+        rows: 48,
+      );
+    for (final s in [1.0, -1.0]) {
+      p.cord(
+        [
+          _at(s * .004, .0125, .064), _at(s * .013, .030, .068), //
+          _at(s * .022, .046, .052), _at(s * .027, .0605, .024),
+        ],
+        .0024,
+        .0024,
+        _ChalkSheet.cord,
+        rows: 28,
+      );
+    }
+    // The lid leans on the tin, its face to the eye.
+    const way = .98, back = .33, rim = .1215, deep = .013;
+    final ahead = _at(sin(way), cos(way), 0);
+    final right = _at(cos(way), -sin(way), 0);
+    final top = Body.up * cos(back) - ahead * sin(back);
+    final out = ahead * cos(back) + Body.up * sin(back);
+    final foot = r + .004 - floor * tan(back);
+    final heart =
+        ahead * (foot - rim * sin(back)) +
+        Body.up * (floor + rim * cos(back)) +
+        out * deep;
+    p.place = (q) => heart + right * -q.x - top * q.y + out * q.z;
+    Offset flat(double u, double v) {
+      final (x, y) = _round(u, .5 * v, .5 * v);
+      return Offset(.5 + x, .5 + y);
+    }
+
+    p
+      ..lathe(
+        [
+          (rim - .0055, deep - .0004), (rim - .0020, deep - .0016), //
+          (rim, deep - .0050),
+          for (var k = 1; k <= 6; k++) (rim, deep - .005 - .019 * k / 6),
+          (rim - .0015, -deep),
+        ],
+        _ChalkSheet.edge,
+        cols: 112,
+      )
+      ..sheet(
+        96,
+        24,
+        (u, v) {
+          final (x, y) = _round(u, (rim - .005) * v, (rim - .005) * v);
+          // Sunk a little inside a raised edge.
+          return _at(x, y, deep - .0014 * _ease3(.97, .93, v));
+        },
+        _ChalkSheet.face,
+        core: (_) => _at(0, 0, -.3),
+        round: true,
+        uv: flat,
+      )
+      ..sheet(
+        72,
+        6,
+        (u, v) {
+          final (x, y) = _round(u, (rim - .001) * v, (rim - .001) * v);
+          return _at(x, y, -deep + .008 * _ease3(1, .93, v));
+        },
+        _ChalkSheet.back,
+        core: (_) => _at(0, 0, .3),
+        round: true,
+        uv: flat,
+      );
   }
 
   // ── Tour bag ──────────────────────────────────────────────────────────
@@ -1504,6 +1812,30 @@ enum _Kind {
         ends: true,
         lift: .008,
       );
+    }
+  }
+}
+
+/// A backpack whose lid moves; it starts open.
+class _Flap {
+  _Flap() {
+    final (:from, :to) = _Kind._flap;
+    _shut = [
+      for (var k = from; k < to; k++)
+        (body.points[k] - _Kind._hinge, body.normals[k]),
+    ];
+    turn(1);
+  }
+  final Body body = _Kind.racketBag._build();
+  late final List<(P, P)> _shut;
+
+  /// Lays the lid [open]: 0 is shut, 1 all the way back.
+  void turn(double open) {
+    final a = open * _Kind._wide, c = cos(a), s = sin(a);
+    P by(P p) => P(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+    for (final (k, (at, out)) in _shut.indexed) {
+      body.points[_Kind._flap.from + k] = _Kind._hinge + by(at);
+      body.normals[_Kind._flap.from + k] = by(out);
     }
   }
 }

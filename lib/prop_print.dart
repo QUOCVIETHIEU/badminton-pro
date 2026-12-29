@@ -79,7 +79,8 @@ abstract final class _WatchSheet {
 }
 
 abstract final class _RacketBagSheet {
-  static final body = _bit(.01, .01, .72, .84);
+  static final body = _bit(.01, .01, .72, .78);
+  static final lid = _bit(.01, .80, .72, .06);
   static final zip = _bit(.01, .87, .72, .025);
   static final pocket = _bit(.75, .01, .24, .33);
   static final puller = _bit(.75, .54, .10, .04);
@@ -87,9 +88,23 @@ abstract final class _RacketBagSheet {
   static final collar = _bit(.01, .91, .72, .075);
   static final cap = _bit(.75, .36, .15, .15);
   static final lining = _bit(.92, .36, .07, .15);
-  static final patch = _bit(.87, .54, .12, .08);
-  static final grip = _bit(.75, .60, .10, .17);
-  static final grip2 = _bit(.75, .79, .10, .17);
+  static final patch = _bit(.87, .54, .055, .08);
+  static final satin = _bit(.935, .54, .055, .08);
+  static final pad = _bit(.75, .79, .11, .17);
+  static final binding = _bit(.01, .91, .72, .016);
+  static final grip = _bit(.75, .60, .05, .17);
+  static final grip2 = _bit(.81, .60, .05, .17);
+}
+
+abstract final class _ChalkSheet {
+  static final side = _bit(.01, .01, .98, .24);
+  static final rim = _bit(.01, .27, .98, .02);
+  static final powder = _bit(.01, .31, .32, .32);
+  static final ball = _bit(.36, .31, .62, .32);
+  static final face = _bit(.01, .66, .32, .32);
+  static final edge = _bit(.36, .66, .62, .06);
+  static final back = _bit(.36, .75, .22, .22);
+  static final cord = _bit(.62, .75, .04, .23);
 }
 
 abstract final class _TourSheet {
@@ -203,6 +218,8 @@ class _PropPainter extends _KitPainter {
         _racketBag();
       case _Kind.tourBag:
         _tourBag();
+      case _Kind.chalk:
+        _chalk();
     }
   }
 
@@ -1379,8 +1396,9 @@ class _PropPainter extends _KitPainter {
         _metal[1],
       );
     });
-    _on(_RacketBagSheet.collar, .46, .052, () {
-      weave(.0042);
+    _on(_RacketBagSheet.collar, .60, .060, () {
+      // The leather of the crown, which it grows out of.
+      _ground([tint(0x071317)]);
       // A ribbon of ribbed satin binds the rim, sewn down along its edge.
       _over(_band(-.1, .1165), tint(0x030c0f));
       _over(_band(-.1, .1155), tint(0x23727c));
@@ -1395,13 +1413,53 @@ class _PropPainter extends _KitPainter {
       }
       _seam(_row(.0122), _metal[1], wide: .0008, gap: .0036);
     });
+    _on(_RacketBagSheet.lid, .66, .16, () {
+      _ground([tint(0x071317)], sheen: .04);
+      c
+        ..save()
+        ..clipRect(Rect.fromLTRB(-.1, .108, w + .1, h + .1));
+      weave(.0042);
+      c.restore();
+      thread(_row(.108), .0016);
+      _seam(_row(.101), _metal[1]);
+    });
+    _on(_RacketBagSheet.satin, .10, .10, () {
+      _ground([tint(0x16474f)], sheen: .06);
+    });
+    // Mesh over foam, sewn all round.
+    _on(_RacketBagSheet.pad, .086, .108, () {
+      _ground([tint(0x10313a), tint(0x0b242b)]);
+      if (!foil) {
+        final holes = Path();
+        const step = .0034;
+        for (var j = 0; j * step < h; j++) {
+          for (var i = 0; i * step < w; i++) {
+            holes.addOval(
+              Rect.fromCircle(
+                center: Offset((i + (j.isOdd ? .5 : 0)) * step, j * step),
+                radius: .00095,
+              ),
+            );
+          }
+        }
+        c.drawPath(holes, Paint()..color = tint(0x2f7884));
+      }
+      final rim = RRect.fromLTRBR(
+        .008,
+        .009,
+        w - .008,
+        h - .009,
+        const Radius.circular(.010),
+      );
+      _seam(Path()..addRRect(rim), _metal[1], wide: .0008);
+    });
     _on(_RacketBagSheet.lining, .10, .05, () => _ground([tint(0x03090c)]));
     // Tape wound round each grip, one turn over the other.
     for (final (at, tape, edge) in [
       (_RacketBagSheet.grip, tint(0xf1efe8), tint(0xa9a498)),
       (_RacketBagSheet.grip2, tint(0x1b8f98), tint(0x0a4a52)),
     ]) {
-      _on(at, .10, .155, () {
+      _on(at, .10, .095, () {
         _ground([tape], sheen: .05);
         for (var y = -.022; y < h + .022; y += .022) {
           line(
@@ -1417,6 +1475,118 @@ class _PropPainter extends _KitPainter {
     _on(_RacketBagSheet.cap, .036, .036, () {
       _ground([tint(0x0b1114)]);
       _mark(Offset(w / 2, h / 2), .0105);
+    });
+  }
+
+  // ── Hand chalk ────────────────────────────────────────────────────────
+  void _chalk() {
+    const snow = Color(0xfff6fafd);
+    // Ribs cut in dark metal, for a good hold.
+    void ribs(double from, double to, double step) {
+      for (var x = 0.0; x < w; x += step) {
+        final rib = Path()..addRect(Rect.fromLTRB(x, from, x + step * .5, to));
+        foil
+            ? c.drawPath(rib, Paint()..color = const Color(0x50c8dcf0))
+            : fill(rib, tint(0x3a4656));
+      }
+    }
+
+    // Dark metal, so the powder stays the brightest thing.
+    void dull() => _ground([
+      tint(0x5b6b7d),
+      tint(0x74879b),
+      tint(0x46546a), //
+    ], sheen: .30);
+
+    _on(_ChalkSheet.side, .74, .222, () {
+      _ground([tint(0x2b3543), _base, tint(0x10151c)], sheen: .16);
+      ribs(.0800, .0935, .0037);
+      thread(_row(.0775), .0014);
+      thread(_row(.0960), .0014);
+      // Mountains of ice run round the tin.
+      for (var k = 0; k < 3; k++) {
+        final edge = Path(), n = 14 - 2 * k, base = .0755;
+        for (var i = 0; i <= n; i++) {
+          final x = w * i / n, high = (i.isOdd ? .020 : .006) - k * .0045;
+          final y = base - high - (i % 4 == 1 ? .009 : 0);
+          i == 0 ? edge.moveTo(x, y) : edge.lineTo(x, y);
+        }
+        final hill = Path.from(edge)
+          ..lineTo(w, base)
+          ..lineTo(0, base)
+          ..close();
+        fill(hill, Color.lerp(tint(0x4f7896), tint(0x18222e), k / 2.4)!);
+        if (k == 0) line(edge, .0009, _trim);
+      }
+      for (final x in [w * .5, w * .0, w, w * .25, w * .75]) {
+        _mark(Offset(x, .0320), .0165);
+      }
+    });
+    _on(_ChalkSheet.rim, .74, .015, dull);
+    _on(_ChalkSheet.powder, .215, .215, () {
+      _ground([snow]);
+      if (!foil) {
+        for (var k = 0; k < 9000; k++) {
+          c.drawCircle(
+            Offset(any(0, w), any(0, h)),
+            any(.0002, .0009),
+            Paint()
+              ..color = k % 3 == 0
+                  ? const Color(0x409fb4c8)
+                  : const Color(0x90ffffff),
+          );
+        }
+      }
+    });
+    _on(_ChalkSheet.ball, .34, .20, () {
+      _ground([snow, const Color(0xffe6eef5)]);
+      // A fine net over the powder.
+      if (!foil) {
+        const step = .34 / 48;
+        final net = Path();
+        for (var x = -h; x < w + h; x += step) {
+          net
+            ..moveTo(x, 0)
+            ..lineTo(x + h, h)
+            ..moveTo(x + h, 0)
+            ..lineTo(x, h);
+        }
+        c.drawPath(net, _pen(.0011, const Color(0x8f7f9db8), 0));
+      }
+    });
+    _on(_ChalkSheet.face, .233, .233, () {
+      _ground([tint(0x2f3a49), _base], sheen: .16);
+      // Brushed metal.
+      if (!foil) {
+        for (var k = 0; k < 900; k++) {
+          final y = any(0, h), x = any(-.05, w);
+          line(
+            poly([(x, y), (x + any(.02, .09), y)], close: false),
+            .0003,
+            k.isEven ? const Color(0x16ffffff) : const Color(0x22000000),
+          );
+        }
+      }
+      for (var k = 0; k < 3; k++) {
+        final x = w * .765 + k * .015;
+        fill(
+          poly([(x + .060, 0), (x + .069, 0), (x - .035, h), (x - .044, h)]),
+          _trim.withValues(alpha: .55 - .15 * k),
+        );
+      }
+      _mark(Offset(w * .43, h * .5), .044);
+    });
+    _on(_ChalkSheet.edge, .76, .034, () {
+      _ground([tint(0x222b37)], sheen: .12);
+      ribs(.0095, .0285, .0040);
+      thread(_row(.0060), .0016);
+    });
+    _on(_ChalkSheet.back, .24, .24, dull);
+    _on(_ChalkSheet.cord, .02, .10, () {
+      _ground([_trim]);
+      for (var y = -.02; y < h; y += .004) {
+        line(poly([(0, y), (w, y + .02)], close: false), .0011, _base);
+      }
     });
   }
 

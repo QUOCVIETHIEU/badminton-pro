@@ -22,6 +22,9 @@ mixin _Orbit<T extends StatefulWidget>
   /// Draws the item as [shot] sees it.
   CustomPainter scene();
 
+  /// Lets something move on the item itself, [dt] seconds on.
+  void pass(double dt) {}
+
   late final Ticker ticker;
   Duration last = Duration.zero;
   late _OrbitShot shot = _of(0);
@@ -66,6 +69,7 @@ mixin _Orbit<T extends StatefulWidget>
     ticker = createTicker((now) {
       final dt = min(.05, (now - last).inMicroseconds / 1e6);
       last = now;
+      pass(dt);
       if (_flight case (:final from, :final to)?) {
         _flown = min(1, _flown + dt / .6);
         final t = Curves.easeInOutCubic.transform(_flown);
