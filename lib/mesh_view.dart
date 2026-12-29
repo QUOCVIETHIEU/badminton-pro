@@ -56,9 +56,11 @@ void drawBody(
   final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
   final points = body.points.raw, normals = body.normals.raw;
   final tints = body.colors.raw, faces = body.faces.raw;
-  final kit = body.cloth.isEmpty ? null : body.outfit?['Kit'];
+  final bare = body.cloth.isEmpty;
+  final kit = bare ? null : body.outfit?['Kit'];
+  final shoes = bare ? null : body.outfit?['Shoes'];
   sheet ??= body.detail ? _KitPrint.close : _KitPrint.court;
-  final print = kit == null ? null : _KitPrint.of(kit, sheet);
+  final print = bare ? null : _KitPrint.of(kit, sheet, shoes: shoes);
   if (print != null) _wear(body, buffers, sheet, mirrored);
   if (camera != null && toCourt != null) {
     final o = toCourt(const P(0, 0));
@@ -181,7 +183,7 @@ void drawBody(
   mesh.dispose();
   if (!shine || print == null) return;
   // What answers the light on top: metal thread, and the sheen of satin.
-  final foil = _KitPrint.of(kit!, sheet, foil: true)!;
+  final foil = _KitPrint.of(kit, sheet, shoes: shoes, foil: true)!;
   final lamps = [
     (eye + P(mirrored ? .75 : -.75, 0, .62)).unit,
     (eye + P(mirrored ? -.95 : .95, 0, .10)).unit,
@@ -189,7 +191,7 @@ void drawBody(
   for (int i = 0; i < n; i++) {
     colors[i] = 0xff000000;
   }
-  for (final (:start, :at) in body.cloth) {
+  for (final (:start, :at, shoe: _) in body.cloth) {
     for (
       int i = start, k = 3 * start;
       i < start + at.length ~/ 2;
@@ -229,14 +231,31 @@ void _wear(Body body, _MeshBuffers buffers, int sheet, bool mirrored) {
     buffers.cloth = Float32List(buffers.xy.length);
   }
   final on = buffers.cloth, tints = body.colors.raw;
-  final blankX = KitSheet.blank.x * sheet, blankY = KitSheet.blank.y * sheet;
+  // Shoes by themselves have the whole sheet.
+  final alone = body.outfit?['Kit'] == null;
+  final shoeScale = alone ? 1 / ShoeSheet.side : ShoeSheet.onKit.scale;
+  final shoeX = alone ? 0.0 : ShoeSheet.onKit.x;
+  final shoeY = alone ? 0.0 : ShoeSheet.onKit.y;
+  final blankX =
+      (alone ? ShoeSheet.blank.x * shoeScale : KitSheet.blank.x) * sheet;
+  final blankY =
+      (alone ? ShoeSheet.blank.y * shoeScale : KitSheet.blank.y) * sheet;
   for (int i = 0; i < 2 * n; i += 2) {
     on[i] = blankX;
     on[i + 1] = blankY;
   }
-  for (final (:start, :at) in body.cloth) {
+  for (final (:start, :at, :shoe) in body.cloth) {
     final count = at.length ~/ 2;
     tints.fillRange(start, start + count, 0xffffff);
+    if (shoe) {
+      for (int k = 0, i = 2 * start; k < at.length; k += 2, i += 2) {
+        var x = at[k], y = at[k + 1];
+        if (mirrored) (x, y) = ShoeLast.flipped(x, y);
+        on[i] = (shoeX + x * shoeScale) * sheet;
+        on[i + 1] = (shoeY + y * shoeScale) * sheet;
+      }
+      continue;
+    }
     for (int k = 0, i = 2 * start; k < at.length; k += 2, i += 2) {
       var x = at[k];
       final y = at[k + 1];

@@ -62,7 +62,7 @@ class _RacketCard extends StatelessWidget {
                 finish,
                 tier,
                 tight,
-                kit: item['category'] == 'Kit',
+                slot: item.str('category'),
               ),
             ),
           ),
@@ -166,6 +166,8 @@ class _RacketCard extends StatelessWidget {
                 children: [
                   if (item['category'] == 'Kit')
                     figure('Stamina', 2 * item.numAt('endurance'))
+                  else if (item['category'] == 'Shoes')
+                    figure('Speed', item['speed'])
                   else ...[
                     figure('Power', item['power']),
                     figure('Accuracy', item['accuracy']),
@@ -269,8 +271,14 @@ class _CasePainter extends CustomPainter {
     this.tier,
     this.tight, {
     this.bare = false,
-    this.kit = false,
-  }) : super(repaint: kit ? _FlagArt.arrivals : _Gear.arrivals);
+    this.slot = 'Racket',
+  }) : super(
+         repaint: switch (slot) {
+           'Kit' => _FlagArt.arrivals,
+           'Racket' => _Gear.arrivals,
+           _ => null,
+         },
+       );
   final Finish finish;
   final int tier;
   final bool tight;
@@ -278,21 +286,28 @@ class _CasePainter extends CustomPainter {
   /// Only the item and its scene: no room for words, no frame.
   final bool bare;
 
-  /// A kit rather than a racket.
-  final bool kit;
+  /// What kind of gear it is: a racket, a kit or shoes.
+  final String slot;
 
   static const _kept = 24;
-  static final _cases = <(Finish, Size, double, bool, bool, bool), ui.Image>{};
+  static final _cases =
+      <(Finish, Size, double, bool, bool, String), ui.Image>{};
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final key = (finish, size, sharp, tight, bare, kit);
-    final ready = kit ? _FlagArt.ready(finish.nation) : _Gear.ready(finish);
+    final key = (finish, size, sharp, tight, bare, slot);
+    final ready = switch (slot) {
+      'Kit' => _FlagArt.ready(finish.nation),
+      'Racket' => _Gear.ready(finish),
+      _ => true,
+    };
     if (!_cases.containsKey(key) && !ready) {
       // An empty case until the racket is built or the flag is cut.
-      kit ? _FlagArt.of(finish.nation) : _Gear.prepare(finish, urgent: true);
+      slot == 'Kit'
+          ? _FlagArt.of(finish.nation)
+          : _Gear.prepare(finish, urgent: true);
       final shape = _outline(size);
       canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
       if (!bare) _frame(canvas, size, shape);
@@ -348,7 +363,25 @@ class _CasePainter extends CustomPainter {
     final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
     final racket = _picture(size, fine, (c) {
-      if (kit) {
+      if (slot == 'Shoes') {
+        (head, metre) = _paintShoes(
+          c,
+          finish,
+          Rect.fromLTRB(
+            area.left + 4,
+            area.top +
+                (bare
+                    ? 40
+                    : tight
+                    ? 24
+                    : 30),
+            area.right - 2,
+            area.bottom - (bare ? 8 : 2),
+          ),
+        );
+        return;
+      }
+      if (slot == 'Kit') {
         // Whole where there is room; on a card the shirt alone, larger.
         (head, metre) = _paintGarment(
           c,

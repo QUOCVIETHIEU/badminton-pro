@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 import 'dart:math';
+part 'shoe.dart';
 
 class P {
   final double x, y, z;
@@ -38,8 +39,9 @@ typedef Finish = ({
 });
 
 /// Points from [start] on that wear the printed cloth of a kit, and where
-/// each lies on the print: two numbers a point, both from 0 to 1.
-typedef Cloth = ({int start, Float32List at});
+/// each lies on the print: two numbers a point, both from 0 to 1. For a
+/// [shoe] they are metres on a [ShoeSheet].
+typedef Cloth = ({int start, Float32List at, bool shoe});
 typedef Outfit = Map<String, Finish>;
 
 /// Points or normals kept as plain numbers, three to each, so that building
@@ -579,7 +581,7 @@ class Body {
           ],
       ]);
     }();
-    cloth.add((start: start, at: at));
+    cloth.add((start: start, at: at, shoe: false));
   }
 
   void oval(
@@ -637,7 +639,10 @@ class Body {
     normal.fillRange(from, from + 3 * count, 0);
     for (int i = 0, k = from; i < shape.length; i += 7, k += 3) {
       final ux = shape[i], uy = shape[i + 1], uz = shape[i + 2];
-      final lx = shape[i + 3] * side, ly = shape[i + 4], lz = shape[i + 5];
+      final lz = shape[i + 5];
+      // Inside the sock the leg is a little slimmer than it.
+      final hidden = arm || lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
+      final lx = shape[i + 3] * side * hidden, ly = shape[i + 4] * hidden;
       final w = shape[i + 6];
       final size = arm ? 1.0 : .62 + .38 * ((uz - .53) / .17).clamp(0.0, 1.0);
       final m = uy * size, n = ux * side * size;
@@ -702,83 +707,126 @@ class Body {
     limb(hip, knee, foot, false, side);
     _short(hip, knee, side, d);
 
-    bone(
-      knee,
-      foot,
-      const [
-        (.64, .042, .047),
-        (.67, .042, .046),
-        (.692, .041, .045),
-        (.72, .04, .044),
-        (.94, .036, .04),
-        (1, .038, .041),
-      ],
-      snow,
-      paint: (j, t) => j == 1 ? kit : snow,
-    );
+    _sock(hip, knee, foot, side);
     shoeMesh(foot, side, d, heading, pitch);
+  }
+
+  /// The sock as it sits on the leg: how far down the shin, how far aside
+  /// and ahead its middle is, and its half width and depth.
+  static const _knit = [
+    (.632, .0095, -.0145, .0385, .0415),
+    (.634, .0095, -.0145, .0428, .0458),
+    (.660, .0095, -.0142, .0428, .0455),
+    (.672, .0095, -.0140, .0412, .0445),
+    (.684, .0095, -.0138, .0408, .0440),
+    (.760, .0090, -.0125, .0365, .0415),
+    (.840, .0070, -.0110, .0320, .0390),
+    (.910, .0035, -.0105, .0295, .0355),
+    (.970, .0010, -.0105, .0285, .0325),
+    (1.030, .0, -.0100, .0270, .0300),
+  ];
+
+  void _sock(P hip, P knee, P foot, int side) {
+    // The same directions as in [limb], so it follows the calf.
+    final lower = foot - knee, axis = (knee - hip).cross(lower);
+    final x = axis.length > .0001 ? axis.unit : const P(1, 0);
+    final z = lower.unit.cross(x);
+    final count = detail ? 32 : 12, parts = detail ? 3 : 1;
+    final (cosine, sine) = _circle(count);
+    final rows = (_knit.length - 1) * parts + 1, start = points.length;
+    var k = points.extend(count * rows), c = colors.extend(count * rows);
+    final p = points.raw, tint = colors.raw;
+    for (int j = 0; j < rows; j++) {
+      final n = min(j ~/ parts, _knit.length - 2), u = j / parts - n;
+      final a = _knit[n], b = _knit[n + 1];
+      double at(double from, double to) => from + (to - from) * u;
+      final o =
+          knee +
+          lower * at(a.$1, b.$1) -
+          x * (at(a.$2, b.$2) * side) +
+          z * at(a.$3, b.$3);
+      final wide = at(a.$4, b.$4), deep = at(a.$5, b.$5);
+      final tone = n == 3 && (parts == 1 || u > 0) || n == 4 && u == 0
+          ? kit
+          : snow;
+      for (int i = 0; i < count; i++) {
+        final s = cosine[i] * wide, t = sine[i] * deep;
+        p[k++] = o.x + x.x * s + z.x * t;
+        p[k++] = o.y + x.y * s + z.y * t;
+        p[k++] = o.z + x.z * s + z.z * t;
+        tint[c++] = tone;
+      }
+    }
+    _sew(start, count, rows);
+    // Its cuff lies over the skin; further down it is inside the shoe.
+    lifts.add((start: start, end: start + count * (5 * parts + 1), by: .010));
   }
 
   void shoeMesh(P foot, int side, int d, double heading, double pitch) {
     final flat = P(side * d * .29, d.toDouble()).unit.yaw(heading);
-    final forward = flat * cos(pitch) - up * sin(pitch);
-    final normal = up * cos(pitch) + flat * sin(pitch);
-    final heel = foot - forward * .076;
-    final toe = foot + forward * .199;
+    placeShoe(
+      foot,
+      side,
+      flat * cos(pitch) - up * sin(pitch),
+      up * cos(pitch) + flat * sin(pitch),
+    );
+  }
+
+  /// A shoe on the joint of a [foot], its toe [forward] and its top [above].
+  void placeShoe(P foot, int side, P forward, P above) {
     final shoe = outfit?['Shoes'];
-    for (final sole in [true, false]) {
-      final z = normal * (sole ? -.042 : -.004);
-      bone(
-        heel + z,
-        toe + z,
-        sole
-            ? const [
-                (0, .03, .008),
-                (.08, .054, .022),
-                (.5, .055, .019),
-                (.8, .063, .021),
-                (1, .026, .016),
-              ]
-            : const [
-                (0, .026, .032),
-                (.12, .05, .057),
-                (.33, .052, .064),
-                (.54, .054, .046),
-                (.65, .056, .038),
-                (.84, .06, .033),
-                (1, .025, .023),
-              ],
-        sole ? accent : snow,
-        paint: (j, t) => sole
-            ? (j == 0 || j == 3 ? 0x465163 : shoe?.trim ?? snow)
-            : j == 1 || j == 3
-            ? shoe?.base ?? kit
-            : j == 2
-            ? shoe?.trim ?? 0xb7c4d1
-            : snow,
-      );
+    final last = ShoeLast.of(
+      shoe?.shape ?? 'Glide',
+      !detail
+          ? 0
+          : outfit?['Kit'] == null && shoe != null
+          ? 2
+          : 1,
+    );
+    final outer = forward.cross(above) * side.toDouble();
+    final floor = foot - above * .064;
+    final start = points.length, count = last.points.length ~/ 3;
+    final from = points.extend(count);
+    normals.extend(count);
+    colors.extend(count);
+    final p = points.raw, n = normals.raw, tint = colors.raw;
+    final a = last.points, b = last.normals;
+    final ox = outer.x, oy = outer.y, oz = outer.z;
+    final fx = forward.x, fy = forward.y, fz = forward.z;
+    final ux = above.x, uy = above.y, uz = above.z;
+    for (int k = 0, i = from; k < a.length; k += 3, i += 3) {
+      final x = a[k], y = a[k + 1], z = a[k + 2];
+      p[i] = floor.x + ox * x + fx * y + ux * z;
+      p[i + 1] = floor.y + oy * x + fy * y + uy * z;
+      p[i + 2] = floor.z + oz * x + fz * y + uz * z;
+      final s = b[k], t = b[k + 1], u = b[k + 2];
+      n[i] = ox * s + fx * t + ux * u;
+      n[i + 1] = oy * s + fy * t + uy * u;
+      n[i + 2] = oz * s + fz * t + uz * u;
     }
-    if (shoe != null) {
-      // Bonded overlays follow the outside wall of each shoe as it pitches.
-      final outer = forward.cross(normal) * side.toDouble();
-      P panel(double u, double z) =>
-          heel.mix(toe, u) + outer * (.054 + .005 * u) + normal * z;
-      final strokes = switch (shoe.shape) {
-        'Dash' => const [(.18, -.015, .72, .014), (.44, -.02, .79, -.004)],
-        'Flex' => const [(.36, .026, .45, -.014), (.53, .018, .61, -.015)],
-        'Pivot' => const [(.25, -.012, .44, .024), (.44, .024, .64, -.014)],
-        _ => const [(.20, .012, .46, -.014), (.46, -.014, .74, .009)],
-      };
-      for (final (a, b, c, e) in strokes) {
-        strip(panel(a, b), panel(c, e), .004 + shoe.detail * .0003, shoe.trim);
+    if (shoe != null || outfit?['Kit'] != null) {
+      cloth.add((
+        start: start,
+        at: side > 0 ? last.right : last.left,
+        shoe: true,
+      ));
+    } else {
+      // Only plain colours: white shoes with a touch of the kit.
+      final paints = [snow, kit, snow, 0x1b212b, 0x465163];
+      for (int k = 0; k < count; k++) {
+        tint[start + k] = paints[last.paints[k]];
       }
     }
-    if (detail) {
-      final across = forward.cross(normal);
-      for (int i = 0; i < 4; i++) {
-        final at = heel.mix(toe, .36 + i * .066) + normal * (.062 - i * .004);
-        strip(at - across * .029, at + across * .029, .003, shorts);
-      }
+    for (final (start: first, :end, :by) in last.lifts) {
+      if (by != 0) lifts.add((start: start + first, end: start + end, by: by));
+    }
+    // The left shoe is the right one in a mirror, so its faces turn over.
+    final sides = last.faces, at = faces.extend(sides.length ~/ 3);
+    final face = faces.raw, second = side > 0 ? 1 : 2, third = 3 - second;
+    for (int k = 0; k < sides.length; k += 3) {
+      face[at + k] = start + sides[k];
+      face[at + k + 1] = start + sides[k + second];
+      face[at + k + 2] = start + sides[k + third];
     }
   }
 
@@ -1048,6 +1096,7 @@ class Body {
     _mesh.cloth.add((
       start: start,
       at: _seat(points.length - start, KitSheet.lining),
+      shoe: false,
     ));
     for (final s in [-1, 1]) {
       _sleeve(P(s * .201, 0, .52), P(s * .345, -.01, .245), s);
@@ -1325,6 +1374,7 @@ class Body {
         _mesh.cloth.add((
           start: hips,
           at: _seat(points.length - hips, KitSheet.shorts),
+          shoe: false,
         ));
         // Lit like the front of the shorts, not like the underside of a ball.
         for (int i = hips; i < points.length; i++) {
@@ -1495,7 +1545,7 @@ class Body {
       face[f + 1] = face[f + 3] = edge + j;
       face[f + 4] = edge + j + 1;
     }
-    cloth.add((start: back, at: shirt.at));
+    cloth.add((start: back, at: shirt.at, shoe: false));
   }
 
   Int32List _print(_Shirt shirt) {

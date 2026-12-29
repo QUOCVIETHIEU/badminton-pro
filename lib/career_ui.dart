@@ -1637,6 +1637,29 @@ class _CareerMenuState extends State<CareerMenu> {
       );
       return;
     }
+    if (i['category'] == 'Shoes') {
+      showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xd9020811),
+        builder: (viewer) {
+          final all = s.items.where((r) => r['category'] == 'Shoes');
+          return _ShoeViewer(
+            i,
+            outfit['Shoes']!,
+            worn: all.where((r) => r['equipped'] != null).firstOrNull,
+            best: all.fold(1, (m, r) => max(m, r.numAt('speed'))),
+            reach: s.roadEvents
+                .takeWhile((e) => (e?.numAt('shoes') ?? 0) <= i.numAt('tier'))
+                .length,
+            road: s.roadEvents.length,
+            onTake: i['equipped'] != null
+                ? null
+                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
+          );
+        },
+      );
+      return;
+    }
     final body = pose(
       blue: true,
       time: 1,

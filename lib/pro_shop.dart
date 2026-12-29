@@ -124,7 +124,7 @@ extension _Shop on _CareerMenuState {
         ),
       ),
     );
-    if (racket || category == 'Kit') {
+    if (racket || category == 'Kit' || category == 'Shoes') {
       return _RacketCard(
         key: ValueKey(item.str('name')),
         item: item,
@@ -270,8 +270,6 @@ class _ProductMesh extends CustomPainter {
     final b = Body(true, detail: true, outfit: {category: finish});
     const zero = P(0, 0);
     switch (category) {
-      case 'Shoes':
-        b.shoeMesh(zero, 1, 1, 1.08, 0);
       case 'Accessory':
         b.wristwear(zero, const P(-.09, 0, .27), 1);
       case 'Drink':
@@ -325,7 +323,7 @@ class _ProductMesh extends CustomPainter {
       );
       return;
     }
-    if (category == 'Kit') {
+    if (category == 'Kit' || category == 'Shoes') {
       canvas.drawRect(
         rect,
         Paint()
@@ -334,17 +332,15 @@ class _ProductMesh extends CustomPainter {
             radius: .66,
           ).createShader(rect),
       );
-      _paintGarment(
-        canvas,
-        finish,
-        rect.deflate(size.shortestSide * .04),
-        bottoms: false,
-      );
+      final area = rect.deflate(size.shortestSide * .04);
+      category == 'Kit'
+          ? _paintGarment(canvas, finish, area, bottoms: false)
+          : _paintShoes(canvas, finish, area, pair: false);
       return;
     }
     final b = _build();
     const turn = .28;
-    final tilt = category == 'Shoes' ? .34 : .16;
+    const tilt = .16;
     Offset project(P p) {
       final a = p.yaw(turn);
       return Offset(-a.x, tilt * a.y - a.z);

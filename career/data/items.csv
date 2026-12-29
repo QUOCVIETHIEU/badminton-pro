@@ -22,27 +22,27 @@ R70,Racket,Solstice Aero Force,7,Mythic,7750,13,10,0,0,Aero,101522/D8FE50,Arc,4,
 R71,Racket,Solstice Oval Line,7,Mythic,7400,10,13,0,0,Oval,D5DBE2/D8FE4F,Slash,5,0
 R72,Racket,Solstice Box Endure,7,Mythic,7050,11,11,0,0,Box,15181F/FFD166,Orbit,6,0
 S00,Shoes,Yard Pivot,0,Starter,0,0,0,0,0,Pivot,334155/E2E8F0,Arc,2,0
-S10,Shoes,Mica Glide Force,1,Common,1,0,0,0,0,Glide,045D67/7FFFD4,Arc,5,1
-S11,Shoes,Mica Flex Line,1,Common,1,0,0,0,0,Flex,045D67/7FFFD4,Slash,6,2
-S12,Shoes,Mica Dash Endure,1,Common,1,0,0,0,0,Dash,045D67/7FFFD4,Orbit,7,3
-S20,Shoes,Kite Flex Force,2,Uncommon,4,0,0,0,0,Flex,203358/FAB55C,Arc,8,3
-S21,Shoes,Kite Dash Line,2,Uncommon,5,0,0,0,0,Dash,203358/FAB55C,Slash,9,4
-S22,Shoes,Kite Pivot Endure,2,Uncommon,5,0,0,0,0,Pivot,203358/FAB55C,Orbit,1,5
-S30,Shoes,Gale Dash Force,3,Rare,14,0,0,0,0,Dash,711B46/FF92A9,Arc,2,4
-S31,Shoes,Gale Pivot Line,3,Rare,15,0,0,0,0,Pivot,711B46/FF92A9,Slash,3,5
-S32,Shoes,Gale Glide Endure,3,Rare,16,0,0,0,0,Glide,711B46/FF92A9,Orbit,4,6
-S40,Shoes,Fjord Pivot Force,4,Epic,54,0,0,0,0,Pivot,005C95/A3EEFF,Arc,5,6
-S41,Shoes,Fjord Glide Line,4,Epic,57,0,0,0,0,Glide,005C95/A3EEFF,Slash,6,7
-S42,Shoes,Fjord Flex Endure,4,Epic,60,0,0,0,0,Flex,005C95/A3EEFF,Orbit,7,8
-S50,Shoes,Comet Glide Force,5,Elite,168,0,0,0,0,Glide,8F290D/FFDB66,Arc,8,7
-S51,Shoes,Comet Flex Line,5,Elite,178,0,0,0,0,Flex,8F290D/FFDB66,Slash,9,8
-S52,Shoes,Comet Dash Endure,5,Elite,188,0,0,0,0,Dash,8F290D/FFDB66,Orbit,1,9
-S60,Shoes,Vesper Flex Force,6,Legendary,540,0,0,0,0,Flex,251954/DAB6FF,Arc,2,9
-S61,Shoes,Vesper Dash Line,6,Legendary,572,0,0,0,0,Dash,251954/DAB6FF,Slash,3,10
-S62,Shoes,Vesper Pivot Endure,6,Legendary,605,0,0,0,0,Pivot,251954/DAB6FF,Orbit,4,11
+S10,Shoes,Mica Glide Force,1,Common,1,0,0,0,0,Glide,0B5A4C/6FE3C6,Arc,5,1
+S11,Shoes,Mica Flex Line,1,Common,1,0,0,0,0,Flex,E4EAEC/19CFA9,Slash,6,2
+S12,Shoes,Mica Dash Endure,1,Common,1,0,0,0,0,Dash,DFE8E6/2FBF9D,Orbit,7,3
+S20,Shoes,Kite Flex Force,2,Uncommon,4,0,0,0,0,Flex,14307A/FF7A1A,Arc,8,3
+S21,Shoes,Kite Dash Line,2,Uncommon,5,0,0,0,0,Dash,FF8A2A/F1ECE2,Slash,9,4
+S22,Shoes,Kite Pivot Endure,2,Uncommon,5,0,0,0,0,Pivot,1B3FA0/FF8F3A,Orbit,1,5
+S30,Shoes,Gale Dash Force,3,Rare,14,0,0,0,0,Dash,4A0818/FF3D5C,Arc,2,4
+S31,Shoes,Gale Pivot Line,3,Rare,15,0,0,0,0,Pivot,B9C2CC/FF5470,Slash,3,5
+S32,Shoes,Gale Glide Endure,3,Rare,16,0,0,0,0,Glide,9A0F2E/FF6A80,Orbit,4,6
+S40,Shoes,Fjord Pivot Force,4,Epic,54,0,0,0,0,Pivot,0A3F86/35C2FF,Arc,5,6
+S41,Shoes,Fjord Glide Line,4,Epic,57,0,0,0,0,Glide,E6F5FB/6FD0FF,Slash,6,7
+S42,Shoes,Fjord Flex Endure,4,Epic,60,0,0,0,0,Flex,2A9BDC/A8E6FF,Orbit,7,8
+S50,Shoes,Comet Glide Force,5,Elite,168,0,0,0,0,Glide,23201F/E9B44C,Arc,8,7
+S51,Shoes,Comet Flex Line,5,Elite,178,0,0,0,0,Flex,D9B46A/F3D79A,Slash,9,8
+S52,Shoes,Comet Dash Endure,5,Elite,188,0,0,0,0,Dash,B5280F/FFB21E,Orbit,1,9
+S60,Shoes,Vesper Flex Force,6,Legendary,540,0,0,0,0,Flex,241560/EBA58C,Arc,2,9
+S61,Shoes,Vesper Dash Line,6,Legendary,572,0,0,0,0,Dash,CDB8FF/C9A7FF,Slash,3,10
+S62,Shoes,Vesper Pivot Endure,6,Legendary,605,0,0,0,0,Pivot,5A2FB0/FF8FB8,Orbit,4,11
 S70,Shoes,Solstice Dash Force,7,Mythic,1400,0,0,0,0,Dash,101522/D8FE50,Arc,5,10
-S71,Shoes,Solstice Pivot Line,7,Mythic,1484,0,0,0,0,Pivot,101522/D8FE50,Slash,6,11
-S72,Shoes,Solstice Glide Endure,7,Mythic,1568,0,0,0,0,Glide,101522/D8FE50,Orbit,7,12
+S71,Shoes,Solstice Pivot Line,7,Mythic,1484,0,0,0,0,Pivot,D5DBE2/D8FE4F,Slash,6,11
+S72,Shoes,Solstice Glide Endure,7,Mythic,1568,0,0,0,0,Glide,15181F/FFD166,Orbit,7,12
 K00,Kit,Yard Raglan,0,Starter,0,0,0,0,0,Raglan,334155/E2E8F0,Arc,3,0
 K10,Kit,Mica Chevron Force,1,Common,1,0,0,1,0,Chevron,0B5A4C/6FE3C6,Arc,6,0
 K11,Kit,Mica Panel Line,1,Common,1,0,0,2,0,Panel,E4EAEC/19CFA9,Slash,7,0
@@ -89,6 +89,7 @@ A71,Accessory,Solstice Band Line,7,Mythic,1484,0,0,0,0,Band,101522/D8FE50,Slash,
 A72,Accessory,Solstice Wrap Endure,7,Mythic,1568,0,0,0,0,Wrap,101522/D8FE50,Orbit,9,0
 R80,Racket,Eclipse Noir,8,Immortal,12000,14,14,0,0,Aero,050507/FFF1C9,Arc,9,0
 K80,Kit,Eclipse Noir,8,Immortal,2450,0,0,14,0,Panel,050507/FFF1C9,Arc,9,0
+S80,Shoes,Eclipse Noir,8,Immortal,3250,0,0,0,0,Dash,050507/FFF1C9,Arc,9,14
 D0,Drink,Citrus Boost,1,Common,8,0,0,0,10,Bottle,045D67/7FFFD4,Drop,1,0
 D1,Drink,Mint Boost,2,Uncommon,17,0,0,0,18,Bottle,203358/FAB55C,Drop,2,0
 D2,Drink,Berry Boost,3,Rare,28,0,0,0,25,Bottle,711B46/FF92A9,Drop,3,0

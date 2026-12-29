@@ -225,7 +225,7 @@ class _KitPainter {
   late final _KitLook look;
   bool national = false;
 
-  late final _dice = Random(finish.base * 31 ^ finish.trim);
+  late var _dice = Random(finish.base * 31 ^ finish.trim);
   double any(double from, double to) => from + (to - from) * _dice.nextDouble();
 
   /// Once round the shirt, in metres; the middle of the back is half of it.
@@ -1438,27 +1438,50 @@ class _KitPainter {
 
 enum _Part { shirt, sleeve, leg }
 
-/// The printed sheet of a kit, made once for each use and kept.
+/// The printed sheet of a kit and shoes, made once for each use and kept.
 abstract final class _KitPrint {
   static const court = 512, card = 1024, close = 2048;
-  static final _sheets = <(Finish, int, bool), (ui.Image, Shader)>{};
+  static final _sheets = <(Finish?, Finish?, int, bool), (ui.Image, Shader)>{};
 
-  /// The sheet for [kit], [size] pixels a side, or null until its flag is
-  /// here. [foil] is what shines on it.
-  static Shader? of(Finish kit, int size, {bool foil = false}) {
-    final art = _FlagArt.of(kit.nation);
-    if (!_FlagArt.ready(kit.nation)) return null;
-    final key = (kit, size, foil);
+  /// The sheet for [kit] with [shoes] on it, or for [shoes] by themselves,
+  /// [size] pixels a side; null until its flag is here. [foil] is what
+  /// shines on it.
+  static Shader? of(Finish? kit, int size, {Finish? shoes, bool foil = false}) {
+    final nation = kit?.nation ?? '';
+    final art = _FlagArt.of(nation);
+    if (!_FlagArt.ready(nation)) return null;
+    final key = (kit, shoes, size, foil);
     final kept = _sheets.remove(key);
     if (kept != null) {
       _sheets[key] = kept;
       return kept.$2;
     }
-    final image = _CasePainter._picture(
-      Size.square(size + .0),
-      1,
-      (c) => _KitPainter(kit, c, art, foil: foil).draw(size + .0),
-    );
+    // Players with no shoes of their own wear white ones with a touch of
+    // their kit.
+    final pair =
+        shoes ??
+        (
+          base: 0xf3f6fa,
+          trim: kit!.base,
+          shape: 'Glide',
+          detail: 0,
+          nation: '',
+          name: '',
+        );
+    final image = _CasePainter._picture(Size.square(size + .0), 1, (c) {
+      c.save();
+      if (kit != null) {
+        _KitPainter(kit, c, art, foil: foil).draw(size + .0);
+        const on = ShoeSheet.onKit;
+        c
+          ..translate(on.x, on.y)
+          ..scale(on.scale);
+      } else {
+        c.scale(size / ShoeSheet.side);
+      }
+      _ShoePainter(pair, c, foil: foil).drawPair();
+      c.restore();
+    });
     final sheet = ui.ImageShader(
       image,
       TileMode.repeated,
@@ -1468,7 +1491,7 @@ abstract final class _KitPrint {
     );
     _sheets[key] = (image, sheet);
     // The close-up sheets are large: only the last few stay.
-    final alike = _sheets.keys.where((k) => k.$2 == size).toList();
+    final alike = _sheets.keys.where((k) => k.$3 == size).toList();
     if (alike.length > (size == court ? 12 : 4)) {
       final old = _sheets.remove(alike.first)!;
       old.$2.dispose();

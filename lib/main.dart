@@ -22,6 +22,8 @@ part 'brand.dart';
 part 'mesh_view.dart';
 part 'kit_print.dart';
 part 'kit_view.dart';
+part 'shoe_print.dart';
+part 'shoe_view.dart';
 part 'viewer_case.dart';
 part 'broadcast.dart';
 part 'stadium.dart';

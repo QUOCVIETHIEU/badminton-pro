@@ -41,9 +41,11 @@ class _ViewerCase extends StatelessWidget {
         _T(
           item.numAt('owned') > 0
               ? 'Equip'
-              : item['category'] == 'Racket'
-              ? 'Buy racket'
-              : 'Buy kit',
+              : switch (item['category']) {
+                  'Racket' => 'Buy racket',
+                  'Shoes' => 'Buy shoes',
+                  _ => 'Buy kit',
+                },
         ),
       ),
     ),

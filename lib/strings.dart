@@ -778,6 +778,13 @@ NIGHT SKY|TRỜI SAO
 RING OF LIGHT|VÒNG SÁNG
 TOTAL ECLIPSE|NHẬT THỰC
 CLUB SHIRT|ÁO CÂU LẠC BỘ
+CLUB SHOES|GIÀY CÂU LẠC BỘ
+Footwork|Bộ chân
+Pair|Cả đôi
+Toe|Mũi giày
+Heel|Gót giày
+From above|Nhìn từ trên
+Sole|Đế giày
 Buy shoes|Mua giày
 Buy a kit|Mua quần áo
 Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.

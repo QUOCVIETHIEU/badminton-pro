@@ -97,7 +97,7 @@ class _PurchaseDialog extends StatelessWidget {
     Localizations.localeOf(context);
     final tier = item.numAt('tier').toInt(), metal = _classMetal(max(1, tier));
     final racket = item['category'] == 'Racket';
-    final kit = item['category'] == 'Kit';
+    final worn = racket || const ['Kit', 'Shoes'].contains(item['category']);
     final name = item.str('name');
     final price = item.numAt('price').toInt(), left = money - price;
     final short = left < 0;
@@ -233,14 +233,14 @@ class _PurchaseDialog extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
-                  child: racket || kit
+                  child: worn
                       ? CustomPaint(
                           painter: _CasePainter(
                             finish,
                             tier,
                             true,
                             bare: true,
-                            kit: kit,
+                            slot: item.str('category'),
                           ),
                         )
                       : DecoratedBox(
