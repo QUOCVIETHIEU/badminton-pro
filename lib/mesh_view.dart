@@ -348,12 +348,16 @@ class Studio extends CustomPainter {
   final bool close;
   final bool mirrored;
   final bool stage;
+
+  /// Whether the player stands on a lit disc.
+  final bool podium;
   Studio(
     this.body,
     this.angle,
     this.close, {
     this.mirrored = false,
     this.stage = false,
+    this.podium = true,
   }) : super(repaint: _FlagArt.arrivals);
   @override
   void paint(Canvas c, Size size) {
@@ -397,7 +401,7 @@ class Studio extends CustomPainter {
         );
       }
     }
-    if (!close) {
+    if (!close && podium) {
       final base = center + Offset(0, .94 * scale);
       c.drawOval(
         Rect.fromCenter(center: base, width: scale * 1.55, height: scale * .22),
@@ -442,6 +446,7 @@ class Studio extends CustomPainter {
   @override
   bool shouldRepaint(Studio old) =>
       old.stage != stage ||
+      old.podium != podium ||
       old.mirrored != mirrored ||
       old.angle != angle ||
       old.body != body ||

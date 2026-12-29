@@ -166,7 +166,7 @@ extension _Hub on _CareerMenuState {
           Expanded(
             flex: 13,
             child: InkWell(
-              onTap: () => _profile(context, s, s.self),
+              onTap: () => _profile(context, s, s.self, menu: this),
               child: Row(
                 children: [
                   Text(_flag(s.p.str('nation'))),

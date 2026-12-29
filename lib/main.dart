@@ -28,6 +28,7 @@ part 'shoe_print.dart';
 part 'shoe_view.dart';
 part 'viewer_case.dart';
 part 'broadcast.dart';
+part 'profile.dart';
 part 'stadium.dart';
 part 'strings.dart';
 part 'story_vi.dart';

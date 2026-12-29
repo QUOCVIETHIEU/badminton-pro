@@ -501,7 +501,22 @@ hits|lần trúng
 Hit now|Đánh ngay
 Get ready|Chuẩn bị
 Watch the landing|Quan sát điểm rơi
-Age in game|Tuổi trong game
+General info|Thông tin chung
+Owned gear|Vật phẩm sở hữu
+Friends|Bạn bè
+Age|Tuổi
+Won – lost|Thắng – thua
+Prize money|Tiền thưởng
+Latest results|Kết quả gần đây
+No tournament played yet|Chưa đấu giải nào
+You own nothing of this kind yet|Bạn chưa có món nào loại này
+In your bag|Có trong túi
+Stamina counts|Vẫn tính thể lực
+After the event|Đổi sau giải
+No friends connected yet|Chưa kết bạn với ai
+Your friends will show here once online play opens.|Bạn bè sẽ hiện ở đây khi chế độ online mở.
+Add friend  ·  Coming soon|Thêm bạn  ·  Sắp có
+Offline|Ngoại tuyến
 Nationality|Quốc tịch
 Height|Chiều cao
 World rank|Hạng thế giới
@@ -509,7 +524,6 @@ Career best|Hạng cao nhất
 Points|Điểm
 Racket hand|Tay thuận
 Rating|Trình độ
-Opening energy|Năng lượng đầu trận
 Rally energy|Năng lượng pha cầu
 Fitness|Thể lực
 Power|Sức mạnh

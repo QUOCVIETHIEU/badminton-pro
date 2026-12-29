@@ -117,6 +117,15 @@ class _CareerMenuState extends State<CareerMenu> {
     },
   ).body;
   late Body model = character();
+
+  /// Tells a dialog over the menu that something here has changed.
+  final changes = ValueNotifier(0);
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    changes.value++;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -125,6 +134,7 @@ class _CareerMenuState extends State<CareerMenu> {
 
   @override
   void dispose() {
+    changes.dispose();
     name.dispose();
     super.dispose();
   }

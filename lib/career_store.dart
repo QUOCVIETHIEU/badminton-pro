@@ -1273,6 +1273,16 @@ class Season {
     "SELECT x.week_no,e.id AS event_id,e.name,e.draw,e.format,e.tier,x.state,x.result,j.payload_json FROM entry x JOIN event e ON x.event=e.id LEFT JOIN journal j ON j.owner=x.owner AND j.token='settle/'||x.week_no WHERE x.owner=? AND x.state!='playing' ORDER BY x.week_no DESC",
     [id],
   );
+
+  /// All the money won on court so far.
+  Future<int> earned() async =>
+      Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT sum(amount) FROM ledger WHERE owner=? AND reason IN ('Match','Prize')",
+          [id],
+        ),
+      ) ??
+      0;
   Future<RowData> archivedDraw(int forWeek) async {
     final rows = await db.query(
       'entry',

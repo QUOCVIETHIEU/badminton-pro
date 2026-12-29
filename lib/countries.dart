@@ -220,9 +220,9 @@ final _nations = [
 final _countries = {for (final n in _nations) n[0]: n[1]};
 final _countryNames = {for (final n in _nations) n[0]: (n[2], n[3])};
 
-String _country(String code) {
+String _country(String code, {bool english = false}) {
   final names = _countryNames[code];
-  return names == null ? code : (_vi ? names.$2 : names.$1);
+  return names == null ? code : (_vi && !english ? names.$2 : names.$1);
 }
 
 const _zones = [

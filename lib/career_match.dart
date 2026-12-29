@@ -599,16 +599,19 @@ Outfit _outfit(Season s, {RowData? preview, int? dye}) {
     if (i == preview) values['Accessory'] = finish;
   }
   if (s.teamKit && preview?['category'] != 'Kit') {
-    values['Kit'] = (
-      base: 0xb2182d,
-      trim: 0xffda76,
-      shape: 'National',
-      detail: 7,
-      nation: s.p.str('nation'),
-      name: s.p.str('display_name'),
-      dials: false,
-      dye: 0,
-    );
+    values['Kit'] = _nationalKit(s);
   }
   return values;
 }
+
+/// The shirt of the national team, in the colours of the player's flag.
+Finish _nationalKit(Season s) => (
+  base: 0xb2182d,
+  trim: 0xffda76,
+  shape: 'National',
+  detail: 7,
+  nation: s.p.str('nation'),
+  name: s.p.str('display_name'),
+  dials: false,
+  dye: 0,
+);
