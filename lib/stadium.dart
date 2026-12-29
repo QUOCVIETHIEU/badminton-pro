@@ -158,7 +158,9 @@ Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
     contact: const P(0, 0),
     shot: Shot.clear,
     detail: true,
-    outfit: mine ? _outfit(s) : const {},
+    outfit: mine
+        ? _outfit(s)
+        : _plainKit(r.str('nation'), against: _outfit(s)['Kit']),
   ).body;
   return Material(
     color: const Color(0xff0a1b30),

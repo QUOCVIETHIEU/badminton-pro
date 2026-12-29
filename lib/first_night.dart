@@ -39,6 +39,9 @@ class _Practice extends Match {
   final Season owner;
   final _Drill drill;
   late final outfit = _outfit(owner);
+  late final _coach = _plainKit(owner.p.str('nation'), against: outfit['Kit']);
+  @override
+  Outfit outfitOf(Player p) => p.dir == 1 ? outfit : _coach;
   String marks = '';
   int get correct => '1'.allMatches(marks).length;
   bool get done => marks.length == 5;

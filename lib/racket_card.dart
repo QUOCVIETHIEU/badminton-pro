@@ -26,8 +26,8 @@ List<Color> _classMetal(int tier) => switch (tier) {
 /// stone, a thread of metal on a few of its edges, and nothing else.
 bool _isQuiet(int tier) => tier >= 6;
 
-/// A racket in the Store: a display case that shows its class before a word
-/// is read. The scene behind the racket tells the story of its series, and
+/// A racket or a kit in the Store: a display case that shows its class before a word
+/// is read. The scene behind it tells the story of its series, and
 /// the frame, the marks and the light on it grow richer with the tier.
 class _RacketCard extends StatelessWidget {
   const _RacketCard({
@@ -57,7 +57,14 @@ class _RacketCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           RepaintBoundary(
-            child: CustomPaint(painter: _CasePainter(finish, tier, tight)),
+            child: CustomPaint(
+              painter: _CasePainter(
+                finish,
+                tier,
+                tight,
+                kit: item['category'] == 'Kit',
+              ),
+            ),
           ),
           if (tier >= 5)
             IgnorePointer(
@@ -157,8 +164,12 @@ class _RacketCard extends StatelessWidget {
               Row(
                 spacing: tight ? 12 : 18,
                 children: [
-                  figure('Power', item['power']),
-                  figure('Accuracy', item['accuracy']),
+                  if (item['category'] == 'Kit')
+                    figure('Stamina', 2 * item.numAt('endurance'))
+                  else ...[
+                    figure('Power', item['power']),
+                    figure('Accuracy', item['accuracy']),
+                  ],
                 ],
               ),
             ),
@@ -253,26 +264,35 @@ class _GleamPainter extends CustomPainter {
 /// The case itself, painted once for each racket and size and then kept as a
 /// picture, so the shelf slides without drawing a mesh again.
 class _CasePainter extends CustomPainter {
-  _CasePainter(this.finish, this.tier, this.tight, {this.bare = false})
-    : super(repaint: _Gear.arrivals);
+  _CasePainter(
+    this.finish,
+    this.tier,
+    this.tight, {
+    this.bare = false,
+    this.kit = false,
+  }) : super(repaint: kit ? _FlagArt.arrivals : _Gear.arrivals);
   final Finish finish;
   final int tier;
   final bool tight;
 
-  /// Only the racket and its scene: no room for words, no frame.
+  /// Only the item and its scene: no room for words, no frame.
   final bool bare;
 
+  /// A kit rather than a racket.
+  final bool kit;
+
   static const _kept = 24;
-  static final _cases = <(Finish, Size, double, bool, bool), ui.Image>{};
+  static final _cases = <(Finish, Size, double, bool, bool, bool), ui.Image>{};
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final key = (finish, size, sharp, tight, bare);
-    if (!_cases.containsKey(key) && !_Gear.ready(finish)) {
-      // An empty case until the racket is built.
-      _Gear.prepare(finish, urgent: true);
+    final key = (finish, size, sharp, tight, bare, kit);
+    final ready = kit ? _FlagArt.ready(finish.nation) : _Gear.ready(finish);
+    if (!_cases.containsKey(key) && !ready) {
+      // An empty case until the racket is built or the flag is cut.
+      kit ? _FlagArt.of(finish.nation) : _Gear.prepare(finish, urgent: true);
       final shape = _outline(size);
       canvas.drawPath(shape, Paint()..color = const Color(0xff060b14));
       if (!bare) _frame(canvas, size, shape);
@@ -328,6 +348,29 @@ class _CasePainter extends CustomPainter {
     final area = Rect.fromLTRB(12, 14, size.width - 14, size.height - foot - 3);
     var head = area.center, metre = 1.0;
     final racket = _picture(size, fine, (c) {
+      if (kit) {
+        // Whole where there is room; on a card the shirt alone, larger.
+        (head, metre) = _paintGarment(
+          c,
+          finish,
+          // Below the badge.
+          bare
+              ? Rect.fromLTRB(
+                  area.left + 8,
+                  area.top + 32,
+                  area.right - 6,
+                  area.bottom - 4,
+                )
+              : Rect.fromLTRB(
+                  area.left + 4,
+                  area.top + (tight ? 20 : 24),
+                  area.right,
+                  area.bottom + 5,
+                ),
+          bottoms: bare,
+        );
+        return;
+      }
       (head, metre) = _paintRacket(
         c,
         _Gear.closeUp(finish),

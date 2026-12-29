@@ -762,6 +762,22 @@ Stamina: the energy every rally starts with and how slowly it drains. Raise it w
 Work at the club  +$35|Làm thêm ở CLB  +$35
 Buy a racket|Mua vợt
 Buy racket|Mua vợt
+Buy kit|Mua trang phục
+Chest|Ngực áo
+Rear|Mặt sau
+Sleeve|Tay áo
+Shorts|Quần
+Outfit|Cả bộ
+Energy drain|Tụt sức
+JADE MARBLE|CẨM THẠCH
+TWO FACES|HAI MẶT
+BLADE CUTS|VẾT CHÉM
+MELTING ICE|BĂNG TAN
+LIVING LAVA|DUNG NHAM
+NIGHT SKY|TRỜI SAO
+RING OF LIGHT|VÒNG SÁNG
+TOTAL ECLIPSE|NHẬT THỰC
+CLUB SHIRT|ÁO CÂU LẠC BỘ
 Buy shoes|Mua giày
 Buy a kit|Mua quần áo
 Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.

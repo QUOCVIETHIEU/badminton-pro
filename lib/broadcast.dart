@@ -31,7 +31,9 @@ Future<void> _profile(
     contact: const P(0, 0),
     shot: Shot.clear,
     detail: true,
-    outfit: mine ? _outfit(s) : const {},
+    outfit: mine
+        ? _outfit(s)
+        : _plainKit(r.str('nation'), against: _outfit(s)['Kit']),
   ).body;
   final skill = mine
       ? null

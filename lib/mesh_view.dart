@@ -15,6 +15,8 @@ class _MeshBuffers {
   var distances = Float32List(0);
   // Marks the points of the faces that show. All zero between bodies.
   var seen = Uint8List(0);
+  // Where each point lies on the print of a kit, in pixels.
+  var cloth = Float32List(0);
   void reserve(int n, int f) {
     if (distances.length < n) {
       xy = Float32List(n * 2);
@@ -31,7 +33,9 @@ class _MeshBuffers {
 
 /// Draws [body] as [project] puts it on screen. A body that is only moved,
 /// turned and scaled onto the court gives [toCourt] and its [camera]
-/// instead, which places every point without a call for each.
+/// instead, which places every point without a call for each. A printed
+/// kit comes from its [sheet] of so many pixels, and with [shine] its metal
+/// thread answers the light.
 void drawBody(
   Canvas canvas,
   Body body,
@@ -39,6 +43,8 @@ void drawBody(
   P eye, {
   bool bright = false,
   bool mirrored = false,
+  bool shine = false,
+  int? sheet,
   CourtCamera? camera,
   P Function(P)? toCourt,
 }) {
@@ -50,6 +56,10 @@ void drawBody(
   final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
   final points = body.points.raw, normals = body.normals.raw;
   final tints = body.colors.raw, faces = body.faces.raw;
+  final kit = body.cloth.isEmpty ? null : body.outfit?['Kit'];
+  sheet ??= body.detail ? _KitPrint.close : _KitPrint.court;
+  final print = kit == null ? null : _KitPrint.of(kit, sheet);
+  if (print != null) _wear(body, buffers, sheet, mirrored);
   if (camera != null && toCourt != null) {
     final o = toCourt(const P(0, 0));
     final u = toCourt(const P(1, 0)) - o,
@@ -151,10 +161,95 @@ void drawBody(
     ui.VertexMode.triangles,
     Float32List.sublistView(positions, 0, 2 * n),
     colors: Int32List.sublistView(colors, 0, n),
+    textureCoordinates: print == null
+        ? null
+        : Float32List.sublistView(buffers.cloth, 0, 2 * n),
     indices: Uint16List.sublistView(indices, 0, size),
   );
-  canvas.drawVertices(mesh, BlendMode.src, Paint()..color = white);
+  // Colours shade the print; all that is not cloth lies on its white spot.
+  canvas.drawVertices(
+    mesh,
+    print == null ? BlendMode.src : BlendMode.modulate,
+    print == null ? (Paint()..color = white) : (Paint()..shader = print),
+  );
   mesh.dispose();
+  if (!shine || print == null) return;
+  // What answers the light on top: metal thread, and the sheen of satin.
+  final foil = _KitPrint.of(kit!, sheet, foil: true)!;
+  final lamps = [
+    (eye + P(mirrored ? .75 : -.75, 0, .62)).unit,
+    (eye + P(mirrored ? -.95 : .95, 0, .10)).unit,
+  ];
+  for (int i = 0; i < n; i++) {
+    colors[i] = 0xff000000;
+  }
+  for (final (:start, :at) in body.cloth) {
+    for (
+      int i = start, k = 3 * start;
+      i < start + at.length ~/ 2;
+      i++, k += 3
+    ) {
+      final x = normals[k], y = normals[k + 1], z = normals[k + 2];
+      final rim = 1 - (x * ex + y * ey + z * ez).abs();
+      var glow = .16 + .9 * rim * rim;
+      for (final l in lamps) {
+        final d = x * l.x + y * l.y + z * l.z;
+        if (d > 0) glow += .95 * pow(d, 14);
+      }
+      final v = min(255, (glow * 255).toInt());
+      colors[i] = 0xff000000 | v << 16 | v << 8 | v;
+    }
+  }
+  final gleam = ui.Vertices.raw(
+    ui.VertexMode.triangles,
+    Float32List.sublistView(positions, 0, 2 * n),
+    colors: Int32List.sublistView(colors, 0, n),
+    textureCoordinates: Float32List.sublistView(buffers.cloth, 0, 2 * n),
+    indices: Uint16List.sublistView(indices, 0, size),
+  );
+  // On a layer of its own, so an arm in front still hides it.
+  canvas
+    ..saveLayer(null, Paint()..blendMode = BlendMode.plus)
+    ..drawVertices(gleam, BlendMode.modulate, Paint()..shader = foil)
+    ..restore();
+  gleam.dispose();
+}
+
+/// Lays the print of [body]'s kit on its cloth, [sheet] pixels a side, and
+/// leaves the cloth itself white under it.
+void _wear(Body body, _MeshBuffers buffers, int sheet, bool mirrored) {
+  final n = body.points.length;
+  if (buffers.cloth.length < 2 * n) {
+    buffers.cloth = Float32List(buffers.xy.length);
+  }
+  final on = buffers.cloth, tints = body.colors.raw;
+  final blankX = KitSheet.blank.x * sheet, blankY = KitSheet.blank.y * sheet;
+  for (int i = 0; i < 2 * n; i += 2) {
+    on[i] = blankX;
+    on[i + 1] = blankY;
+  }
+  for (final (:start, :at) in body.cloth) {
+    final count = at.length ~/ 2;
+    tints.fillRange(start, start + count, 0xffffff);
+    for (int k = 0, i = 2 * start; k < at.length; k += 2, i += 2) {
+      var x = at[k];
+      final y = at[k + 1];
+      // A left-hander is drawn as in a mirror. The print is turned over
+      // once more, so its flag and letters still read.
+      if (mirrored) {
+        if (y < KitSheet.sleeve.y) {
+          x = .5 - x;
+        } else if (x < KitSheet.leg.apart * 2) {
+          final apart = y < KitSheet.leg.y
+              ? KitSheet.sleeve.apart
+              : KitSheet.leg.apart;
+          x += x < apart ? apart : -apart;
+        }
+      }
+      on[i] = x * sheet;
+      on[i + 1] = y * sheet;
+    }
+  }
 }
 
 class Studio extends CustomPainter {
@@ -169,7 +264,7 @@ class Studio extends CustomPainter {
     this.close, {
     this.mirrored = false,
     this.stage = false,
-  });
+  }) : super(repaint: _FlagArt.arrivals);
   @override
   void paint(Canvas c, Size size) {
     final center = size.center(Offset.zero);
@@ -250,6 +345,7 @@ class Studio extends CustomPainter {
       },
       eye,
       mirrored: mirrored,
+      shine: true,
     );
   }
 

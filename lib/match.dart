@@ -497,6 +497,12 @@ class Match {
   late final _singles = [me, cpu], _pairs = [me, partner, cpu, rival];
   List<Player> get players => doubles ? _pairs : _singles;
   bool mixedWoman = false;
+
+  /// What a player wears. Every kit carries a flag.
+  Outfit outfitOf(Player p) => p.dir == 1 ? _ally : _guest;
+  static final _ally = _plainKit(_homeNation(), ally: true);
+  static final _guest = _plainKit(_homeNation());
+
   bool isWoman(Player p) =>
       mode == MatchMode.women ||
       (mode == MatchMode.mixed &&

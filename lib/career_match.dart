@@ -166,6 +166,12 @@ class _CareerMatch extends Match {
 
   int look(bool near) => near ? season.lookId : season.rival['face_seed'] ?? 0;
   late final outfit = _outfit(season);
+  late final _rivalOutfit = _plainKit(
+    season.rival['nation'] as String? ?? '',
+    against: outfit['Kit'],
+  );
+  @override
+  Outfit outfitOf(Player p) => p.dir == 1 ? outfit : _rivalOutfit;
   bool restoring = true, longRally = false;
 
   /// The gear in play. A rally restored from a save keeps the gear it was
@@ -570,6 +576,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       trim: int.parse(colors.last, radix: 16),
       shape: i.str('shape'),
       detail: i.numAt('detail'),
+      nation: i['category'] == 'Kit' ? s.p.str('nation') : '',
     );
   }
   if (s.teamKit && preview?['category'] != 'Kit') {
@@ -578,6 +585,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       trim: 0xffda76,
       shape: 'National',
       detail: 7,
+      nation: s.p.str('nation'),
     );
   }
   return values;

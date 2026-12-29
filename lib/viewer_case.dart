@@ -1,0 +1,472 @@
+part of 'main.dart';
+
+/// The frame every close look at gear shares: the item on its [stage], its
+/// plate and button at the top left, one bar of controls at the foot.
+class _ViewerCase extends StatelessWidget {
+  const _ViewerCase({
+    required this.tier,
+    required this.closeUp,
+    required this.stage,
+    required this.item,
+    required this.style,
+    required this.gains,
+    required this.effects,
+    required this.bar,
+    this.onTake,
+  });
+  final int tier;
+
+  /// Looking at a detail: the plate is out of the way.
+  final bool closeUp;
+  final Widget Function(Size size) stage;
+  final RowData item;
+  final String style;
+  final List<_Gain> gains;
+  final List<(String, String)> effects;
+  final Widget bar;
+
+  /// Buys the item, or equips one already owned. Null while it is in use.
+  final VoidCallback? onTake;
+
+  /// Under the plate, which already has the price.
+  Widget _takeButton(VoidCallback take) => SizedBox(
+    height: 36,
+    child: FilledButton(
+      style: _classButton(
+        item.numAt('tier').toInt(),
+        shape: const _Lean(),
+      ).copyWith(textStyle: WidgetStatePropertyAll(_sport(15))),
+      onPressed: take,
+      child: _fit(
+        _T(
+          item.numAt('owned') > 0
+              ? 'Equip'
+              : item['category'] == 'Racket'
+              ? 'Buy racket'
+              : 'Buy kit',
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final tone = _Tone.tier(tier);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: EdgeInsets.zero,
+      child: SizedBox(
+        // Smaller than the screen, so it reads as a display case over the
+        // store rather than another page.
+        width: min(920, screen.width * .8),
+        height: min(540, screen.height * .84),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _CaseFrame(tone)),
+            ClipPath(
+              clipper: const _CaseClip(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LayoutBuilder(builder: (_, box) => stage(box.biggest)),
+                  // Out of the way while looking at a detail.
+                  Positioned(
+                    left: 11,
+                    top: 9,
+                    child: IgnorePointer(
+                      ignoring: closeUp,
+                      child: AnimatedOpacity(
+                        opacity: closeUp ? 0 : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: SizedBox(
+                          // Smaller on narrow phones, to stay off the item.
+                          width: 289 * min(1, screen.width / 874),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 9,
+                            children: [
+                              // The item can be turned through the plate.
+                              IgnorePointer(
+                                child: FittedBox(
+                                  child: _GearPlate(
+                                    item: item,
+                                    style: style,
+                                    gains: gains,
+                                    effects: effects,
+                                  ),
+                                ),
+                              ),
+                              if (onTake case final take?)
+                                // Short of the grip, which lies below.
+                                FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: .6,
+                                  child: _takeButton(take),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 15,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(fit: BoxFit.scaleDown, child: bar),
+                    ),
+                  ),
+                  // The item passes behind the frame, never over it.
+                  IgnorePointer(
+                    child: CustomPaint(painter: _CaseFrame(tone, front: true)),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(right: 4, top: 0, child: _CaseClose(tone)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The item's plate, in the style of the purchase dialog: its rarity and
+/// price, its name, its figures as bars of blocks and, on one quiet
+/// line, what those do in a match. Nothing is said twice.
+class _GearPlate extends StatelessWidget {
+  const _GearPlate({
+    required this.item,
+    required this.style,
+    required this.gains,
+    required this.effects,
+  });
+  final RowData item;
+  final String style;
+  final List<_Gain> gains;
+  final List<(String, String)> effects;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = item.str('name'), cut = name.indexOf(' ');
+    final tier = item.numAt('tier').toInt(), light = _classLight(tier);
+    Widget effect(String label, String value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        _T(label.toUpperCase(), style: _sport(10, const Color(0xff93a3b8))),
+        Text(value, style: _sport(12, light)),
+      ],
+    );
+    final price = _sport(19);
+    return Container(
+      width: 304,
+      clipBehavior: Clip.antiAlias,
+      decoration: const ShapeDecoration(shape: _cut),
+      foregroundDecoration: ShapeDecoration(
+        shape: _cut.copyWith(
+          side: BorderSide(color: light.withAlpha(70), width: .8),
+        ),
+      ),
+      child: CustomPaint(
+        painter: _WallPainter(tier),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 13, 16, 13),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _RarityBadge(item.str('rarity'), size: 10, inset: 16),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: item['equipped'] != null
+                            ? _T('Equipped', style: _sport(13, lime))
+                            : item.numAt('owned') > 0
+                            ? _T('Already owned', style: _sport(13, lime))
+                            : Text(usd(item.numAt('price')), style: price),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 5),
+                    // The name, and beside it the model and how it plays.
+                    _fit(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            (cut < 0 ? name : name.substring(0, cut))
+                                .toUpperCase(),
+                            style: _sport(27).copyWith(height: 1.1),
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (cut > 0)
+                                Text(
+                                  name.substring(cut + 1).toUpperCase(),
+                                  style: _sport(11, light),
+                                ),
+                              _T(
+                                style.toUpperCase(),
+                                style: _sport(10, const Color(0xff93a3b8)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    // Laid out wider and shrunk to fit: all of it is 15%
+                    // smaller, and still ends in line with the price.
+                    FittedBox(
+                      child: SizedBox(
+                        width: 272 / .85,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (i, g) in gains.indexed) ...[
+                              if (i > 0) const SizedBox(height: 8),
+                              _GainBar(g, light),
+                            ],
+                            const SizedBox(height: 11),
+                            _fit(
+                              Row(
+                                spacing: 18,
+                                children: [
+                                  for (final (label, value) in effects)
+                                    effect(label, value),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One bar for the whole view: the quick views, then turning and zoom.
+class _ViewBar extends StatefulWidget {
+  const _ViewBar({
+    required this.tier,
+    required this.labels,
+    required this.lit,
+    required this.onView,
+    required this.auto,
+    required this.onAuto,
+    required this.zoom,
+    required this.onOut,
+    required this.onIn,
+  });
+  final int tier;
+
+  /// The quick views, the first of which is also the way back, and the one
+  /// on show, if any.
+  final List<String> labels;
+  final int? lit;
+  final ValueChanged<int> onView;
+  final bool auto;
+  final VoidCallback onAuto;
+  final double zoom;
+  final VoidCallback? onOut, onIn;
+
+  @override
+  State<_ViewBar> createState() => _ViewBarState();
+}
+
+class _ViewBarState extends State<_ViewBar> {
+  // The segment last lit, where the marker waits.
+  int _segment = 0;
+
+  Widget _control(
+    IconData icon,
+    String tip,
+    VoidCallback? tap, {
+    bool on = false,
+  }) => IconButton(
+    onPressed: tap,
+    tooltip: _tr(tip),
+    icon: Icon(icon, size: 17),
+    color: on ? lime : _ice,
+    disabledColor: const Color(0x44acbfd4),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final metal = _classMetal(widget.tier);
+    // A blade of the frame's metal between the groups.
+    final rule = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: SizedBox(
+        width: 9,
+        height: 17,
+        child: CustomPaint(
+          painter: _LeanPainter([
+            metal[1].withAlpha(170),
+            metal[1].withAlpha(90),
+          ], blade: 1.8),
+        ),
+      ),
+    );
+    return DecoratedBox(
+      // Solid, so the racket passing behind never shows through the labels.
+      decoration: ShapeDecoration(
+        shape: _cut.copyWith(
+          side: BorderSide(
+            color: Color.lerp(metal[1], const Color(0xff0a101b), .35)!,
+            width: 1.2,
+          ),
+        ),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff152033), Color(0xff0a111d)],
+        ),
+        shadows: const [
+          BoxShadow(
+            color: Color(0x80000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _views(),
+            rule,
+            _control(
+              widget.auto ? Icons.pause_sharp : Icons.play_arrow_sharp,
+              widget.auto ? 'Stop turning' : 'Turn by itself',
+              widget.onAuto,
+              on: widget.auto,
+            ),
+            rule,
+            _control(Icons.remove_sharp, 'Zoom out', widget.onOut),
+            SizedBox(
+              width: 38,
+              child: Text(
+                '${widget.zoom.toStringAsFixed(1)}×',
+                textAlign: TextAlign.center,
+                style: _sport(13),
+              ),
+            ),
+            _control(Icons.add_sharp, 'Zoom in', widget.onIn),
+            rule,
+            _control(
+              Icons.restart_alt_sharp,
+              'Reset view',
+              () => widget.onView(0),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The quick views as one segmented control: a slanted plate in the
+  /// colours of the close button glides to the view on show, and fades once
+  /// the player has turned the item away from it.
+  Widget _views() {
+    const height = 28.0;
+    final all = widget.labels, view = widget.lit;
+    _segment = view ?? _segment;
+    final (top, foot, ink) = _classFill(widget.tier);
+    final style = Theme.of(context).textTheme.labelLarge!.merge(_sport(11.5));
+    // Each segment is as wide as its word, so the gaps are even.
+    final widths = [
+      for (final v in all)
+        19 +
+            (TextPainter(
+              text: TextSpan(text: _tr(v), style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout()).width.ceilToDouble(),
+    ];
+    const glide = Duration(milliseconds: 380);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(7, 4, 0, 4),
+      child: SizedBox(
+        width: widths.fold(0, (sum, w) => sum! + w),
+        height: height,
+        child: Stack(
+          children: [
+            AnimatedPositioned(
+              duration: glide,
+              curve: Curves.easeOutCubic,
+              left: widths.take(_segment).fold(0, (sum, w) => sum! + w),
+              width: widths[_segment],
+              top: 0,
+              bottom: 0,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 220),
+                opacity: view == null ? 0 : 1,
+                child: CustomPaint(painter: _LeanPainter([top, foot])),
+              ),
+            ),
+            Row(
+              children: [
+                for (final (i, v) in all.indexed)
+                  SizedBox(
+                    width: widths[i],
+                    height: height,
+                    child: TextButton(
+                      onPressed: () => widget.onView(i),
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: i == view
+                            ? ink
+                            : const Color(0xffa9bad0),
+                        shape: const RoundedRectangleBorder(),
+                        textStyle: style,
+                      ),
+                      child: _T(v, maxLines: 1),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

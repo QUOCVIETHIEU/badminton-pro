@@ -124,7 +124,7 @@ extension _Shop on _CareerMenuState {
         ),
       ),
     );
-    if (racket) {
+    if (racket || category == 'Kit') {
       return _RacketCard(
         key: ValueKey(item.str('name')),
         item: item,
@@ -264,37 +264,14 @@ class _ProductMesh extends CustomPainter {
   final String category;
   final Finish finish;
   final Color accent;
-  _ProductMesh(this.category, this.finish, this.accent);
+  _ProductMesh(this.category, this.finish, this.accent)
+    : super(repaint: category == 'Kit' ? _FlagArt.arrivals : null);
   Body _build() {
     final b = Body(true, detail: true, outfit: {category: finish});
     const zero = P(0, 0);
     switch (category) {
       case 'Shoes':
         b.shoeMesh(zero, 1, 1, 1.08, 0);
-      case 'Kit':
-        b.torso(
-          zero,
-          const P(0, 0, .49),
-          const P(0, 0, .7),
-          1,
-          0,
-          shirtOnly: true,
-        );
-        for (final side in [-1, 1]) {
-          b.bone(
-            P(side * .175, 0, .445),
-            P(side * .31, 0, .30),
-            const [
-              (-.09, .035, .04),
-              (.14, .082, .081),
-              (.75, .083, .078),
-              (.83, .083, .078),
-              (.86, .073, .07),
-            ],
-            finish.base,
-            paint: (j, t) => j == 2 ? finish.trim : finish.base,
-          );
-        }
       case 'Accessory':
         b.wristwear(zero, const P(-.09, 0, .27), 1);
       case 'Drink':
@@ -345,6 +322,23 @@ class _ProductMesh extends CustomPainter {
         finish,
         rect.deflate(size.shortestSide * .05),
         spin: .30,
+      );
+      return;
+    }
+    if (category == 'Kit') {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [accent.withAlpha(76), Colors.transparent],
+            radius: .66,
+          ).createShader(rect),
+      );
+      _paintGarment(
+        canvas,
+        finish,
+        rect.deflate(size.shortestSide * .04),
+        bottoms: false,
       );
       return;
     }

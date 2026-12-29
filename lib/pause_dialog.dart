@@ -81,7 +81,7 @@ class _PauseDialogState extends State<_PauseDialog>
       body: portrait(
         true,
         woman: g.isWoman(g.me),
-        outfit: s == null ? _QuickMatch.outfit : _outfit(s),
+        outfit: g.outfitOf(g.me),
         lookId: s?.lookId ?? 0,
       ),
     );
@@ -103,7 +103,7 @@ class _PauseDialogState extends State<_PauseDialog>
         body: portrait(
           false,
           woman: woman,
-          outfit: const {},
+          outfit: g.outfitOf(g.cpu),
           lookId: r['face_seed'] as int? ?? 0,
         ),
       );
@@ -114,7 +114,7 @@ class _PauseDialogState extends State<_PauseDialog>
       nation: r.nation,
       rank: r.rank,
       left: g.cpu.leftHanded,
-      body: portrait(false, woman: woman),
+      body: portrait(false, woman: woman, outfit: g.outfitOf(g.cpu)),
     );
   }
 

@@ -4,14 +4,36 @@ part of 'main.dart';
 class _QuickMatch extends Match {
   _QuickMatch(super.sound);
 
-  // Tier 7 Solstice: Aero Force, Glide Endure, Chevron Endure, Wrap Endure.
+  /// Whose flag the player wears: the career's, or a guest's own.
+  String nation = _homeNation();
+
+  // Tier 7 Solstice: Aero Force, Glide Endure, Chevron Force, Wrap Endure.
   // Keep this preset usable on web, where the career database isn't loaded.
-  static const Outfit outfit = {
-    'Racket': (base: 0x101522, trim: 0xd8fe50, shape: 'Aero', detail: 4),
-    'Shoes': (base: 0x101522, trim: 0xd8fe50, shape: 'Glide', detail: 7),
-    'Kit': (base: 0x101522, trim: 0xd8fe50, shape: 'Chevron', detail: 8),
-    'Accessory': (base: 0x101522, trim: 0xd8fe50, shape: 'Wrap', detail: 9),
+  late final Outfit outfit = {
+    for (final (slot, shape, detail) in const [
+      ('Racket', 'Aero', 4),
+      ('Shoes', 'Glide', 7),
+      ('Kit', 'Chevron', 8),
+      ('Accessory', 'Wrap', 9),
+    ])
+      slot: (
+        base: 0x101522,
+        trim: 0xd8fe50,
+        shape: shape,
+        detail: detail,
+        nation: slot == 'Kit' ? nation : '',
+      ),
   };
+  late final _partner = _plainKit(nation, ally: true);
+  final _rivals = <String, Outfit>{};
+
+  @override
+  Outfit outfitOf(Player p) {
+    if (p == me) return outfit;
+    if (p.dir == 1) return _partner;
+    final flag = _QuickSetup._rivals[mode == MatchMode.women]![level].nation;
+    return _rivals[flag] ??= _plainKit(flag);
+  }
 
   @override
   int get _powerBonus => 13;

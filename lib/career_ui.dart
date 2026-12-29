@@ -102,7 +102,16 @@ class _CareerMenuState extends State<CareerMenu> {
     contact: const P(0, 0),
     shot: Shot.clear,
     detail: true,
-    outfit: const {},
+    // A new player starts in the club's own shirt.
+    outfit: {
+      'Kit': (
+        base: 0x334155,
+        trim: 0xe2e8f0,
+        shape: 'Raglan',
+        detail: 3,
+        nation: nation,
+      ),
+    },
   ).body;
   late Body model = character();
   @override
@@ -958,7 +967,12 @@ class _CareerMenuState extends State<CareerMenu> {
           customBorder: _cut,
           onTap: () async {
             final code = await _pickNation(context, nation);
-            if (code != null && mounted) setState(() => nation = code);
+            if (code != null && mounted) {
+              setState(() {
+                nation = code;
+                model = character();
+              });
+            }
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1590,6 +1604,30 @@ class _CareerMenuState extends State<CareerMenu> {
               (m, r) => max(m, max(r.numAt('power'), r.numAt('accuracy'))),
             ),
             // Stays open behind the purchase dialog until the player buys.
+            onTake: i['equipped'] != null
+                ? null
+                : () => _acquire(s, i, before: () => Navigator.pop(viewer)),
+          );
+        },
+      );
+      return;
+    }
+    if (i['category'] == 'Kit') {
+      showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xd9020811),
+        builder: (viewer) {
+          final all = s.items.where((r) => r['category'] == 'Kit');
+          return _KitViewer(
+            i,
+            portrait(true, woman: s.woman, lookId: s.lookId, outfit: outfit),
+            mirrored: s.leftHanded,
+            worn: all.where((r) => r['equipped'] != null).firstOrNull,
+            best: all.fold(1, (m, r) => max(m, r.numAt('endurance'))),
+            reach: s.roadEvents
+                .takeWhile((e) => (e?.numAt('kit') ?? 0) <= i.numAt('tier'))
+                .length,
+            road: s.roadEvents.length,
             onTake: i['equipped'] != null
                 ? null
                 : () => _acquire(s, i, before: () => Navigator.pop(viewer)),

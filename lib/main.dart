@@ -20,6 +20,9 @@ import 'flight.dart';
 import 'equipment.dart';
 part 'brand.dart';
 part 'mesh_view.dart';
+part 'kit_print.dart';
+part 'kit_view.dart';
+part 'viewer_case.dart';
 part 'broadcast.dart';
 part 'stadium.dart';
 part 'strings.dart';
@@ -298,7 +301,8 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
             },
           )
         : widget.season == null
-        ? _QuickMatch(sounds.play)
+        ? (_QuickMatch(sounds.play)
+            ..nation = widget.me?.nation ?? _homeNation())
         : _CareerMatch(widget.season!, widget.saved, (cue) {
             if (ready) sounds.play(cue);
           });

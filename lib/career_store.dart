@@ -48,7 +48,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 12;
+  static const catalogVersion = 14;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -401,7 +401,7 @@ class Season {
   int get resilience => min(trainingCap, p.numAt('resilience'));
   static const trainingCap = 26;
 
-  /// The one stamina stat, out of 100: 50 to start, up to +24 from the kit
+  /// The one stamina stat, out of 100: 50 to start, up to +28 from the kit
   /// (2 per kit point) and up to +26 from training. In a match it raises
   /// the energy every rally starts with and slows how fast it drains.
   int staminaWith(int trained) =>

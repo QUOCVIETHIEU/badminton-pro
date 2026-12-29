@@ -743,13 +743,7 @@ class Arena extends CustomPainter {
           : g is _CareerMatch
           ? (g as _CareerMatch).look(near)
           : 0,
-      outfit: g is _QuickMatch && p == g.me
-          ? _QuickMatch.outfit
-          : near && g is _Practice
-          ? (g as _Practice).outfit
-          : g is _CareerMatch
-          ? (near ? (g as _CareerMatch).outfit : const {})
-          : null,
+      outfit: g.outfitOf(p),
       woman: g.isWoman(p),
       alternate: p == g.partner || p == g.rival,
       receive: receive,

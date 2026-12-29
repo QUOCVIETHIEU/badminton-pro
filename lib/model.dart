@@ -24,7 +24,19 @@ extension Spatial on P {
 typedef Ring = (double, double, double);
 typedef Face = (int, int, int);
 
-typedef Finish = ({int base, int trim, String shape, int detail});
+/// How an item is made. [nation] is whose flag a kit carries; other gear
+/// leaves it empty.
+typedef Finish = ({
+  int base,
+  int trim,
+  String shape,
+  int detail,
+  String nation,
+});
+
+/// Points from [start] on that wear the printed cloth of a kit, and where
+/// each lies on the print: two numbers a point, both from 0 to 1.
+typedef Cloth = ({int start, Float32List at});
 typedef Outfit = Map<String, Finish>;
 
 /// Points or normals kept as plain numbers, three to each, so that building
@@ -171,6 +183,7 @@ class _Mesh {
   final points = Points(), normals = Points();
   final colors = Tints();
   final faces = Faces();
+  final cloth = <Cloth>[];
 }
 
 /// The shirt before it is bent to a pose, for each fineness: numbers that
@@ -218,6 +231,21 @@ class _Shirt {
     (1.134, .079, .072),
     (1.145, .068, .067),
   ];
+
+  /// Where each point lies on the print, then the first column once more: it
+  /// is also the last, where the print ends (see [KitSheet]).
+  late final at = Float32List.fromList([
+    for (int j = 0; j < rows; j++)
+      for (int n = 0; n < columns; n++) ...[
+        n / columns,
+        KitSheet.shirtTop + (shape.last.$1 - height[j]) * KitSheet.rise,
+      ],
+    for (int j = 0; j < rows; j++) ...[
+      1,
+      KitSheet.shirtTop + (shape.last.$1 - height[j]) * KitSheet.rise,
+    ],
+  ]);
+
   final int divisions, columns;
   late final rows = (shape.length - 1) * divisions + 1;
   late final height = Float64List(rows);
@@ -228,6 +256,32 @@ class _Shirt {
 
   /// Its print, for each kit.
   static final prints = <(bool, bool, bool, Finish?), Int32List>{};
+}
+
+/// The sheet a kit is printed on, as wide as the shirt is round: the shirt
+/// on top, opened at the right side seam with its front at a quarter, then
+/// the sleeves and the legs of the shorts. A sleeve or a leg is printed
+/// from its outer line to its inner one and worn the same on both halves.
+abstract final class KitSheet {
+  /// Sheet widths to a metre.
+  static const metre = .838;
+
+  /// From the hem to the top of the collar, in metres, over the length of
+  /// the spine it is measured by.
+  static const _spine = .49, rise = _spine * metre;
+  static const shirtTop = .01, shirtHeight = 1.145 * _spine;
+
+  /// Left and top of the right sleeve and leg; the left ones are [apart].
+  static const sleeve = (x: .01, y: .50, wide: .185, tall: .150, apart: .20);
+  static const leg = (x: .01, y: .69, wide: .264, tall: .225, apart: .29);
+
+  /// The inside of a hem, just past its edge.
+  static const inside = .012;
+
+  /// Plain cloth of the shorts, the inside of the collar, and plain white
+  /// for all that is not cloth.
+  static const shorts = (x: .66, y: .80), lining = (x: .78, y: .80);
+  static const blank = (x: .90, y: .80);
 }
 
 class Body {
@@ -242,6 +296,7 @@ class Body {
   Points get normals => _mesh.normals;
   Tints get colors => _mesh.colors;
   Faces get faces => _mesh.faces;
+  List<Cloth> get cloth => _mesh.cloth;
 
   /// Meshes given back by [recycle], ready for the next body.
   static final _spare = <_Mesh>[];
@@ -250,6 +305,7 @@ class Body {
   /// time: from here on it is empty.
   void recycle() {
     points.length = normals.length = colors.length = faces.length = 0;
+    cloth.clear();
     if (!_spare.contains(_mesh)) _spare.add(_mesh);
   }
 
@@ -370,6 +426,53 @@ class Body {
     _sew(offset, count, rows);
   }
 
+  static final _fine = <(List<Ring>, int), List<Ring>>{};
+
+  /// A printed sleeve or leg close up: more rings, each gap cut in [parts],
+  /// so where two parts of a kit meet the edge is not a row of teeth.
+  bool get _tailored => detail && outfit?['Kit'] != null;
+  List<Ring> _cutFine(List<Ring> rings, int parts) => _tailored
+      ? _fine[(rings, parts)] ??= [
+          for (int j = 0; j < rings.length - 1; j++)
+            for (int k = 0; k < parts; k++)
+              (
+                rings[j].$1 + (rings[j + 1].$1 - rings[j].$1) * k / parts,
+                rings[j].$2 + (rings[j + 1].$2 - rings[j].$2) * k / parts,
+                rings[j].$3 + (rings[j + 1].$3 - rings[j].$3) * k / parts,
+              ),
+          rings.last,
+        ]
+      : rings;
+
+  static final _tubes = <(bool, int, int, bool), Float32List>{};
+
+  /// Lays the print of a sleeve or a leg over the [count] by [rings] points
+  /// just made from [start] on.
+  void _dress(int start, List<Ring> rings, bool sleeve, int side) {
+    if (outfit?['Kit'] == null) return;
+    final count = (points.length - start) ~/ rings.length;
+    final at = _tubes[(sleeve, side, count, detail)] ??= () {
+      final part = sleeve ? KitSheet.sleeve : KitSheet.leg;
+      final first = rings.first.$1, last = rings.last.$1;
+      return Float32List.fromList([
+        for (int j = 0; j < rings.length; j++)
+          for (int i = 0; i < count; i++) ...[
+            part.x +
+                (side > 0 ? 0 : part.apart) +
+                part.wide *
+                    acos((cos(i * 2 * pi / count) * side).clamp(-1.0, 1.0)) /
+                    pi,
+            part.y +
+                part.tall * (rings[j].$1 - first) / (last - first) +
+                (rings[j].$1 == last && rings[j].$2 < rings[j - 1].$2 - 1e-6
+                    ? KitSheet.inside
+                    : 0),
+          ],
+      ]);
+    }();
+    cloth.add((start: start, at: at));
+  }
+
   void oval(
     P center,
     double w,
@@ -488,27 +591,7 @@ class Body {
     double pitch = 0,
   }) {
     limb(hip, knee, foot, false, side);
-    bone(
-      hip,
-      knee,
-      const [
-        (-.067, .059, .078),
-        (0, .084, .094),
-        (.26, .094, .103),
-        (.4, .095, .106),
-        (.46, .095, .106),
-        (.49, .096, .105),
-        (.503, .097, .104),
-        (.52, .097, .104),
-        (.52, .07, .073),
-      ],
-      shorts,
-      paint: (j, t) => j == 6
-          ? kit
-          : cos(t) * side * d > .93
-          ? 0x334266
-          : shorts,
-    );
+    _short(hip, knee, side, d);
 
     bone(
       knee,
@@ -587,6 +670,121 @@ class Body {
         final at = heel.mix(toe, .36 + i * .066) + normal * (.062 - i * .004);
         strip(at - across * .029, at + across * .029, .003, shorts);
       }
+    }
+  }
+
+  /// One leg of the shorts.
+  void _short(P hip, P knee, int side, int d) {
+    const rings = [
+      (-.067, .059, .078),
+      (0.0, .084, .094),
+      (.26, .094, .103),
+      (.4, .095, .106),
+      (.46, .095, .106),
+      (.49, .096, .105),
+      (.503, .097, .104),
+      (.52, .097, .104),
+      (.52, .07, .073),
+    ];
+    final start = points.length;
+    bone(
+      hip,
+      knee,
+      _cutFine(rings, 4),
+      shorts,
+      segments: _tailored ? 48 : null,
+      paint: (j, t) => j == 6
+          ? kit
+          : cos(t) * side * d > .93
+          ? 0x334266
+          : shorts,
+    );
+    _dress(start, _cutFine(rings, 4), false, side);
+  }
+
+  void _sleeve(P shoulder, P elbow, int side) {
+    final sleeveStart = points.length;
+    const rings = [
+      (-.157, .014, .014),
+      (-.115, .047, .048),
+      (-.055, .067, .069),
+      (.034, .073, .076),
+      (.19, .071, .075),
+      (.35, .067, .07),
+      (.4, .065, .067),
+      (.425, .064, .066),
+      (.425, .043, .043),
+    ];
+    bone(
+      shoulder,
+      elbow,
+      _cutFine(rings, 5),
+      kit,
+      segments: _tailored ? 54 : null,
+      paint: (j, t) => j == 6
+          ? accent
+          : j < 4
+          ? (blue ? 0x10325a : 0x49304a)
+          : kit,
+    );
+    _dress(sleeveStart, _cutFine(rings, 5), true, side);
+    // Bring the inner sleeve into the shoulder seam as the arm lifts.
+    for (int i = sleeveStart; i < points.length; i++) {
+      final local = points[i] - shoulder;
+      final factor = (1 - local.dot((elbow - shoulder).unit) / .105).clamp(
+        0.0,
+        1.0,
+      );
+      points[i] = points[i] + P(-.038 * side, 0, -.013) * factor;
+    }
+  }
+
+  /// The kit with nobody in it, standing at the origin: the shirt and, with
+  /// [bottoms], the shorts under it. Its neck shows the lining of the back.
+  void garment({bool bottoms = true}) {
+    const zero = P(0, 0);
+    if (bottoms) {
+      for (final s in [-1, 1]) {
+        _short(P(s * .102, 0, .01), P(s * .150, .02, -.42), s, 1);
+      }
+    }
+    final from = points.length;
+    torso(
+      zero,
+      const P(0, 0, .52),
+      zero,
+      1,
+      0,
+      shirtOnly: !bottoms,
+      empty: true,
+    );
+    final columns = _Shirt.fine.columns, rows = _Shirt.fine.rows;
+    final shirt = _mesh.cloth.last.start;
+    assert(shirt >= from);
+    final low = 11 * _Shirt.fine.divisions, start = points.length;
+    for (int j = low; j < rows; j++) {
+      for (int i = 0; i < columns; i++) {
+        final at = shirt + j * columns + i, n = normals[at];
+        points.add(points[at] - n * .0035);
+        normals.add(n * -1);
+        colors.add(accent);
+      }
+    }
+    for (int j = 0; j < rows - low - 1; j++) {
+      for (int i = 0; i < columns; i++) {
+        final a = start + j * columns + i;
+        final b = start + j * columns + (i + 1) % columns;
+        faces
+          ..add((a, a + columns, b))
+          ..add((b, a + columns, b + columns));
+      }
+    }
+    _mesh.cloth.add((
+      start: start,
+      at: _seat(points.length - start, KitSheet.lining),
+    ));
+    for (final s in [-1, 1]) {
+      _sleeve(P(s * .201, 0, .52), P(s * .345, -.01, .245), s);
     }
   }
 
@@ -687,37 +885,7 @@ class Body {
     double pinch = 0,
   }) {
     limb(shoulder, elbow, wrist, true, side);
-    final sleeveStart = points.length;
-    bone(
-      shoulder,
-      elbow,
-      const [
-        (-.157, .014, .014),
-        (-.115, .047, .048),
-        (-.055, .067, .069),
-        (.034, .073, .076),
-        (.19, .071, .075),
-        (.35, .067, .07),
-        (.4, .065, .067),
-        (.425, .064, .066),
-        (.425, .043, .043),
-      ],
-      kit,
-      paint: (j, t) => j == 6
-          ? accent
-          : j < 4
-          ? (blue ? 0x10325a : 0x49304a)
-          : kit,
-    );
-    // Bring the inner sleeve into the shoulder seam as the arm lifts.
-    for (int i = sleeveStart; i < points.length; i++) {
-      final local = points[i] - shoulder;
-      final factor = (1 - local.dot((elbow - shoulder).unit) / .105).clamp(
-        0.0,
-        1.0,
-      );
-      points[i] = points[i] + P(-.038 * side, 0, -.013) * factor;
-    }
+    _sleeve(shoulder, elbow, side);
     bone(elbow, wrist, const [
       (.71, .031, .032),
       (.91, .028, .03),
@@ -873,9 +1041,30 @@ class Body {
     double look = 0,
     double headYaw = 0,
     bool shirtOnly = false,
+    bool empty = false,
   }) {
     if (!shirtOnly) {
-      oval(pelvis - const P(0, 0, .023), .172, .112, .1, shorts);
+      final hips = points.length;
+      oval(
+        pelvis - const P(0, 0, .023),
+        .172,
+        // Behind the legs of printed shorts, so they meet in one crease.
+        outfit?['Kit'] == null ? .112 : .088,
+        .1,
+        shorts,
+        segments: _tailored ? 56 : null,
+      );
+      if (outfit?['Kit'] != null) {
+        _mesh.cloth.add((
+          start: hips,
+          at: _seat(points.length - hips, KitSheet.shorts),
+        ));
+        // Lit like the front of the shorts, not like the underside of a ball.
+        for (int i = hips; i < points.length; i++) {
+          final n = normals[i];
+          normals[i] = P(n.x, n.y, n.z * .15).unit;
+        }
+      }
     }
     final scale = (blue ? 1.0 : 1.045) * (woman ? .93 : 1.0);
     final shirt = detail ? _Shirt.fine : _Shirt.court;
@@ -904,7 +1093,8 @@ class Body {
       }
     }
     _sew(back, columns, shirt.rows);
-    if (shirtOnly) return;
+    if (outfit?['Kit'] != null) _open(back, shirt);
+    if (shirtOnly || empty) return;
     // Small heat-transfer name and country lettering follows the fabric.
     P cloth(double x, double row) {
       final u = columns * (.75 + x / (2 * pi * .193)), v = row * divisions;
@@ -976,6 +1166,40 @@ class Body {
     }
   }
 
+  static final _seats = <(int, ({double x, double y})), Float32List>{};
+
+  /// [count] points that all lie on one plain spot of the print.
+  static Float32List _seat(int count, ({double x, double y}) spot) =>
+      _seats[(count, spot)] ??= Float32List.fromList([
+        for (int i = 0; i < count; i++) ...[spot.x, spot.y],
+      ]);
+
+  /// Lays the print over the shirt that starts at [back]. The seam gets
+  /// points of its own, since the print ends there and begins again.
+  void _open(int back, _Shirt shirt) {
+    final columns = shirt.columns, rows = shirt.rows;
+    final edge = points.length;
+    final p = points.extend(rows), n = normals.extend(rows);
+    final c = colors.extend(rows);
+    for (int j = 0; j < rows; j++) {
+      final from = back + j * columns;
+      for (int k = 0; k < 3; k++) {
+        points.raw[p + 3 * j + k] = points.raw[3 * from + k];
+        normals.raw[n + 3 * j + k] = normals.raw[3 * from + k];
+      }
+      colors.raw[c + j] = colors.raw[from];
+    }
+    // The last two faces of each row close the ring (see [_sew]).
+    final face = faces.raw;
+    final first = 3 * (faces.length - 2 * columns * (rows - 1));
+    for (int j = 0; j < rows - 1; j++) {
+      final f = first + 6 * (columns * (j + 1) - 1);
+      face[f + 1] = face[f + 3] = edge + j;
+      face[f + 4] = edge + j + 1;
+    }
+    cloth.add((start: back, at: shirt.at));
+  }
+
   Int32List _print(_Shirt shirt) {
     int pigment(int j, double t) {
       final row = j / shirt.divisions;
@@ -985,18 +1209,8 @@ class Body {
       if (row > 11.6 || side > .88) return blue ? 0x10325a : 0x49304a;
       final fabric = outfit?['Kit'];
       if (fabric != null) {
-        if (fabric.shape == 'National') {
-          final v = row - 3.6 * side;
-          if ((v - 6.4).abs() < .33 || side > .82) return accent;
-          return v < 6.4 ? 0x861628 : kit;
-        }
-        final stripe = switch (fabric.shape) {
-          'Chevron' => row + side * 3,
-          'Panel' => side * 12,
-          'Fade' => row + cos(t) * 3,
-          _ => row - side * 4,
-        };
-        return (stripe - 7).abs() < .32 + fabric.detail * .055 ? accent : kit;
+        // Until its print is ready (see kit_print.dart).
+        return kit;
       }
       if (alternate && row > 6.9 && row < 8.3) {
         return blue ? 0x4ac4de : 0xf68c43;
