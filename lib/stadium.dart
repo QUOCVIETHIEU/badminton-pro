@@ -160,7 +160,11 @@ Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
     detail: true,
     outfit: mine
         ? _outfit(s)
-        : _plainKit(r.str('nation'), against: _outfit(s)['Kit']),
+        : _plainKit(
+            r.str('nation'),
+            name: '${r['alias'] ?? r['name'] ?? ''}',
+            against: _outfit(s)['Kit'],
+          ),
   ).body;
   return Material(
     color: const Color(0xff0a1b30),

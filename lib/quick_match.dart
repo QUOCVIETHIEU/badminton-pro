@@ -7,6 +7,9 @@ class _QuickMatch extends Match {
   /// Whose flag the player wears: the career's, or a guest's own.
   String nation = _homeNation();
 
+  /// The name on the player's back; a guest has none.
+  String name = '';
+
   // Tier 7 Solstice: Aero Force, Glide Endure, Chevron Force, Wrap Endure.
   // Keep this preset usable on web, where the career database isn't loaded.
   late final Outfit outfit = {
@@ -22,6 +25,7 @@ class _QuickMatch extends Match {
         shape: shape,
         detail: detail,
         nation: slot == 'Kit' ? nation : '',
+        name: slot == 'Kit' ? name : '',
       ),
   };
   late final _partner = _plainKit(nation, ally: true);
@@ -31,8 +35,13 @@ class _QuickMatch extends Match {
   Outfit outfitOf(Player p) {
     if (p == me) return outfit;
     if (p.dir == 1) return _partner;
-    final flag = _QuickSetup._rivals[mode == MatchMode.women]![level].nation;
-    return _rivals[flag] ??= _plainKit(flag);
+    final rival = _QuickSetup._rivals[mode == MatchMode.women]![level];
+    // In doubles the second of them is nobody in particular.
+    final name = p == cpu ? rival.name : '';
+    return _rivals['${rival.nation}$name'] ??= _plainKit(
+      rival.nation,
+      name: name,
+    );
   }
 
   @override

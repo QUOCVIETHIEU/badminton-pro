@@ -168,6 +168,7 @@ class _CareerMatch extends Match {
   late final outfit = _outfit(season);
   late final _rivalOutfit = _plainKit(
     season.rival['nation'] as String? ?? '',
+    name: season.rival['alias'] as String? ?? '',
     against: outfit['Kit'],
   );
   @override
@@ -577,6 +578,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       shape: i.str('shape'),
       detail: i.numAt('detail'),
       nation: i['category'] == 'Kit' ? s.p.str('nation') : '',
+      name: i['category'] == 'Kit' ? s.p.str('display_name') : '',
     );
   }
   if (s.teamKit && preview?['category'] != 'Kit') {
@@ -586,6 +588,7 @@ Outfit _outfit(Season s, {RowData? preview}) {
       shape: 'National',
       detail: 7,
       nation: s.p.str('nation'),
+      name: s.p.str('display_name'),
     );
   }
   return values;

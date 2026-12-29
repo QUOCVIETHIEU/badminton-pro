@@ -110,6 +110,7 @@ class _CareerMenuState extends State<CareerMenu> {
         shape: 'Raglan',
         detail: 3,
         nation: nation,
+        name: '',
       ),
     },
   ).body;

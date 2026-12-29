@@ -614,11 +614,11 @@ class _KitPainter {
             ..scale(way, 1);
           // From the right shoulder of the wearer down to the left hip.
           fill(
-            poly([(-.115, -.05), (-.4, -.05), (-.4, .62), (.155, .62)]),
+            poly([(-.078, -.05), (-.4, -.05), (-.4, .62), (.155, .62)]),
             other,
           );
           line(
-            poly([(-.115, -.05), (.155, .62)], close: false),
+            poly([(-.078, -.05), (.155, .62)], close: false),
             play == _Play.force ? .013 : .005,
             tint(look.trim),
           );
@@ -626,7 +626,7 @@ class _KitPainter {
             for (var k = 1; k < 5; k++) {
               final o = .012 + .017 * k;
               line(
-                poly([(-.115 + o, -.05), (.155 + o, .62)], close: false),
+                poly([(-.078 + o, -.05), (.155 + o, .62)], close: false),
                 .0062 - .0012 * k,
                 tint(look.second, 1 - .16 * k),
               );
@@ -635,7 +635,7 @@ class _KitPainter {
             for (var k = 1; k < 3; k++) {
               final o = -.013 * k;
               line(
-                poly([(-.115 + o, -.05), (.155 + o, .62)], close: false),
+                poly([(-.078 + o, -.05), (.155 + o, .62)], close: false),
                 .0016,
                 tint(look.top),
               );
@@ -1346,11 +1346,11 @@ class _KitPainter {
   }
 
   void _marks() {
-    // The nation on the chest, always, whatever the shirt, and the mark of
-    // the house over the heart: level, and as far from the middle.
-    const wide = .081, high = .054;
+    // The nation over the heart, always, whatever the shirt, and the mark of
+    // the house across from it: level, as far from the middle, and smaller.
+    const aside = .078, chest = .138, wide = .075, high = .050;
     final badge = Rect.fromCenter(
-      center: const Offset(-.081, .150),
+      center: const Offset(aside, chest),
       width: wide,
       height: high,
     );
@@ -1383,29 +1383,43 @@ class _KitPainter {
         );
       }
     }
-    // Round against a rectangle, so a little taller to weigh the same.
-    _mark(const Offset(.081, .150), .030);
-    // The nation's name across the shoulders.
-    final name = _countryNames[finish.nation]?.$1.toUpperCase();
-    if (name != null) {
+    _mark(const Offset(-aside, chest), .024);
+    // As in tournaments: the player's name across the shoulders and the
+    // nation's below it. A shirt of nobody in particular has the nation's.
+    void words(String text, double y, double high, double wide, int spaced) {
       const em = 100.0;
-      final text = TextPainter(
+      final line = TextPainter(
         text: TextSpan(
-          text: name,
-          style: _sport(
-            em,
-            foil ? Colors.black : tint(look.ink),
-          ).copyWith(letterSpacing: 5),
+          text: text.toUpperCase(),
+          style: _sport(em, foil ? Colors.black : tint(look.ink)).copyWith(
+            letterSpacing: spaced + .0,
+            // Keeps light letters clear of a light stripe under them.
+            shadows: [
+              if (!foil && look.ink > 0x888888)
+                for (final blur in [6.0, 16.0])
+                  Shadow(color: tint(look.shorts, .85), blurRadius: blur),
+            ],
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final scale = min(.054 / em, .265 / text.width);
+      final scale = min(high / em, wide / line.width);
       c
         ..save()
-        ..translate(back, .148)
+        ..translate(back, y)
         ..scale(scale);
-      text.paint(c, Offset(-text.width / 2, -text.height / 2));
+      line.paint(c, Offset(-line.width / 2, -line.height / 2));
       c.restore();
+      line.dispose();
+    }
+
+    final nation = _countryNames[finish.nation]?.$1;
+    final player = finish.name.trim();
+    if (player.isEmpty) {
+      if (nation != null) words(nation, .148, .054, .265, 5);
+    } else {
+      words(player, .136, .052, .300, 4);
+      if (nation != null) words(nation, .187, .027, .180, 14);
     }
     // The mark of the house below it, tone on tone, in metal at the top.
     if (tier >= 6) {
@@ -1467,7 +1481,12 @@ abstract final class _KitPrint {
 /// A kit in its two colours with the flag of [nation], for players who are
 /// not the career player. A rival keeps to gold, or to crimson when the
 /// player's own kit [against] it is a warm one; [ally] is blue.
-Outfit _plainKit(String nation, {Finish? against, bool ally = false}) {
+Outfit _plainKit(
+  String nation, {
+  String name = '',
+  Finish? against,
+  bool ally = false,
+}) {
   final own = HSVColor.fromColor(Color(0xff000000 | (against?.base ?? 0)));
   final warm = own.saturation > .3 && own.hue > 14 && own.hue < 75;
   final (base, trim) = ally
@@ -1476,7 +1495,14 @@ Outfit _plainKit(String nation, {Finish? against, bool ally = false}) {
       ? (0xb3203a, 0xffd9dc)
       : (0xffd459, 0xfff6d8);
   return {
-    'Kit': (base: base, trim: trim, shape: 'Plain', detail: 0, nation: nation),
+    'Kit': (
+      base: base,
+      trim: trim,
+      shape: 'Plain',
+      detail: 0,
+      nation: nation,
+      name: name,
+    ),
   };
 }
 

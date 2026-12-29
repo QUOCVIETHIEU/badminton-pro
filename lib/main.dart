@@ -302,7 +302,8 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
           )
         : widget.season == null
         ? (_QuickMatch(sounds.play)
-            ..nation = widget.me?.nation ?? _homeNation())
+            ..nation = widget.me?.nation ?? _homeNation()
+            ..name = widget.me?.name ?? '')
         : _CareerMatch(widget.season!, widget.saved, (cue) {
             if (ready) sounds.play(cue);
           });

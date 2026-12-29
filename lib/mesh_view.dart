@@ -87,6 +87,12 @@ void drawBody(
   for (int i = 0, k = 0; i < n; i++, k += 3) {
     depth[i] = points[k] * ex + points[k + 1] * ey + points[k + 2] * ez;
   }
+  // A sleeve lies over the shirt it is sewn to.
+  for (final (:start, :end, :by) in body.lifts) {
+    for (int i = start; i < end; i++) {
+      depth[i] += by;
+    }
+  }
   // Stable back-to-front counting sort with half-millimetre depth bins.
   final counts = buffers.counts, bins = buffers.bins;
   int first = counts.length, last = -1;

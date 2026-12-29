@@ -33,7 +33,11 @@ Future<void> _profile(
     detail: true,
     outfit: mine
         ? _outfit(s)
-        : _plainKit(r.str('nation'), against: _outfit(s)['Kit']),
+        : _plainKit(
+            r.str('nation'),
+            name: '${r['alias'] ?? r['name'] ?? ''}',
+            against: _outfit(s)['Kit'],
+          ),
   ).body;
   final skill = mine
       ? null
