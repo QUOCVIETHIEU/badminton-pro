@@ -323,14 +323,11 @@ Side|Cạnh bên
 Head|Đầu vợt
 Throat|Cổ vợt
 Grip|Cán vợt
-Smash and clear speed|Tốc độ đập và phông cầu
 Smash speed|Tốc độ đập
 Late control|Kiểm soát
-Control on late shots|Kiểm soát khi đánh muộn
 Attacking|Tấn công
 Precise|Chính xác
 Already owned|Đã có
-Your figures|Chỉ số của bạn
 Stop turning|Dừng tự xoay
 Turn by itself|Tự xoay
 owned|đang có
