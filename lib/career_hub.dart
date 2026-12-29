@@ -1071,68 +1071,71 @@ Widget _sideAction(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(13, 4, 6, 4),
           // One fixed layout for every card, so side by side they scale
-          // alike: same icon, same type, whatever the label's length.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: 146,
-              height: 32,
-              child: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [tone.withAlpha(70), tone.withAlpha(25)],
+          // alike: same icon, same type, whatever the label's length. A wide
+          // card keeps its words on the left and its arrow at the right edge.
+          child: LayoutBuilder(
+            builder: (_, c) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: max(146, c.maxWidth / min(1, c.maxHeight / 32)),
+                height: 32,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [tone.withAlpha(70), tone.withAlpha(25)],
+                        ),
+                        border: Border.all(color: tone.withAlpha(110)),
                       ),
-                      border: Border.all(color: tone.withAlpha(110)),
+                      child: Icon(icon, size: 17, color: tone),
                     ),
-                    child: Icon(icon, size: 17, color: tone),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _T(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _T(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
+                            ),
                           ),
-                        ),
-                        _T(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: tone.withAlpha(200),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: .3,
-                            height: 1.2,
+                          _T(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: tone.withAlpha(200),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: .3,
+                              height: 1.2,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: tone.withAlpha(150),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: tone.withAlpha(150),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1969,8 +1972,8 @@ class _SlabPainter extends CustomPainter {
   bool shouldRepaint(_SlabPainter old) => old.depth != depth;
 }
 
-/// The icon for a gear slot. Material has no shoe, so shoes get a drawn
-/// sneaker; the other slots use their Material icon.
+/// The icon for a gear slot. Material has no shoe and no energy drink, so
+/// those get a drawn sneaker and can; the other slots use their Material icon.
 class _GearIcon extends StatelessWidget {
   const _GearIcon(this.slot, {this.size = 24, this.color});
   final String slot;
@@ -1980,14 +1983,58 @@ class _GearIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = color ?? IconTheme.of(context).color ?? white;
-    if (slot != 'Shoes') {
+    if (slot != 'Shoes' && slot != 'Drink') {
       return Icon(_gearIcons[slot], size: size, color: tint);
     }
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _SneakerPainter(tint)),
+      child: CustomPaint(
+        painter: slot == 'Shoes' ? _SneakerPainter(tint) : _CanPainter(tint),
+      ),
     );
   }
+}
+
+/// A can of energy drink, leaning, with a bolt cut out of it.
+class _CanPainter extends CustomPainter {
+  const _CanPainter(this.tint);
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / 24, size.height / 24)
+      ..translate(12, 12)
+      ..rotate(.16);
+    final can = Path()
+      ..moveTo(-4.6, -9.2)
+      ..lineTo(4.6, -9.2)
+      ..lineTo(7, -6.2)
+      ..lineTo(7, 7.6)
+      ..lineTo(4.8, 10.2)
+      ..lineTo(-4.8, 10.2)
+      ..lineTo(-7, 7.6)
+      ..lineTo(-7, -6.2)
+      ..close();
+    final bolt = Path()
+      ..addPolygon(const [
+        Offset(1.9, -6), Offset(-4.2, 1.9), Offset(-.7, 1.9), //
+        Offset(-1.9, 7.4), Offset(4.2, -.9), Offset(.7, -.9),
+      ], true);
+    final paint = Paint()..color = tint;
+    canvas
+      ..drawPath(Path.combine(PathOperation.difference, can, bolt), paint)
+      // The lid.
+      ..drawRRect(
+        RRect.fromLTRBR(-4.8, -11.9, 4.8, -10.2, const Radius.circular(.8)),
+        paint,
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_CanPainter old) => old.tint != tint;
 }
 
 /// A side-view sneaker on a 24-unit grid: upper with a heel collar and a
