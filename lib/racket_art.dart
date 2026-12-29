@@ -914,23 +914,59 @@ _Gear _craft(_Make make) {
     return _mat(_mixRgb(fade.$1, fade.$2, t), gloss: .4, glow: .14);
   }
 
-  void grommet(P at, P out) {
-    g.lift = .005;
-    // A collar standing proud of the inner wall, where the string enters.
-    g.tube(
-      2,
-      (i) => at - out * (.0022 * i),
-      .00125,
-      (_) => _mat(0x2a3344, gloss: .5),
-      sides: 5,
-    );
-    g.lift = 0;
+  // Every string goes through the frame. [hole] sets its grommet: a slim
+  // nylon barrel inside, in line with the string, and its flat head outside,
+  // in the groove. [run] is the way the string leaves the frame.
+  final heads = <double>[];
+  // The frame's own colour in the shade, so grommets never look like dots.
+  _Mat shade(double s, double side, int facet, double dark) {
+    var b = 0;
+    while (b + 2 < cuts.length && cuts[b + 1] <= s) {
+      b++;
+    }
+    final m = look.paint(b, s, side, facet);
+    // Grain and light do not carry over to a part this small.
+    final plain = m.grain != _Grain.none || m.glow > .5 && facet == 3;
+    return _mat(_mixRgb(plain ? 0x24252b : m.color, 0x07080b, dark), gloss: .5);
   }
 
+  void hole(double s, double side, P run) {
+    final at = wall(s, side), out = outward(s, side);
+    // Where the string comes in at a slant the barrel reaches further.
+    final long = .0011 / max(.5, run.dot(out).abs());
+    final u = run.cross(const P(0, 1, 0)).unit, v = run.cross(u);
+    // Along the string from the wall, and how wide: collar, barrel, lip.
+    final shape = [
+      (-.0002, .00100), (.0005, .00098), (.0007, .00082), //
+      (long, .00074), (long + .00016, .00064), (long + .00018, .00050),
+    ];
+    final nylon = shade(s, side, 3, .45);
+    g
+      ..lift = .0055
+      ..patch(
+        shape.length,
+        9,
+        (i, k) {
+          final (along, wide) = shape[i];
+          final a = 2 * pi * k / 8;
+          return at + run * along + (u * cos(a) + v * sin(a)) * wide;
+        },
+        (_, _) => nylon,
+        (i) => at + run * shape[i].$1,
+        wrap: true,
+      )
+      ..lift = .004;
+    heads.add(s * side);
+  }
+
+  final tops = <double>[], lows = <double>[], flanks = <double>[];
+  // Sorted with the frame, or its wall would hide where they go in.
+  g.lift = .004;
   for (var m = 0; m < mains; m++) {
     final x = (m - (mains - 1) / 2) * mainGap;
-    final top = wall(solve(0, widest, (s) => wall(s, 1).x - x.abs()), x.sign);
-    final low = wall(solve(widest, pi, (s) => wall(s, 1).x - x.abs()), x.sign);
+    final sTop = solve(0, widest, (s) => wall(s, 1).x - x.abs());
+    final sLow = solve(widest, pi, (s) => wall(s, 1).x - x.abs());
+    final top = wall(sTop, x.sign), low = wall(sLow, x.sign);
     final rows = (60 * fine).round();
     P at(int i) {
       final z = low.z + (top.z - low.z) * i / (rows - 1);
@@ -945,8 +981,10 @@ _Gear _craft(_Make make) {
       sides: 4,
       swell: (i) => coat(at(i)),
     );
-    grommet(top, const P(0, 0, 1));
-    grommet(low, const P(0, 0, -1));
+    hole(sTop, x.sign, const P(0, 0, -1));
+    hole(sLow, x.sign, const P(0, 0, 1));
+    tops.add(sTop * x.sign);
+    lows.add(sLow * x.sign);
   }
   for (var c = 0; c < crosses; c++) {
     final z = mid + (c - (crosses - 1) / 2) * crossGap;
@@ -969,8 +1007,82 @@ _Gear _craft(_Make make) {
       swell: (i) => coat(at(i)),
     );
     for (final side in [-1.0, 1.0]) {
-      grommet(P(side * half, 0, z), P(side, 0, 0));
+      hole(s, side, P(-side, 0, 0));
     }
+    flanks.add(s);
+  }
+
+  // Outside, the string runs on from hole to hole, sunk in a groove round
+  // the frame. The throat covers the lowest holes.
+  final edge = section[0].$1, flat = min(.00105, section[0].$2.abs() * .8);
+  final last = solve(widest, pi, (s) => rim(s, 1).x - .0135);
+  P outer(double turn, double rise, double y) {
+    final s = turn.abs(), side = turn < 0 ? -1.0 : 1.0;
+    return skin(s, side, (edge, 0)) + outward(s, side) * rise + P(0, y, 0);
+  }
+
+  P away(double turn) => outward(turn.abs(), turn < 0 ? -1.0 : 1.0);
+  const across = [-1.0, -.6, .6, 1.0];
+  for (final side in [-1.0, 1.0]) {
+    const rows = 90;
+    double at(int i) => side * max(1e-4, last * i / (rows - 1));
+    g
+      ..lift = .0065
+      ..patch(
+        rows,
+        across.length,
+        (i, j) => outer(at(i), .00003, across[j] * flat),
+        (i, j) => shade(at(i).abs(), side, 7, across[j].abs() < 1 ? .72 : .30),
+        (i) => rim(at(i).abs(), side),
+        normal: (i, _) => away(at(i)),
+      );
+  }
+  g.lift = .0085;
+  for (final turn in heads) {
+    if (turn.abs() > last) continue;
+    final centre = outer(turn, .00004, 0), n = away(turn);
+    final u = n.cross(const P(0, 1, 0)).unit;
+    P ring(double wide, int k) =>
+        centre +
+        (u * cos(k * pi / 5) + P(0, sin(k * pi / 5), 0)) * (wide * flat);
+    g.patch(
+      2,
+      11,
+      (i, k) => ring(i == 0 ? .45 : .95, k),
+      (i, _) => shade(turn.abs(), turn.sign, 7, i == 0 ? .92 : .50),
+      (_) => centre - n * .01,
+      normal: (_, _) => n,
+    );
+  }
+  // One string: up a main, over, down the next; and so with the crosses.
+  // Laid flat in the groove and lit as if round: the outline of the frame
+  // stays smooth, and from the front none of it shows.
+  g.lift = .0105;
+  void loop(double from, double to, _Mat mat) {
+    if (max(from.abs(), to.abs()) > last) return;
+    final thick = min(.00050, flat * .62);
+    double at(int i) => from + (to - from) * i / 6;
+    g.patch(
+      7,
+      5,
+      (i, j) => outer(at(i), .00008, thick * (j - 2) / 2),
+      (_, _) => mat,
+      (i) => rim(at(i).abs(), at(i) < 0 ? -1 : 1),
+      normal: (i, j) => (away(at(i)) + P(0, .62 * (j - 2), 0)).unit,
+    );
+  }
+
+  for (var m = 0; m + 1 < mains; m++) {
+    final ends = m.isEven ? tops : lows;
+    loop(ends[m], ends[m + 1], ink(outer(ends[m], 0, 0), plain));
+  }
+  for (var c = 0; c + 1 < flanks.length; c++) {
+    final side = c.isEven ? 1.0 : -1.0;
+    loop(
+      side * flanks[c],
+      side * flanks[c + 1],
+      ink(outer(side * flanks[c], 0, 0), cross),
+    );
   }
 
   // ── Shaft and throat ──────────────────────────────────────────────────

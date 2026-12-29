@@ -43,6 +43,7 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
   - Seven pips show the tier, up to 5. From tier 5 the name is in metal and a gleam crosses the card now and then (off with reduced motion).
   - A price out of reach stands on dark glass edged in the class metal, never on a grey button.
   - Cards are painted once and kept as pictures, so the shelf slides smoothly.
+- **Strings go through the frame.** Every string enters its own grommet: a slim nylon barrel about 1.5 mm wide, in line with the string, in a darker shade of the frame there, never plain black dots on a light frame. Outside, the string runs from hole to hole sunk in a groove, which stops at the throat. The outline of the frame stays smooth.
 - **Carbon shows its grain.** Shaft and throat of every racket for sale are woven carbon, dyed to suit (`_carbon`, `_dyed`). Frames may be painted, forged or starred through `_Grain`. On a light throat the mark sits on a dark enamel plate. Never fake carbon with a flat dark colour.
 - **Settings use tabs.** Group settings by feature: a rail of tabs on the left (Language, Display, Sound, Controls, Save data) and one panel on the right with the open group. Both fill the screen to the bottom: the tabs share the rail height and the credits sit at the foot of the panel. The Save data tab and panel are tinted red. Do not stack every group on one page.
 - **Target sizes.** Check every page at 740×360 (the smallest phone), 844×390 and 1280×800.
