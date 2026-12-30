@@ -27,26 +27,14 @@ Future<void> _profile(
   final owner = id == 'SELF' && live == null
       ? menu ?? context.findAncestorStateOfType<_CareerMenuState>()
       : null;
-  return _showCase<void>(context, (ctx) {
-    // Laid out once, at the size of a phone, and scaled to the screen.
-    final screen = MediaQuery.sizeOf(ctx), edge = MediaQuery.paddingOf(ctx);
-    final w = screen.width - edge.horizontal - 20;
-    final h = screen.height - edge.vertical - 20;
-    const tall = _ProfileCase.height;
-    final wide = (tall * w / h).clamp(720.0, 812.0);
-    final scale = min(1.6, min(w / wide, h / tall));
-    return SizedBox(
-      width: wide * scale,
-      height: tall * scale,
-      child: FittedBox(
-        child: SizedBox(
-          width: wide,
-          height: tall,
-          child: _ProfileCase(s, source, live: live, menu: owner),
-        ),
-      ),
-    );
-  });
+  return _showCase<void>(
+    context,
+    (ctx) => _fitCase(
+      ctx,
+      _ProfileCase.height,
+      _ProfileCase(s, source, live: live, menu: owner),
+    ),
+  );
 }
 
 class _ProfileCase extends StatefulWidget {
@@ -1104,4 +1092,83 @@ class _ShareBar extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShareBar old) => old.share != share || old.color != color;
+}
+
+/// A button over the head of the player on the home page: a small plate, from
+/// [deep] to [bright], that runs out in two blades like the close button of a
+/// dialog.
+class _HeadButton extends StatelessWidget {
+  const _HeadButton(this.label, this.deep, this.bright, this.onTap);
+  final String label;
+  final Color deep, bright;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
+      child: CustomPaint(
+        painter: _MarkPainter(deep, bright),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(11, 4.5, 22, 4.5),
+          child: Text(
+            _caps(context, label),
+            maxLines: 1,
+            style: _sport(9.5).copyWith(letterSpacing: .4),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _MarkPainter extends CustomPainter {
+  const _MarkPainter(this.deep, this.bright);
+  final Color deep, bright;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height, lean = h * .42, end = size.width - 13;
+    Path slab(double from, double to) => Path()
+      ..addPolygon([
+        Offset(from + lean, 0),
+        Offset(to, 0),
+        Offset(to - lean, h),
+        Offset(from, h),
+      ], true);
+    final plate = slab(0, end);
+    canvas
+      ..drawPath(
+        plate.shift(const Offset(0, 2)),
+        Paint()
+          ..color = const Color(0x99000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      )
+      ..drawPath(
+        plate,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(end, h), [
+            deep,
+            bright,
+          ]),
+      )
+      // A lit upper edge.
+      ..drawLine(
+        Offset(lean, .5),
+        Offset(end, .5),
+        Paint()..color = Color.lerp(bright, white, .6)!,
+      );
+    for (final (k, color) in [
+      Color.lerp(bright, white, .25)!,
+      Color.lerp(bright, white, .25)!.withAlpha(128),
+    ].indexed) {
+      final x = end + 3 + 6.0 * k;
+      canvas.drawPath(slab(x - lean, x + 3), Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) =>
+      old.deep != deep || old.bright != bright;
 }

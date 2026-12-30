@@ -130,6 +130,24 @@ Future<T?> _showCase<T>(BuildContext context, WidgetBuilder builder) =>
       ),
     );
 
+/// A large dialog, [tall] high, for [_showCase]: laid out once at the size of
+/// a phone and scaled to the screen.
+Widget _fitCase(BuildContext context, double tall, Widget child) {
+  final screen = MediaQuery.sizeOf(context);
+  final edge = MediaQuery.paddingOf(context);
+  final w = screen.width - edge.horizontal - 20;
+  final h = screen.height - edge.vertical - 20;
+  final wide = (tall * w / h).clamp(720.0, 812.0);
+  final scale = min(1.6, min(w / wide, h / tall));
+  return SizedBox(
+    width: wide * scale,
+    height: tall * scale,
+    child: FittedBox(
+      child: SizedBox(width: wide, height: tall, child: child),
+    ),
+  );
+}
+
 /// [text] in capitals, translated unless the page is English only.
 String _caps(BuildContext context, String text) =>
     (_English.of(context) ? text : _tr(text)).toUpperCase();

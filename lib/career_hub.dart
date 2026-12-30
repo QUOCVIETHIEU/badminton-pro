@@ -25,7 +25,54 @@ extension _Hub on _CareerMenuState {
   Widget _home(Season s) => LayoutBuilder(
     builder: (context, c) {
       final portrait = c.maxHeight > c.maxWidth * 1.18;
-      final stage = _Turntable(model, s.leftHanded);
+      final stage = LayoutBuilder(
+        builder: (context, box) {
+          // Where [Studio] draws the top of the head.
+          final metre = min(box.maxWidth / 1.25, box.maxHeight / 2.13);
+          final head = box.maxHeight / 2 - .83 * metre;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _Turntable(model, s.leftHanded),
+              // The profile over the head, the two ways to play beside it.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: box.maxHeight - head,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomCenter,
+                  child: Row(
+                    children: [
+                      _HeadButton(
+                        'Online',
+                        const Color(0xff5a1fc4),
+                        const Color(0xff9d5cff),
+                        () => _online(context, s),
+                      ),
+                      _HeadButton(
+                        'Profile',
+                        const Color(0xff1546a8),
+                        const Color(0xff2f86ff),
+                        () => _profile(context, s, s.self, menu: this),
+                      ),
+                      Opacity(
+                        opacity: s.event == null ? 1 : .55,
+                        child: _HeadButton(
+                          'Training',
+                          const Color(0xffb8400c),
+                          const Color(0xffff8a1f),
+                          () => _train(s),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
       final player = _player(s);
       final tour = _tour(s);
       final left = Row(
@@ -58,6 +105,28 @@ extension _Hub on _CareerMenuState {
       );
     },
   );
+
+  /// Opens the training of the week; a tournament has to be finished first.
+  void _train(Season s) {
+    if (s.event == null) {
+      run(weeklyTraining);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 330,
+          backgroundColor: const Color(0xff14406e),
+          shape: const _Lean(side: BorderSide(color: _aqua)),
+          content: Center(
+            heightFactor: 1,
+            child: _T('Finish the tournament first', style: _sport(13)),
+          ),
+        ),
+      );
+  }
 
   Widget _player(Season s) {
     final rank = s.p.numAt('world_rank');
@@ -159,6 +228,8 @@ extension _Hub on _CareerMenuState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The way to the profile stands over the player's head; the name
+          // keeps the whole row.
           _slot(
             7,
             _caption(s.woman ? "WOMEN'S SINGLES" : "MEN'S SINGLES", _aqua),
@@ -172,7 +243,6 @@ extension _Hub on _CareerMenuState {
                   Text(_flag(s.p.str('nation'))),
                   const SizedBox(width: 5),
                   Expanded(child: _playerName(s.p.str('display_name'))),
-                  const Icon(Icons.chevron_right, color: _aqua, size: 16),
                 ],
               ),
             ),
@@ -207,7 +277,7 @@ extension _Hub on _CareerMenuState {
                     'Stamina: the energy every rally starts with and how slowly it drains. Raise it with a better kit and weekly training.',
                   ),
                   child: InkWell(
-                    onTap: () => run(weeklyTraining),
+                    onTap: () => _train(s),
                     child: _staminaMeter(s.stamina),
                   ),
                 ),

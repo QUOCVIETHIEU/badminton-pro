@@ -502,6 +502,20 @@ Hit now|Đánh ngay
 Get ready|Chuẩn bị
 Watch the landing|Quan sát điểm rơi
 General info|Thông tin chung
+Your rank|Hạng của bạn
+Your level|Trình độ của bạn
+Ranks|Hạng
+Novice|Yếu
+Intermediate|Trung bình
+Skilled|Khá
+Stake|Mức cược
+Back to your room|Về phòng của bạn
+Already passed|Đã vượt qua
+Places to climb: {n}|Cần lên {n} hạng nữa
+Find opponent|Tìm đối thủ
+Online play is coming soon. No money was taken.|Chế độ online sắp có. Bạn chưa bị trừ tiền.
+Online  ·  Men's singles|Online  ·  Đơn nam
+Online  ·  Women's singles|Online  ·  Đơn nữ
 Owned gear|Vật phẩm sở hữu
 Friends|Bạn bè
 Age|Tuổi

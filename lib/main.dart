@@ -29,6 +29,7 @@ part 'shoe_view.dart';
 part 'viewer_case.dart';
 part 'broadcast.dart';
 part 'profile.dart';
+part 'online.dart';
 part 'stadium.dart';
 part 'strings.dart';
 part 'story_vi.dart';
@@ -78,6 +79,11 @@ void main() async {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+  // The whole screen, without the status and navigation bars. A swipe from the
+  // edge shows them for a moment.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
   _language.value =
       await SharedPreferencesAsync().getString('language') ?? 'auto';
   await _Prefs.load();

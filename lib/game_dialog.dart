@@ -479,9 +479,13 @@ class _ConfirmButton extends StatelessWidget {
     required this.text,
     required this.onTap,
     this.shine,
+    this.icon,
   });
   final String label;
   final Color color, text;
+
+  /// Stands large before the label, in place of the arrow behind it.
+  final IconData? icon;
   final VoidCallback onTap;
   final Animation<double>? shine;
 
@@ -550,18 +554,24 @@ class _ConfirmButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 25, color: text),
+                    const SizedBox(width: 9),
+                  ],
                   _T(
                     label,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: icon == null ? 13.5 : 17,
                       fontWeight: FontWeight.w900,
                       fontStyle: FontStyle.italic,
                       letterSpacing: .2,
                       color: text,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.double_arrow_rounded, size: 15, color: text),
+                  if (icon == null) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.double_arrow_rounded, size: 15, color: text),
+                  ],
                 ],
               ),
             ),

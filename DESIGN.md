@@ -129,6 +129,13 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
 - Your own has three tabs. **General info**; **Owned gear**, a rail of four where a touch puts a thing on and the player, shown whole, wears it at once (what was worn stands first; the 3D icon opens the viewer); **Friends**, which says that there are none until online play exists (`_Friend`, `_friends`).
 - During a match it shows only the facts, in English.
 
+## Online singles
+
+- `lib/online.dart`, opened by the violet button left of Profile over the player's head. Five rooms by world rank (`_OnlineLevel`): Expert 1-10, Pro 11-20, Skilled 21-40, Intermediate 41-100, Novice beyond. A player can enter only the room of their own rank: it is edged in lime under a YOUR LEVEL band. The others say whether they are passed (check) or how many places are still to climb (lock).
+- **Three rooms at a time**, swiped by hand, never on their own; the one looked at is the largest. They must read as one climb: they stand like steps from left to right, a gate (TOP 100, 40, 20, 10) joins each to the next (lime once passed, lime edge for the next one), and the road below shows all five with the player's place. Emblems grow from step to step: more stripes and blades, a crown for Expert.
+- The button below looks for an opponent in the player's own room, and in any other leads back to it.
+- There is no online play yet: Find opponent says so and takes nothing. Never show made-up opponents there.
+
 ## Confirmations
 
 - Use `_gameConfirm` (lib/game_dialog.dart) for any choice that spends money, costs progress or deletes data, never a plain `AlertDialog`. It shows the event's cup or an icon plate, the figures in a row parted by blades (no boxes), what will be deleted and what will be kept, and a warning line.
