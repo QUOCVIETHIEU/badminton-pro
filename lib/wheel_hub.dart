@@ -17,7 +17,9 @@ class _WheelHub extends StatelessWidget {
       fit: StackFit.expand,
       clipBehavior: Clip.none,
       children: [
-        const RepaintBoundary(child: CustomPaint(painter: _JewelPainter())),
+        const RepaintBoundary(
+          child: CustomPaint(painter: _Baked(_JewelPainter())),
+        ),
         Center(child: _BrandMark(radius * _Jewel.mark)),
         CustomPaint(painter: _FirePainter(seconds, fire)),
       ],

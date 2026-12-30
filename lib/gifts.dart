@@ -94,16 +94,26 @@ class _GiftCaseState extends State<_GiftCase> {
               Row(
                 children: [
                   _CaseTag(tone, 'Daily gifts', icon: Icons.redeem_rounded),
-                  const Spacer(),
-                  _T('Days in a row', style: _sport(11, _muted)),
-                  const SizedBox(width: 8),
-                  Text('${s.daysInRow}', style: _sport(18)),
-                  const SizedBox(width: 12),
-                  _Blade(tone.light),
-                  const SizedBox(width: 12),
-                  _T('Money on hand', style: _sport(11, _muted)),
-                  const SizedBox(width: 8),
-                  Text(usd(s.money), style: _sport(18, lime)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        children: [
+                          _T('Days in a row', style: _sport(11, _muted)),
+                          const SizedBox(width: 8),
+                          Text('${s.daysInRow}', style: _sport(18)),
+                          const SizedBox(width: 12),
+                          _Blade(tone.light),
+                          const SizedBox(width: 12),
+                          _T('Money on hand', style: _sport(11, _muted)),
+                          const SizedBox(width: 8),
+                          Text(usd(s.money), style: _sport(18, lime)),
+                        ],
+                      ),
+                    ),
+                  ),
                   // Beside the close button.
                   const SizedBox(width: 98),
                 ],
@@ -284,7 +294,7 @@ class _GiftRoute extends StatelessWidget {
     final s = season, today = s.giftDay;
     return LayoutBuilder(
       builder: (context, box) => CustomPaint(
-        painter: _RoutePainter(today),
+        painter: _Baked(_RoutePainter(today), key: today),
         child: Stack(
           children: [
             for (var n = 1; n <= 7; n++)
@@ -313,14 +323,20 @@ class _GiftRoute extends StatelessWidget {
       Positioned.fromRect(
         rect: Rect.fromCircle(center: at, radius: r),
         child: CustomPaint(
-          painter: _SignPainter(great: great, now: now, taken: taken),
+          painter: _Baked(
+            _SignPainter(great: great, now: now, taken: taken),
+            key: (great, now, taken),
+          ),
           child: Padding(
             padding: EdgeInsets.all(great ? 11 : 8),
             child: Opacity(
               opacity: taken ? .3 : 1,
               child: CustomPaint(
                 size: Size.infinite,
-                painter: _CashPainter(great ? 4 : (n + 1) ~/ 2),
+                painter: _Baked(
+                  _CashPainter(great ? 4 : (n + 1) ~/ 2),
+                  key: great ? 4 : (n + 1) ~/ 2,
+                ),
               ),
             ),
           ),

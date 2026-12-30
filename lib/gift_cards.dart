@@ -33,7 +33,9 @@ class _Clipboard extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const RepaintBoundary(child: CustomPaint(painter: _ClipboardPainter())),
+      const RepaintBoundary(
+        child: CustomPaint(painter: _Baked(_ClipboardPainter())),
+      ),
       Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
@@ -141,7 +143,7 @@ class _Arcade extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             const RepaintBoundary(
-              child: CustomPaint(painter: _ArcadePainter()),
+              child: CustomPaint(painter: _Baked(_ArcadePainter())),
             ),
             Positioned(
               left: 24,
@@ -389,7 +391,7 @@ class _CourtScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: const _CourtScreenPainter(),
+    painter: const _Baked(_CourtScreenPainter()),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(
         16,

@@ -538,9 +538,13 @@ Smash it|Đập cầu
 Fastest|Nhanh nhất
 Missed the shuttle|Đánh hụt cầu
 Tap when the shuttle meets the lime line.|Chạm khi cầu rơi đến vạch xanh chanh.
-Six corners|Sáu góc sân
-Reach every shuttle|Bắt kịp mọi quả cầu
-Tap each shuttle before its ring closes.|Chạm vào cầu trước khi vòng khép lại.
+Smash defence|Đỡ đập
+Return 18 smashes|Đỡ 18 cú đập
+A new storm tomorrow|Mai lại có cơn mưa đập mới
+Not one got through!|Không lọt quả nào!
+Returned|Đỡ được
+Perfect|Hoàn hảo
+Longest streak|Chuỗi dài nhất
 Gear pairs|Lật thẻ dụng cụ
 Remember where they lie|Nhớ vị trí từng cặp
 Remember the cards!|Ghi nhớ các thẻ!

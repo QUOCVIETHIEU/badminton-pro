@@ -67,10 +67,10 @@ void main() {
     await s.finish(const [(15, 9), (15, 12)], false, const []);
     await reload();
     expect(s.giftsReady, ['match', 'win']);
-    await s.shootTarget(s.today, [3]);
+    await s.payTries(MiniGame.target, s.today, [3]);
     await reload();
     expect(s.giftsReady, ['match', 'win']);
-    await s.shootTarget(s.today, [3, 0, 2]);
+    await s.payTries(MiniGame.target, s.today, [3, 0, 2]);
     await reload();
     expect(s.giftsReady, ['match', 'win', 'game', 'all']);
     final money = s.money;
@@ -91,7 +91,7 @@ void main() {
       expect(s.money, money + s.paidToday(g) - before);
     }
     expect(s.paidToday(g), g.prize);
-    expect(s.paidToday(MiniGame.corners), 0);
+    expect(s.paidToday(MiniGame.gear), 0);
     now = DateTime(2026, 12, 29, 9);
     await reload();
     expect((s.paidToday(g), s.bestToday(g), s.bestEver(g)), (0, 0, 20));
@@ -120,38 +120,70 @@ void main() {
 
   test('each shot at the target pays once, three a day', () async {
     final day = s.today, money = s.money;
-    await s.shootTarget(day, [3]);
+    await s.payTries(MiniGame.target, day, [3]);
     await reload();
-    expect((s.money, s.targetLeft), (money + 3, 2));
-    await expectLater(s.shootTarget(day, [3]), throwsStateError);
+    expect((s.money, s.triesLeft(MiniGame.target)), (money + 3, 2));
+    await expectLater(s.payTries(MiniGame.target, day, [3]), throwsStateError);
     // Midnight passes during the round, which stays that of the first day.
     now = DateTime(2026, 12, 29, 0, 1);
-    await s.shootTarget(day, [3, 0, 2]);
+    await s.payTries(MiniGame.target, day, [3, 0, 2]);
     await reload();
-    expect((s.money, s.targetMarks(day).join(',')), (money + 5, '3,0,2'));
-    await expectLater(s.shootTarget(day, [3, 0, 2, 3]), throwsStateError);
-    expect(s.targetLeft, 3);
+    expect(
+      (s.money, s.triesOf(MiniGame.target, day).join(',')),
+      (money + 5, '3,0,2'),
+    );
+    await expectLater(
+      s.payTries(MiniGame.target, day, [3, 0, 2, 3]),
+      throwsStateError,
+    );
+    expect(s.triesLeft(MiniGame.target), 3);
+  });
+
+  test('three points of smash defence pay a dollar, up to six', () async {
+    const g = MiniGame.defence;
+    final day = s.today, money = s.money;
+    for (final (marks, paid) in [
+      ([1, 1], 0),
+      ([1, 1, 0, 2, 1], 1),
+      ([1, 1, 0, 2, 1, 1], 2),
+      ([1, 1, 0, 2, 1, 1, for (var i = 0; i < 12; i++) 2], 6),
+    ]) {
+      await s.payTries(g, day, marks);
+      await reload();
+      expect(s.money, money + paid);
+      expect(s.triesOf(g, day), marks);
+      expect(s.triesLeft(g), 18 - marks.length);
+      expect(s.taskDone('game'), marks.length == 18);
+    }
+    expect(s.triesOpen(g), isFalse);
+    expect(s.triesLeft(MiniGame.target), 3);
+    await expectLater(s.payTries(g, day, List.filled(19, 1)), throwsStateError);
+    now = DateTime(2026, 12, 29, 9);
+    await reload();
+    expect(s.triesLeft(g), 18);
   });
 
   test('a build for development plays the daily games again', () async {
     Rewards.freePlay = true;
     final money = s.money, day = s.today;
     for (var round = 1; round <= 2; round++) {
-      if (s.targetLeft == 0) await s.renewTarget();
+      if (s.triesLeft(MiniGame.target) == 0) {
+        await s.renewTries(MiniGame.target);
+      }
       await reload();
-      await s.shootTarget(day, [3, 3, 3]);
+      await s.payTries(MiniGame.target, day, [3, 3, 3]);
       await reload();
       await s.startGear(day);
       await reload();
       await s.payGear(day, 6);
       await reload();
       expect(
-        (s.money, s.gearOpen, s.targetOpen),
+        (s.money, s.gearOpen, s.triesOpen(MiniGame.target)),
         (money + 15 * round, true, true),
       );
     }
     Rewards.freePlay = false;
-    expect((s.gearOpen, s.targetOpen), (false, false));
+    expect((s.gearOpen, s.triesOpen(MiniGame.target)), (false, false));
   });
 
   test('the wheel spins once a day and pays its slice', () async {

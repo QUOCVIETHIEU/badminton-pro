@@ -521,151 +521,159 @@ class _CareerMenuState extends State<CareerMenu> {
       },
       child: Scaffold(
         backgroundColor: navy,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            const RepaintBoundary(
-              child: CustomPaint(painter: _Stadium(), isComplex: true),
-            ),
-            // Sides and top avoid the notch. The bottom keeps only part of
-            // the home-indicator inset, enough to stay clear of the swipe.
-            SafeArea(
-              bottom: false,
-              minimum: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom * .4,
+        body: _Still(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const RepaintBoundary(
+                child: CustomPaint(painter: _Stadium(), isComplex: true),
               ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1180),
-                  child: Column(
-                    children: [
-                      if (!creating ||
-                          MediaQuery.viewInsetsOf(context).bottom == 0)
-                        Container(
-                          margin: EdgeInsets.fromLTRB(side, 4, side, 2),
-                          padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xf2183656), Color(0xf00a1a2d)],
+              _Ahead(this),
+              // Sides and top avoid the notch. The bottom keeps only part of
+              // the home-indicator inset, enough to stay clear of the swipe.
+              SafeArea(
+                bottom: false,
+                minimum: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom * .4,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1180),
+                    child: Column(
+                      children: [
+                        if (!creating ||
+                            MediaQuery.viewInsetsOf(context).bottom == 0)
+                          Container(
+                            margin: EdgeInsets.fromLTRB(side, 4, side, 2),
+                            padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xf2183656), Color(0xf00a1a2d)],
+                              ),
+                              border: Border.all(
+                                color: const Color(0x554ea8df),
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x88000000),
+                                  blurRadius: 14,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
                             ),
-                            border: Border.all(color: const Color(0x554ea8df)),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x88000000),
-                                blurRadius: 14,
-                                offset: Offset(0, 4),
+                            child: Row(
+                              children: [
+                                if (s != null && (tab != 0 || slots.length > 1))
+                                  IconButton(
+                                    onPressed: back,
+                                    icon: const Icon(Icons.arrow_back_rounded),
+                                  ),
+                                if (s == null) ...[
+                                  const _BrandLogo(17),
+                                  const Spacer(),
+                                  TextButton.icon(
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const Game(),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.sports_esports_rounded,
+                                    ),
+                                    label: const _T('Quick Match'),
+                                  ),
+                                ] else if (_section case (
+                                  final icon,
+                                  final title,
+                                )) ...[
+                                  // Its own screen: title, its pages, and the
+                                  // arrow back to the main menu.
+                                  Icon(icon, color: lime),
+                                  const SizedBox(width: 8),
+                                  _heading(title, 21),
+                                  // A breadcrumb chevron: the pages belong to
+                                  // the title.
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: Color(0x99d4ff3f),
+                                      size: 22,
+                                    ),
+                                  ),
+                                  Expanded(child: _navigation()),
+                                  if (tab == 3) ...[
+                                    const SizedBox(width: 8),
+                                    _moneyChip(s.money),
+                                    const SizedBox(width: 4),
+                                  ],
+                                ] else ...[
+                                  Expanded(child: _navigation()),
+                                  const SizedBox(width: 8),
+                                  _moneyChip(s.money),
+                                  const SizedBox(width: 6),
+                                  _giftButton(s),
+                                  const SizedBox(width: 6),
+                                ],
+                                if (_section == null || s == null)
+                                  _headerIcon(
+                                    Icons.settings_rounded,
+                                    _tr('Settings'),
+                                    () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            _SettingsPage(menu: this),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (busy)
+                          const LinearProgressIndicator(
+                            minHeight: 2,
+                            color: lime,
+                          ),
+                        if (error != null)
+                          MaterialBanner(
+                            content: _T(error!, maxLines: 2),
+                            actions: [
+                              TextButton.icon(
+                                icon: const Icon(Icons.refresh_rounded),
+                                onPressed: () => run(() async {
+                                  if (current != null) {
+                                    await read(current!.id);
+                                  } else {
+                                    await _openCareer();
+                                  }
+                                }),
+                                label: const _T('Retry'),
                               ),
                             ],
                           ),
-                          child: Row(
-                            children: [
-                              if (s != null && (tab != 0 || slots.length > 1))
-                                IconButton(
-                                  onPressed: back,
-                                  icon: const Icon(Icons.arrow_back_rounded),
-                                ),
-                              if (s == null) ...[
-                                const _BrandLogo(17),
-                                const Spacer(),
-                                TextButton.icon(
-                                  onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const Game(),
-                                    ),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.sports_esports_rounded,
-                                  ),
-                                  label: const _T('Quick Match'),
-                                ),
-                              ] else if (_section case (
-                                final icon,
-                                final title,
-                              )) ...[
-                                // Its own screen: title, its pages, and the
-                                // arrow back to the main menu.
-                                Icon(icon, color: lime),
-                                const SizedBox(width: 8),
-                                _heading(title, 21),
-                                // A breadcrumb chevron: the pages belong to
-                                // the title.
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 6),
-                                  child: Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Color(0x99d4ff3f),
-                                    size: 22,
-                                  ),
-                                ),
-                                Expanded(child: _navigation()),
-                                if (tab == 3) ...[
-                                  const SizedBox(width: 8),
-                                  _moneyChip(s.money),
-                                  const SizedBox(width: 4),
-                                ],
-                              ] else ...[
-                                Expanded(child: _navigation()),
-                                const SizedBox(width: 8),
-                                _moneyChip(s.money),
-                                const SizedBox(width: 6),
-                                _giftButton(s),
-                                const SizedBox(width: 6),
-                              ],
-                              if (_section == null || s == null)
-                                _headerIcon(
-                                  Icons.settings_rounded,
-                                  _tr('Settings'),
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => _SettingsPage(menu: this),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      if (busy)
-                        const LinearProgressIndicator(
-                          minHeight: 2,
-                          color: lime,
-                        ),
-                      if (error != null)
-                        MaterialBanner(
-                          content: _T(error!, maxLines: 2),
-                          actions: [
-                            TextButton.icon(
-                              icon: const Icon(Icons.refresh_rounded),
-                              onPressed: () => run(() async {
-                                if (current != null) {
-                                  await read(current!.id);
-                                } else {
-                                  await _openCareer();
-                                }
-                              }),
-                              label: const _T('Retry'),
+                        Expanded(
+                          child: AbsorbPointer(
+                            absorbing: busy,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: side),
+                              child: s == null ? _start() : _content(s),
                             ),
-                          ],
-                        ),
-                      Expanded(
-                        child: AbsorbPointer(
-                          absorbing: busy,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: side),
-                            child: s == null ? _start() : _content(s),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

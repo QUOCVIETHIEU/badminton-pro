@@ -30,6 +30,12 @@ class _SmashGameState extends State<_SmashGame>
 
   /// Where along the fall the racket meets the shuttle.
   static const sweet = .60;
+
+  /// The player's own racket, as large as it is shown.
+  static const held = Size(270, 270);
+  static _ProductMesh racket(Finish finish) =>
+      // As the hall behind it: no light of its own.
+      _ProductMesh('Racket', finish, const Color(0xff3a171d));
   final drop = _Drop(), dice = Random();
   final marks = <int>[];
   late final Ticker ticker;
@@ -137,14 +143,20 @@ class _SmashGameState extends State<_SmashGame>
             fit: StackFit.expand,
             children: [
               RepaintBoundary(
-                child: CustomPaint(painter: _SmashPainter(drop, back: true)),
+                child: CustomPaint(
+                  painter: _Baked(
+                    _SmashPainter(drop, back: true),
+                    spill: 0,
+                    most: 2,
+                  ),
+                ),
               ),
               // The player's own racket, its face at the right spot.
               Positioned(
                 left: hit.dx - 202,
                 top: hit.dy - 74,
-                width: 270,
-                height: 270,
+                width: held.width,
+                height: held.height,
                 child: AnimatedBuilder(
                   animation: drop,
                   builder: (_, child) {
@@ -159,12 +171,7 @@ class _SmashGameState extends State<_SmashGame>
                   },
                   child: RepaintBoundary(
                     child: CustomPaint(
-                      painter: _ProductMesh(
-                        'Racket',
-                        _outfit(season)['Racket']!,
-                        // As the hall behind it: no light of its own.
-                        const Color(0xff3a171d),
-                      ),
+                      painter: racket(_outfit(season)['Racket']!),
                     ),
                   ),
                 ),
@@ -331,355 +338,6 @@ class _SmashPainter extends CustomPainter {
   bool shouldRepaint(_SmashPainter old) => old.drop != drop;
 }
 
-/// One half of a court from above, with the net on top and the six corners
-/// a player runs to.
-abstract final class _CourtPlan {
-  static const spots = [
-    Offset(.13, .15), Offset(.87, .15), Offset(.10, .50), //
-    Offset(.90, .50), Offset(.15, .85), Offset(.85, .85),
-  ];
-
-  static Offset at(Rect court, Offset spot) => Offset(
-    court.left + court.width * spot.dx,
-    court.top + court.height * spot.dy,
-  );
-
-  static void lines(Canvas canvas, Rect r) {
-    final line = Paint()
-      ..color = const Color(0xd9f5fcff)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(1.2, r.height * .008);
-    double x(double k) => r.left + r.width * k;
-    double y(double k) => r.top + r.height * k;
-    canvas
-      ..drawRect(
-        r.inflate(r.height * .07),
-        Paint()
-          ..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, const [
-            Color(0xff0c5a48),
-            Color(0xff12856a),
-          ]),
-      )
-      ..drawRect(r, line)
-      ..drawLine(Offset(x(.075), r.top), Offset(x(.075), r.bottom), line)
-      ..drawLine(Offset(x(.925), r.top), Offset(x(.925), r.bottom), line)
-      ..drawLine(Offset(r.left, y(.295)), Offset(r.right, y(.295)), line)
-      ..drawLine(Offset(r.left, y(.887)), Offset(r.right, y(.887)), line)
-      ..drawLine(Offset(x(.5), y(.295)), Offset(x(.5), r.bottom), line)
-      ..drawLine(
-        Offset(r.left - r.height * .05, r.top),
-        Offset(r.right + r.height * .05, r.top),
-        Paint()
-          ..color = white
-          ..strokeWidth = max(2.5, r.height * .018),
-      );
-  }
-}
-
-/// Six corners: twenty shuttles come down round the court, one at a time and
-/// ever sooner. Each has to be touched before its ring has closed.
-class _CornersGame extends _MiniPage {
-  const _CornersGame(super.menu);
-  @override
-  State<_CornersGame> createState() => _CornersGameState();
-}
-
-class _Feet extends ChangeNotifier {
-  int spot = 0;
-
-  /// Seconds the shuttle has been up; below 0 between two.
-  double t = -1;
-  double life = 1.2;
-
-  /// Where the player stands and is on the way to, on the court plan.
-  Offset now = const Offset(.5, .55), to = const Offset(.5, .55);
-
-  /// The last corner reached or missed, and how long ago.
-  int? done;
-  bool good = false;
-  double since = 9;
-  void moved() => notifyListeners();
-}
-
-class _CornersGameState extends State<_CornersGame>
-    with SingleTickerProviderStateMixin, _MiniRound {
-  static const shuttles = 20;
-  final feet = _Feet(), dice = Random();
-  late final Ticker ticker;
-  Duration last = Duration.zero;
-  int count = 0, hits = 0;
-
-  @override
-  MiniGame get game => MiniGame.corners;
-  @override
-  String get title => 'Six corners';
-  @override
-  IconData get icon => Icons.directions_run_rounded;
-  @override
-  Color get color => const Color(0xff2f7fe8);
-  @override
-  int get score => hits;
-
-  @override
-  void initState() {
-    super.initState();
-    ready();
-    ticker = createTicker(_tick);
-    begin();
-  }
-
-  @override
-  void dispose() {
-    ticker.dispose();
-    feet.dispose();
-    sounds.dispose();
-    super.dispose();
-  }
-
-  @override
-  void begin() {
-    count = hits = 0;
-    feet
-      ..done = null
-      ..now = feet.to = const Offset(.5, .55);
-    _next();
-    feet.t = -1;
-    last = Duration.zero;
-    if (!ticker.isActive) ticker.start();
-  }
-
-  void _next() {
-    // Never the same corner twice running.
-    feet
-      ..spot = (feet.spot + 1 + dice.nextInt(5)) % 6
-      ..life = max(.56, 1.25 - .038 * count)
-      ..t = -.14;
-  }
-
-  void _tick(Duration now) {
-    final dt = min(.05, (now - last).inMicroseconds / 1e6);
-    last = now;
-    feet
-      ..t += dt
-      ..since += dt
-      ..now = Offset.lerp(feet.now, feet.to, 1 - exp(-dt * 16))!;
-    if (feet.t >= feet.life) _end(false);
-    feet.moved();
-  }
-
-  void _end(bool good) {
-    if (over) return;
-    play(good ? CourtClip.drive : CourtClip.floor, good ? .8 : .6);
-    if (good) HapticFeedback.lightImpact();
-    setState(() {
-      count++;
-      if (good) hits++;
-      feet
-        ..done = feet.spot
-        ..good = good
-        ..since = 0;
-    });
-    if (count == shuttles) {
-      ticker.stop();
-      finish();
-    } else {
-      _next();
-    }
-  }
-
-  void _touch(Offset at, Rect court) {
-    if (over || feet.t < 0) return;
-    int? near;
-    for (final (i, spot) in _CourtPlan.spots.indexed) {
-      if ((_CourtPlan.at(court, spot) - at).distance < 46) near = i;
-    }
-    if (near == null) return;
-    // A wrong corner costs the shuttle: no drumming on all six.
-    feet.to = _CourtPlan.spots[near];
-    _end(near == feet.spot);
-  }
-
-  @override
-  Widget build(BuildContext context) => shell([
-    LayoutBuilder(
-      builder: (_, box) {
-        final court = _CornersPainter.court(box.biggest);
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => _touch(d.localPosition, court),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const RepaintBoundary(
-                child: CustomPaint(painter: _CornersFloor()),
-              ),
-              RepaintBoundary(
-                child: CustomPaint(painter: _CornersPainter(feet)),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-    if (!over) ...[
-      board(
-        SizedBox(
-          width: 130,
-          height: 8,
-          child: CustomPaint(painter: _LeftPainter(1 - count / shuttles)),
-        ),
-      ),
-      if (count == 0) hint('Tap each shuttle before its ring closes.'),
-    ],
-  ]);
-}
-
-/// How many shuttles are left, as a leaning bar.
-class _LeftPainter extends CustomPainter {
-  const _LeftPainter(this.share);
-  final double share;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const lean = _Lean(slope: .5);
-    canvas
-      ..drawPath(
-        lean._path(Offset.zero & size),
-        Paint()..color = const Color(0x66ffffff),
-      )
-      ..drawPath(
-        lean._path(Offset.zero & Size(max(5, size.width * share), size.height)),
-        Paint()..color = lime,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_LeftPainter old) => old.share != share;
-}
-
-class _CornersFloor extends CustomPainter {
-  const _CornersFloor();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(0, size.height),
-          const [Color(0xff061521), Color(0xff0c2745)],
-        ),
-    );
-    _CourtPlan.lines(canvas, _CornersPainter.court(size));
-  }
-
-  @override
-  bool shouldRepaint(_CornersFloor old) => false;
-}
-
-class _CornersPainter extends CustomPainter {
-  _CornersPainter(this.feet) : super(repaint: feet);
-  final _Feet feet;
-
-  /// Clear of the points on the left and the close button on the right.
-  static Rect court(Size size) =>
-      Rect.fromLTRB(size.width * .28, 50, size.width * .84, size.height - 38);
-
-  /// A pair of shoes from above, toes up, around [me].
-  static void drawShoes(Canvas canvas, Offset me) {
-    for (final side in [-1.0, 1.0]) {
-      canvas
-        ..save()
-        ..translate(me.dx + side * 11, me.dy + side * 3)
-        // Drawn as a right shoe; the left one is its mirror.
-        ..scale(side, 1)
-        ..rotate(.14)
-        ..drawPath(
-          _sole.shift(const Offset(0, 3)),
-          Paint()..color = const Color(0x66000000),
-        )
-        ..drawPath(_sole, Paint()..color = white)
-        ..drawPath(_upper, Paint()..color = const Color(0xff2f7fe8))
-        ..drawOval(
-          const Rect.fromLTRB(-4.6, 1, 4, 14.5),
-          Paint()..color = const Color(0xff0b1a30),
-        );
-      for (final y in [-8.5, -5.0, -1.5]) {
-        canvas.drawLine(
-          Offset(-3.4, y),
-          Offset(3.4, y),
-          Paint()
-            ..color = white
-            ..strokeWidth = 1.5
-            ..strokeCap = StrokeCap.round,
-        );
-      }
-      canvas.restore();
-    }
-  }
-
-  /// A right shoe from above: wide at the toes, narrow at the heel.
-  static final _sole = Path()
-    ..moveTo(-1, -19)
-    ..cubicTo(6, -19, 9.5, -12, 8.5, -5)
-    ..cubicTo(7.8, 0, 6.4, 4, 6.2, 10)
-    ..cubicTo(6, 21, -6.6, 21, -6.6, 10)
-    ..cubicTo(-6.6, 4, -8, 0, -8, -6)
-    ..cubicTo(-8, -13, -6, -19, -1, -19)
-    ..close();
-  static final _upper = _sole.transform(
-    (Matrix4.diagonal3Values(.74, .87, 1)).storage,
-  );
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = court(size);
-    for (final (i, spot) in _CourtPlan.spots.indexed) {
-      final at = _CourtPlan.at(r, spot);
-      canvas.drawCircle(at, 27, Paint()..color = const Color(0x40040f1c));
-      if (feet.done == i && feet.since < .35) {
-        final k = feet.since / .35;
-        canvas.drawCircle(
-          at,
-          27 + 16 * k,
-          Paint()
-            ..color = (feet.good ? lime : const Color(0xffff5a4d)).withAlpha(
-              (170 * (1 - k)).round(),
-            ),
-        );
-      }
-    }
-    // The player: a pair of shoes seen from above, toes to the net.
-    final me = _CourtPlan.at(r, feet.now);
-    drawShoes(canvas, me);
-    if (feet.t < 0) return;
-    final at = _CourtPlan.at(r, _CourtPlan.spots[feet.spot]);
-    final left = 1 - (feet.t / feet.life).clamp(0.0, 1.0);
-    canvas
-      ..drawCircle(at, 27, Paint()..color = const Color(0xb3061120))
-      ..drawArc(
-        Rect.fromCircle(center: at, radius: 29),
-        -pi / 2,
-        2 * pi * left,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = Color.lerp(
-            const Color(0xffff5a4d),
-            lime,
-            (left * 1.6).clamp(0, 1),
-          )!,
-      );
-    // It comes down as the ring closes.
-    _drawShuttle(canvas, at + const Offset(-2, 8), pi * .42, 11 + 5 * left);
-  }
-
-  @override
-  bool shouldRepaint(_CornersPainter old) => old.feet != feet;
-}
-
 /// Gear pairs: twelve cards, shown for a moment, turned over, and a few of
 /// them moved about. One round a day.
 class _PairsGame extends _MiniPage {
@@ -805,6 +463,25 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     turns.clear();
     wait = true;
     place = [for (var i = 0; i < cards.length; i++) i];
+  }
+
+  /// The size of the gear on a card, and the cards whose gear is drawn.
+  Size? inside;
+  List<(String, Finish)>? drawn;
+
+  /// Draws the gear ahead, a piece at a time while the fan lies still: all of
+  /// it at once would hold up the moment the cards turn over.
+  Future<void> _draw() async {
+    final pack = cards;
+    if (drawn == pack) return;
+    drawn = pack;
+    for (final (category, finish) in {...pack}) {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (!mounted || cards != pack) return;
+      final recorder = ui.PictureRecorder();
+      _GearCard.mesh(category, finish).paint(Canvas(recorder), inside!);
+      recorder.endRecording().dispose();
+    }
   }
 
   Future<void> _start() async {
@@ -948,6 +625,8 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
           final w = (box.maxWidth - 5 * 9) / 6, h = (box.maxHeight - 9) / 2;
           // Until the start the cards are a fan held in the hand.
           final held = day == null;
+          inside = Size(w - 2 * _GearCard.edge, h - 2 * _GearCard.edge);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _draw());
           double lean(int i) => (i - (cards.length - 1) / 2) * .108;
           Offset at(int i) => held
               ? Offset(
@@ -1188,7 +867,7 @@ class _StartCardState extends State<_StartCard> {
         child: SizedBox.fromSize(
           size: _StartCard.size,
           child: CustomPaint(
-            painter: const _StartCardPainter(),
+            painter: const _Baked(_StartCardPainter(), spill: 40),
             child: Align(
               alignment: const Alignment(0, .74),
               child: SizedBox(
@@ -1316,23 +995,28 @@ class _GearCard extends StatelessWidget {
   final bool up, found;
   final VoidCallback onTap;
 
+  /// The room between the edge of the card and its gear.
+  static const edge = 9.0;
+  static _ProductMesh mesh(String category, Finish finish) =>
+      _ProductMesh(category, finish, const Color(0xff5f78b5));
+
   @override
   Widget build(BuildContext context) {
     final (category, finish) = gear;
     final face = RepaintBoundary(
       child: CustomPaint(
-        painter: _CardFace(found),
+        painter: _Baked(_CardFace(found), key: found),
         child: Padding(
-          padding: const EdgeInsets.all(9),
+          padding: const EdgeInsets.all(edge),
           child: CustomPaint(
             size: Size.infinite,
-            painter: _ProductMesh(category, finish, const Color(0xff5f78b5)),
+            painter: mesh(category, finish),
           ),
         ),
       ),
     );
     const back = RepaintBoundary(
-      child: CustomPaint(size: Size.infinite, painter: _CardBack()),
+      child: CustomPaint(size: Size.infinite, painter: _Baked(_CardBack())),
     );
     return GestureDetector(
       onTap: onTap,

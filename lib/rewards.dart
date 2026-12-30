@@ -1,15 +1,16 @@
 part of 'career_store.dart';
 
 /// The games of skill, each with the points of a perfect round and the
-/// [prize] in dollars for it.
+/// [prize] in dollars for it. Those played on the court have a number of
+/// [tries] a day, each paid by itself.
 enum MiniGame {
-  target(9, 9),
+  target(9, 9, tries: 3),
   smash(20, 6),
-  corners(20, 6),
+  defence(6, 6, tries: 18),
   gear(6, 6);
 
-  const MiniGame(this.perfect, this.prize);
-  final int perfect, prize;
+  const MiniGame(this.perfect, this.prize, {this.tries = 0});
+  final int perfect, prize, tries;
 }
 
 /// The gifts for coming back: one for each day in a row, three small tasks a
@@ -125,41 +126,49 @@ extension Rewards on Season {
     });
   }
 
-  /// The three shots at the target a day has, each worth what it hit in
-  /// dollars: the marks of those already played on [day].
-  static const targetShots = 3;
   String get today => _date(0);
-  List<int> targetMarks([String? day]) => [
-    ...?((gifts['${day ?? today}/target'] ?? const {})['marks'] as List?)
+
+  /// What each try at [g] already played on [day] brought, in dollars.
+  List<int> triesOf(MiniGame g, [String? day]) => [
+    ...?((gifts['${day ?? today}/${g.name}'] ?? const {})['marks'] as List?)
         ?.cast<int>(),
   ];
-  int get targetLeft => max(0, targetShots - targetMarks().length);
 
-  /// Whether the target can be played: with shots left, or a new round where
-  /// [freePlay] allows one after [renewTarget].
-  bool get targetOpen => freePlay || targetLeft > 0;
-  Future<void> renewTarget() => action('Mini game', (t) async {
+  /// What [marks] are worth together in dollars. Smashes returned count one
+  /// or two points, and every three points are a dollar.
+  static int worthOf(MiniGame g, List<int> marks) {
+    final sum = marks.fold(0, (a, b) => a + b);
+    return g == MiniGame.defence ? min(g.prize, sum ~/ 3) : sum;
+  }
+
+  int triesLeft(MiniGame g) => max(0, g.tries - triesOf(g).length);
+
+  /// Whether [g] can be played: with tries left, or a new round where
+  /// [freePlay] allows one after [renewTries].
+  bool triesOpen(MiniGame g) => freePlay || triesLeft(g) > 0;
+  Future<void> renewTries(MiniGame g) => action('Mini game', (t) async {
     if (!freePlay) throw StateError('No round left today');
     await t.delete(
       'journal',
       where: 'owner=? AND token=?',
-      whereArgs: [id, 'gift/$today/target'],
+      whereArgs: [id, 'gift/$today/${g.name}'],
     );
-    return 'Hit the target';
+    return 'Mini game';
   });
 
   /// Writes down all the [marks] of [day] so far and pays the new ones. The
-  /// day is that of the first shot, so midnight never opens a second round,
-  /// and a shot that could not be saved is paid with the next.
-  Future<void> shootTarget(String day, List<int> marks) {
-    final all = [...marks], paid = targetMarks(day).length;
-    final money = all.skip(paid).fold(0, (sum, mark) => sum + mark);
+  /// day is that of the first try, so midnight never opens a second round,
+  /// and a try that could not be saved is paid with the next.
+  Future<void> payTries(MiniGame g, String day, List<int> marks) {
+    final all = [...marks];
+    final paid = min(all.length, triesOf(g, day).length);
+    final money = worthOf(g, all) - worthOf(g, all.sublist(0, paid));
     return action('Mini game', (t) async {
-      if (all.length <= paid || all.length > targetShots) {
-        throw StateError('No shot left today');
+      if (all.length <= paid || all.length > g.tries) {
+        throw StateError('No try left today');
       }
-      await _write(t, '$day/target', {'marks': all});
-      if (all.length == targetShots) await _note(t, 'did-game');
+      await _write(t, '$day/${g.name}', {'marks': all});
+      if (all.length == g.tries) await _note(t, 'did-game');
       if (money > 0) await cash(t, money, 'Mini game');
       return '+${usd(money)}';
     });

@@ -312,6 +312,15 @@ class Match {
   // Cosmetic choices must not change the bot's next tactical decision.
   final _gestures = Random();
   final _closing = <Player, _Farewell>{};
+
+  /// How far [p] turns the shoulders away from the net, in radians.
+  double turnOf(Player p) => 0;
+
+  /// A last word on the clock of a shot, never on its line.
+  Flight _retime(Player p, Flight f) => f;
+
+  /// How long and wide the trail of the shuttle is drawn.
+  double get trail => 1;
   double _celebration = 0;
   double _watchYaw = 0, _watchPitch = 0;
 
@@ -1726,6 +1735,7 @@ class Match {
       });
     }
     if (serve) f = f.atTempo(_serveTempo);
+    f = _retime(p, f);
     // Choose the attack before launch. Never bend a live trajectory or
     // inspect the defender's input when deciding where to place it.
     final defense = attacking && !doubles ? _playableSmash(f, clearance) : null;

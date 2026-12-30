@@ -60,7 +60,7 @@ class _MiniGames extends StatelessWidget {
                               MiniGame.smash,
                             ]),
                             _pair(context, s, const [
-                              MiniGame.corners,
+                              MiniGame.defence,
                               MiniGame.gear,
                             ]),
                           ],
@@ -81,6 +81,7 @@ class _MiniGames extends StatelessWidget {
     void open() => _openMini(context, _WheelPage(menu));
     return _WheelStand(
       title: 'Lucky wheel',
+      shut: !s.canSpin,
       onTap: open,
       wheel: _Wheel(),
       note: _T(
@@ -119,10 +120,10 @@ class _MiniGames extends StatelessWidget {
         _TargetGame(menu),
       ),
       MiniGame.smash => ('Smash power', 'Hit it on time', _SmashGame(menu)),
-      MiniGame.corners => (
-        'Six corners',
-        'Reach every shuttle',
-        _CornersGame(menu),
+      MiniGame.defence => (
+        'Smash defence',
+        'Return 18 smashes',
+        _DefendGame(menu),
       ),
       MiniGame.gear => (
         'Gear pairs',
@@ -130,14 +131,16 @@ class _MiniGames extends StatelessWidget {
         _PairsGame(menu),
       ),
     };
-    // These two are open once a day; the others pay their best round.
-    final once = g == MiniGame.target || g == MiniGame.gear;
+    // Smash power pays its best round; the others are open once a day.
+    final court = g.tries > 0, once = g != MiniGame.smash;
     final left = switch (g) {
       MiniGame.target =>
-        (s.targetLeft == 0 && s.targetOpen
-                ? Rewards.targetShots
-                : s.targetLeft) *
-            _TargetMatch.worth.first,
+        (s.triesLeft(g) == 0 && s.triesOpen(g) ? g.tries : s.triesLeft(g)) *
+            (g.perfect ~/ g.tries),
+      MiniGame.defence =>
+        s.triesLeft(g) == 0
+            ? (s.triesOpen(g) ? g.prize : 0)
+            : max(1, g.prize - Rewards.worthOf(g, s.triesOf(g))),
       MiniGame.gear => s.gearOpen ? g.perfect : 0,
       _ => g.prize - s.paidToday(g),
     };
@@ -148,14 +151,14 @@ class _MiniGames extends StatelessWidget {
       left: left > 0 ? left : null,
       shut: once && left == 0,
       onTap: () async {
-        if (once && left == 0) return;
-        if (page is! _TargetGame) {
+        if (menu.busy || once && left == 0) return;
+        if (!court) {
           _openMini(context, page);
           return;
         }
-        if (s.targetLeft == 0) await menu.change(s.renewTarget);
+        if (s.triesLeft(g) == 0) await menu.change(() => s.renewTries(g));
         if (!context.mounted || menu.error != null) return;
-        // This one is played on the court itself, not in a dialog.
+        // Played on the court itself, not in a dialog.
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
       },
     );
@@ -725,12 +728,12 @@ class _Wheel extends StatelessWidget {
                 angle: angle,
                 child: RepaintBoundary(
                   child: const CustomPaint(
-                    painter: _WheelPainter(),
+                    painter: _Baked(_WheelPainter()),
                     child: SizedBox.expand(),
                   ),
                 ),
               ),
-              const CustomPaint(painter: _WheelFront()),
+              const CustomPaint(painter: _Baked(_WheelFront())),
               Center(
                 child: _WheelHub(r * .285, seconds: seconds, fire: fire),
               ),

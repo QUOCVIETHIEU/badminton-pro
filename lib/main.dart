@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -36,7 +37,9 @@ part 'mini_cards.dart';
 part 'mini_games.dart';
 part 'wheel_hub.dart';
 part 'mini_rounds.dart';
+part 'court_round.dart';
 part 'target_game.dart';
+part 'defend_game.dart';
 part 'stadium.dart';
 part 'strings.dart';
 part 'story_vi.dart';

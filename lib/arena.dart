@@ -620,7 +620,8 @@ class Arena extends CustomPainter {
       final speed = f.velocity(_flightTime).length;
       final span = min(
         _flightTime,
-        min(trick ? .19 : .157, (trick ? 2.6 : 2.21) / max(1.0, speed)),
+        min(trick ? .19 : .157, (trick ? 2.6 : 2.21) / max(1.0, speed)) *
+            g.trail,
       );
       final stroke = Paint()..strokeCap = StrokeCap.round;
       final (edge, core) = switch (g.quality) {
@@ -631,7 +632,7 @@ class Arena extends CustomPainter {
         ),
         ShotQuality.poor => (const Color(0xffff943e), const Color(0xffffb16b)),
       };
-      final width = max(1.72, scale * .0355) * (trick ? 1.35 : 1);
+      final width = max(1.72, scale * .0355) * (trick ? 1.35 : g.trail);
       var from = project(f.at(_flightTime - span));
       for (int i = 1; i <= 20; i++) {
         final t = i / 20;
@@ -718,7 +719,7 @@ class Arena extends CustomPainter {
           : p.contact - (preparing ? p.pos : p.strikeOrigin),
     );
     final closing = g._closing[p];
-    final yaw = closing?.yaw ?? 0.0;
+    final yaw = closing?.yaw ?? g.turnOf(p);
     final motion = pose(
       // The closing camera comes close enough to need the full head.
       distant: g.phase != Phase.over,

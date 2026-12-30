@@ -8,7 +8,9 @@ abstract final class _Stills {
 
   /// Draws what [draw] does over [size], from the picture kept under [key].
   /// Of each [kind] the last [most] stay. [fine] draws it larger and shrinks
-  /// it, for the edges of a mesh.
+  /// it, for the edges of a mesh. [spill] is how far shadows fall outside. With [hollow]
+  /// only the edge is drawn, up to that far inside: the rest lies under
+  /// something else, and to fill it would cost as much as if it were seen.
   static void paint(
     Canvas canvas,
     Size size,
@@ -17,27 +19,363 @@ abstract final class _Stills {
     void Function(Canvas canvas) draw, {
     int most = 2,
     double fine = 1,
+    double spill = 0,
+    double? hollow,
   }) {
     if (size.isEmpty) return;
     final sharp = ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
     final full = (kind, key, size, sharp);
     // Taken out and put back, so the oldest key is the one least used.
     final image =
-        _kept.remove(full) ?? _CasePainter._picture(size, sharp * fine, draw);
+        _kept.remove(full) ??
+        _CasePainter._picture(
+          Size(size.width + 2 * spill, size.height + 2 * spill),
+          sharp * fine,
+          (c) => draw(c..translate(spill, spill)),
+        );
     _kept[full] = image;
     final alike = [
       for (final k in _kept.keys)
         if (k is (String, Object, Size, double) && k.$1 == kind) k,
     ];
     if (alike.length > most) _kept.remove(alike.first)?.dispose();
+    if (hollow != null) {
+      final to = (Offset.zero & size).inflate(spill);
+      final inner = (Offset.zero & size).deflate(hollow);
+      final xs = [to.left, inner.left, inner.right, to.right];
+      final ys = [to.top, inner.top, inner.bottom, to.bottom];
+      final wide = image.width / to.width, tall = image.height / to.height;
+      // One mesh, so there is no seam between its parts.
+      canvas.drawVertices(
+        ui.Vertices(
+          ui.VertexMode.triangles,
+          [
+            for (final y in ys)
+              for (final x in xs) Offset(x, y),
+          ],
+          textureCoordinates: [
+            for (final y in ys)
+              for (final x in xs)
+                Offset((x - to.left) * wide, (y - to.top) * tall),
+          ],
+          indices: [
+            for (var k = 0; k < 9; k++)
+              if (k != 4)
+                for (final n in const [0, 1, 4, 1, 5, 4])
+                  k ~/ 3 * 4 + k % 3 + n,
+          ],
+        ),
+        BlendMode.srcOver,
+        Paint()
+          ..shader = ImageShader(
+            image,
+            TileMode.clamp,
+            TileMode.clamp,
+            Matrix4.identity().storage,
+            filterQuality: FilterQuality.low,
+          ),
+      );
+      return;
+    }
     canvas.drawImageRect(
       image,
       Offset.zero & Size(image.width + .0, image.height + .0),
-      Offset.zero & size,
+      (Offset.zero & size).inflate(spill),
       Paint()
         ..filterQuality = fine == 1 ? FilterQuality.low : FilterQuality.medium,
     );
   }
+}
+
+/// [art] as a picture of itself, for painters with soft shadows on pages where
+/// something moves: a blur is worked out anew in every frame, and a few large
+/// ones take all the time a phone has for it. [key] tells apart what the same
+/// kind of painter draws.
+class _Baked extends CustomPainter {
+  const _Baked(
+    this.art, {
+    this.key = 0,
+    this.spill = 20,
+    this.fine,
+    this.hollow,
+    this.most = 40,
+  });
+  final CustomPainter art;
+  final Object key;
+  final double spill;
+  final double? hollow;
+
+  /// How many pictures are kept: few of those that fill a page.
+  final int most;
+
+  /// Pixels for each one of the screen, by default as many as a page fitted to
+  /// the screen by [_fitCase] is enlarged.
+  final double? fine;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final view = ui.PlatformDispatcher.instance.views.first;
+    final tall = view.physicalSize.shortestSide / view.devicePixelRatio;
+    _Stills.paint(
+      canvas,
+      size,
+      'baked $most',
+      (art.runtimeType, key),
+      (c) => art.paint(c, size),
+      most: most,
+      fine: fine ?? (tall / 392).clamp(1.0, 1.6),
+      spill: spill,
+      hollow: hollow,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Baked old) =>
+      old.key != key || old.art.runtimeType != art.runtimeType;
+}
+
+/// A page that lies still as one picture while another covers it or while it
+/// comes and goes. All pages under a dialog are drawn again for each of its
+/// frames, so without this every page opened made the game slower.
+class _Still extends StatefulWidget {
+  const _Still({this.fades = false, required this.child});
+
+  /// Whether the page fades and grows in with its route. It does so as a
+  /// picture: to fade the page itself takes a layer as large as the screen.
+  final bool fades;
+  final Widget child;
+
+  @override
+  State<_Still> createState() => _StillState();
+}
+
+class _StillState extends State<_Still> with SingleTickerProviderStateMixin {
+  final still = SnapshotController();
+
+  /// Runs while the page above leaves: this one stays a picture until then.
+  late final thaw = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  )..addStatusListener((_) => _look());
+  Animation<double>? way;
+  bool covered = false;
+
+  void _look([AnimationStatus? _]) => still.allowSnapshotting =
+      covered ||
+      thaw.isAnimating ||
+      (way?.isAnimating ?? false) ||
+      widget.fades && (way?.isDismissed ?? false);
+  _Entrance? entrance;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ModalRoute.of(context)?.animation;
+    if (next != way) {
+      way?.removeStatusListener(_look);
+      way = next?..addStatusListener(_look);
+      entrance?.dispose();
+      entrance = _Entrance(widget.fades ? next : null);
+    }
+    final now = !(ModalRoute.isCurrentOf(context) ?? true);
+    if (covered && !now) thaw.forward(from: 0);
+    covered = now;
+    _look();
+  }
+
+  @override
+  void dispose() {
+    way?.removeStatusListener(_look);
+    entrance?.dispose();
+    thaw.dispose();
+    still.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+    controller: still,
+    mode: SnapshotMode.permissive,
+    autoresize: true,
+    painter: entrance ??= _Entrance(null),
+    child: widget.child,
+  );
+}
+
+/// The picture of a page, faded and scaled as far as its route has come in.
+class _Entrance extends SnapshotPainter {
+  _Entrance(this.way) {
+    way?.addListener(notifyListeners);
+  }
+  final Animation<double>? way;
+
+  @override
+  void dispose() {
+    way?.removeListener(notifyListeners);
+    super.dispose();
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) => painter(context, offset);
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    final k = way?.value ?? 1;
+    if (k == 0) return;
+    final scale = .94 + .06 * Curves.easeOutCubic.transform(k);
+    final page = offset & size;
+    context.canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width + .0, image.height + .0),
+      Rect.fromCenter(
+        center: page.center,
+        width: page.width * scale,
+        height: page.height * scale,
+      ),
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(0, 0, 0, k),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Entrance old) => old.way != way;
+}
+
+/// Draws the pages behind the gift button while the menu lies still, so that
+/// they open at once: the first time takes a page several frames. It shows
+/// nothing itself.
+class _Ahead extends StatefulWidget {
+  const _Ahead(this.menu);
+  final _CareerMenuState menu;
+
+  @override
+  State<_Ahead> createState() => _AheadState();
+}
+
+class _AheadState extends State<_Ahead> {
+  Timer? timer;
+
+  /// What is left to draw, and what it is drawn for.
+  List<VoidCallback> left = [];
+  Object? drawn;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _plan();
+  }
+
+  @override
+  void didUpdateWidget(_Ahead old) {
+    super.didUpdateWidget(old);
+    _plan();
+  }
+
+  void _plan() {
+    final s = widget.menu.current, screen = MediaQuery.sizeOf(context);
+    final still = ModalRoute.isCurrentOf(context) ?? true;
+    timer?.cancel();
+    if (s == null) return;
+    final racket = _outfit(s)['Racket'];
+    if (drawn != (screen, racket)) {
+      drawn = (screen, racket);
+      left = [
+        () => _drawPage(
+          (c) => _fitCase(c, _GiftCaseState.height, _GiftCase(widget.menu)),
+        ),
+        () => _drawPage(
+          (c) => _fitCase(c, _MiniGames.height, _MiniGames(widget.menu)),
+        ),
+        if (racket != null)
+          () {
+            final recorder = ui.PictureRecorder();
+            _SmashGameState.racket(
+              racket,
+            ).paint(Canvas(recorder), _SmashGameState.held);
+            recorder.endRecording().dispose();
+          },
+      ];
+    }
+    if (still && left.isNotEmpty) _wait();
+  }
+
+  void _wait() => timer = Timer(const Duration(milliseconds: 450), () {
+    if (!mounted) return;
+    left.removeAt(0)();
+    if (left.isNotEmpty) _wait();
+  });
+
+  /// Lays out and paints a page of [_showCase] away from the screen, for the
+  /// pictures it leaves in [_Stills].
+  void _drawPage(WidgetBuilder builder) {
+    final view = View.of(context);
+    final room = RenderRepaintBoundary();
+    final root = RenderView(
+      view: view,
+      configuration: ViewConfiguration.fromView(view),
+      child: room,
+    );
+    final pipeline = PipelineOwner()..rootNode = root;
+    root.prepareInitialFrame();
+    final focus = FocusManager();
+    final owner = BuildOwner(focusManager: focus, onBuildScheduled: () {});
+    final page = InheritedTheme.captureAll(
+      context,
+      MediaQuery(
+        data: MediaQuery.of(context),
+        child: Localizations(
+          locale: Localizations.localeOf(context),
+          delegates: GlobalMaterialLocalizations.delegates,
+          child: TickerMode(
+            enabled: false,
+            child: Overlay.wrap(child: _casePage(builder)),
+          ),
+        ),
+      ),
+    );
+    final tree = RenderObjectToWidgetAdapter<RenderBox>(
+      container: room,
+      child: page,
+    ).attachToRenderTree(owner);
+    owner
+      ..buildScope(tree)
+      ..finalizeTree();
+    pipeline
+      ..flushLayout()
+      ..flushCompositingBits()
+      ..flushPaint();
+    RenderObjectToWidgetAdapter<RenderBox>(
+      container: room,
+    ).attachToRenderTree(owner, tree);
+    owner
+      ..buildScope(tree)
+      ..finalizeTree();
+    pipeline.rootNode = null;
+    root.dispose();
+    focus.dispose();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// The pictures of the Store's cases. Each takes a good part of a tenth of a

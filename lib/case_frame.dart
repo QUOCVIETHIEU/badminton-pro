@@ -73,12 +73,23 @@ class _GameCase extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
-          child: RepaintBoundary(child: CustomPaint(painter: _CaseFrame(tone))),
+          child: RepaintBoundary(
+            child: CustomPaint(
+              // All blur: a third of the pixels is more than it needs.
+              painter: _Baked(
+                _CaseFrame(tone),
+                key: tone,
+                spill: 60,
+                fine: .34,
+                hollow: 32,
+              ),
+            ),
+          ),
         ),
         ClipPath(
           clipper: const _CaseClip(),
           child: CustomPaint(
-            painter: _CaseRoom(tone),
+            painter: _Baked(_CaseRoom(tone), key: tone, spill: 0, most: 4),
             child: Material(type: MaterialType.transparency, child: child),
           ),
         ),
@@ -104,31 +115,26 @@ Future<T?> _showCase<T>(BuildContext context, WidgetBuilder builder) =>
       barrierLabel: _tr('Close'),
       barrierColor: const Color(0xd9020811),
       transitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (ctx, _, _) => _sameLanguage(
-        context,
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Builder(builder: builder),
-              ),
-            ),
-          ),
-        ),
-      ),
-      transitionBuilder: (_, a, _, child) => FadeTransition(
-        opacity: a,
-        child: ScaleTransition(
-          scale: Tween(
-            begin: .94,
-            end: 1.0,
-          ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-          child: child,
-        ),
-      ),
+      pageBuilder: (_, _, _) => _sameLanguage(context, _casePage(builder)),
+      // The page fades itself in.
+      transitionBuilder: (_, _, _, child) => child,
     );
+
+/// The page of a dialog, as large as the screen.
+Widget _casePage(WidgetBuilder builder) => _Still(
+  fades: true,
+  child: SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Builder(builder: builder),
+        ),
+      ),
+    ),
+  ),
+);
 
 /// A large dialog, [tall] high, for [_showCase]: laid out once at the size of
 /// a phone and scaled to the screen.

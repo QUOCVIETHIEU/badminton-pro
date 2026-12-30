@@ -1,8 +1,8 @@
 part of 'main.dart';
 
 // The cards of the mini games page. Each is a thing from its own game: a
-// fairground wheel on its stand, a court with its net, a speed board, a mat
-// with six lights and a box of cards.
+// fairground wheel on its stand, a court with its net, a speed board, a stage
+// with a smash on it and a box of cards.
 
 Paint _rim(Color color, [double width = 1.5]) => Paint()
   ..style = PaintingStyle.stroke
@@ -103,15 +103,16 @@ class _MiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = shut ? _muted : white;
     Widget name([double size = 16]) => FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Text(_caps(context, title), style: _sport(size)),
+      child: Text(_caps(context, title), style: _sport(size, ink)),
     );
     final note = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: _T(about, maxLines: 1, style: _sport(11, _ice)),
+      child: _T(about, maxLines: 1, style: _sport(11, shut ? _muted : _ice)),
     );
     final chip = FittedBox(
       fit: BoxFit.scaleDown,
@@ -129,7 +130,7 @@ class _MiniCard extends StatelessWidget {
               ).deflateRect(_CourtCard.banner(box.biggest)),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(_caps(context, title), style: _sport(16)),
+                child: Text(_caps(context, title), style: _sport(16, ink)),
               ),
             ),
             Positioned(
@@ -161,11 +162,16 @@ class _MiniCard extends StatelessWidget {
           ],
         ),
       ),
-      MiniGame.corners => Padding(
-        padding: const EdgeInsets.fromLTRB(74, 30, 24, 39),
+      MiniGame.defence => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 15, 108, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [name(), note, const Spacer(), chip],
+          children: [
+            name(),
+            note,
+            const Spacer(),
+            FractionallySizedBox(widthFactor: .92, child: chip),
+          ],
         ),
       ),
       MiniGame.gear => Padding(
@@ -181,8 +187,15 @@ class _MiniCard extends StatelessWidget {
         ),
       ),
     };
+    final art = _Baked(switch (game) {
+      MiniGame.target => const _CourtCard(),
+      MiniGame.smash => const _SpeedCard(),
+      MiniGame.defence => const _DuelCard(),
+      MiniGame.gear => const _BoxCard(),
+    });
     return Semantics(
       button: true,
+      enabled: !shut,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -190,14 +203,7 @@ class _MiniCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             RepaintBoundary(
-              child: CustomPaint(
-                painter: switch (game) {
-                  MiniGame.target => const _CourtCard(),
-                  MiniGame.smash => const _SpeedCard(),
-                  MiniGame.corners => const _MatCard(),
-                  MiniGame.gear => const _BoxCard(),
-                },
-              ),
+              child: CustomPaint(painter: shut ? _Spent(art) : art),
             ),
             words,
           ],
@@ -439,80 +445,220 @@ class _SpeedCard extends CustomPainter {
   bool shouldRepaint(_SpeedCard old) => false;
 }
 
-/// The mat for footwork, with a light at each of its six corners; one is on.
-class _MatCard extends CustomPainter {
-  const _MatCard();
+/// A stage cut out of a hall: on its floor one player hangs in the air over a
+/// smash, higher than the wall behind, and the other crouches to send it back.
+class _DuelCard extends CustomPainter {
+  const _DuelCard();
+
+  static Outfit _kit(int base, int trim, int racket) => {
+    for (final (kind, shape, color) in [
+      ('Kit', 'Raglan', base),
+      ('Shoes', '', 0xf4f8fc),
+      ('Racket', '', racket),
+    ])
+      kind: (
+        base: color,
+        trim: trim,
+        shape: shape,
+        detail: 2,
+        nation: '',
+        name: '',
+        dials: false,
+        dye: 0,
+      ),
+  };
+
+  static final _smasher = pose(
+    blue: false,
+    lookId: 2,
+    // Just after the strings met the shuttle, both heels still behind.
+    time: .012,
+    contact: const P(.24, .70, 2.86),
+    shot: Shot.smash,
+    jumpWeight: 1,
+    detail: true,
+    outfit: _kit(0xd92b33, 0xffc22e, 0xffc22e),
+  );
+  static final _keeper = pose(
+    blue: true,
+    lookId: 1,
+    time: -.02,
+    contact: const P(.42, 1.12, .80),
+    shot: Shot.drive,
+    detail: true,
+    outfit: _kit(0xeef5ff, 0x2f7fe8, 0xd4ff49),
+  );
+
+  /// Where [p] of a player turned by [turn] is seen, their feet at [foot].
+  static Offset _seen(P p, double turn, Offset foot, double scale) {
+    final v = p.yaw(turn);
+    return foot + Offset(-v.x, -v.z + v.y * .16) * scale;
+  }
+
+  static void _player(
+    Canvas canvas,
+    Body body,
+    double turn,
+    Offset foot,
+    double scale,
+  ) => drawBody(
+    canvas,
+    body,
+    (p) => _seen(p, turn, foot, scale),
+    const P(0, 1, .16).yaw(-turn).unit,
+    bright: true,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final mat = RRect.fromRectAndRadius(
-      Rect.fromLTRB(9, 13, w - 9, h - 16),
-      const Radius.circular(13),
+    final back = h * .64, front = h - 11;
+    // The floor: [u] across from 0 to 1, [v] from the wall to the front.
+    Offset at(double u, double v) => Offset(
+      ui.lerpDouble(12 - 9 * v, w - 12 + 9 * v, u)!,
+      back + (front - back) * v,
     );
-    _castShadow(canvas, Path()..addRRect(mat));
-    canvas
-      ..drawRRect(
-        mat.shift(const Offset(0, 4)),
-        Paint()..color = const Color(0xff0a2a5c),
-      )
-      ..drawRRect(
-        mat,
-        _down(mat.outerRect, const [Color(0xff2f7fe8), Color(0xff174a9c)]),
-      )
-      ..drawRRect(mat, _rim(const Color(0xffa9d0ff)))
-      ..drawRRect(mat.deflate(7), _rim(const Color(0x8cffffff), 1.3));
-    _CornersPainter.drawShoes(canvas, Offset(45, h / 2 - 1));
+    Path quad(double u1, double v1, double u2, double v2) =>
+        Path()
+          ..addPolygon([at(u1, v1), at(u2, v1), at(u2, v2), at(u1, v2)], true);
 
-    for (var i = 0; i < 6; i++) {
-      final at = Offset([22.0, w / 2, w - 22][i % 3], i < 3 ? 17 : h - 21);
-      final on = i == 2, r = on ? 15.0 : 12.5;
-      if (on) {
-        canvas.drawCircle(
-          at,
-          r + 7,
-          Paint()
-            ..color = lime.withAlpha(150)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-        );
-      }
-      canvas
-        ..drawCircle(
-          at.translate(0, 3),
-          r,
-          Paint()
-            ..color = const Color(0xa6000a1c)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-        )
-        // A dark rubber foot, a metal ring and the dome of the light.
-        ..drawCircle(
-          at,
-          r,
-          _down(Rect.fromCircle(center: at, radius: r), _steel),
-        )
-        ..drawCircle(at, r - 2.2, Paint()..color = const Color(0xff0b1a30))
-        ..drawCircle(
-          at,
-          r - 4,
-          Paint()
-            ..shader = ui.Gradient.radial(
-              at.translate(-2, -3),
-              r,
-              on
-                  ? const [Color(0xfffbffe0), lime, Color(0xff7da80c)]
-                  : const [
-                      Color(0xff8fb6ea),
-                      Color(0xff3d69a8),
-                      Color(0xff1b3560),
-                    ],
-              const [0, .5, 1],
-            ),
-        );
+    final wall = Path()
+      ..addPolygon([
+        Offset(12, back),
+        const Offset(12, 14),
+        const Offset(20, 6),
+        Offset(w * .60, 6),
+        Offset(w * .60 + 12, 18),
+        Offset(w - 12, 18),
+        Offset(w - 12, back),
+      ], true);
+    final floor = quad(0, 0, 1, 1), slab = floor.shift(const Offset(0, 6));
+    final all = Rect.fromLTRB(0, 6, w, back);
+    _castShadow(canvas, slab);
+    _castShadow(canvas, wall);
+    canvas
+      ..drawPath(wall, _down(all, const [Color(0xff2a6fd6), Color(0xff0c2450)]))
+      ..save()
+      ..clipPath(wall);
+    // Lamps of the hall, all on the one who smashes.
+    final lit = Offset(w * .76, h * .30);
+    canvas.drawRect(
+      all,
+      Paint()
+        ..shader = ui.Gradient.radial(lit, w * .34, const [
+          Color(0x99bfe4ff),
+          Color(0x00bfe4ff),
+        ]),
+    );
+    for (final (x, wide) in [(.52, 13.0), (.70, 20.0), (.90, 12.0)]) {
+      canvas.drawPath(
+        Path()..addPolygon([
+          Offset(w * x + 26, 0),
+          Offset(w * x + 26 + wide, 0),
+          Offset(w * x - 26 + wide, back),
+          Offset(w * x - 26, back),
+        ], true),
+        Paint()..color = const Color(0x1fffffff),
+      );
     }
+    canvas
+      ..restore()
+      ..drawPath(wall, _rim(const Color(0xffa9d4ff)))
+      ..drawPath(slab, Paint()..color = const Color(0xff07183a))
+      ..drawPath(
+        floor,
+        _down(floor.getBounds(), const [Color(0xff155bbd), Color(0xff2f8df5)]),
+      );
+    final line = Paint()..color = const Color(0xe6f5fcff);
+    canvas
+      ..drawPath(quad(.03, .17, .97, .23), line)
+      ..drawPath(quad(.03, .80, .97, .88), line)
+      ..drawPath(floor, _rim(const Color(0xffa9d4ff)));
+
+    // Both stand on the floor; only one of them is on it.
+    const u = 39.0;
+    final low = at(.53, .74), high = at(.92, .52);
+    for (final (spot, wide) in [(low, 46.0), (high, 34.0)]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: spot, width: wide, height: wide * .24),
+        Paint()
+          ..color = const Color(0x8004102a)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
+    }
+
+    const left = -.72, right = 1.2;
+    final air = high + const Offset(0, 9);
+    final strings = _seen(_smasher.tip, left, air, u);
+
+    // The shuttle has left the strings, with the air it tears behind it.
+    final goal = _seen(_keeper.tip, right, low, u);
+    final hit = Offset.lerp(strings, goal, .56)!;
+    final way = (goal - strings).direction,
+        tail = hit - Offset.fromDirection(way, 8),
+        side = Offset.fromDirection(way + pi / 2);
+    canvas.drawPath(
+      Path()..addPolygon([strings, tail + side * 5, tail - side * 5], true),
+      Paint()
+        ..shader = ui.Gradient.linear(strings, hit, const [
+          Color(0x00ffd24a),
+          Color(0xf2ffd24a),
+        ]),
+    );
+    for (var i = 0; i < 9; i++) {
+      final out = Offset.fromDirection(way + i * pi * 2 / 9 + .35);
+      final across = Offset(-out.dy, out.dx) * 1.6;
+      canvas.drawPath(
+        Path()..addPolygon([
+          strings + out * (i.isEven ? 18 : 14),
+          strings + out * 9 + across,
+          strings + out * 9 - across,
+        ], true),
+        Paint()..color = lime,
+      );
+    }
+    _player(canvas, _smasher.body, left, air, u);
+    _player(canvas, _keeper.body, right, low, u);
+    _drawShuttle(canvas, hit, way, 7);
   }
 
   @override
-  bool shouldRepaint(_MatCard old) => false;
+  bool shouldRepaint(_DuelCard old) => false;
+}
+
+/// A card whose game is over for today: pale and nearly without colour, so
+/// those still open stand out.
+class _Spent extends CustomPainter {
+  const _Spent(this.art);
+  final CustomPainter art;
+
+  static const _pale = ColorFilter.matrix([
+    .42, .43, .10, 0, 0, //
+    .15, .70, .10, 0, 0, //
+    .15, .43, .37, 0, 0, //
+    0, 0, 0, .42, 0, //
+  ]);
+
+  /// The same over the dark of the page, for what must not be seen through.
+  static const _dark = ColorFilter.matrix([
+    .18, .18, .04, 0, 7, //
+    .06, .30, .04, 0, 16, //
+    .06, .18, .16, 0, 20, //
+    0, 0, 0, 1, 0, //
+  ]);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.saveLayer(
+      (Offset.zero & size).inflate(24),
+      Paint()..colorFilter = _pale,
+    );
+    art.paint(canvas, size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Spent old) => old.art.shouldRepaint(art);
 }
 
 /// A box of cards with a hand of them standing out of it.
@@ -596,9 +742,13 @@ class _WheelStand extends StatelessWidget {
     required this.note,
     required this.wheel,
     required this.button,
+    this.shut = false,
     required this.onTap,
   });
   final String title;
+
+  /// Turned for today.
+  final bool shut;
   final Widget note, wheel, button;
   final VoidCallback onTap;
 
@@ -613,7 +763,12 @@ class _WheelStand extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             RepaintBoundary(
-              child: CustomPaint(painter: const _StandPainter(), size: size),
+              child: CustomPaint(
+                painter: shut
+                    ? const _Spent(_Baked(_StandPainter()))
+                    : const _Baked(_StandPainter()),
+                size: size,
+              ),
             ),
             Positioned(
               left: 30,
@@ -625,12 +780,17 @@ class _WheelStand extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     _caps(context, title),
-                    style: _sport(18, const Color(0xffffe9b0)),
+                    style: _sport(18, shut ? _muted : const Color(0xffffe9b0)),
                   ),
                 ),
               ),
             ),
-            Positioned.fromRect(rect: round, child: wheel),
+            Positioned.fromRect(
+              rect: round,
+              child: shut
+                  ? ColorFiltered(colorFilter: _Spent._dark, child: wheel)
+                  : wheel,
+            ),
             Positioned(
               left: 34,
               right: 34,

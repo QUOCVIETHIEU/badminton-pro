@@ -10,17 +10,15 @@ class _TargetGame extends _MiniPage {
   State<_TargetGame> createState() => _TargetGameState();
 }
 
-class _TargetMatch extends _Feed {
-  /// Goes on after the shots already played on [day].
-  _TargetMatch(super.owner, super.sound)
-    : day = owner.today,
-      marks = owner.targetMarks() {
+class _TargetMatch extends _CourtRound {
+  _TargetMatch(super.owner, super.sound) {
     _place();
     feed();
   }
 
-  static const shots = Rewards.targetShots;
-  final String day;
+  @override
+  MiniGame get game => MiniGame.target;
+  int get shots => game.tries;
 
   /// The radii of the rings in metres, and what each is worth in
   /// dollars.
@@ -29,14 +27,9 @@ class _TargetMatch extends _Feed {
   /// Seconds an arrow or a shot is held for all of its range.
   static const _steer = 1.1, _load = .95;
 
-  final List<int> marks;
-
   /// The middle of the ring, in a new place for every shot.
   P goal = const P(1.2, 4.4);
   P? _sent;
-
-  bool get done => marks.length == shots;
-  int get total => marks.fold(0, (a, b) => a + b);
 
   /// Anywhere the whole ring is in the singles court, and its middle is seen
   /// over the net, but well away from where it was. The day
@@ -265,7 +258,7 @@ class _TargetMatch extends _Feed {
                   style: _sport(16, _muted),
                 ),
                 const Spacer(),
-                for (var i = 0; i < shots; i++) _slot(i),
+                ...slots,
               ],
             ),
             _T(
@@ -294,7 +287,8 @@ class _TargetMatch extends _Feed {
   );
 
   /// One shot, with what it brought.
-  Widget _slot(int i) {
+  @override
+  Widget slot(int i) {
     final played = i < marks.length, now = i == marks.length;
     return Container(
       width: 40,
@@ -317,271 +311,39 @@ class _TargetMatch extends _Feed {
   }
 }
 
-class _TargetGameState extends State<_TargetGame>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final _TargetMatch g;
-  late final Ticker ticker;
-  final frames = ValueNotifier(0);
-  late Arena _action = Arena(g, frames);
-  Duration last = Duration.zero;
-  Object? hud;
-
-  final sounds = CourtAudio();
-  bool over = false;
-  static const title = 'Hit the target', color = Color(0xff17a673);
+class _TargetGameState extends _CourtRoundState<_TargetGame, _TargetMatch> {
+  @override
+  String get title => 'Hit the target';
+  @override
+  Color get color => const Color(0xff17a673);
+  @override
+  IconData get icon => Icons.ads_click_rounded;
+  @override
+  String get more => 'Three new shots tomorrow';
+  @override
+  _TargetMatch make(Season season, void Function(SoundCue) sound) =>
+      _TargetMatch(season, sound);
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    sounds
-      ..enabled = _Prefs.sound
-      ..warmUp();
-    g = _TargetMatch(widget.menu.current!, sounds.play);
-    ticker = createTicker(_tick)..start();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    ticker.dispose();
-    frames.dispose();
-    g.crowd.dispose();
-    g._officialPictures.dispose();
-    g._setting.dispose();
-    g._netting.dispose();
-    sounds.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && !over && !g.paused) _pause();
-  }
-
-  /// Pays what is not yet paid; asked again on the way out, in case saving
-  /// failed the first time.
-  void _pay() {
-    final menu = widget.menu;
-    if (menu.current!.targetMarks(g.day).length >= g.marks.length) return;
-    menu.change(() => menu.current!.shootTarget(g.day, g.marks));
-  }
-
-  void _leave() {
-    // A shuttle already struck counts: leaving is no second try.
-    if (g.live && g._lastHitter == g.me) {
-      g.score();
-    }
-    _pay();
-    Navigator.pop(context);
-  }
-
-  void _go() {
-    g.paused = false;
-    last = Duration.zero;
-    if (!ticker.isActive) ticker.start();
-  }
-
-  void _pause() => setState(() {
-    if (over) return;
-    if (!g.paused) {
-      ticker.stop();
-      for (final key in [g._holding, g._aimPointer].whereType<Object>()) {
-        g.release(key);
-      }
-      g.paused = true;
-      return;
-    }
-    // A shuttle still to be returned is served again.
-    if (g.phase == Phase.ready || g.receiver == g.me && g.live) g.feed();
-    _go();
-  });
-
-  void _tick(Duration now) {
-    var dt = min(.055, (now - last).inMicroseconds / 1e6);
-    last = now;
-    final played = g.marks.length;
-    while (dt > 0) {
-      final step = min(.008, dt);
-      g.tick(step);
-      dt -= step;
-    }
-    if (g.marks.length > played) {
-      _pay();
-      if (_Prefs.haptics) {
-        g.marks.last > 0
-            ? HapticFeedback.heavyImpact()
-            : HapticFeedback.lightImpact();
-      }
-    }
-    frames.value++;
-    if (g.done && g.phase == Phase.point && g.elapsed >= g.after) {
-      ticker.stop();
-      setState(() => over = true);
-      return;
-    }
-    final state = (
-      (g.phase, g.marks.length, g.info, g.canReturn, g.smashReady),
-      (g.aim, g.aimCharge, g.queued, g.charge, g.driveQueued),
-    );
-    if (hud != state) setState(() => hud = state);
-  }
-
-  /// What the three shots brought.
-  Widget _end() => _RoundEnd(
-    tone: _Tone.of(color),
-    tag: title,
-    icon: Icons.ads_click_rounded,
-    title: 'Round over',
-    note: 'Three new shots tomorrow',
-    result: Text(
-      g.total > 0 ? '+${usd(g.total)}' : usd(0),
-      style: _sport(66, g.total > 0 ? lime : _muted).copyWith(height: 1.1),
-    ),
-    side: SizedBox(
-      height: 44,
-      child: FittedBox(
-        child: Row(
-          children: [for (var i = 0; i < g.marks.length; i++) g._slot(i)],
-        ),
-      ),
-    ),
-    onClose: _leave,
+  Object get hudState => (
+    (g.phase, g.marks.length, g.info, g.canReturn, g.smashReady),
+    (g.aim, g.aimCharge, g.queued, g.charge, g.driveQueued),
   );
 
-  Widget _pauseCase() {
-    final tone = _Tone.of(color);
-    return _GameCase(
-      tone: tone,
-      width: 420,
-      onClose: _pause,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CaseHead(
-              tone: tone,
-              tag: title,
-              icon: Icons.ads_click_rounded,
-              title: 'Paused',
-              subtitle: '${g.marks.length} of ${_TargetMatch.shots} played',
-            ),
-            const SizedBox(height: 18),
-            Container(
-              height: 42,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: _QuietButton(
-                      'Leave',
-                      _leave,
-                      icon: Icons.logout_rounded,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: _ConfirmButton(
-                      label: 'Resume',
-                      icon: Icons.play_arrow_rounded,
-                      color: lime,
-                      text: navy,
-                      onTap: _pause,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  @override
+  (String, double)? get word => g.phase != Phase.point
+      ? null
+      : (
+          '${g.info}${g.marks.last > 0 ? '   +${usd(g.marks.last)}' : ''}',
+          g.marks.last / _TargetMatch.worth.first,
+        );
 
   @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final scale =
-        min(1.3, min(size.height / 520, size.width / 960)).clamp(.6, 1.3) *
-        _Prefs.hud;
-    if (_action.layout != g.crowd.layout || _action._venue != g.crowd.venue) {
-      _action = Arena(g, frames);
-    }
-    return PopScope(
-      canPop: over,
-      onPopInvokedWithResult: (pop, _) {
-        if (!pop && !g.paused) _pause();
-      },
-      child: Scaffold(
-        backgroundColor: navy,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            RepaintBoundary(
-              child: CustomPaint(painter: Arena(g), isComplex: true),
-            ),
-            RepaintBoundary(
-              child: CustomPaint(painter: _action, willChange: true),
-            ),
-            // The match screen is English only, whatever the menus use.
-            if (!over)
-              _English(
-                child: SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.all(16 * scale),
-                    child: MatchControls(
-                      hudScale: scale,
-                      game: g,
-                      audio: sounds.enabled,
-                      toggleAudio: () => setState(
-                        () => _Prefs.soundOn = sounds.enabled = !sounds.enabled,
-                      ),
-                      pause: _pause,
-                    ),
-                  ),
-                ),
-              ),
-            if (!over && g.phase == Phase.point)
-              // Above the court, clear of the ring and of both players.
-              Align(
-                alignment: const Alignment(0, -.97),
-                child: Transform.scale(
-                  alignment: Alignment.topCenter,
-                  scale: max(1, scale * 1.35),
-                  child: _verdict(
-                    '${g.info}${g.marks.last > 0 ? '   +${usd(g.marks.last)}' : ''}',
-                    g.marks.last / _TargetMatch.worth.first,
-                    g.marks.length,
-                  ),
-                ),
-              ),
-            if (g.paused)
-              _English(
-                child: ColoredBox(
-                  color: const Color(0x99020811),
-                  child: Center(
-                    child: Transform.scale(
-                      scale: max(1, scale),
-                      child: _pauseCase(),
-                    ),
-                  ),
-                ),
-              ),
-            // The result is a menu again, in the language of the menus.
-            if (over)
-              ColoredBox(
-                color: const Color(0x99020811),
-                child: Center(
-                  child: Transform.scale(scale: max(1, scale), child: _end()),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget controls(double scale) => MatchControls(
+    hudScale: scale,
+    game: g,
+    audio: sounds.enabled,
+    toggleAudio: _sound,
+    pause: _pause,
+  );
 }
