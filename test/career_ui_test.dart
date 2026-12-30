@@ -76,7 +76,7 @@ void main() {
       // A saved career opens straight into the hub, with Quick Match there.
       expect(find.textContaining('Continue'), findsNothing);
       expect(find.text('Smoke'), findsWidgets);
-      expect(find.byIcon(Icons.sports_esports_rounded), findsOneWidget);
+      expect(find.text('QUICK MATCH'), findsOneWidget);
       for (final title in pages) {
         await press(
           title == null

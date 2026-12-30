@@ -30,6 +30,7 @@ part 'viewer_case.dart';
 part 'broadcast.dart';
 part 'profile.dart';
 part 'online.dart';
+part 'gift_cards.dart';
 part 'gifts.dart';
 part 'mini_games.dart';
 part 'mini_rounds.dart';

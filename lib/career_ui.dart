@@ -609,19 +609,6 @@ class _CareerMenuState extends State<CareerMenu> {
                                 const SizedBox(width: 6),
                                 _giftButton(s),
                                 const SizedBox(width: 6),
-                                _headerIcon(
-                                  Icons.sports_esports_rounded,
-                                  _tr('Quick Match'),
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          Game(me: _quickProfile(s)),
-                                    ),
-                                  ),
-                                  accent: lime,
-                                ),
-                                const SizedBox(width: 6),
                               ],
                               if (_section == null || s == null)
                                 _headerIcon(

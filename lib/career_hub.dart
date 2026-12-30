@@ -25,61 +25,46 @@ extension _Hub on _CareerMenuState {
   Widget _home(Season s) => LayoutBuilder(
     builder: (context, c) {
       final portrait = c.maxHeight > c.maxWidth * 1.18;
-      final stage = LayoutBuilder(
+      final player = _player(s);
+      final tour = _tour(s);
+      final (info, body) = portrait ? (28, 26) : (32, 31);
+      final left = LayoutBuilder(
         builder: (context, box) {
+          final stage = box.maxWidth * body / (info + body);
           // Where [Studio] draws the top of the head.
-          final metre = min(box.maxWidth / 1.25, box.maxHeight / 2.13);
+          final metre = min(stage / 1.25, box.maxHeight / 2.13);
           final head = box.maxHeight / 2 - .83 * metre;
           return Stack(
-            fit: StackFit.expand,
             children: [
-              _Turntable(model, s.leftHanded),
-              // The profile over the head, the two ways to play beside it.
+              Row(
+                children: [
+                  Expanded(flex: info, child: player),
+                  Expanded(
+                    flex: body,
+                    child: SizedBox.expand(
+                      child: _Turntable(model, s.leftHanded),
+                    ),
+                  ),
+                ],
+              ),
+              // Over the head. On a phone the row is wider than the stage and
+              // reaches left, into the free end of the line above the name.
               Positioned(
-                left: 0,
                 right: 0,
+                width: stage + (portrait ? 0 : 84),
                 bottom: box.maxHeight - head,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.bottomCenter,
-                  child: Row(
-                    children: [
-                      _HeadButton(
-                        'Online',
-                        const Color(0xff5a1fc4),
-                        const Color(0xff9d5cff),
-                        () => _online(context, s),
-                      ),
-                      _HeadButton(
-                        'Profile',
-                        const Color(0xff1546a8),
-                        const Color(0xff2f86ff),
-                        () => _profile(context, s, s.self, menu: this),
-                      ),
-                      Opacity(
-                        opacity: s.event == null ? 1 : .55,
-                        child: _HeadButton(
-                          'Training',
-                          const Color(0xffb8400c),
-                          const Color(0xffff8a1f),
-                          () => _train(s),
-                        ),
-                      ),
-                    ],
+                  alignment: Alignment.bottomRight,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: stage),
+                    child: _headButtons(s),
                   ),
                 ),
               ),
             ],
           );
         },
-      );
-      final player = _player(s);
-      final tour = _tour(s);
-      final left = Row(
-        children: [
-          Expanded(flex: portrait ? 28 : 32, child: player),
-          Expanded(flex: portrait ? 26 : 31, child: stage),
-        ],
       );
       return Center(
         child: ConstrainedBox(
@@ -104,6 +89,34 @@ extension _Hub on _CareerMenuState {
         ),
       );
     },
+  );
+
+  /// The ways to play and the profile.
+  Widget _headButtons(Season s) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      _HeadButton(
+        'Quick Match',
+        const Color(0xff08704a),
+        const Color(0xff1fbf74),
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => Game(me: _quickProfile(s))),
+        ),
+      ),
+      _HeadButton(
+        'Online',
+        const Color(0xff5a1fc4),
+        const Color(0xff9d5cff),
+        () => _online(context, s),
+      ),
+      _HeadButton(
+        'Profile',
+        const Color(0xff1546a8),
+        const Color(0xff2f86ff),
+        () => _profile(context, s, s.self, menu: this),
+      ),
+    ],
   );
 
   /// Opens the training of the week; a tournament has to be finished first.

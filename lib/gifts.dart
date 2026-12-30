@@ -122,6 +122,7 @@ class _GiftCaseState extends State<_GiftCase> {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
                     children: [
                       Expanded(flex: 30, child: _tasks(s)),
                       Expanded(flex: 25, child: _game(s)),
@@ -210,123 +211,82 @@ class _GiftCaseState extends State<_GiftCase> {
       );
     }
 
-    return _GiftPanel(
-      color: const Color(0xff2f7fe8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 9, 24, 7),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 3),
-              child: Text(
-                _caps(context, "Today's tasks"),
-                style: _sport(13, const Color(0xff9fd0ff)),
-              ),
-            ),
-            row('match', 'Play an event match'),
-            row('win', 'Win an event match'),
-            row('game', 'Play a mini game'),
-            row('all', 'Finish all three'),
-          ],
-        ),
+    return _Clipboard(
+      title: "Today's tasks",
+      child: Column(
+        children: [
+          row('match', 'Play an event match'),
+          row('win', 'Win an event match'),
+          row('game', 'Play a mini game'),
+          row('all', 'Finish all three'),
+        ],
       ),
     );
   }
 
   Widget _game(Season s) {
     void open() => _openMini(context, _MiniGames(widget.menu));
-    return _GiftPanel(
-      color: _miniTone,
+    return _Arcade(
+      title: 'Mini games',
       onTap: open,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(right: -52, top: 60, bottom: -34, child: _Wheel(s)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 10, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_caps(context, 'Mini games'), style: _sport(19)),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    s.canSpin
-                        ? _tr('Free spin waiting')
-                        : _tr('{n} games, prizes every day').replaceFirst(
-                            '{n}',
-                            '${MiniGame.values.length + 1}',
-                          ),
-                    style: _sport(11.5, s.canSpin ? lime : _ice),
-                  ),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 128,
-                  height: 38,
-                  child: _ConfirmButton(
-                    label: 'Play round',
-                    color: lime,
-                    text: navy,
-                    onTap: open,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      screen: _Wheel(s),
+      note: Text(
+        s.canSpin
+            ? _tr('Free spin waiting')
+            : _tr(
+                '{n} games, prizes every day',
+              ).replaceFirst('{n}', '${MiniGame.values.length + 1}'),
+        style: _sport(11.5, s.canSpin ? lime : _ice).copyWith(height: 1.25),
+      ),
+      button: _ConfirmButton(
+        label: 'Play round',
+        color: lime,
+        text: navy,
+        onTap: open,
       ),
     );
   }
 
   /// There are no ads in the game yet, so this promises nothing.
-  Widget _ad() => _GiftPanel(
-    color: const Color(0xff7a4be0),
-    dim: true,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 6, 18, 6),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.smart_display_rounded,
-            size: 32,
-            color: Color(0xffc0a4ff),
+  Widget _ad() => _CourtScreen(
+    child: Row(
+      children: [
+        const Icon(
+          Icons.smart_display_rounded,
+          size: 32,
+          color: Color(0xffc0a4ff),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _T('Watch an ad', maxLines: 1, style: _sport(15)),
+              ),
+              _T('Coming soon', style: _sport(11.5, _muted)),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _T('Watch an ad', maxLines: 1, style: _sport(15)),
-                ),
-                _T('Coming soon', style: _sport(11.5, _muted)),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }
 
-/// A leaning plate that holds one part of the gifts page.
+/// A leaning plate that holds one mini game on their page.
 class _GiftPanel extends StatelessWidget {
   const _GiftPanel({
     required this.color,
     required this.child,
     this.onTap,
     this.back,
-    this.dim = false,
   });
   final Color color;
   final Widget child;
   final VoidCallback? onTap;
   final CustomPainter? back;
-  final bool dim;
 
   static const _shape = _Lean(slope: .10);
 
@@ -339,7 +299,7 @@ class _GiftPanel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [deep(dim ? .74 : .56), deep(.88)],
+          colors: [deep(.56), deep(.88)],
         ),
         shadows: const [
           BoxShadow(
@@ -367,11 +327,7 @@ class _GiftPanel extends StatelessWidget {
                     slope: _shape.slope,
                     side: BorderSide(
                       width: 1.6,
-                      color: Color.lerp(
-                        color,
-                        white,
-                        .4,
-                      )!.withAlpha(dim ? 90 : 190),
+                      color: Color.lerp(color, white, .4)!.withAlpha(190),
                     ),
                   ),
                 ),
