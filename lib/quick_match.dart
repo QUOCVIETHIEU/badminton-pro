@@ -891,6 +891,7 @@ class _QuickSetup extends StatelessWidget {
   /// The start, on the right of the report: read it, then play.
   Widget _startButton() => _ConfirmButton(
     label: 'Start Match',
+    icon: Icons.play_arrow_rounded,
     color: lime,
     text: navy,
     onTap: start,

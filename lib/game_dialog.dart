@@ -385,6 +385,7 @@ class _GameDialogState extends State<_GameDialog>
                             child: _QuietButton(
                               'Cancel',
                               () => Navigator.pop(context, false),
+                              icon: Icons.close_rounded,
                             ),
                           ),
                         Expanded(
@@ -397,6 +398,9 @@ class _GameDialogState extends State<_GameDialog>
                                 )
                               : _ConfirmButton(
                                   label: widget.action,
+                                  icon: widget.cancel
+                                      ? widget.icon
+                                      : Icons.check_rounded,
                                   color: accent,
                                   text: tone.fill.$3,
                                   shine: loop,
@@ -439,30 +443,37 @@ class _Hazard extends CustomPainter {
   bool shouldRepaint(_Hazard old) => false;
 }
 
+/// No button is lower than this unless its place says so: left to themselves
+/// they would close up around their words.
+const _buttonHeight = 34.0;
+
 /// The second choice beside a confirm button: the same plate, unlit.
 class _QuietButton extends StatelessWidget {
-  const _QuietButton(this.label, this.onTap, {this.icon});
+  const _QuietButton(this.label, this.onTap, {required this.icon});
   final String label;
   final VoidCallback? onTap;
-  final IconData? icon;
+  final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0x24a9c4e4),
-    clipBehavior: Clip.antiAlias,
-    shape: const _Lean(side: BorderSide(color: Color(0x59a9c4e4))),
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            spacing: 7,
-            children: [
-              if (icon != null) Icon(icon, size: 16, color: _ice),
-              _T(label, maxLines: 1, style: _sport(13.5, _ice)),
-            ],
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: _buttonHeight),
+    child: Material(
+      color: const Color(0x24a9c4e4),
+      clipBehavior: Clip.antiAlias,
+      shape: const _Lean(side: BorderSide(color: Color(0x59a9c4e4))),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              spacing: 7,
+              children: [
+                Icon(icon, size: 16, color: _ice),
+                _T(label, maxLines: 1, style: _sport(13.5, _ice)),
+              ],
+            ),
           ),
         ),
       ),
@@ -478,105 +489,111 @@ class _ConfirmButton extends StatelessWidget {
     required this.color,
     required this.text,
     required this.onTap,
+    required this.icon,
+    this.arrow = true,
     this.shine,
-    this.icon,
   });
   final String label;
   final Color color, text;
 
-  /// Stands large before the label, in place of the arrow behind it.
-  final IconData? icon;
+  /// Says what the button does, before its label.
+  final IconData icon;
+
+  /// Whether a double arrow follows the label. Without it the icon and the
+  /// words are larger: for closing, and for the one act of a game.
+  final bool arrow;
   final VoidCallback onTap;
   final Animation<double>? shine;
 
   static const _shape = _Lean();
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: color,
-    shape: _shape,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: _buttonHeight),
+    child: Material(
+      color: color,
+      shape: _shape,
 
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      customBorder: _shape,
-      onTap: onTap,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [white.withAlpha(90), white.withAlpha(0)],
-                    stops: const [0, .6],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (shine != null)
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: _shape,
+        onTap: onTap,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
             Positioned.fill(
               child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: shine!,
-                  builder: (_, _) {
-                    // One sweep every two seconds, then a rest.
-                    final t = (shine!.value * 3) % 1 * 2;
-                    if (t > .999) return const SizedBox.shrink();
-                    return FractionalTranslation(
-                      translation: Offset(-1 + 2 * t, 0),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: const Alignment(-1, -.4),
-                            end: const Alignment(1, .4),
-                            colors: [
-                              white.withAlpha(0),
-                              white.withAlpha(130),
-                              white.withAlpha(0),
-                            ],
-                            stops: const [.38, .5, .62],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [white.withAlpha(90), white.withAlpha(0)],
+                      stops: const [0, .6],
+                    ),
+                  ),
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 25, color: text),
-                    const SizedBox(width: 9),
-                  ],
-                  _T(
-                    label,
-                    style: TextStyle(
-                      fontSize: icon == null ? 13.5 : 17,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      letterSpacing: .2,
-                      color: text,
-                    ),
+            if (shine != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: shine!,
+                    builder: (_, _) {
+                      // One sweep every two seconds, then a rest.
+                      final t = (shine!.value * 3) % 1 * 2;
+                      if (t > .999) return const SizedBox.shrink();
+                      return FractionalTranslation(
+                        translation: Offset(-1 + 2 * t, 0),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: const Alignment(-1, -.4),
+                              end: const Alignment(1, .4),
+                              colors: [
+                                white.withAlpha(0),
+                                white.withAlpha(130),
+                                white.withAlpha(0),
+                              ],
+                              stops: const [.38, .5, .62],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  if (icon == null) ...[
-                    const SizedBox(width: 8),
-                    Icon(Icons.double_arrow_rounded, size: 15, color: text),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: arrow ? 17 : 25, color: text),
+                    SizedBox(width: arrow ? 6 : 9),
+                    _T(
+                      label,
+                      style: TextStyle(
+                        fontSize: arrow ? 13.5 : 17,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        letterSpacing: .2,
+                        color: text,
+                      ),
+                    ),
+                    if (arrow) ...[
+                      const SizedBox(width: 8),
+                      Icon(Icons.double_arrow_rounded, size: 15, color: text),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

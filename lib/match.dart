@@ -526,6 +526,10 @@ class Match {
           _lastHitter?.stroke == Shot.drive ||
           (_lastHitter?.stroke == Shot.drop && standingTime < aimWindow));
 
+  /// Where a game with a mark on the floor sends the shot being played.
+  P? get _landing => null;
+  double get _serveTempo => 1;
+
   double get aimCharge => aim == 0
       ? 0
       : _defensiveAim
@@ -1595,7 +1599,9 @@ class Match {
       x -= x.sign * min(x.abs(), .12 * tired * (1 - min(.5, .018 * precision)));
     }
     final blockLimit = midcourtDrive ? _midcourt : 6.65;
-    final end = P(x, d * (block ? min(blockLimit, depth + rebound) : depth));
+    final end =
+        _landing ??
+        P(x, d * (block ? min(blockLimit, depth + rebound) : depth));
     if (human &&
         _incomingSmash &&
         !net &&
@@ -1719,6 +1725,7 @@ class Match {
         Shot.drop => 1.0,
       });
     }
+    if (serve) f = f.atTempo(_serveTempo);
     // Choose the attack before launch. Never bend a live trajectory or
     // inspect the defender's input when deciding where to place it.
     final defense = attacking && !doubles ? _playableSmash(f, clearance) : null;
@@ -2252,7 +2259,7 @@ class Match {
         !f.fault &&
         !_incomingSmash &&
         me.rallyEnergy > 5 &&
-        this is! _Practice) {
+        this is! _Feed) {
       _killAt = _netKillTime(f, me);
     }
     if (defender == me && shot == Shot.smash && _killQueued) {

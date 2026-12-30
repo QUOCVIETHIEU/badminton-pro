@@ -228,7 +228,7 @@ class _CaseTag extends StatelessWidget {
     return CustomPaint(
       painter: _TagPainter(tone),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 8, 32, 8),
+        padding: const EdgeInsets.fromLTRB(22, 10, 33, 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,

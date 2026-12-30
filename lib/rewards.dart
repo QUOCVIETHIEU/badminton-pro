@@ -1,17 +1,15 @@
 part of 'career_store.dart';
 
-/// What a gift holds: money, and maybe a drink.
-typedef Gift = ({int cash, String? drink});
-
-/// The games of skill, each with the points of a perfect round.
+/// The games of skill, each with the points of a perfect round and the
+/// [prize] in dollars for it.
 enum MiniGame {
-  serve(18),
-  smash(20),
-  corners(20),
-  pairs(20);
+  target(9, 9),
+  smash(20, 6),
+  corners(20, 6),
+  gear(6, 6);
 
-  const MiniGame(this.perfect);
-  final int perfect;
+  const MiniGame(this.perfect, this.prize);
+  final int perfect, prize;
 }
 
 /// The gifts for coming back: one for each day in a row, three small tasks a
@@ -22,6 +20,10 @@ extension Rewards on Season {
   /// The time now; tests set their own.
   static DateTime Function() clock = DateTime.now;
 
+  /// Builds for development play the once-a-day games again and again. Those
+  /// for players never do, and tests of the daily rules turn it off.
+  static bool freePlay = kDebugMode;
+
   static const tasks = ['match', 'win', 'game'];
 
   static String _date(int back) {
@@ -31,13 +33,6 @@ extension Rewards on Season {
       now.month,
       now.day - back,
     ).toIso8601String().substring(0, 10);
-  }
-
-  /// What gifts are measured in. It grows with the prize of the next
-  /// milestone, so gifts help all along the road and never replace winning.
-  int get giftUnit {
-    final prize = (goalEvent ?? roadEvents.last)?.numAt('prize') ?? 0;
-    return (prize / 100).round().clamp(2, 40) * 5;
   }
 
   RowData? _gift(String what, [int back = 0]) => gifts['${_date(back)}/$what'];
@@ -53,25 +48,13 @@ extension Rewards on Season {
   /// Which of the seven gifts is today's, from 1.
   int get giftDay => (daysInRow - 1) % 7 + 1;
 
-  static Gift _worth(int unit, double times, [String? drink]) =>
-      (cash: (unit * times / 5).round() * 5, drink: drink);
+  /// The gifts of the week in dollars, the last the great one. All gifts are
+  /// small sums, in step with the mini games, and stay the same along the
+  /// whole road: the money is in winning matches.
+  static const weekGifts = [2, 3, 3, 4, 5, 6, 15];
 
-  /// The gift of day [n] of the week, from 1. The last is the great one.
-  Gift dayGift(int n) => switch (n) {
-    1 => _worth(giftUnit, 1),
-    2 => _worth(giftUnit, 1.5),
-    3 => _worth(giftUnit, 0, 'D1'),
-    4 => _worth(giftUnit, 2),
-    5 => _worth(giftUnit, 0, 'D3'),
-    6 => _worth(giftUnit, 3),
-    _ => _worth(giftUnit, 6, 'D4'),
-  };
-
-  Gift taskGift(String task) => switch (task) {
-    'match' || 'game' => _worth(giftUnit, 1),
-    'win' => _worth(giftUnit, 1.5),
-    _ => _worth(giftUnit, 0, 'D2'), // All three done.
-  };
+  /// What [task] pays, or doing `all` three.
+  static int taskGift(String task) => task == 'all' ? 3 : 2;
 
   bool taskDone(String task) =>
       task == 'all' ? tasks.every(taskDone) : _gift('did-$task') != null;
@@ -84,16 +67,11 @@ extension Rewards on Season {
       if (taskDone(task) && !taskTaken(task)) task,
   ];
 
-  /// All that can be taken now, as one sum and its drinks.
-  (int, List<String>) get giftsWorth {
-    final all = [
-      for (final g in giftsReady) g == 'day' ? dayGift(giftDay) : taskGift(g),
-    ];
-    return (
-      all.fold(0, (sum, g) => sum + g.cash),
-      [for (final g in all) ?g.drink],
-    );
-  }
+  /// All that can be taken now, in dollars.
+  int get giftsWorth => giftsReady.fold(
+    0,
+    (sum, g) => sum + (g == 'day' ? weekGifts[giftDay - 1] : taskGift(g)),
+  );
 
   Future<void> _note(
     Transaction t,
@@ -116,50 +94,109 @@ extension Rewards on Season {
 
   /// Takes every gift that is ready.
   Future<void> takeGifts() {
-    final ready = giftsReady, run = daysInRow;
-    final (money, drinks) = giftsWorth;
+    final ready = giftsReady, run = daysInRow, money = giftsWorth;
     return action('Daily gifts', (t) async {
       if (ready.isEmpty) throw StateError('No gift is ready');
       for (final g in ready) {
         await (g == 'day' ? _note(t, 'day', {'run': run}) : _note(t, 'got-$g'));
       }
-      if (money > 0) await cash(t, money, 'Daily gifts');
-      for (final d in drinks) {
-        await give(t, d, 1);
-      }
+      await cash(t, money, 'Daily gifts');
       return '+${usd(money)}';
     });
   }
 
-  /// The slices of the lucky wheel. All are as wide as they look: each has
-  /// the same chance.
-  List<Gift> get wheel => [
-    for (final (times, drink) in const [
-      (3.0, null), (.3, null), (0.0, 'D0'), (.5, null), //
-      (1.0, null), (.3, null), (0.0, 'D1'), (.5, null),
-    ])
-      (cash: (giftUnit * times).round(), drink: drink),
-  ];
+  /// The slices of the lucky wheel in dollars: four sums, each on two slices
+  /// that face each other. All are as wide as they look, so every sum has the
+  /// same chance.
+  static const wheel = [6, 1, 4, 3, 6, 1, 4, 3];
 
   /// One spin a day is free, and there are no others.
-  bool get canSpin => _gift('spin') == null;
+  bool get canSpin => freePlay || _gift('spin') == null;
 
   /// Pays slice [slot], drawn by the caller, and uses up today's spin.
   Future<void> spin(int slot) {
-    final gift = wheel[slot], ready = canSpin;
+    final money = wheel[slot], ready = canSpin;
     return action('Lucky wheel', (t) async {
       if (!ready) throw StateError('No spin left today');
       await _note(t, 'spin', {'slot': slot});
       await _note(t, 'did-game');
-      if (gift.cash > 0) await cash(t, gift.cash, 'Lucky wheel');
-      if (gift.drink case final String drink) await give(t, drink, 1);
-      return gift.cash > 0 ? '+${usd(gift.cash)}' : 'Drink ×1';
+      await cash(t, money, 'Lucky wheel');
+      return '+${usd(money)}';
     });
   }
 
-  /// What a perfect round of one game brings in a day. The best round of the
-  /// day counts, so a better one pays only the difference.
-  int get gamePrize => (giftUnit * .6).round();
+  /// The three shots at the target a day has, each worth what it hit in
+  /// dollars: the marks of those already played on [day].
+  static const targetShots = 3;
+  String get today => _date(0);
+  List<int> targetMarks([String? day]) => [
+    ...?((gifts['${day ?? today}/target'] ?? const {})['marks'] as List?)
+        ?.cast<int>(),
+  ];
+  int get targetLeft => max(0, targetShots - targetMarks().length);
+
+  /// Whether the target can be played: with shots left, or a new round where
+  /// [freePlay] allows one after [renewTarget].
+  bool get targetOpen => freePlay || targetLeft > 0;
+  Future<void> renewTarget() => action('Mini game', (t) async {
+    if (!freePlay) throw StateError('No round left today');
+    await t.delete(
+      'journal',
+      where: 'owner=? AND token=?',
+      whereArgs: [id, 'gift/$today/target'],
+    );
+    return 'Hit the target';
+  });
+
+  /// Writes down all the [marks] of [day] so far and pays the new ones. The
+  /// day is that of the first shot, so midnight never opens a second round,
+  /// and a shot that could not be saved is paid with the next.
+  Future<void> shootTarget(String day, List<int> marks) {
+    final all = [...marks], paid = targetMarks(day).length;
+    final money = all.skip(paid).fold(0, (sum, mark) => sum + mark);
+    return action('Mini game', (t) async {
+      if (all.length <= paid || all.length > targetShots) {
+        throw StateError('No shot left today');
+      }
+      await _write(t, '$day/target', {'marks': all});
+      if (all.length == targetShots) await _note(t, 'did-game');
+      if (money > 0) await cash(t, money, 'Mini game');
+      return '+${usd(money)}';
+    });
+  }
+
+  /// The one round of gear pairs a day has. It is used up when it starts, so
+  /// leaving a bad one brings no second.
+  bool get gearOpen => freePlay || _gift('gear') == null;
+
+  Future<void> startGear(String day) {
+    final played = !freePlay && gifts['$day/gear'] != null;
+    return action('Mini game', (t) async {
+      if (played) throw StateError('No round left today');
+      await _write(t, '$day/gear', {'score': 0});
+      await _note(t, 'did-game');
+      return 'Gear pairs';
+    });
+  }
+
+  /// Pays a dollar for each of the [pairs] found so far that is not yet paid.
+  Future<void> payGear(String day, int pairs) async {
+    final paid = gifts['$day/gear']?['score'] as int?;
+    if (paid == null || pairs > MiniGame.gear.perfect) {
+      throw StateError('No such round');
+    }
+    if (pairs <= paid) return;
+    final record = pairs > bestEver(MiniGame.gear);
+    await action('Mini game', (t) async {
+      await _write(t, '$day/gear', {'score': pairs});
+      if (record) await _write(t, 'best-gear', {'score': pairs});
+      await cash(t, pairs - paid, 'Mini game');
+      return '+${usd(pairs - paid)}';
+    });
+  }
+
+  /// The best round of the day counts, so a better one pays only the
+  /// difference to it.
   int paidToday(MiniGame g) =>
       (_gift('best-${g.name}') ?? const {})['paid'] as int? ?? 0;
   int bestToday(MiniGame g) =>
@@ -169,7 +206,7 @@ extension Rewards on Season {
 
   /// What a round of [g] with [score] points pays now.
   int roundPay(MiniGame g, int score) =>
-      max(0, gamePrize * score ~/ g.perfect - paidToday(g));
+      max(0, g.prize * score ~/ g.perfect - paidToday(g));
 
   /// Writes down a finished round and pays for it.
   Future<void> finishRound(MiniGame g, int score) {

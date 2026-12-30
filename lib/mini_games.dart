@@ -47,20 +47,21 @@ class _MiniGames extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 18,
                     children: [
-                      Expanded(flex: 26, child: _wheel(context, s)),
+                      Expanded(flex: 24, child: _wheel(context, s)),
                       Expanded(
                         flex: 50,
                         child: Column(
-                          spacing: 9,
+                          spacing: 12,
                           children: [
                             _pair(context, s, const [
-                              MiniGame.serve,
+                              MiniGame.target,
                               MiniGame.smash,
                             ]),
                             _pair(context, s, const [
                               MiniGame.corners,
-                              MiniGame.pairs,
+                              MiniGame.gear,
                             ]),
                           ],
                         ),
@@ -76,55 +77,34 @@ class _MiniGames extends StatelessWidget {
     },
   );
 
-  Widget _wheel(BuildContext context, Season s) => _GiftPanel(
-    color: const Color(0xffe39a12),
-    onTap: () => _openMini(context, _WheelPage(menu)),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 20),
-            child: _fit(Text(_caps(context, 'Lucky wheel'), style: _sport(18))),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 14, bottom: 15),
-            child: _T(
-              s.canSpin ? 'One free spin today' : 'Spin again tomorrow',
-              maxLines: 1,
-              style: _sport(11.5, s.canSpin ? lime : _muted),
-            ),
-          ),
-          Expanded(child: Center(child: _Wheel(s))),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: SizedBox(
-              width: 150,
-              height: 38,
-              child: s.canSpin
-                  ? _ConfirmButton(
-                      label: 'Spin',
-                      color: lime,
-                      text: navy,
-                      onTap: () => _openMini(context, _WheelPage(menu)),
-                    )
-                  : const _QuietButton(
-                      'Taken',
-                      null,
-                      icon: Icons.check_rounded,
-                    ),
-            ),
-          ),
-        ],
+  Widget _wheel(BuildContext context, Season s) {
+    void open() => _openMini(context, _WheelPage(menu));
+    return _WheelStand(
+      title: 'Lucky wheel',
+      onTap: open,
+      wheel: _Wheel(),
+      note: _T(
+        s.canSpin ? 'One free spin today' : 'Spin again tomorrow',
+        maxLines: 1,
+        style: _sport(11.5, s.canSpin ? lime : _ice),
       ),
-    ),
-  );
+      button: s.canSpin
+          ? _ConfirmButton(
+              label: 'Spin',
+              icon: Icons.casino_rounded,
+              color: lime,
+              text: navy,
+              onTap: open,
+            )
+          : const _QuietButton('Taken', null, icon: Icons.check_rounded),
+    );
+  }
 
   Widget _pair(BuildContext context, Season s, List<MiniGame> games) =>
       Expanded(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
             for (final g in games) Expanded(child: _plate(context, s, g)),
           ],
@@ -132,161 +112,81 @@ class _MiniGames extends StatelessWidget {
       );
 
   Widget _plate(BuildContext context, Season s, MiniGame g) {
-    final (title, about, color, page) = switch (g) {
-      MiniGame.serve => (
-        'Serve to the circle',
-        'Serve into the ring',
-        const Color(0xff17a673),
-        _ServeGame(menu),
+    final (title, about, page) = switch (g) {
+      MiniGame.target => (
+        'Hit the target',
+        'Land it in the ring',
+        _TargetGame(menu),
       ),
-      MiniGame.smash => (
-        'Smash power',
-        'Hit it on time',
-        const Color(0xffe0482f),
-        _SmashGame(menu),
-      ),
+      MiniGame.smash => ('Smash power', 'Hit it on time', _SmashGame(menu)),
       MiniGame.corners => (
         'Six corners',
         'Reach every shuttle',
-        const Color(0xff2f7fe8),
         _CornersGame(menu),
       ),
-      MiniGame.pairs => (
+      MiniGame.gear => (
         'Gear pairs',
         'Remember where they lie',
-        const Color(0xff8b46f0),
         _PairsGame(menu),
       ),
     };
-    final paid = s.paidToday(g), prize = s.gamePrize;
-    return _GiftPanel(
-      color: color,
-      onTap: () => _openMini(context, page),
-      back: _MiniArt(g),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (g == MiniGame.smash)
-            Positioned(
-              right: 14,
-              top: 6,
-              bottom: 6,
-              width: 118,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _ProductMesh('Racket', _outfit(s)['Racket']!, color),
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 10, 14, 9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_caps(context, title), style: _sport(16)),
-                ),
-                _T(about, maxLines: 1, style: _sport(11, _ice)),
-                const Spacer(),
-                Row(
-                  spacing: 7,
-                  children: [
-                    const Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: lime,
-                      size: 27,
-                    ),
-                    if (paid < prize) ...[
-                      Text('+${usd(prize - paid)}', style: _sport(19, lime)),
-                    ] else
-                      _T('Play for fun', style: _sport(13, _ice)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    // These two are open once a day; the others pay their best round.
+    final once = g == MiniGame.target || g == MiniGame.gear;
+    final left = switch (g) {
+      MiniGame.target =>
+        (s.targetLeft == 0 && s.targetOpen
+                ? Rewards.targetShots
+                : s.targetLeft) *
+            _TargetMatch.worth.first,
+      MiniGame.gear => s.gearOpen ? g.perfect : 0,
+      _ => g.prize - s.paidToday(g),
+    };
+    return _MiniCard(
+      game: g,
+      title: title,
+      about: about,
+      left: left > 0 ? left : null,
+      shut: once && left == 0,
+      onTap: () async {
+        if (once && left == 0) return;
+        if (page is! _TargetGame) {
+          _openMini(context, page);
+          return;
+        }
+        if (s.targetLeft == 0) await menu.change(s.renewTarget);
+        if (!context.mounted || menu.error != null) return;
+        // This one is played on the court itself, not in a dialog.
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+      },
     );
   }
-}
-
-/// The picture on the right half of a game's plate.
-class _MiniArt extends CustomPainter {
-  const _MiniArt(this.game);
-  final MiniGame game;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    switch (game) {
-      case MiniGame.serve:
-        canvas
-          ..save()
-          ..clipRect(Offset.zero & size)
-          ..translate(w * .34, h * .02);
-        const _RangePainter.still().paint(canvas, Size(w * .74, h));
-        canvas.restore();
-        // The court fades out under the words.
-        canvas.drawRect(
-          Offset.zero & size,
-          Paint()
-            ..shader = ui.Gradient.linear(
-              Offset(w * .30, 0),
-              Offset(w * .72, 0),
-              [const Color(0xff0a2a26), const Color(0x000a2a26)],
-            ),
-        );
-      case MiniGame.smash:
-        for (final (y, long, alpha) in [
-          (.24, .46, 70), (.40, .62, 110), (.56, .52, 80), (.72, .34, 55), //
-        ]) {
-          final a = Offset(w * (.94 - long), h * (y + .12));
-          canvas.drawPath(
-            Path()..addPolygon([
-              a,
-              Offset(w * .82, h * y),
-              Offset(w * .82, h * y + 5),
-            ], true),
-            Paint()..color = const Color(0xffffb27a).withAlpha(alpha),
-          );
-        }
-      case MiniGame.corners:
-        final court = Rect.fromLTRB(w * .66, h * .27, w * .91, h * .88);
-        _CourtPlan.lines(canvas, court);
-        for (final (i, spot) in _CourtPlan.spots.indexed) {
-          canvas.drawCircle(
-            _CourtPlan.at(court, spot),
-            i == 1 ? 7 : 4.5,
-            Paint()..color = i == 1 ? lime : white.withAlpha(120),
-          );
-        }
-      case MiniGame.pairs:
-        for (var i = 0; i < 3; i++) {
-          canvas
-            ..save()
-            ..translate(w * (.67 + i * .095), h * (.66 - i * .02))
-            ..rotate(-.22 + i * .2);
-          final card = Rect.fromCenter(
-            center: Offset.zero,
-            width: h * .37,
-            height: h * .50,
-          );
-          _CardBack.draw(canvas, card);
-          canvas.restore();
-        }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MiniArt old) => old.game != game;
 }
 
 abstract class _MiniPage extends StatefulWidget {
   const _MiniPage(this.menu);
   final _CareerMenuState menu;
 }
+
+/// A word on the last try, on a plate that springs up.
+Widget _verdict(String text, double share, Object key) => IgnorePointer(
+  child: TweenAnimationBuilder(
+    key: ValueKey(key),
+    tween: Tween(begin: .6, end: 1.0),
+    duration: const Duration(milliseconds: 180),
+    curve: Curves.easeOutBack,
+    builder: (_, k, child) => Transform.scale(scale: k, child: child),
+    child: CustomPaint(
+      painter: _LeanPainter([
+        _MiniRound._markColor(share),
+        Color.lerp(_MiniRound._markColor(share), Colors.black, .18)!,
+      ]),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(34, 7, 34, 7),
+        child: Text(text, style: _sport(21, navy)),
+      ),
+    ),
+  ),
+);
 
 /// What the games of skill share: sounds, the points on the left, and the
 /// page at the end of a round that pays and leads on to the next.
@@ -296,6 +196,13 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
   IconData get icon;
   Color get color;
   int get score;
+
+  /// Whether the round is the only one of the day.
+  bool get once => false;
+
+  /// The heading of the end page, and a point as it is written there.
+  String get ending => record ? 'New record!' : 'Round over';
+  String points(int n) => game.perfect == game.prize ? usd(n) : '$n';
 
   /// Clears the board for a new round.
   void begin();
@@ -315,16 +222,22 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
 
   Future<void> finish() async {
     if (over) return;
-    final s = season, points = score;
+    final s = season, won = score;
     setState(() {
       over = saving = true;
-      pay = s.roundPay(game, points);
-      record = points > s.bestEver(game);
+      pay = once ? won : s.roundPay(game, won);
+      record = won > bestBefore;
     });
     if (record) play(CourtClip.applause);
-    await widget.menu.change(() => s.finishRound(game, points));
+    await widget.menu.change(() => save(won));
     if (mounted) setState(() => saving = false);
   }
+
+  /// The best round before this one.
+  int get bestBefore => season.bestEver(game);
+
+  /// Writes down a round of [won] points and pays for it.
+  Future<void> save(int won) => season.finishRound(game, won);
 
   Widget shell(List<Widget> stage) {
     final tone = _Tone.of(color);
@@ -350,7 +263,7 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
   /// The points so far, over [below].
   Widget board(Widget below) => Positioned(
     left: 26,
-    top: 56,
+    top: 58,
     child: IgnorePointer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,27 +318,6 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
       ? const Color(0xffff9d5c)
       : const Color(0xff7f8ca3);
 
-  /// A word on the last try, on a plate that springs up.
-  Widget verdict(String text, double share, Object key) => IgnorePointer(
-    child: TweenAnimationBuilder(
-      key: ValueKey(key),
-      tween: Tween(begin: .6, end: 1.0),
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutBack,
-      builder: (_, k, child) => Transform.scale(scale: k, child: child),
-      child: CustomPaint(
-        painter: _LeanPainter([
-          _markColor(share),
-          Color.lerp(_markColor(share), Colors.black, .18)!,
-        ]),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(34, 7, 34, 7),
-          child: Text(text, style: _sport(21, navy)),
-        ),
-      ),
-    ),
-  );
-
   /// How to play, at the foot on the left.
   Widget hint(String text) => Positioned(
     left: 26,
@@ -445,7 +337,7 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
         children: [
           const SizedBox(height: 22),
           Text(
-            _caps(context, record ? 'New record!' : 'Round over'),
+            _caps(context, ending),
             style: _sport(20, record ? _gold : tone.light),
           ),
           Row(
@@ -453,24 +345,24 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('$score', style: _sport(76)),
-              Text(' / ${game.perfect}', style: _sport(26, _muted)),
+              Text(points(score), style: _sport(76)),
+              Text(' / ${points(game.perfect)}', style: _sport(26, _muted)),
             ],
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 14,
             children: [
-              if (pay > 0) ...[
+              if (!once && pay > 0) ...[
                 _T('You earned', style: _sport(14, _ice)),
                 Text('+${usd(pay)}', style: _sport(26, lime)),
-              ] else ...[
+              ] else if (!once) ...[
                 _T('Best today', style: _sport(14, _ice)),
-                Text('${max(score, s.bestToday(game))}', style: _sport(26)),
+                Text(points(max(score, s.bestToday(game))), style: _sport(26)),
               ],
-              _Blade(tone.light),
+              if (!once) _Blade(tone.light),
               _T('Your best', style: _sport(14, _ice)),
-              Text('${max(score, s.bestEver(game))}', style: _sport(26)),
+              Text(points(max(score, s.bestEver(game))), style: _sport(26)),
             ],
           ),
           const SizedBox(height: 16),
@@ -481,35 +373,56 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
-                SizedBox(
-                  width: 170,
-                  child: _QuietButton('Close', () => Navigator.pop(context)),
-                ),
-                SizedBox(
-                  width: 250,
-                  child: _ConfirmButton(
-                    label: 'Next round',
-                    icon: Icons.replay_rounded,
-                    color: lime,
-                    text: navy,
-                    onTap: () {
-                      if (saving) return;
-                      setState(() {
-                        over = false;
-                        begin();
-                      });
-                    },
+                if (once)
+                  SizedBox(
+                    width: 210,
+                    child: _ConfirmButton(
+                      label: 'Close',
+                      icon: Icons.close_rounded,
+                      arrow: false,
+                      color: lime,
+                      text: navy,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                  )
+                else ...[
+                  SizedBox(
+                    width: 170,
+                    child: _QuietButton(
+                      'Close',
+                      () => Navigator.pop(context),
+                      icon: Icons.close_rounded,
+                    ),
                   ),
-                ),
+                  SizedBox(
+                    width: 250,
+                    child: _ConfirmButton(
+                      label: 'Next round',
+                      icon: Icons.replay_rounded,
+                      arrow: false,
+                      color: lime,
+                      text: navy,
+                      onTap: () {
+                        if (saving) return;
+                        setState(() {
+                          over = false;
+                          begin();
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(height: 7),
           Text(
-            s.paidToday(game) + (saving ? pay : 0) < s.gamePrize
+            once
+                ? _tr('A new round tomorrow')
+                : s.paidToday(game) + (saving ? pay : 0) < game.prize
                 ? _tr('Beat today\'s best to earn up to {n} more').replaceFirst(
                     '{n}',
-                    usd(s.gamePrize - s.paidToday(game) - (saving ? pay : 0)),
+                    usd(game.prize - s.paidToday(game) - (saving ? pay : 0)),
                   )
                 : _tr('Today\'s prize is all yours. Play for fun!'),
             style: _sport(12, _muted),
@@ -539,10 +452,16 @@ class _WheelPageState extends State<_WheelPage>
   int passed = 0;
 
   /// The slice drawn; shown once the wheel stands still.
-  Gift? won;
+  int? won;
   bool still = true;
 
   double get _angle => Curves.easeOutQuart.transform(turn.value) * to;
+
+  /// The hub lights up as the wheel is let go, and calms as it stops.
+  double get _fire =>
+      !turn.isAnimating || MediaQuery.disableAnimationsOf(context)
+      ? 0
+      : min(1, min(turn.value / .05, (1 - turn.value) / .12));
 
   @override
   void initState() {
@@ -570,13 +489,13 @@ class _WheelPageState extends State<_WheelPage>
   Future<void> _spin() async {
     final s = widget.menu.current!;
     if (!still || !s.canSpin) return;
-    final dice = Random(), slot = dice.nextInt(s.wheel.length);
+    final dice = Random(), slot = dice.nextInt(Rewards.wheel.length);
     // Paid at once, so closing the page while it turns loses nothing.
     await widget.menu.change(() => s.spin(slot));
     if (!mounted || widget.menu.error != null) return;
     setState(() {
       still = false;
-      won = s.wheel[slot];
+      won = Rewards.wheel[slot];
       to =
           2 * pi * 6 -
           (slot + .5) * pi / 4 +
@@ -619,7 +538,11 @@ class _WheelPageState extends State<_WheelPage>
               child: Center(
                 child: AnimatedBuilder(
                   animation: turn,
-                  builder: (_, _) => _Wheel(s, angle: _angle),
+                  builder: (_, _) => _Wheel(
+                    angle: _angle,
+                    seconds: turn.value * 4.6,
+                    fire: _fire,
+                  ),
                 ),
               ),
             ),
@@ -637,29 +560,7 @@ class _WheelPageState extends State<_WheelPage>
                       _caps(context, 'You won'),
                       style: _sport(22, tone.light),
                     ),
-                    if (shown.drink case final String drink)
-                      Row(
-                        spacing: 14,
-                        children: [
-                          SizedBox(
-                            width: 74,
-                            height: 96,
-                            child: _DrinkArt(s, drink),
-                          ),
-                          Expanded(
-                            child: _fit(
-                              Text(
-                                s.items
-                                    .firstWhere((i) => i['id'] == drink)
-                                    .str('name'),
-                                style: _sport(28),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Text('+${usd(shown.cash)}', style: _sport(66, lime)),
+                    Text('+${usd(shown)}', style: _sport(66, lime)),
                   ] else ...[
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -685,6 +586,7 @@ class _WheelPageState extends State<_WheelPage>
                             child: _ConfirmButton(
                               label: 'Spin',
                               icon: Icons.casino_rounded,
+                              arrow: false,
                               color: lime,
                               text: navy,
                               onTap: _spin,
@@ -708,13 +610,13 @@ class _WheelPageState extends State<_WheelPage>
 
 /// The wheel with its prizes and the pointer above it.
 class _Wheel extends StatelessWidget {
-  const _Wheel(this.season, {this.angle = 0});
-  final Season season;
-  final double angle;
+  const _Wheel({this.angle = 0, this.seconds = 0, this.fire = 0});
+
+  /// The turn of the wheel, and the light on its hub ([_WheelHub]).
+  final double angle, seconds, fire;
 
   @override
   Widget build(BuildContext context) {
-    final prizes = season.wheel;
     return AspectRatio(
       aspectRatio: 1,
       child: LayoutBuilder(
@@ -727,33 +629,16 @@ class _Wheel extends StatelessWidget {
               Transform.rotate(
                 angle: angle,
                 child: RepaintBoundary(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CustomPaint(
-                        painter: _WheelPainter([
-                          for (final p in prizes) p.cash,
-                        ]),
-                      ),
-                      for (final (i, p) in prizes.indexed)
-                        if (p.drink != null)
-                          Transform.rotate(
-                            angle: (i + .5) * pi / 4,
-                            child: Align(
-                              alignment: const Alignment(0, -.78),
-                              child: SizedBox(
-                                width: r * .30,
-                                height: r * .42,
-                                child: _DrinkArt(season, p.drink!),
-                              ),
-                            ),
-                          ),
-                    ],
+                  child: const CustomPaint(
+                    painter: _WheelPainter(),
+                    child: SizedBox.expand(),
                   ),
                 ),
               ),
               const CustomPaint(painter: _WheelFront()),
-              Center(child: _BrandMark(r * .26)),
+              Center(
+                child: _WheelHub(r * .285, seconds: seconds, fire: fire),
+              ),
             ],
           );
         },
@@ -763,8 +648,15 @@ class _Wheel extends StatelessWidget {
 }
 
 class _WheelPainter extends CustomPainter {
-  const _WheelPainter(this.cash);
-  final List<int> cash;
+  const _WheelPainter();
+
+  /// One colour for each sum, so the slices that face each other match.
+  static const _colors = {
+    6: Color(0xfff0a51c),
+    4: Color(0xff7a3ff0),
+    3: Color(0xff0f9c86),
+    1: Color(0xff2459c9),
+  };
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -776,20 +668,12 @@ class _WheelPainter extends CustomPainter {
         ..color = const Color(0xa6000000)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .06),
     );
-    final inner = r * .90, most = cash.reduce(max);
+    final inner = r * .90, most = Rewards.wheel.reduce(max);
     canvas
       ..save()
       ..translate(at.dx, at.dy);
     for (var i = 0; i < 8; i++) {
-      final color = cash[i] == most
-          ? const Color(0xfff0a51c)
-          : cash[i] == 0
-          ? const Color(0xff0f9c86)
-          : i % 4 == 0
-          ? const Color(0xff7a3ff0)
-          : i % 4 == 1
-          ? const Color(0xff2459c9)
-          : const Color(0xff5a2fc0);
+      final sum = Rewards.wheel[i], top = sum == most, color = _colors[sum]!;
       canvas
         ..save()
         ..rotate(i * pi / 4)
@@ -817,27 +701,17 @@ class _WheelPainter extends CustomPainter {
             ..color = const Color(0xffffe3a0)
             ..strokeWidth = r * .012,
         );
-      if (cash[i] > 0) {
-        canvas.rotate(pi / 8);
-        final text = TextPainter(
-          text: TextSpan(
-            text: usd(cash[i]),
-            style: _sport(
-              r * (cash[i] == most ? .20 : .165),
-              cash[i] == most ? navy : white,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        // Large sums shrink to stay inside their slice.
-        final fit = min(1.0, r * .50 / text.width);
-        canvas
-          ..translate(0, -r * .66)
-          ..scale(fit);
-        text
-          ..paint(canvas, Offset(-text.width / 2, -text.height / 2))
-          ..dispose();
-      }
+      canvas.rotate(pi / 8);
+      final text = TextPainter(
+        text: TextSpan(
+          text: usd(sum),
+          style: _sport(r * (top ? .27 : .22), top ? navy : white),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text
+        ..paint(canvas, Offset(-text.width / 2, -r * .65 - text.height / 2))
+        ..dispose();
       canvas.restore();
     }
     // The rim, with a lamp at every slice and between.
@@ -879,35 +753,16 @@ class _WheelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WheelPainter old) => !listEquals(old.cash, cash);
+  bool shouldRepaint(_WheelPainter old) => false;
 }
 
-/// What does not turn: the hub and the pointer.
+/// The pointer, which does not turn.
 class _WheelFront extends CustomPainter {
   const _WheelFront();
 
   @override
   void paint(Canvas canvas, Size size) {
     final at = size.center(Offset.zero), r = size.width / 2;
-    canvas
-      ..drawCircle(
-        at + Offset(0, r * .02),
-        r * .25,
-        Paint()
-          ..color = const Color(0x99000000)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .03),
-      )
-      ..drawCircle(
-        at,
-        r * .24,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            at - Offset(r * .2, r * .2),
-            at + Offset(r * .2, r * .2),
-            const [Color(0xfffff0c2), Color(0xffa86a0a)],
-          ),
-      )
-      ..drawCircle(at, r * .205, Paint()..color = const Color(0xff0a1322));
     final tip = Offset(at.dx, r * .24);
     final left = Path()
       ..addPolygon([

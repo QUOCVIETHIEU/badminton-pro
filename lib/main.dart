@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 import 'career_store.dart';
 import 'package:flutter/foundation.dart'
-    show compute, kIsWeb, defaultTargetPlatform, listEquals;
+    show compute, kIsWeb, defaultTargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -32,9 +32,11 @@ part 'profile.dart';
 part 'online.dart';
 part 'gift_cards.dart';
 part 'gifts.dart';
+part 'mini_cards.dart';
 part 'mini_games.dart';
+part 'wheel_hub.dart';
 part 'mini_rounds.dart';
-part 'serve_game.dart';
+part 'target_game.dart';
 part 'stadium.dart';
 part 'strings.dart';
 part 'story_vi.dart';
@@ -652,12 +654,23 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
     // Leaving leads once the drill is passed, or when nothing else is left.
     final leads =
         !practice.saving && (label == null || done && practice.passed);
+    IconData icon(String text) => switch (text) {
+      'Resume' => Icons.play_arrow_rounded,
+      'Try again' || 'Retry save' => Icons.replay_rounded,
+      _ => Icons.logout_rounded,
+    };
     Widget main(String text, VoidCallback tap) => Expanded(
       flex: 3,
-      child: _ConfirmButton(label: text, color: lime, text: navy, onTap: tap),
+      child: _ConfirmButton(
+        label: text,
+        icon: icon(text),
+        color: lime,
+        text: navy,
+        onTap: tap,
+      ),
     );
     Widget quiet(String text, VoidCallback? tap) =>
-        Expanded(flex: 2, child: _QuietButton(text, tap));
+        Expanded(flex: 2, child: _QuietButton(text, tap, icon: icon(text)));
     return _GameCase(
       tone: tone,
       width: 460,
@@ -833,6 +846,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                                     if (widget.season == null && !kIsWeb) ...[
                                       _cta(
                                         'Main menu',
+                                        Icons.home_rounded,
                                         exitGame,
                                         primary: false,
                                       ),
@@ -842,6 +856,9 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                                       widget.season == null
                                           ? 'Play again'
                                           : 'Back to competition',
+                                      widget.season == null
+                                          ? Icons.replay_rounded
+                                          : Icons.emoji_events_rounded,
                                       widget.season == null
                                           ? () => setState(() {
                                               debt = 0;

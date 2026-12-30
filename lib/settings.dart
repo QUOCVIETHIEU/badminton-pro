@@ -255,7 +255,8 @@ class _SettingsPageState extends State<_SettingsPage> {
         ),
       ),
       const SizedBox(width: 8),
-      OutlinedButton(
+      OutlinedButton.icon(
+        icon: Icon(icon, size: 17),
         style: OutlinedButton.styleFrom(
           shape: _cut,
           foregroundColor: _danger,
@@ -274,7 +275,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                 final done = await run();
                 if (done && mounted) Navigator.pop(context);
               },
-        child: _T(button),
+        label: _T(button),
       ),
     ],
   );

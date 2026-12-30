@@ -530,8 +530,8 @@ One free spin a day|Mỗi ngày một lượt miễn phí
 Spin again tomorrow|Mai quay tiếp nhé
 Every slice has the same chance.|Mọi ô có cơ hội trúng như nhau.
 You won|Bạn trúng
-Serve to the circle|Phát cầu trúng đích
-Serve into the ring|Phát cầu vào vòng tròn
+Hit the target|Đánh cầu trúng đích
+Land it in the ring|Đưa cầu vào vòng tròn
 Smash power|Đập cầu tốc độ
 Hit it on time|Đập đúng thời điểm
 Smash it|Đập cầu
@@ -543,14 +543,20 @@ Reach every shuttle|Bắt kịp mọi quả cầu
 Tap each shuttle before its ring closes.|Chạm vào cầu trước khi vòng khép lại.
 Gear pairs|Lật thẻ dụng cụ
 Remember where they lie|Nhớ vị trí từng cặp
-Pairs found|Cặp đã tìm
-Mistakes|Lần sai
 Remember the cards!|Ghi nhớ các thẻ!
-Two mistakes are free.|Sai hai lần đầu không bị trừ điểm.
+Watch them move!|Nhìn thẻ đổi chỗ!
+One round a day|Mỗi ngày một lượt
+A new round tomorrow|Mai có lượt mới
+Each pair: +$1|Mỗi cặp đúng +$1
+{n} turns left|Còn {n} lần mở
+Time's up!|Hết giờ!
+Game over|Game over
 Best today|Cao nhất hôm nay
 Beat today's best to earn up to {n} more|Vượt điểm hôm nay để nhận thêm tối đa {n}
 Today's prize is all yours. Play for fun!|Bạn đã nhận trọn thưởng hôm nay. Chơi cho vui nhé!
 Play for fun|Chơi cho vui
+Back tomorrow|Mai chơi tiếp
+Three new shots tomorrow|Mai có thêm 3 cú đánh mới
 Play round|Vào chơi
 Watch an ad|Xem quảng cáo
 Coming soon|Sắp có
@@ -559,18 +565,11 @@ Received|Đã nhận
 In an event match, tap the bottle button to drink. It also lifts every rally until the set ends.|Vào trận giải, bấm nút chai nước để uống. Uống xong còn khỏe hơn ở mỗi pha cầu đến hết ván.
 All taken. Come back tomorrow!|Đã nhận hết. Mai quay lại nhé!
 Taken|Đã nhận
-Set direction|Chốt hướng
-Set depth|Chốt điểm rơi
-Bullseye!|Chính giữa!
-Very close|Rất gần
-On the edge|Chạm mép
-Off target|Trượt mục tiêu
 Next round|Chơi tiếp
 Your best|Kỷ lục
 New record!|Kỷ lục mới!
 Round over|Kết thúc lượt
 You earned|Bạn nhận được
-Tap to stop the line. First the direction, then the depth.|Chạm để dừng vạch. Hướng trước, điểm rơi sau.
 Online play is coming soon. No money was taken.|Chế độ online sắp có. Bạn chưa bị trừ tiền.
 Online  ·  Men's singles|Online  ·  Đơn nam
 Online  ·  Women's singles|Online  ·  Đơn nữ

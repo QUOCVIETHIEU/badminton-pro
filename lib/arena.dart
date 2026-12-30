@@ -150,23 +150,7 @@ class Arena extends CustomPainter {
     camera = CourtCamera(w, h, distance: event.distance, pitch: event.pitch);
     if (frames != null) {
       _sampleShuttle();
-      if (g case final _Practice training) {
-        if (training.drill != _Drill.smash) {
-          final clear = training.drill == _Drill.clear;
-          final y = clear ? 5.2 : 1.98;
-          quad(-2.59, y, 2.59, clear ? 6.7 : 0, lime.withAlpha(48));
-          line(project(P(-2.59, y)), project(P(2.59, y)), lime, 1.5);
-        }
-        if (g.phase == Phase.point) {
-          final o = project(g.flight!.to.flat);
-          c.drawCircle(o, 7, ink(navy));
-          c.drawCircle(
-            o,
-            5,
-            ink(training.marks.endsWith('1') ? lime : Colors.orangeAccent),
-          );
-        }
-      }
+      if (g case final _Feed feed) feed.paintFloor(this);
       _officials();
       if (g.phase == Phase.over) {
         // Until then both are part of the still picture below.
@@ -740,8 +724,8 @@ class Arena extends CustomPainter {
       distant: g.phase != Phase.over,
       farewell: closing?.gesture,
       blue: near,
-      lookId: near && g is _Practice
-          ? (g as _Practice).owner.lookId
+      lookId: near && g is _Feed
+          ? (g as _Feed).owner.lookId
           : g is _CareerMatch
           ? (g as _CareerMatch).look(near)
           : 0,

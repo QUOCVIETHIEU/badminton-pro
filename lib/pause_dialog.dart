@@ -569,6 +569,7 @@ class _PauseDialogState extends State<_PauseDialog>
                     Expanded(
                       child: _ConfirmButton(
                         label: widget.leave,
+                        icon: Icons.flag_rounded,
                         color: lime,
                         text: navy,
                         onTap: widget.onLeave,
@@ -588,6 +589,9 @@ class _PauseDialogState extends State<_PauseDialog>
                       flex: 3,
                       child: _ConfirmButton(
                         label: widget.next!,
+                        icon: widget.next == 'Resume'
+                            ? Icons.play_arrow_rounded
+                            : Icons.replay_rounded,
                         color: lime,
                         text: navy,
                         onTap: widget.onNext!,

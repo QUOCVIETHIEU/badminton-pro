@@ -200,7 +200,7 @@ class _SmashGameState extends State<_SmashGame>
         Positioned(
           right: 40,
           top: 96,
-          child: verdict(
+          child: _verdict(
             speed == 0 ? _tr('Missed the shuttle') : '$speed km/h',
             marks.last / 4,
             marks.length,
@@ -214,6 +214,7 @@ class _SmashGameState extends State<_SmashGame>
         child: _ConfirmButton(
           label: 'Smash it',
           icon: Icons.bolt_rounded,
+          arrow: false,
           color: lime,
           text: navy,
           onTap: _strike,
@@ -288,13 +289,13 @@ class _SmashPainter extends CustomPainter {
             ..strokeWidth = 9 - i * 1.2,
         );
       }
-      _RangePainter._shuttle(canvas, at, pi / 2, u);
+      _drawShuttle(canvas, at, pi / 2, u);
       return;
     }
     if (speed == 0) {
       // Past the racket, down to the floor.
       final y = min(1.1, drop.from + drop.t * .9);
-      _RangePainter._shuttle(canvas, spot(size, y), pi / 2, u);
+      _drawShuttle(canvas, spot(size, y), pi / 2, u);
       return;
     }
     final from = spot(size, drop.from), k = drop.t / .24;
@@ -308,7 +309,7 @@ class _SmashPainter extends CustomPainter {
         ], true),
         Paint()..color = const Color(0xb3ffb27a),
       );
-      _RangePainter._shuttle(canvas, to, .75, u);
+      _drawShuttle(canvas, to, .75, u);
     }
     // Chips of light at the strings.
     final burst = (drop.t / .3).clamp(0.0, 1.0);
@@ -585,6 +586,39 @@ class _CornersPainter extends CustomPainter {
   static Rect court(Size size) =>
       Rect.fromLTRB(size.width * .28, 50, size.width * .84, size.height - 38);
 
+  /// A pair of shoes from above, toes up, around [me].
+  static void drawShoes(Canvas canvas, Offset me) {
+    for (final side in [-1.0, 1.0]) {
+      canvas
+        ..save()
+        ..translate(me.dx + side * 11, me.dy + side * 3)
+        // Drawn as a right shoe; the left one is its mirror.
+        ..scale(side, 1)
+        ..rotate(.14)
+        ..drawPath(
+          _sole.shift(const Offset(0, 3)),
+          Paint()..color = const Color(0x66000000),
+        )
+        ..drawPath(_sole, Paint()..color = white)
+        ..drawPath(_upper, Paint()..color = const Color(0xff2f7fe8))
+        ..drawOval(
+          const Rect.fromLTRB(-4.6, 1, 4, 14.5),
+          Paint()..color = const Color(0xff0b1a30),
+        );
+      for (final y in [-8.5, -5.0, -1.5]) {
+        canvas.drawLine(
+          Offset(-3.4, y),
+          Offset(3.4, y),
+          Paint()
+            ..color = white
+            ..strokeWidth = 1.5
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
   /// A right shoe from above: wide at the toes, narrow at the heel.
   static final _sole = Path()
     ..moveTo(-1, -19)
@@ -618,35 +652,7 @@ class _CornersPainter extends CustomPainter {
     }
     // The player: a pair of shoes seen from above, toes to the net.
     final me = _CourtPlan.at(r, feet.now);
-    for (final side in [-1.0, 1.0]) {
-      canvas
-        ..save()
-        ..translate(me.dx + side * 11, me.dy + side * 3)
-        // Drawn as a right shoe; the left one is its mirror.
-        ..scale(side, 1)
-        ..rotate(.14)
-        ..drawPath(
-          _sole.shift(const Offset(0, 3)),
-          Paint()..color = const Color(0x66000000),
-        )
-        ..drawPath(_sole, Paint()..color = white)
-        ..drawPath(_upper, Paint()..color = const Color(0xff2f7fe8))
-        ..drawOval(
-          const Rect.fromLTRB(-4.6, 1, 4, 14.5),
-          Paint()..color = const Color(0xff0b1a30),
-        );
-      for (final y in [-8.5, -5.0, -1.5]) {
-        canvas.drawLine(
-          Offset(-3.4, y),
-          Offset(3.4, y),
-          Paint()
-            ..color = white
-            ..strokeWidth = 1.5
-            ..strokeCap = StrokeCap.round,
-        );
-      }
-      canvas.restore();
-    }
+    drawShoes(canvas, me);
     if (feet.t < 0) return;
     final at = _CourtPlan.at(r, _CourtPlan.spots[feet.spot]);
     final left = 1 - (feet.t / feet.life).clamp(0.0, 1.0);
@@ -667,19 +673,15 @@ class _CornersPainter extends CustomPainter {
           )!,
       );
     // It comes down as the ring closes.
-    _RangePainter._shuttle(
-      canvas,
-      at + const Offset(-2, 8),
-      pi * .42,
-      11 + 5 * left,
-    );
+    _drawShuttle(canvas, at + const Offset(-2, 8), pi * .42, 11 + 5 * left);
   }
 
   @override
   bool shouldRepaint(_CornersPainter old) => old.feet != feet;
 }
 
-/// Gear pairs: twelve cards, shown for a moment, then turned over.
+/// Gear pairs: twelve cards, shown for a moment, turned over, and a few of
+/// them moved about. One round a day.
 class _PairsGame extends _MiniPage {
   const _PairsGame(super.menu);
   @override
@@ -692,14 +694,45 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
   /// The gear on each card, as category and finish.
   List<(String, Finish)> cards = [];
   final open = <int>{}, found = <int>{};
-  int wrong = 0;
+
+  /// The turns taken: whether each found a pair. A pair pays a dollar, a
+  /// mistake costs nothing but the turn.
+  final turns = <bool>[];
+  int before = 0;
+
+  /// Seconds to find the six pairs, and the turns there are for it: all can
+  /// be found with up to four mistakes.
+  static const limit = 30, chances = 10;
+
+  /// How many times two cards change places once they lie face down: a photo
+  /// of the open cards is then wrong, while eyes that follow still know.
+  static const swaps = 3;
+  static const _deal = Duration(milliseconds: 760),
+      _show = Duration(milliseconds: 2400),
+      _down = Duration(milliseconds: 420),
+      _slide = Duration(milliseconds: 560);
+
+  /// The day whose round this is; null until it starts.
+  String? day;
+  bool starting = false, dealing = false, peek = false;
+
+  /// Where each card lies, and the two on the move.
+  List<int> place = [];
+  Set<int> moving = {};
+  late final menu = widget.menu;
 
   /// While the cards are shown, or two that differ lie open.
   bool wait = true;
-  Timer? timer;
+  Timer? timer, countdown;
+
+  /// The clock of the phone at the end of the round. It is set before the
+  /// cards are turned down and runs on while the app is away, so there is no
+  /// time to look at a screenshot of them.
+  DateTime? end;
+  final left = ValueNotifier(limit + .0);
 
   @override
-  MiniGame get game => MiniGame.pairs;
+  MiniGame get game => MiniGame.gear;
   @override
   String get title => 'Gear pairs';
   @override
@@ -707,11 +740,25 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
   @override
   Color get color => const Color(0xff8b46f0);
 
-  /// Two mistakes are free, each more costs two points.
   @override
-  int get score => found.length < cards.length
-      ? (game.perfect * found.length / 12).floor()
-      : max(4, game.perfect - 2 * max(0, wrong - 2));
+  int get score => found.length ~/ 2;
+
+  @override
+  bool get once => true;
+  @override
+  int get bestBefore => before;
+  @override
+  Future<void> save(int won) => season.payGear(day!, won);
+
+  /// Whether every pair is found or every turn taken.
+  bool get done => score == game.perfect || turns.length == chances;
+
+  @override
+  String get ending => score == 0
+      ? 'Game over'
+      : !done
+      ? "Time's up!"
+      : super.ending;
 
   @override
   void initState() {
@@ -723,6 +770,18 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
   @override
   void dispose() {
     timer?.cancel();
+    countdown?.cancel();
+    // Leaving ends the round with what it has brought so far.
+    if (day case final day? when !over) {
+      _settle();
+      final won = score;
+      Future.microtask(
+        () => menu.mounted
+            ? menu.change(() => menu.current!.payGear(day, won))
+            : null,
+      );
+    }
+    left.dispose();
     sounds.dispose();
     super.dispose();
   }
@@ -743,15 +802,104 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     cards = [...gear, ...gear]..shuffle(dice);
     open.clear();
     found.clear();
-    wrong = 0;
+    turns.clear();
     wait = true;
-    timer?.cancel();
-    timer = Timer(const Duration(milliseconds: 2400), () {
-      if (mounted) setState(() => wait = false);
+    place = [for (var i = 0; i < cards.length; i++) i];
+  }
+
+  Future<void> _start() async {
+    if (starting || day != null) return;
+    starting = true;
+    before = season.bestEver(game);
+    final today = season.today;
+    await menu.change(() => season.startGear(today));
+    starting = false;
+    if (!mounted || menu.error != null) return;
+    setState(() {
+      day = today;
+      dealing = true;
+    });
+    HapticFeedback.mediumImpact();
+    play(CourtClip.tap, .8);
+    end = Rewards.clock().add(
+      _deal + _show + _down + _slide * swaps + const Duration(seconds: limit),
+    );
+    countdown = Timer.periodic(const Duration(milliseconds: 100), _count);
+    timer = Timer(_deal, _reveal);
+  }
+
+  void _reveal() {
+    if (!mounted) return;
+    setState(() {
+      dealing = false;
+      peek = true;
+    });
+    timer = Timer(_show, () {
+      if (!mounted) return;
+      setState(() => peek = false);
+      // Six cards of which no two alike change places.
+      final order = [for (var i = 0; i < cards.length; i++) i]..shuffle(dice);
+      final pairs = <(int, int)>[];
+      while (pairs.length < swaps) {
+        final a = order.removeLast();
+        final b = order.lastWhere((b) => cards[b] != cards[a]);
+        order.remove(b);
+        pairs.add((a, b));
+      }
+      timer = Timer(_down, () => _swap(pairs));
     });
   }
 
-  bool get _peek => wait && open.isEmpty && found.isEmpty;
+  void _swap(List<(int, int)> pairs) {
+    if (!mounted) return;
+    setState(() {
+      if (pairs.isEmpty) {
+        moving = {};
+        wait = false;
+        return;
+      }
+      final (a, b) = pairs.removeLast();
+      moving = {a, b};
+      final from = place[a];
+      place[a] = place[b];
+      place[b] = from;
+    });
+    if (wait) {
+      play(CourtClip.tap, .8);
+      timer = Timer(_slide, () => _swap(pairs));
+    }
+  }
+
+  void _count(Timer _) {
+    final before = left.value.ceil();
+    left.value = (end!.difference(Rewards.clock()).inMilliseconds / 1000).clamp(
+      0.0,
+      limit + .0,
+    );
+    if (left.value == 0) {
+      _lose();
+    } else if (left.value.ceil() < before && before <= 6) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  /// Counts the two open cards, if there are two.
+  void _settle() {
+    if (open.length < 2) return;
+    final same = cards[open.first] == cards[open.last];
+    turns.add(same);
+    if (same) found.addAll(open);
+    open.clear();
+  }
+
+  void _lose() {
+    timer?.cancel();
+    countdown?.cancel();
+    HapticFeedback.heavyImpact();
+    play(CourtClip.sigh);
+    _settle();
+    finish();
+  }
 
   void _turn(int i) {
     if (wait || over || open.contains(i) || found.contains(i)) return;
@@ -764,17 +912,16 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     timer = Timer(Duration(milliseconds: same ? 380 : 850), () {
       if (!mounted) return;
       setState(() {
-        if (same) {
-          found.addAll(open);
-          HapticFeedback.mediumImpact();
-          play(CourtClip.drive, .8);
-        } else {
-          wrong++;
-        }
-        open.clear();
-        wait = false;
+        _settle();
+        wait = done;
       });
-      if (found.length == cards.length) {
+      if (same) {
+        HapticFeedback.mediumImpact();
+        play(CourtClip.drive, .8);
+        menu.change(() => season.payGear(day!, score));
+      }
+      if (done) {
+        countdown?.cancel();
         timer = Timer(const Duration(milliseconds: 600), finish);
       }
     });
@@ -796,67 +943,370 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
       right: 40,
       top: 58,
       bottom: 24,
-      child: Column(
-        spacing: 9,
-        children: [
-          for (var row = 0; row < 2; row++)
-            Expanded(
-              child: Row(
-                spacing: 9,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = row * 6; i < row * 6 + 6; i++)
-                    Expanded(
+      child: LayoutBuilder(
+        builder: (_, box) {
+          final w = (box.maxWidth - 5 * 9) / 6, h = (box.maxHeight - 9) / 2;
+          // Until the start the cards are a fan held in the hand.
+          final held = day == null;
+          double lean(int i) => (i - (cards.length - 1) / 2) * .108;
+          Offset at(int i) => held
+              ? Offset(
+                  box.maxWidth / 2 + 330 * sin(lean(i)) - w / 2,
+                  box.maxHeight * .30 + 330 * (1 - cos(lean(i))) - h / 2,
+                )
+              : Offset(place[i] % 6 * (w + 9), place[i] ~/ 6 * (h + 9));
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Cards on the move pass over the others.
+              for (final i in [
+                for (var i = 0; i < cards.length; i++)
+                  if (!moving.contains(i)) i,
+                ...moving,
+              ])
+                AnimatedPositioned(
+                  key: ValueKey(i),
+                  // Dealt one after the other.
+                  duration: dealing
+                      ? Duration(milliseconds: 300 + 34 * i)
+                      : _slide * .85,
+                  curve: dealing ? Curves.easeOutCubic : Curves.easeInOutCubic,
+                  left: at(i).dx,
+                  top: at(i).dy,
+                  width: w,
+                  height: h,
+                  child: AnimatedScale(
+                    scale: moving.contains(i) ? 1.07 : 1,
+                    duration: const Duration(milliseconds: 160),
+                    child: AnimatedRotation(
+                      turns: held ? lean(i) / (2 * pi) : 0,
+                      duration: Duration(milliseconds: 300 + 34 * i),
+                      curve: Curves.easeOutCubic,
                       child: _GearCard(
-                        key: ValueKey(i),
                         gear: cards[i],
-                        up: _peek || open.contains(i) || found.contains(i),
+                        up: peek || open.contains(i) || found.contains(i),
                         found: found.contains(i),
-                        onTap: () => _turn(i),
+                        onTap: () => held ? _start() : _turn(i),
                       ),
                     ),
-                ],
+                  ),
+                ),
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, k) => FadeTransition(
+                    opacity: k,
+                    child: ScaleTransition(
+                      scale: Tween(begin: 1.25, end: 1.0).animate(k),
+                      child: child,
+                    ),
+                  ),
+                  child: held
+                      ? Align(
+                          alignment: const Alignment(0, .62),
+                          child: _StartCard(_start),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     ),
     if (!over) ...[
-      Positioned(
-        left: 26,
-        top: 62,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${found.length ~/ 2} / 6', style: _sport(40)),
-            _T('Pairs found', style: _sport(12, _muted)),
-            const SizedBox(height: 16),
-            Text(
-              '$wrong',
-              style: _sport(26, wrong > 2 ? const Color(0xffff9d5c) : white),
-            ),
-            _T('Mistakes', style: _sport(12, _muted)),
-          ],
-        ),
-      ),
+      Positioned(left: 26, top: 58, width: 136, child: _status()),
       Positioned(
         left: 26,
         bottom: 26,
         width: 146,
         child: _T(
-          _peek ? 'Remember the cards!' : 'Two mistakes are free.',
-          maxLines: 3,
-          style: _sport(13, _peek ? lime : _ice),
+          day == null
+              ? 'One round a day'
+              : peek || dealing
+              ? 'Remember the cards!'
+              : moving.isNotEmpty
+              ? 'Watch them move!'
+              : r'Each pair: +$1',
+          maxLines: 2,
+          style: _sport(13, peek || dealing || moving.isNotEmpty ? lime : _ice),
         ),
       ),
     ],
   ]);
+
+  /// The time left, the money won, and a slot for each turn.
+  Widget _status() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ValueListenableBuilder(
+        valueListenable: left,
+        builder: (_, seconds, _) {
+          final color = seconds > 10
+              ? white
+              : seconds > 5
+              ? _gold
+              : const Color(0xffff5b4a);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 5,
+            children: [
+              Row(
+                spacing: 7,
+                children: [
+                  Icon(Icons.timer_outlined, size: 30, color: color),
+                  Text('${seconds.ceil()}', style: _sport(46, color)),
+                ],
+              ),
+              SizedBox(
+                height: 7,
+                child: DecoratedBox(
+                  decoration: const ShapeDecoration(
+                    shape: _Lean(),
+                    color: Color(0x33ffffff),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: seconds / limit,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: const _Lean(),
+                          color: seconds > 10 ? lime : color,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 14),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          // Each dollar won makes the sum jump.
+          TweenAnimationBuilder(
+            key: ValueKey(score),
+            tween: Tween(begin: score == 0 ? 1.0 : 1.45, end: 1.0),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOut,
+            builder: (_, k, child) => Transform.scale(
+              scale: k,
+              alignment: Alignment.bottomLeft,
+              child: child,
+            ),
+            child: Text(usd(score), style: _sport(36, lime)),
+          ),
+          Text(' / ${usd(game.perfect)}', style: _sport(17, _muted)),
+        ],
+      ),
+      const SizedBox(height: 10),
+      // Two rows of five.
+      SizedBox(
+        width: 130,
+        child: Wrap(
+          spacing: 7,
+          runSpacing: 5,
+          children: [for (var i = 0; i < chances; i++) _turnSlot(i)],
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        _tr('{n} turns left').replaceFirst('{n}', '${chances - turns.length}'),
+        style: _sport(12, _muted),
+      ),
+    ],
+  );
+
+  Widget _turnSlot(int i) {
+    const lost = Color(0xffff5b4a);
+    final hit = i < turns.length ? turns[i] : null;
+    return Container(
+      width: 19,
+      height: 17,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        shape: _Lean(
+          side: BorderSide(
+            color: switch (hit) {
+              true => lime,
+              false => lost,
+              null when i == turns.length => lime,
+              null => const Color(0x809fb6d8),
+            },
+          ),
+        ),
+        color: switch (hit) {
+          true => lime,
+          false => lost,
+          null => const Color(0x66060d18),
+        },
+      ),
+      child: hit == null
+          ? null
+          : Icon(
+              hit ? Icons.check_rounded : Icons.close_rounded,
+              size: 12,
+              color: hit ? navy : white,
+            ),
+    );
+  }
+}
+
+/// The card in front of the fan that starts the round. It belongs to the pack:
+/// the same cut corners and stripes, in the dark with a lime edge.
+class _StartCard extends StatefulWidget {
+  const _StartCard(this.onTap);
+  final VoidCallback onTap;
+  static const size = Size(136, 184);
+
+  @override
+  State<_StartCard> createState() => _StartCardState();
+}
+
+class _StartCardState extends State<_StartCard> {
+  bool pressed = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: _tr('Start'),
+    excludeSemantics: true,
+    child: GestureDetector(
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => pressed = true),
+      onTapUp: (_) => setState(() => pressed = false),
+      onTapCancel: () => setState(() => pressed = false),
+      child: AnimatedScale(
+        scale: pressed ? .94 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: SizedBox.fromSize(
+          size: _StartCard.size,
+          child: CustomPaint(
+            painter: const _StartCardPainter(),
+            child: Align(
+              alignment: const Alignment(0, .74),
+              child: SizedBox(
+                width: _StartCard.size.width - 46,
+                height: 30,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_caps(context, 'Start'), style: _sport(24)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _StartCardPainter extends CustomPainter {
+  const _StartCardPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size, card = _CardBack.shape(r);
+    canvas
+      ..drawPath(
+        card.shift(const Offset(0, 8)),
+        Paint()
+          ..color = const Color(0xcc05010f)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+      )
+      ..drawPath(
+        card,
+        Paint()
+          ..color = lime.withAlpha(120)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+      )
+      ..drawPath(
+        card,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            r.topLeft,
+            r.bottomRight,
+            const [Color(0xff4a2596), Color(0xff1d0d45), Color(0xff0f0626)],
+            const [0, .55, 1],
+          ),
+      )
+      ..save()
+      ..clipPath(card);
+    for (var i = 0; i < 4; i++) {
+      final y = r.height * (.30 + i * .24);
+      canvas.drawPath(
+        Path()..addPolygon([
+          Offset(0, y), Offset(r.center.dx, y - r.height * .2), //
+          Offset(r.right, y), Offset(r.right, y + r.height * .08),
+          Offset(r.center.dx, y - r.height * .12),
+          Offset(0, y + r.height * .08),
+        ], true),
+        Paint()..color = const Color(0x24a06bff),
+      );
+    }
+    canvas.restore();
+
+    // The play mark, cut in facets like the blades of the brand mark.
+    const u = 31.0;
+    final at = Offset(size.width / 2 - u * .28, size.height * .40);
+    final top = at + const Offset(-u * .62, -u),
+        tip = at + const Offset(u * 1.18, 0),
+        low = at + const Offset(-u * .62, u),
+        heart = at + const Offset(-u * .10, u * .10);
+    final whole = Path()..addPolygon([top, tip, low], true);
+    canvas.drawPath(
+      whole.shift(const Offset(0, 4)),
+      Paint()
+        ..color = const Color(0xb3000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+    // One colour under all, so no seam shows between the facets.
+    canvas.drawPath(whole, Paint()..color = lime);
+    for (final (a, b, color) in [
+      (top, tip, const Color(0xffefffa8)),
+      (tip, low, const Color(0xff9fcb1c)),
+    ]) {
+      canvas.drawPath(
+        Path()..addPolygon([a, b, heart], true),
+        Paint()..color = color,
+      );
+    }
+
+    canvas
+      ..drawPath(
+        card,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round
+          ..shader = ui.Gradient.linear(
+            r.topLeft,
+            r.bottomRight,
+            const [Color(0xfff6ffc9), lime, Color(0xff86ad17)],
+            const [0, .45, 1],
+          ),
+      )
+      ..drawPath(
+        _CardBack.shape(r.deflate(5.5)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0x40d5ff45),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_StartCardPainter old) => false;
 }
 
 /// A card that turns over on its upright axis.
 class _GearCard extends StatelessWidget {
   const _GearCard({
-    super.key,
     required this.gear,
     required this.up,
     required this.found,

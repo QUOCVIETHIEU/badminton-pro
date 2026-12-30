@@ -71,6 +71,7 @@ extension _Shop on _CareerMenuState {
                         ),
                         _cta(
                           'Clear filters',
+                          Icons.filter_alt_off_rounded,
                           () => _filter(const _ShopFilter()),
                         ),
                       ],
@@ -132,14 +133,28 @@ extension _Shop on _CareerMenuState {
       onPressed: idle ? null : () => _acquire(s, item),
       // One line always: a long price shrinks instead of wrapping.
       child: _fit(
-        _T(
-          wearing
-              ? 'Equipped'
-              : buy
-              ? 'Buy  ${usd(item.numAt('price'))}'
-              : extra
-              ? _accessoryAct(s, item)
-              : 'Equip',
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(
+              wearing
+                  ? Icons.check_rounded
+                  : buy
+                  ? Icons.shopping_bag_rounded
+                  : Icons.swap_horiz_rounded,
+              size: 16,
+            ),
+            _T(
+              wearing
+                  ? 'Equipped'
+                  : buy
+                  ? 'Buy  ${usd(item.numAt('price'))}'
+                  : extra
+                  ? _accessoryAct(s, item)
+                  : 'Equip',
+            ),
+          ],
         ),
       ),
     );

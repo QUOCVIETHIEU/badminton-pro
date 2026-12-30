@@ -728,7 +728,9 @@ class MatchControls extends StatelessWidget {
       final stackTrick =
           bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
       final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
-      final boardWidth = g is _Practice ? 258.0 : MatchScoreboard.widthFor(g);
+      final boardWidth = g is _Feed
+          ? g.panelWidth
+          : MatchScoreboard.widthFor(g);
       final panelWidth = min(boardWidth * hudScale, bounds.maxWidth * .36);
       final panelHeight = MatchScoreboard.height * panelWidth / boardWidth;
       final drinkHeight = max(44.0, 40 * hudScale);
@@ -848,8 +850,8 @@ class MatchControls extends StatelessWidget {
             ? '2× Clear'
             : '2× Drop',
         selected: !g.trickQueued && g.queued == s,
-        hint: g is _Practice
-            ? g.canReturn && g.drill.shot == s
+        hint: g is _Feed
+            ? g.canReturn && g.wants(s)
             : s == Shot.smash && g.smashReady,
       );
       return Stack(
@@ -872,7 +874,7 @@ class MatchControls extends StatelessWidget {
             child: IgnorePointer(
               ignoring: g is! _CareerMatch,
               child: FittedBox(
-                child: g is _Practice
+                child: g is _Feed
                     ? g.panel
                     : _Kept(
                         (
@@ -902,7 +904,7 @@ class MatchControls extends StatelessWidget {
               ),
             ),
           ),
-          if (g.phase != Phase.over && g is! _CareerMatch && g is! _Practice)
+          if (g.phase != Phase.over && g is! _CareerMatch && g is! _Feed)
             Positioned(
               top: drinkTop,
               left: 0,
@@ -915,7 +917,7 @@ class MatchControls extends StatelessWidget {
                 g.bottleRecovery,
               ), _drinkButton),
             ),
-          if (g is! _Practice && (g.live || g.phase == Phase.point))
+          if (g is! _Feed && (g.live || g.phase == Phase.point))
             Positioned(
               top: drinkTop + drinkHeight + 3,
               left: 0,
@@ -1017,7 +1019,7 @@ class MatchControls extends StatelessWidget {
                 selected: g.trickQueued,
                 hint: !g.trickQueued,
               ),
-            if ((g is! _Practice || g.drill == _Drill.smash) &&
+            if ((g is! _Feed || g.wants(Shot.smash)) &&
                 g.smashReady &&
                 !(showTrick && stackTrick))
               Positioned(

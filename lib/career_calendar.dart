@@ -1615,13 +1615,20 @@ Future<void> _showGearNeed(
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: 142,
+                width: 156,
                 height: 34,
                 child: wearing
-                    ? const _QuietButton('Equipped', null)
+                    ? const _QuietButton(
+                        'Equipped',
+                        null,
+                        icon: Icons.check_rounded,
+                      )
                     : has || s.money >= price
                     ? _ConfirmButton(
                         label: has ? 'Equip' : 'Buy  ${usd(price)}',
+                        icon: has
+                            ? Icons.swap_horiz_rounded
+                            : Icons.shopping_bag_rounded,
                         color: lime,
                         text: navy,
                         onTap: () => menu._acquire(s, item, before: close),
@@ -1629,6 +1636,7 @@ Future<void> _showGearNeed(
                     : _QuietButton(
                         'Buy  ${usd(price)}',
                         () => menu._acquire(s, item, before: close),
+                        icon: Icons.shopping_bag_rounded,
                       ),
               ),
             ],

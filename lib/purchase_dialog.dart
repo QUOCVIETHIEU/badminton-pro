@@ -249,7 +249,8 @@ class _PurchaseDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!short) ...[
-                TextButton(
+                TextButton.icon(
+                  icon: const Icon(Icons.close_rounded, size: 17),
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xffc9ced8),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -257,19 +258,20 @@ class _PurchaseDialog extends StatelessWidget {
                     textStyle: _sport(13),
                   ),
                   onPressed: () => Navigator.pop(context, false),
-                  child: const _T('Not now'),
+                  label: const _T('Not now'),
                 ),
                 const SizedBox(width: 8),
               ],
               Expanded(
                 child: short
-                    ? FilledButton(
+                    ? FilledButton.icon(
+                        icon: const Icon(Icons.check_rounded, size: 19),
                         style: _classButton(tier, shape: const _Lean())
                             .copyWith(
                               textStyle: WidgetStatePropertyAll(_sport(15)),
                             ),
                         onPressed: () => Navigator.pop(context, false),
-                        child: _fit(const _T('Got it')),
+                        label: _fit(const _T('Got it')),
                       )
                     : _PrimeButton(
                         recolour

@@ -180,6 +180,7 @@ class _OnlineCaseState extends State<_OnlineCase>
                           ? _ConfirmButton(
                               label: 'Find opponent',
                               icon: Icons.person_search_rounded,
+                              arrow: false,
                               color: lime,
                               text: navy,
                               onTap: () => setState(() => asked = true),

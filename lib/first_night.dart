@@ -26,22 +26,72 @@ enum _Drill {
   final int target;
 }
 
-class _Practice extends Match {
-  _Practice(this.owner, this.drill, super.sound, this.weekly, this.updated) {
+/// The bot serves, the player answers, and the landing is what counts: no
+/// points are played. Used by the drills and by the target game.
+abstract class _Feed extends Match {
+  _Feed(this.owner, super.sound) {
     me.leftHanded = owner.leftHanded;
     serving = false;
+  }
+  final Season owner;
+  late final outfit = _outfit(owner);
+  late final _coach = _plainKit(owner.p.str('nation'), against: outfit['Kit']);
+  @override
+  Outfit outfitOf(Player p) => p.dir == 1 ? outfit : _coach;
+  @override
+  bool isWoman(Player p) => owner.woman;
+  @override
+  Shot? get requested => receiver == me ? super.requested : null;
+  @override
+  void _offerTrick(Flight f) {}
+
+  /// What stands in place of the scoreboard, and how wide it is.
+  Widget get panel;
+  double get panelWidth => 258;
+
+  /// Whether the button of [s] lights up as the one to press.
+  bool wants(Shot s);
+
+  /// Draws on the mat, below the players and the net.
+  void paintFloor(Arena on);
+
+  /// Sets up the next serve.
+  void feed();
+
+  /// Seconds before a serve and after a landing, and whether another comes.
+  double get before => 1.05;
+  double get after => 1.25;
+  bool get another;
+
+  @override
+  void tick(double dt) {
+    if (paused) return;
+    if (phase == Phase.point) {
+      clock += dt;
+      elapsed += dt;
+      for (final p in players) {
+        p.slowDown(dt);
+      }
+      ball = flight!.afterLanding(min(.75, elapsed));
+      if (elapsed >= after && another) feed();
+      return;
+    }
+    if (phase == Phase.ready && pendingServe == null && elapsed >= before) {
+      pendingServe = Shot.clear;
+    }
+    super.tick(dt);
+  }
+}
+
+class _Practice extends _Feed {
+  _Practice(super.owner, this.drill, super.sound, this.weekly, this.updated) {
     marks = (weekly ? owner.training : owner.practice)[drill.name] ?? '';
     if (marks.length == 5) marks = '';
     feed();
   }
   final bool weekly;
   final VoidCallback updated;
-  final Season owner;
   final _Drill drill;
-  late final outfit = _outfit(owner);
-  late final _coach = _plainKit(owner.p.str('nation'), against: outfit['Kit']);
-  @override
-  Outfit outfitOf(Player p) => p.dir == 1 ? outfit : _coach;
   String marks = '';
   int get correct => '1'.allMatches(marks).length;
   bool get done => marks.length == 5;
@@ -52,14 +102,32 @@ class _Practice extends Match {
   @override
   int get side => marks.length.isEven ? 1 : -1;
   @override
-  bool isWoman(Player p) => owner.woman;
-  @override
-  Shot? get requested => receiver == me ? super.requested : null;
-  @override
   bool get canBuffer => phase == Phase.ready && super.canBuffer;
   @override
-  void _offerTrick(Flight f) {}
+  bool get another => !done && !saving && failure == null;
+  @override
+  bool wants(Shot s) => drill.shot == s;
 
+  @override
+  void paintFloor(Arena on) {
+    if (drill != _Drill.smash) {
+      final clear = drill == _Drill.clear;
+      final y = clear ? 5.2 : 1.98;
+      on.quad(-2.59, y, 2.59, clear ? 6.7 : 0, lime.withAlpha(48));
+      on.line(on.project(P(-2.59, y)), on.project(P(2.59, y)), lime, 1.5);
+    }
+    if (phase == Phase.point) {
+      final o = on.project(flight!.to.flat);
+      on.c.drawCircle(o, 7, on.ink(navy));
+      on.c.drawCircle(
+        o,
+        5,
+        on.ink(marks.endsWith('1') ? lime : Colors.orangeAccent),
+      );
+    }
+  }
+
+  @override
   void feed() {
     setup();
     validStroke = false;
@@ -128,24 +196,6 @@ class _Practice extends Match {
   }
 
   @override
-  void tick(double dt) {
-    if (paused) return;
-    if (phase == Phase.point) {
-      clock += dt;
-      elapsed += dt;
-      for (final p in players) {
-        p.slowDown(dt);
-      }
-      ball = flight!.afterLanding(min(.75, elapsed));
-      if (elapsed >= 1.25 && !done && !saving && failure == null) feed();
-      return;
-    }
-    if (phase == Phase.ready && pendingServe == null && elapsed >= 1.05) {
-      pendingServe = Shot.clear;
-    }
-    super.tick(dt);
-  }
-
   Widget get panel => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     decoration: BoxDecoration(

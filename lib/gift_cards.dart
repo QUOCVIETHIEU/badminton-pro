@@ -210,9 +210,11 @@ class _Arcade extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 9,
-              height: 36,
-              child: Center(child: SizedBox(width: 122, child: button)),
+              bottom: 13,
+              height: 27,
+              child: Center(
+                child: SizedBox(width: 130, height: 27, child: button),
+              ),
             ),
           ],
         );

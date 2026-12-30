@@ -42,27 +42,32 @@ Widget _box(
     children: children,
   ),
 );
-Widget _cta(String title, VoidCallback? action, {bool primary = true}) =>
-    FilledButton(
-      style: FilledButton.styleFrom(
-        shape: _cut,
-        elevation: primary ? 5 : 2,
-        shadowColor: primary ? lime.withAlpha(96) : Colors.black54,
-        side: BorderSide(
-          color: primary ? const Color(0xffefffb4) : const Color(0xff377292),
-        ),
-        backgroundColor: primary ? lime : const Color(0xff24445e),
-        foregroundColor: primary ? navy : white,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 19),
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-          fontSize: 14,
-        ),
-      ),
-      onPressed: action,
-      child: _T(title, textAlign: TextAlign.center),
-    );
+Widget _cta(
+  String title,
+  IconData icon,
+  VoidCallback? action, {
+  bool primary = true,
+}) => FilledButton.icon(
+  style: FilledButton.styleFrom(
+    shape: _cut,
+    elevation: primary ? 5 : 2,
+    shadowColor: primary ? lime.withAlpha(96) : Colors.black54,
+    side: BorderSide(
+      color: primary ? const Color(0xffefffb4) : const Color(0xff377292),
+    ),
+    backgroundColor: primary ? lime : const Color(0xff24445e),
+    foregroundColor: primary ? navy : white,
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 19),
+    textStyle: const TextStyle(
+      fontWeight: FontWeight.w900,
+      fontStyle: FontStyle.italic,
+      fontSize: 14,
+    ),
+  ),
+  onPressed: action,
+  icon: Icon(icon, size: 19),
+  label: _T(title, textAlign: TextAlign.center),
+);
 
 class CareerMenu extends StatefulWidget {
   const CareerMenu({super.key});
@@ -633,7 +638,8 @@ class _CareerMenuState extends State<CareerMenu> {
                         MaterialBanner(
                           content: _T(error!, maxLines: 2),
                           actions: [
-                            TextButton(
+                            TextButton.icon(
+                              icon: const Icon(Icons.refresh_rounded),
                               onPressed: () => run(() async {
                                 if (current != null) {
                                   await read(current!.id);
@@ -641,7 +647,7 @@ class _CareerMenuState extends State<CareerMenu> {
                                   await _openCareer();
                                 }
                               }),
-                              child: const _T('Retry'),
+                              label: const _T('Retry'),
                             ),
                           ],
                         ),
@@ -1176,6 +1182,7 @@ class _CareerMenuState extends State<CareerMenu> {
           if (slots.length == 1) _playerName(slots.single.str('display_name')),
           _cta(
             "Continue   ·   Week ${slots[slotIndex]['week_no']}",
+            Icons.play_arrow_rounded,
             () => run(() => read(slots[slotIndex].str('id'))),
           ),
         ]),
