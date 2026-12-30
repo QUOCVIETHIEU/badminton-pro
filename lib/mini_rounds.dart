@@ -178,7 +178,23 @@ class _SmashGameState extends State<_SmashGame>
       ),
     ),
     if (!over) ...[
-      board(slots(marks, smashes, 4)),
+      board(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            slots(marks, smashes, 4),
+            if (top > 0)
+              Row(
+                spacing: 8,
+                children: [
+                  _T('Fastest', style: _sport(12, _muted)),
+                  Text('$top km/h', style: _sport(18, _gold)),
+                ],
+              ),
+          ],
+        ),
+      ),
       if (marks.isEmpty) hint('Tap when the shuttle meets the lime line.'),
       if (drop.speed case final int speed)
         Positioned(
@@ -203,19 +219,6 @@ class _SmashGameState extends State<_SmashGame>
           onTap: _strike,
         ),
       ),
-      if (top > 0)
-        Positioned(
-          // Under the score, away from the flight of the shuttle.
-          left: 36,
-          top: 128,
-          child: Row(
-            spacing: 8,
-            children: [
-              _T('Fastest', style: _sport(12, _muted)),
-              Text('$top km/h', style: _sport(18, _gold)),
-            ],
-          ),
-        ),
     ],
   ]);
 }

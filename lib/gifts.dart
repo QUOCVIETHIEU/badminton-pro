@@ -63,7 +63,7 @@ class _GiftCase extends StatefulWidget {
 }
 
 class _GiftCaseState extends State<_GiftCase> {
-  static const height = 372.0;
+  static const height = 398.0;
 
   /// What was just taken, shown until the page closes.
   (int, int)? got;
@@ -108,15 +108,16 @@ class _GiftCaseState extends State<_GiftCase> {
                   const SizedBox(width: 98),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: SizedBox(
                   height: _GiftRoute.height,
-                  child: _GiftRoute(s),
+                  child: _GiftRoute(s, onDrink: (id) => _look(s, id)),
                 ),
               ),
-              const SizedBox(height: 10),
+              // Clear air between the week and today.
+              const SizedBox(height: 32),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -127,13 +128,22 @@ class _GiftCaseState extends State<_GiftCase> {
                       Expanded(flex: 30, child: _tasks(s)),
                       Expanded(flex: 25, child: _game(s)),
                       Expanded(
-                        flex: 22,
+                        flex: 19,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(child: _ad()),
-                            const SizedBox(height: 8),
-                            SizedBox(height: 50, child: _claim(s, tone)),
+                            // Apart: the screen and the gift are two things.
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              height: 69,
+                              child: FittedBox(
+                                child: SizedBox.fromSize(
+                                  size: _GiftBox.size,
+                                  child: _claim(s),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -148,32 +158,30 @@ class _GiftCaseState extends State<_GiftCase> {
     },
   );
 
-  Widget _claim(Season s, _Tone tone) {
+  /// Opens the Store's own view of a drink: what it does and how to use it.
+  Future<void> _look(Season s, String id) async {
+    await widget.menu._tryItem(s, s.items.firstWhere((i) => i['id'] == id));
+    // One may have been bought there.
+    if (mounted) setState(() {});
+  }
+
+  Widget _claim(Season s) {
     if (s.giftsReady.isNotEmpty) {
       final (cash, drinks) = s.giftsWorth;
-      return _ConfirmButton(
-        label:
-            '${_tr('Take gifts')}${cash > 0 ? '  +${usd(cash)}' : ''}'
-            '${cash == 0 && drinks.isNotEmpty ? '  ×${drinks.length}' : ''}',
-        icon: Icons.redeem_rounded,
-        color: lime,
-        text: navy,
+      return _GiftBox(
+        label: _tr('Take gifts'),
+        worth: cash > 0
+            ? '+${usd(cash)}'
+            : drinks.isNotEmpty
+            ? '×${drinks.length}'
+            : '',
         onTap: () => _take(s),
       );
     }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.only(left: 12),
-        child: _T(
-          got == null || got!.$1 == 0
-              ? 'All taken. Come back tomorrow!'
-              : '${_tr('Received')} +${usd(got!.$1)}',
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          style: _sport(got == null ? 13 : 17, got == null ? _ice : lime),
-        ),
-      ),
-    );
+    final cash = got?.$1 ?? 0;
+    return cash == 0
+        ? _GiftBox(label: _tr('All taken. Come back tomorrow!'))
+        : _GiftBox(label: _tr('Received'), worth: '+${usd(cash)}');
   }
 
   Widget _tasks(Season s) {
@@ -197,10 +205,24 @@ class _GiftCaseState extends State<_GiftCase> {
             taken
                 ? _T('Taken', style: _sport(11, _muted))
                 : gift.drink != null
-                ? SizedBox(
-                    width: 30,
-                    height: 26,
-                    child: _DrinkArt(s, gift.drink!),
+                ? GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _look(s, gift.drink!),
+                    child: Row(
+                      spacing: 4,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 28,
+                          child: _DrinkArt(s, gift.drink!),
+                        ),
+                        Text(
+                          _drinkName(s, gift.drink!),
+                          style: _sport(13, done ? lime : _gold),
+                        ),
+                        const _InfoMark(),
+                      ],
+                    ),
                   )
                 : Text(
                     '+${usd(gift.cash)}',
@@ -218,7 +240,7 @@ class _GiftCaseState extends State<_GiftCase> {
           row('match', 'Play an event match'),
           row('win', 'Win an event match'),
           row('game', 'Play a mini game'),
-          row('all', 'Finish all three'),
+          row('all', 'All three'),
         ],
       ),
     );
@@ -253,10 +275,10 @@ class _GiftCaseState extends State<_GiftCase> {
       children: [
         const Icon(
           Icons.smart_display_rounded,
-          size: 32,
+          size: 26,
           color: Color(0xffc0a4ff),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -264,9 +286,9 @@ class _GiftCaseState extends State<_GiftCase> {
             children: [
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: _T('Watch an ad', maxLines: 1, style: _sport(15)),
+                child: _T('Watch an ad', maxLines: 1, style: _sport(13.5)),
               ),
-              _T('Coming soon', style: _sport(11.5, _muted)),
+              _T('Coming soon', style: _sport(11, _muted)),
             ],
           ),
         ),
@@ -344,8 +366,11 @@ class _GiftPanel extends StatelessWidget {
 /// The week of gifts as a route on a map: a line winds from stop to stop,
 /// whole and lime as far as the player has come, broken after that. Each stop is a round sign with its gift.
 class _GiftRoute extends StatelessWidget {
-  const _GiftRoute(this.season);
+  const _GiftRoute(this.season, {required this.onDrink});
   final Season season;
+
+  /// Told which drink the player wants to know more about.
+  final ValueChanged<String> onDrink;
   static const height = 97.0;
 
   static double _radius(int n) => n == 7 ? 33 : 26;
@@ -426,30 +451,56 @@ class _GiftRoute extends StatelessWidget {
           rect: Rect.fromCircle(center: at, radius: r),
           child: const Icon(Icons.check_rounded, color: lime, size: 32),
         ),
+      if (gift.drink case final drink?) ...[
+        Positioned.fromRect(
+          // The sign and its name.
+          rect: Rect.fromLTRB(
+            at.dx - 48,
+            at.dy - r - 4,
+            at.dx + 48,
+            at.dy + r + 24,
+          ),
+          child: Semantics(
+            button: true,
+            label: _drinkName(season, drink),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onDrink(drink),
+            ),
+          ),
+        ),
+      ],
       Positioned(
-        left: at.dx - 52,
-        width: 104,
+        left: at.dx - 64,
+        width: 128,
         top: at.dy + r + 3,
         height: 20,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            spacing: 5,
-            children: [
-              Text(
-                _tr('Day {n}').replaceFirst('{n}', '$n'),
-                style: _sport(11, now ? lime : _muted),
-              ),
-              Text(
-                gift.cash > 0 ? usd(gift.cash) : '×1',
-                style: _sport(
-                  16,
-                  taken ? _muted : (now ? lime : (great ? _gold : white)),
+        // The taps go to the sign behind.
+        child: IgnorePointer(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: 5,
+              children: [
+                Text(
+                  _tr('Day {n}').replaceFirst('{n}', '$n'),
+                  style: _sport(11, now ? lime : _muted),
                 ),
-              ),
-            ],
+                Text(
+                  gift.cash > 0
+                      ? usd(gift.cash)
+                      : _drinkName(season, gift.drink!),
+                  style: _sport(
+                    16,
+                    taken ? _muted : (now ? lime : (great ? _gold : white)),
+                  ),
+                ),
+                if (gift.drink != null && !taken)
+                  _InfoMark(now ? lime : _muted),
+              ],
+            ),
           ),
         ),
       ),
@@ -575,6 +626,23 @@ class _SignPainter extends CustomPainter {
 }
 
 /// A bottle, can or pouch from the store.
+String _drinkName(Season s, String id) => s.items
+    .firstWhere((i) => i['id'] == id)
+    .str('name')
+    .split(' ')
+    .first
+    .toUpperCase();
+
+/// Says that a tap tells more.
+class _InfoMark extends StatelessWidget {
+  const _InfoMark([this.color = _muted]);
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.info_outline_rounded, size: 13, color: color);
+}
+
 class _DrinkArt extends StatelessWidget {
   const _DrinkArt(this.season, this.id);
   final Season season;

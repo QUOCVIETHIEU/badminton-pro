@@ -83,9 +83,9 @@ class _RarityBadge extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           inset,
-          size * .5,
-          size * (1.25 + .55 * _BadgePainter.blades(rank)),
-          size * .54,
+          size * .7,
+          size * (1.42 + .65 * _BadgePainter.blades(rank)),
+          size * .74,
         ),
         child: Stack(
           children: [

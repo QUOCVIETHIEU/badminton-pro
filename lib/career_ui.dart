@@ -1632,10 +1632,10 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   }
 
-  void _tryItem(Season opened, RowData item) {
+  Future<void> _tryItem(Season opened, RowData item) {
     // A colour not paid for is only tried on, and gone with the viewer.
     int? tried;
-    showDialog<void>(
+    return showDialog<void>(
       context: context,
       barrierColor: const Color(0xd9020811),
       builder: (viewer) => StatefulBuilder(

@@ -315,6 +315,14 @@ class _GearPlate extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            if (item['category'] == 'Drink') ...[
+                              const SizedBox(height: 9),
+                              _T(
+                                'In an event match, tap the bottle button to drink. It also lifts every rally until the set ends.',
+                                maxLines: 3,
+                                style: _sport(12, _ice).copyWith(height: 1.3),
+                              ),
+                            ],
                           ],
                         ),
                       ),

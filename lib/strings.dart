@@ -520,7 +520,7 @@ Today's tasks|Nhiệm vụ hôm nay
 Play an event match|Đánh một trận giải
 Win an event match|Thắng một trận giải
 Play a mini game|Chơi một mini game
-Finish all three|Xong cả ba
+All three|Xong cả ba
 Mini games|Mini game
 {n} games, prizes every day|{n} trò chơi, thưởng mỗi ngày
 Free spin waiting|Có lượt quay miễn phí
@@ -556,6 +556,7 @@ Watch an ad|Xem quảng cáo
 Coming soon|Sắp có
 Take gifts|Nhận quà
 Received|Đã nhận
+In an event match, tap the bottle button to drink. It also lifts every rally until the set ends.|Vào trận giải, bấm nút chai nước để uống. Uống xong còn khỏe hơn ở mỗi pha cầu đến hết ván.
 All taken. Come back tomorrow!|Đã nhận hết. Mai quay lại nhé!
 Taken|Đã nhận
 Set direction|Chốt hướng

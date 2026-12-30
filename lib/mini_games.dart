@@ -612,7 +612,7 @@ class _WheelPageState extends State<_WheelPage>
               child: _CaseTag(tone, 'Lucky wheel', icon: Icons.casino_rounded),
             ),
             Positioned(
-              left: 92,
+              left: 120,
               top: 40,
               bottom: 16,
               width: 330,
@@ -624,7 +624,7 @@ class _WheelPageState extends State<_WheelPage>
               ),
             ),
             Positioned(
-              left: 440,
+              left: 466,
               right: 40,
               top: 60,
               bottom: 26,
