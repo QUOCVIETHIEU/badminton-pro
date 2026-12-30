@@ -606,7 +606,9 @@ class _CareerMenuState extends State<CareerMenu> {
                                 Expanded(child: _navigation()),
                                 const SizedBox(width: 8),
                                 _moneyChip(s.money),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
+                                _giftButton(s),
+                                const SizedBox(width: 6),
                                 _headerIcon(
                                   Icons.sports_esports_rounded,
                                   _tr('Quick Match'),
@@ -1257,8 +1259,10 @@ class _CareerMenuState extends State<CareerMenu> {
         (5, 'Journal', Icons.emoji_events_rounded),
       ]);
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Always whole: on a narrow phone the four tabs shrink a little.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
       child: Row(
         spacing: 4,
         children: [

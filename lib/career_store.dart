@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
 part 'career_draw.dart';
+part 'rewards.dart';
 
 /// A number with its thousands parted, as in 1,234.
 String parted(int n) =>
@@ -298,6 +299,11 @@ class CareerStore {
             }),
           });
         }
+        // Gifts already taken stay taken.
+        await t.rawInsert(
+          "INSERT INTO journal(owner,token,week_no,kind,payload_json) SELECT ?,token,1,kind,payload_json FROM journal WHERE owner=? AND token LIKE 'gift/%'",
+          [fresh, owner],
+        );
         await t.delete('profile', where: 'id=?', whereArgs: [owner]);
       });
     } catch (_) {
@@ -720,7 +726,11 @@ class Season {
     if (!weekly && passed) mastered.add(key);
   }
 
+  /// The gifts taken and tasks done of the last days: see [Rewards].
+  final gifts = <String, RowData>{};
+
   Future<void> read() async {
+    await _readGifts();
     for (final row in await db.rawQuery(
       "SELECT payload_json FROM journal WHERE owner=? AND token LIKE ?",
       [id, 'training/$week/%'],
@@ -1456,6 +1466,10 @@ class Season {
     final b = jsonDecode(jsonEncode(draw)) as RowData;
     (b['results'] as List).add(summary);
     await cash(t, money, 'Match');
+    if (!simulated) {
+      await _note(t, 'did-match');
+      if (won) await _note(t, 'did-win');
+    }
     final other = rival['id'];
     if (!simulated && other is String) {
       final past = h2h[other] ?? {};

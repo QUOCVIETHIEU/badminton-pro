@@ -513,6 +513,63 @@ Back to your room|Về phòng của bạn
 Already passed|Đã vượt qua
 Places to climb: {n}|Cần lên {n} hạng nữa
 Find opponent|Tìm đối thủ
+Daily gifts|Quà mỗi ngày
+Day {n}|Ngày {n}
+Days in a row|Số ngày liên tiếp
+Today's tasks|Nhiệm vụ hôm nay
+Play an event match|Đánh một trận giải
+Win an event match|Thắng một trận giải
+Play a mini game|Chơi một mini game
+Finish all three|Xong cả ba
+Mini games|Mini game
+{n} games, prizes every day|{n} trò chơi, thưởng mỗi ngày
+Free spin waiting|Có lượt quay miễn phí
+Lucky wheel|Vòng quay may mắn
+One free spin today|Hôm nay có 1 lượt miễn phí
+One free spin a day|Mỗi ngày một lượt miễn phí
+Spin again tomorrow|Mai quay tiếp nhé
+Every slice has the same chance.|Mọi ô có cơ hội trúng như nhau.
+You won|Bạn trúng
+Serve to the circle|Phát cầu trúng đích
+Serve into the ring|Phát cầu vào vòng tròn
+Smash power|Đập cầu tốc độ
+Hit it on time|Đập đúng thời điểm
+Smash it|Đập cầu
+Fastest|Nhanh nhất
+Missed the shuttle|Đánh hụt cầu
+Tap when the shuttle meets the lime line.|Chạm khi cầu rơi đến vạch xanh chanh.
+Six corners|Sáu góc sân
+Reach every shuttle|Bắt kịp mọi quả cầu
+Tap each shuttle before its ring closes.|Chạm vào cầu trước khi vòng khép lại.
+Gear pairs|Lật thẻ dụng cụ
+Remember where they lie|Nhớ vị trí từng cặp
+Pairs found|Cặp đã tìm
+Mistakes|Lần sai
+Remember the cards!|Ghi nhớ các thẻ!
+Two mistakes are free.|Sai hai lần đầu không bị trừ điểm.
+Best today|Cao nhất hôm nay
+Beat today's best to earn up to {n} more|Vượt điểm hôm nay để nhận thêm tối đa {n}
+Today's prize is all yours. Play for fun!|Bạn đã nhận trọn thưởng hôm nay. Chơi cho vui nhé!
+Play for fun|Chơi cho vui
+Play round|Vào chơi
+Watch an ad|Xem quảng cáo
+Coming soon|Sắp có
+Take gifts|Nhận quà
+Received|Đã nhận
+All taken. Come back tomorrow!|Đã nhận hết. Mai quay lại nhé!
+Taken|Đã nhận
+Set direction|Chốt hướng
+Set depth|Chốt điểm rơi
+Bullseye!|Chính giữa!
+Very close|Rất gần
+On the edge|Chạm mép
+Off target|Trượt mục tiêu
+Next round|Chơi tiếp
+Your best|Kỷ lục
+New record!|Kỷ lục mới!
+Round over|Kết thúc lượt
+You earned|Bạn nhận được
+Tap to stop the line. First the direction, then the depth.|Chạm để dừng vạch. Hướng trước, điểm rơi sau.
 Online play is coming soon. No money was taken.|Chế độ online sắp có. Bạn chưa bị trừ tiền.
 Online  ·  Men's singles|Online  ·  Đơn nam
 Online  ·  Women's singles|Online  ·  Đơn nữ

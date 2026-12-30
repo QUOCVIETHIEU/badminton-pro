@@ -132,9 +132,16 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
 ## Online singles
 
 - `lib/online.dart`, opened by the violet button left of Profile over the player's head. Five rooms by world rank (`_OnlineLevel`): Expert 1-10, Pro 11-20, Skilled 21-40, Intermediate 41-100, Novice beyond. A player can enter only the room of their own rank: it is edged in lime under a YOUR LEVEL band. The others say whether they are passed (check) or how many places are still to climb (lock).
-- **Three rooms at a time**, swiped by hand, never on their own; the one looked at is the largest. They must read as one climb: they stand like steps from left to right, a gate (TOP 100, 40, 20, 10) joins each to the next (lime once passed, lime edge for the next one), and the road below shows all five with the player's place. Emblems grow from step to step: more stripes and blades, a crown for Expert.
+- **Three rooms at a time**, swiped by hand, never on their own; the one looked at is the largest. They must read as one climb: they stand like steps from left to right, a gate (TOP 100, 40, 20, 10) joins each to the next (lime once passed, lime edge for the next one), and the road below shows all five with the player's place. Each level's card has its own make (`_LevelPainter`), richer from step to step: bolted steel, jade armour with corner guards, cut sapphire with fins, a violet storm with horns, black stone veined with gold under a crown. Emblems grow from step to step: more stripes and blades, a crown for Expert.
 - The button below looks for an opponent in the player's own room, and in any other leads back to it.
 - There is no online play yet: Find opponent says so and takes nothing. Never show made-up opponents there.
+
+## Daily gifts
+
+- `lib/gifts.dart`, opened by the gold gift button beside the money on the Career home; a red count on it says how many gifts are ready, the free spin included, and nothing opens by itself. One page: seven days in a row as a route on a map (`_GiftRoute`: round signs joined by one thin winding line, whole and lime as far as the player has come and broken after that, never a drawn road; taken days dimmed with a tick, the seventh larger and in gold; keep it low so the tasks and the game get the room), today's three tasks, the way to the mini games, and one button that takes everything ready at once.
+- The rules are in `lib/rewards.dart`. Amounts are measured in `giftUnit`, 5% of the prize of the next milestone, so gifts help along the whole road without replacing prizes. A missed day starts the week again. Every claim is a journal row named after its date and is carried over when the road starts again.
+- **Mini games** (`lib/mini_games.dart`, `mini_rounds.dart`, `serve_game.dart`) stand on one page: the lucky wheel and four games of skill (Serve to the circle, Smash power, Six corners, Gear pairs). The wheel turns once a day for nothing, never for money or ads, and every slice has the chance its width shows. In a game of skill the best round of the day pays, a better one only the difference (`gamePrize`), so a player can always try again. A new game uses `_MiniRound` for its points, its end page and its pay, is about badminton, and is understood from one line.
+- Watch an ad says Coming soon until an ad network is built in. It must never pay without an ad, nor show a figure it cannot pay.
 
 ## Confirmations
 
