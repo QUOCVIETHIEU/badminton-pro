@@ -4,6 +4,13 @@ Rules for every screen in Rally Court. Follow them when you add or change UI.
 
 ## Layout
 
+- **A card is the thing it stands for.** Before drawing a card or panel, ask what real object from the sport or from games carries that meaning, and give the card its outline, material and parts: tasks on a coach's clipboard, mini games in an arcade machine, ads on a courtside screen (`lib/gift_cards.dart`), each online room its own emblem card. One shared frame in several colours is not a design. This is the standard for every new or redrawn card, from the first version:
+  - The outline alone tells what it is, with the text covered.
+  - Its parts do a job: the heading is on the clip or the lit sign, the main button on the control desk, the picture inside the screen. No part is only decoration.
+  - Few parts, drawn cleanly: a light edge, a material gradient, one soft shadow. No lines behind text, nothing overlapping words, buttons or pictures.
+  - Cards side by side differ in outline but share the light, the edge weight, the spacing and the `_sport` type.
+  - A new look keeps the content, amounts and behaviour unless a change is asked for.
+  - Look at it rendered on a small phone, a large phone and a tablet, in Vietnamese and English, before calling it done.
 - **One screen, no scrolling.** Menu pages (the Career hub, its tabs and Settings) must fit in a single landscape screen. Do not add vertical scrolling. If a page does not fit:
   1. tighten spacing, padding and copy;
   2. split it into tabs or sections;
