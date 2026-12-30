@@ -162,9 +162,13 @@ class _CaseHead extends StatelessWidget {
     this.icon,
     this.subtitle,
     this.lines = 1,
+    this.ink = white,
   });
   final _Tone tone;
   final String tag, title;
+
+  /// The colour of the title.
+  final Color ink;
   final IconData? icon;
   final String? subtitle;
   final int lines;
@@ -187,14 +191,14 @@ class _CaseHead extends StatelessWidget {
                   child: Text(
                     _caps(context, title),
                     maxLines: 1,
-                    style: _sport(25),
+                    style: _sport(25, ink),
                   ),
                 )
               : Text(
                   _caps(context, title),
                   maxLines: lines,
                   overflow: TextOverflow.ellipsis,
-                  style: _sport(25),
+                  style: _sport(25, ink),
                 ),
         ),
         if (subtitle != null)

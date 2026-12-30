@@ -428,69 +428,26 @@ class _TargetGameState extends State<_TargetGame>
   }
 
   /// What the three shots brought.
-  Widget _end() {
-    final tone = _Tone.of(color);
-    return _GameCase(
-      tone: tone,
-      width: 420,
-      onClose: _leave,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CaseHead(
-              tone: tone,
-              tag: title,
-              icon: Icons.ads_click_rounded,
-              title: 'Round over',
-              subtitle: 'Three new shots tomorrow',
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 26),
-              child: Row(
-                children: [
-                  Text(
-                    g.total > 0 ? '+${usd(g.total)}' : usd(0),
-                    style: _sport(
-                      66,
-                      g.total > 0 ? lime : _muted,
-                    ).copyWith(height: 1.1),
-                  ),
-                  const Spacer(),
-                  SizedBox(
-                    height: 44,
-                    child: FittedBox(
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < g.marks.length; i++) g._slot(i),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: _ConfirmButton(
-                label: 'Close',
-                icon: Icons.close_rounded,
-                arrow: false,
-                color: lime,
-                text: navy,
-                onTap: _leave,
-              ),
-            ),
-          ],
+  Widget _end() => _RoundEnd(
+    tone: _Tone.of(color),
+    tag: title,
+    icon: Icons.ads_click_rounded,
+    title: 'Round over',
+    note: 'Three new shots tomorrow',
+    result: Text(
+      g.total > 0 ? '+${usd(g.total)}' : usd(0),
+      style: _sport(66, g.total > 0 ? lime : _muted).copyWith(height: 1.1),
+    ),
+    side: SizedBox(
+      height: 44,
+      child: FittedBox(
+        child: Row(
+          children: [for (var i = 0; i < g.marks.length; i++) g._slot(i)],
         ),
       ),
-    );
-  }
+    ),
+    onClose: _leave,
+  );
 
   Widget _pauseCase() {
     final tone = _Tone.of(color);

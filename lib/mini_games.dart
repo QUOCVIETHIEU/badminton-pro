@@ -245,16 +245,20 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
       tone: tone,
       width: double.infinity,
       height: _MiniGames.height,
+      // The result has its own.
+      closable: !over,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ...stage,
-          Positioned(
-            left: 0,
-            top: 18,
-            child: _CaseTag(tone, title, icon: icon),
-          ),
-          if (over) _result(tone),
+          if (over)
+            _result(tone)
+          else
+            Positioned(
+              left: 0,
+              top: 18,
+              child: _CaseTag(tone, title, icon: icon),
+            ),
         ],
       ),
     );
@@ -330,107 +334,198 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
 
   Widget _result(_Tone tone) {
     final s = season;
+    void close() => Navigator.pop(context);
+    Widget fact(String label, String value, [Color color = white]) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 10,
+      children: [
+        _T(label, style: _sport(13, _ice)),
+        Text(value, style: _sport(24, color)),
+      ],
+    );
+    final rest = game.prize - s.paidToday(game) - (saving ? pay : 0);
     return ColoredBox(
-      color: const Color(0xcc050b14),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(height: 22),
-          Text(
-            _caps(context, ending),
-            style: _sport(20, record ? _gold : tone.light),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+      color: const Color(0xb3050b14),
+      child: Center(
+        child: _RoundEnd(
+          tone: tone,
+          tag: title,
+          icon: icon,
+          title: ending,
+          record: record,
+          note: once
+              ? _tr('A new round tomorrow')
+              : rest > 0
+              ? _tr(
+                  'Beat today\'s best to earn up to {n} more',
+                ).replaceFirst('{n}', usd(rest))
+              : _tr('Today\'s prize is all yours. Play for fun!'),
+          result: Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(points(score), style: _sport(76)),
-              Text(' / ${points(game.perfect)}', style: _sport(26, _muted)),
+              Text(
+                once && score > 0 ? '+${points(score)}' : points(score),
+                style: _sport(
+                  66,
+                  score == 0 ? _muted : (once ? lime : white),
+                ).copyWith(height: 1.1),
+              ),
+              Text(' / ${points(game.perfect)}', style: _sport(22, _muted)),
             ],
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 14,
+          side: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (!once && pay > 0) ...[
-                _T('You earned', style: _sport(14, _ice)),
-                Text('+${usd(pay)}', style: _sport(26, lime)),
-              ] else if (!once) ...[
-                _T('Best today', style: _sport(14, _ice)),
-                Text(points(max(score, s.bestToday(game))), style: _sport(26)),
-              ],
-              if (!once) _Blade(tone.light),
-              _T('Your best', style: _sport(14, _ice)),
-              Text(points(max(score, s.bestEver(game))), style: _sport(26)),
+              if (!once)
+                pay > 0
+                    ? fact('You earned', '+${usd(pay)}', lime)
+                    : fact('Best today', points(max(score, s.bestToday(game)))),
+              fact('Your best', points(max(score, s.bestEver(game)))),
             ],
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 50,
+          onClose: close,
+          onAgain: once
+              ? null
+              : () {
+                  if (saving) return;
+                  setState(() {
+                    over = false;
+                    begin();
+                  });
+                },
+        ),
+      ),
+    );
+  }
+}
+
+/// How a round of a mini game ended, in a frame of its own: what it brought
+/// on the left, the facts on the right, and the ways on.
+class _RoundEnd extends StatelessWidget {
+  const _RoundEnd({
+    required this.tone,
+    required this.tag,
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.result,
+    required this.side,
+    required this.onClose,
+    this.onAgain,
+    this.record = false,
+  });
+  final _Tone tone;
+  final String tag, title, note;
+  final IconData icon;
+  final Widget result, side;
+  final VoidCallback onClose;
+
+  /// Null for a game that is open once a day.
+  final VoidCallback? onAgain;
+  final bool record;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween(begin: 0.0, end: 1.0),
+    duration: const Duration(milliseconds: 500),
+    // A last tap meant for the game must not land on a button.
+    builder: (_, t, child) => IgnorePointer(
+      ignoring: t < 1,
+      child: Opacity(
+        opacity: min(1, t * 2),
+        child: Transform.scale(
+          scale: .86 + .14 * Curves.easeOutBack.transform(t),
+          child: child,
+        ),
+      ),
+    ),
+    child: _frame(),
+  );
+
+  Widget _frame() => _GameCase(
+    tone: tone,
+    width: 440,
+    onClose: onClose,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CaseHead(
+            tone: tone,
+            tag: tag,
+            icon: icon,
+            title: title,
+            ink: record ? _gold : white,
+            subtitle: note,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 76,
+            padding: const EdgeInsets.symmetric(horizontal: 26),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
+              spacing: 20,
               children: [
-                if (once)
-                  SizedBox(
-                    width: 210,
-                    child: _ConfirmButton(
-                      label: 'Close',
-                      icon: Icons.close_rounded,
-                      arrow: false,
-                      color: lime,
-                      text: navy,
-                      onTap: () => Navigator.pop(context),
-                    ),
-                  )
-                else ...[
-                  SizedBox(
-                    width: 170,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: result,
+                  ),
+                ),
+                side,
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (onAgain case final again?) ...[
+                  Expanded(
+                    flex: 2,
                     child: _QuietButton(
                       'Close',
-                      () => Navigator.pop(context),
+                      onClose,
                       icon: Icons.close_rounded,
                     ),
                   ),
-                  SizedBox(
-                    width: 250,
+                  Expanded(
+                    flex: 3,
                     child: _ConfirmButton(
                       label: 'Next round',
                       icon: Icons.replay_rounded,
                       arrow: false,
                       color: lime,
                       text: navy,
-                      onTap: () {
-                        if (saving) return;
-                        setState(() {
-                          over = false;
-                          begin();
-                        });
-                      },
+                      onTap: again,
                     ),
                   ),
-                ],
+                ] else
+                  Expanded(
+                    child: _ConfirmButton(
+                      label: 'Close',
+                      icon: Icons.close_rounded,
+                      arrow: false,
+                      color: lime,
+                      text: navy,
+                      onTap: onClose,
+                    ),
+                  ),
               ],
             ),
           ),
-          const SizedBox(height: 7),
-          Text(
-            once
-                ? _tr('A new round tomorrow')
-                : s.paidToday(game) + (saving ? pay : 0) < game.prize
-                ? _tr('Beat today\'s best to earn up to {n} more').replaceFirst(
-                    '{n}',
-                    usd(game.prize - s.paidToday(game) - (saving ? pay : 0)),
-                  )
-                : _tr('Today\'s prize is all yours. Play for fun!'),
-            style: _sport(12, _muted),
-          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// The lucky wheel: a free spin a day. The slices are equal, and so are
