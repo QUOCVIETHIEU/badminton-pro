@@ -79,7 +79,7 @@ enum _Trait {
 /// Where a picture of a part looks: the height of its middle, how many metres
 /// it takes in, and how far the player turns.
 enum _View {
-  head(1.645, .29, -.25),
+  head(1.627, .305, -.15),
   eyes(1.636, .15, -.12, .08),
   nose(1.60, .14, -.62, .10),
   mouth(1.572, .14, -.22, .09),
@@ -127,6 +127,7 @@ class _CreatorState extends State<_Creator> {
 
   Body _model() => standing(
     blue: true,
+    mood: Mood.friendly,
     woman: ladies,
     lookId: look.id,
     outfit: _club(nation),
@@ -1008,6 +1009,7 @@ class _PartPainter extends CustomPainter {
     if (whole) {
       body = standing(
         blue: true,
+        mood: Mood.friendly,
         woman: woman,
         lookId: look.copyWith(height: 178).id,
         outfit: _CreatorState._club(''),
@@ -1019,6 +1021,7 @@ class _PartPainter extends CustomPainter {
         lookId: look.id,
         outfit: _CreatorState._club(''),
         bust: true,
+        mood: view == _View.head ? Mood.friendly : Mood.calm,
       );
     }
     final scale = whole

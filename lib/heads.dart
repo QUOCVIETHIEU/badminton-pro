@@ -144,7 +144,7 @@ class HeadLibrary {
     // A man's jaw and brow are heavier; the softer parts suit a woman better.
     for (final (part, share) in [
       (face, 1.0),
-      (Look.shapes[look.shape].moves, .36),
+      (Look.shapes[look.shape].moves, .46),
       (Look.eyeKinds[look.eyes].moves, .75),
       (Look.noses[look.nose].moves, .85 - .2 * f),
       (Look.mouths[look.mouth].moves, .5),
@@ -157,8 +157,7 @@ class HeadLibrary {
         more(key, value * share * (key.startsWith('nose') ? .45 : .9));
       }
     }
-    // Everyone is good-looking: a fine jaw, a small nose and mouth, high
-    // cheekbones, and eyes a little larger than life.
+    // Balance the shared features before applying the build.
     for (final MapEntry(:key, value: (him, her)) in _charm.entries) {
       more(key, (him + (her - him) * f) * (_whole.contains(key) ? 1 : _mild));
     }
@@ -179,9 +178,9 @@ class HeadLibrary {
     return mix;
   }
 
-  /// Finishes the face [p] by hand where the targets fall short: a jaw that
-  /// narrows to the chin, a mouth that lies back and close under a slim nose,
-  /// and a chin that stands forward. Places are those on the unmoved head.
+  /// Finishes the face [p] by hand where the targets fall short: a defined
+  /// jawline, cheek volume and a continuous nose-to-chin profile.
+  /// All masks use the original head so they stay aligned across builds.
   void _refine(Float64List p, double f) {
     double bell(double v, double at, double wide) {
       final t = (v - at) / wide;
@@ -196,8 +195,12 @@ class HeadLibrary {
       if (y < -.1 || z > .6) continue;
       final u = x.abs(), front = _ramp(.45, .85, y);
       // The jaw, from the ear to the chin.
-      final jaw = _ramp(-.30, -1.0, z) * _ramp(-.05, .35, y);
-      p[k] *= 1 - (.12 - .02 * f) * jaw;
+      final jaw = bell(z, -.78, .35) * _ramp(-.10, .32, y);
+      p[k] *= 1 + (.058 - .05 * f) * jaw;
+      final cheek = bell(z, -.51, .28) * bell(u, .45, .24) * front;
+      p[k + 1] += (.065 - .025 * f) * cheek;
+      final bridge = bell(z, -.13, .23) * bell(u, 0, .115) * front;
+      p[k + 1] += (.058 - .026 * f) * bridge;
       // The nose: its wings closer, its tip a little back.
       final nose = bell(z, -.36, .17) * bell(u, 0, .24) * front;
       p[k] *= 1 - (.05 + .01 * f) * nose;
@@ -206,14 +209,15 @@ class HeadLibrary {
           .012 * bell(z, -.38, .11) * bell(u, 0, .13) * _ramp(.95, 1.2, y);
       // The mouth lies back, and the chin comes forward.
       final mouth = bell(z, -.66, .17) * bell(u, 0, .40) * front;
-      p[k + 1] -= (.025 + .020 * f) * mouth;
+      p[k] *= 1 + .075 * mouth;
+      p[k + 1] -= (.065 - .015 * f) * mouth;
       final chin = bell(z, -1.02, .15) * bell(u, 0, .26) * front;
-      p[k + 1] += (.040 + .010 * f) * chin;
+      p[k + 1] += (.045 - .015 * f) * chin;
       // A short nose, close above the mouth, and a short chin.
       final ahead = _ramp(.0, .75, y);
       p[k + 2] += (.030 + .030 * f) * _ramp(-.06, -.40, z) * ahead;
       p[k + 2] += (.018 + .016 * f) * _ramp(-.40, -.62, z) * ahead;
-      p[k + 2] += (.008 + .026 * f) * _ramp(-.74, -1.0, z) * ahead;
+      p[k + 2] += (.052 - .014 * f) * _ramp(-.74, -1.0, z) * ahead;
     }
   }
 
@@ -299,19 +303,36 @@ class HeadLibrary {
       if (y < .2 || z > .6 || z < -1.3) continue;
       final line = -.668 + .22 * u * u, apart = z - line;
       final front = _ramp(.45, .85, y);
+      if (mood == Mood.friendly) {
+        // A closed smile for the creator. Move both lips together and
+        // gather the cheek gently under the lower lid.
+        final smile = bell(u, .265, .16) * bell(apart, 0, .18) * front;
+        p[k] += x.sign * .029 * smile;
+        p[k + 1] -= .024 * smile;
+        p[k + 2] += .036 * smile;
+        final lips = bell(u, 0, .32) * bell(apart, 0, .19) * front;
+        p[k + 2] -= .26 * apart * lips;
+        p[k + 1] -= .018 * lips;
+        final cheek = bell(u, .43, .25) * bell(z, -.40, .24) * front;
+        p[k + 1] += .045 * cheek;
+        p[k + 2] += .030 * cheek;
+        p[k + 2] += .006 * bell(u, .31, .18) * bell(z, -.09, .07) * front;
+        continue;
+      }
       final corner = bell(u, .27, .12) * bell(z, -.65, .13) * front;
       if (mood == Mood.joy) {
         // The corners of the mouth go out and up, and the cheeks with them.
-        p[k] += x.sign * .055 * corner;
+        p[k] += x.sign * .043 * corner;
         p[k + 1] -= .030 * corner;
-        p[k + 2] += .062 * corner;
+        p[k + 2] += .047 * corner;
         final cheek = bell(u, .42, .17) * bell(z, -.36, .17) * front;
         p[k + 1] += .035 * cheek;
         p[k + 2] += .035 * cheek;
         // The lips part over the teeth.
-        final gap = 1 - _share(u / .27) * _share(u / .27);
+        final gap = 1 - _fourth((u / .275).clamp(.0, 1.0));
+        p[k + 2] += .033 * gap * bell(apart, .05, .085) * front;
         p[k + 2] -=
-            .052 *
+            .045 *
             gap *
             _ramp(.85, 1.0, y) *
             _ramp(.020, -.035, apart) *
@@ -338,7 +359,7 @@ class HeadLibrary {
   static const _mild = .45;
   static const _whole = {
     'head-fat-decr',
-    'cheek-volume-decr',
+    'cheek-volume-incr',
     'mouth-upperlip-volume-decr',
     'mouth-lowerlip-volume-decr',
     'mouth-angles-up',
@@ -346,19 +367,20 @@ class HeadLibrary {
 
   /// What makes a face handsome, for a man and for a woman.
   static const _charm = {
-    'eye-scale-incr': (.50, .80),
+    'eye-scale-incr': (.60, .76),
     'eye-corner2-up': (.15, .35),
-    'eyebrows-trans-up': (.20, .20),
-    'head-oval': (.25, .40),
-    'head-scale-horiz-decr': (.27, .36),
+    'eye-height2-incr': (.44, .16),
+    'eyebrows-trans-up': (.14, .18),
+    'head-oval': (.05, .30),
+    'head-scale-horiz-decr': (.12, .28),
     'head-scale-vert-incr': (.0, .0),
     'mouth-upperlip-volume-decr': (.35, .30),
     'mouth-lowerlip-volume-decr': (.35, .25),
-    'head-fat-decr': (.75, .40),
+    'head-fat-decr': (.24, .18),
     'cheek-bones-incr': (.25, .10),
-    'cheek-volume-decr': (.45, .25),
-    'chin-width-decr': (.42, .45),
-    'chin-bones-decr': (.15, .40),
+    'cheek-volume-incr': (.16, .12),
+    'chin-width-incr': (.32, .04),
+    'chin-bones-incr': (.10, .0),
     'chin-prominent-incr': (.20, .05),
     'chin-height-decr': (.0, .25),
     'nose-scale-horiz-decr': (0.35, 0.5),
@@ -366,8 +388,8 @@ class HeadLibrary {
     'nose-scale-depth-decr': (.10, .25),
     'nose-point-width-decr': (.25, .40),
     'nose-greek-incr': (.15, .0),
-    'mouth-angles-up': (.50, .55),
-    'mouth-scale-horiz-decr': (0.05, 0.1),
+    'mouth-angles-up': (.32, .36),
+    'mouth-scale-horiz-incr': (.45, .25),
     'neck-scale-horiz-decr': (.0, .55),
   };
 
@@ -464,7 +486,7 @@ class HeadLibrary {
     _settle(p, look.feminine);
     aside *= .965;
     // Larger eyes, lids and all.
-    final open = 1.02 + .05 * look.feminine;
+    final open = 1.055 + .005 * look.feminine;
     for (int k = 0; k < p.length; k += 3) {
       if (_ref[k + 1] < .45) continue;
       final s = _ref[k].sign;
@@ -492,7 +514,7 @@ class HeadLibrary {
     final plain = near ? _plainNear : _plainFar;
     final n = weave.count;
     if (near) {
-      weave.smooth(skin, _calm, const [.5]);
+      weave.smooth(skin, _calm, const [.55, .45]);
       weave.smooth(skin, _under, const [.6, .6]);
     }
     final body = Body(true, detail: near);
@@ -539,7 +561,7 @@ class HeadLibrary {
     body.normals.extend(total);
     _turn(body, total);
     if (near) {
-      weave.smooth(body.normals.raw, _still, const [.6]);
+      weave.smooth(body.normals.raw, _still, const [.6, .45]);
       _soften(body, n, total, ears);
       _seams.cut(body, total);
     }
@@ -562,7 +584,7 @@ class HeadLibrary {
         P(aside * scale * s, .0812 - back * scale, -.0014),
         wide * scale,
         near,
-        mood == Mood.regret,
+        mood,
       );
     }
     if (near) {
@@ -573,7 +595,28 @@ class HeadLibrary {
         tone,
         1 - .5 * _ramp(60, 200, (tone >> 16 & 255) + .0),
       );
+      final browStart = body.points.length;
       _cards[look.brows].hang(body, p, above ?? skin, _count, brow, .004);
+      // Keep the original textured brow. Give the inner end more body
+      // and ease the steep peak of the angled style.
+      if (look.brows == 5) {
+        for (var i = browStart; i < body.points.length; i++) {
+          final v = body.points[i], x = v.x.abs();
+          final arch = _ramp(.012, .042, x) * _ramp(.061, .042, x);
+          final line = .008 + .008 * arch;
+          final lift = .004 - .003 * arch - .003 * _ramp(.045, .060, x);
+          final thickness = .42 - .22 * look.feminine;
+          body.points[i] = v + P(0, 0, lift + (v.z - line) * thickness);
+        }
+      }
+      if (mood == Mood.friendly) {
+        // Lift the inner brow to release the frown, keeping the tail.
+        for (var i = browStart; i < body.points.length; i++) {
+          final v = body.points[i];
+          body.points[i] =
+              v + P(0, 0, .0008 + .0034 * _ramp(.052, .012, v.x.abs()));
+        }
+      }
       // Every mood has the same parts, so that one can turn into another:
       // what does not show is inside the head.
       final shut = mood == Mood.regret, her = look.feminine > .5;
@@ -626,7 +669,7 @@ class HeadLibrary {
     }
     final middle = (front + back) / 2,
         deep = (front - back) / 2 * (1 - .10 * f);
-    wide *= .94 - .11 * f;
+    wide *= .88 - .06 * f;
     final flare = .90 + .24 * f;
     for (int i = 0; i < n + _Weave.collar * rim.length; i++) {
       final k = 3 * (i < n ? i : rim[(i - n) % rim.length]), z = skin[k + 2];
@@ -654,30 +697,40 @@ class HeadLibrary {
     P heart,
     double size,
     bool near,
-    bool shut,
+    Mood mood,
   ) {
+    final shut = mood == Mood.regret;
     final r = size * 1.05, from = body.points.length;
     if (near) {
       // A real eye, seen from the front, in the shade of its lid.
       if (shut) heart = heart - const P(0, .016);
       body.oval(heart, r, r, r, 0xffffff, segments: 52);
       final count = body.points.length - from, at = Float32List(2 * count);
+      final friendly = mood == Mood.friendly;
+      final irisScale = (friendly ? .135 : .22) - .095 * look.feminine;
+      final gaze = friendly ? -.105 : 0.0;
       for (int i = 0; i < count; i++) {
         final p = body.points[from + i];
         final x = (p.x - heart.x) / r, up = (p.z - heart.z) / r;
         final tile = 4 + look.iris * 140 + 68;
-        at[2 * i] = (tile + x * 66) / 2048;
-        at[2 * i + 1] = 1 + (740 + 2 + 68 - (up - .03) * 66) / 2048;
+        // Keep the iris proportionate to the lid opening. Taper the UV
+        // shift back to zero at the edge of the eye's atlas tile.
+        final v = up - .025;
+        final zoom =
+            66 * (1 + irisScale * (1 - _ramp(.32, .86, x * x + v * v)));
+        final pupil = x - gaze * (1 - _ramp(.42, .78, x.abs()));
+        at[2 * i] = (tile + pupil * zoom) / 2048;
+        at[2 * i + 1] = 1 + (740 + 2 + 68 - v * zoom) / 2048;
         body.colors[from + i] = _shade(
           0xfffdfb,
           (1 - .42 * _ramp(.10, .50, up)) *
-              (1 - .30 * _ramp(.45, .95, x.abs())),
+              (1 - .20 * _ramp(.48, .95, x.abs())),
         );
       }
       body.hide.add((start: from, at: at));
       // The light in it.
       body.oval(
-        heart + P(-r * .17, r * 1.0, r * .20),
+        heart + P(r * (gaze - .13), r, r * .15),
         r * .075,
         .0003,
         r * .085,
@@ -705,7 +758,7 @@ class HeadLibrary {
   /// How freely each point may be smoothed: [_calm] for the skin itself, the
   /// folds from nose to mouth and the cheeks, [_still] for the light on it,
   /// everywhere but on lids, lips, nostrils and ears.
-  late final _calm = _quiet(.9, .25), _still = _quiet(1, .55);
+  late final _calm = _quiet(.9, .45), _still = _quiet(1, .65);
   Float64List _quiet(double most, double nose) {
     final p = _plainNear, ears = _ears[1];
     return Float64List.fromList([
@@ -804,20 +857,28 @@ class HeadLibrary {
         }(),
     ];
     final ends = [top.first.mix(low.first, .5), top.last.mix(low.last, .5)];
-    const rows = [0.0, .10, .62, .70, 1.0];
-    const shades = [0xb9aea6, 0xf4f1ec, 0xefebe4, 0x4a1d1c, 0x3a1516];
+    const rows = [0.0, .13, .69, .78, 1.0];
+    const shades = [0x8d7468, 0xd7c7ba, 0xcdbcb0, 0x4a1d1c, 0x3a1516];
     final from = body.points.length;
     for (int i = 0; i < n; i++) {
       // Closed to a point at both corners.
       final t = 2 * i / (n - 1) - 1, wide = open ? sqrt(1 - t * t) : 0.0;
       final end = ends[t < 0 ? 0 : 1], shut = _fourth(t);
       final a = top[i].mix(end, shut), b = low[i].mix(end, shut);
+      // A subtle scallop at the biting edge keeps the upper teeth
+      // distinct without adding geometry to the expression blend.
+      final seam = i.isEven ? 1.0 : 0.0;
+      final normal = P(t * .62, 1, .04).unit;
       for (int j = 0; j < rows.length; j++) {
-        final down = rows[j];
+        final down = rows[j] - (j == 2 ? .065 * seam : 0);
         body.points.add(a.mix(b, down * wide) + const P(0, .0004));
-        body.normals.add(const P(0, .9, .44));
+        body.normals.add(normal);
         body.colors.add(
-          _Comb.blend(shades[j], 0x3a1516, _ramp(.72, .98, t.abs())),
+          _Comb.blend(
+            shades[j],
+            0x3a1516,
+            max(.09 * seam, _ramp(.54, .96, t.abs())),
+          ),
         );
       }
     }
@@ -1083,7 +1144,11 @@ class HeadLibrary {
             _ramp(-1.22, -1.02, z) *
             _ramp(.05, -.12, z + .62 * _ramp(.12, .80, y));
         final over = y > .5
-            ? exp(-_fourth((u - .07) / .26) - _fourth((z + .50) / .075))
+            ? exp(
+                    -_fourth((u - .07) / .24) -
+                        _fourth((z + .535 + .075 * _ramp(.10, .31, u)) / .073),
+                  ) *
+                  (.66 + .34 * _ramp(0, .065, u))
             : .0;
         final chin = y > .4
             ? exp(-_fourth(u / .22) - _fourth((z + .98) / .20))
@@ -1096,14 +1161,20 @@ class HeadLibrary {
             (1 - ears[i]) *
             (1 - throat);
         final grown = switch (beard) {
-          0 => .07 * max(jaw, over) * (1 - f) * (1 - lip),
+          0 => .025 * max(jaw, over) * (1 - f) * (1 - lip),
           1 => .34 * full,
           2 => .88 * over * (1 - lip),
           3 => .86 * max(over, chin * (1 - throat)) * (1 - lip),
-          4 => .72 * full,
+          4 => .67 * full,
           _ => .93 * full,
         };
-        hairy(grown);
+        // Break up the uniform colour of facial hair in close-ups only.
+        if (grown > 0) {
+          final grain = near && beard != 0
+              ? .96 + .04 * cos(370 * u + 64 * sin(44 * z))
+              : 1.0;
+          hairy(grown * grain);
+        }
       }
       // The scalp under the hair.
       final line = _hairline(y, u);

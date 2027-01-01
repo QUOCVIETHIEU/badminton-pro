@@ -17,7 +17,7 @@ _Sitting _sit((ByteData, List<_Sitter>) job) {
   return (
     busts: [
       for (final s in sitters.take(2))
-        for (final mood in Mood.values)
+        for (final mood in [Mood.calm, Mood.joy, Mood.regret])
           (
             s.blue,
             mood,

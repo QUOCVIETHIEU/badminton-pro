@@ -787,10 +787,16 @@ class Hand:
     def grip(self):
         """Round a handle: the points, where its middle line runs, and which
         way, to the side of the thumb."""
-        steps = [np.radians(np.arange(a, b, 5.0)) for a, b in ((0, 90), (15, 112), (5, 80))]
+        # Keep every joint flexed. An extended index can otherwise score
+        # well by following the handle lengthwise instead of wrapping it.
+        steps = [np.radians(np.arange(a, b, 5.0)) for a, b in ((25, 90), (45, 112), (20, 80))]
+        # Turn the fingers towards one another before curling. Use the
+        # same rotation for the search and for the exported skin.
+        close = [None] + [turn([0, 0, 1.0], a) for a in (-0.42, -0.16, -0.06, 0.06)]
         sets = []
         for i in range(1, 5):
             r = [np.array([turn(self.bend(i, n), a) for a in steps[n]]) for n in range(3)]
+            r[0] = close[i] @ r[0]
             j = self.joints[i]
             d = [j[n + 1] - j[n] for n in range(3)]
             two = np.einsum("aij,bjk->abik", r[0], r[1])
@@ -828,14 +834,14 @@ class Hand:
         held = (self.whole > 0.5) & (self.p[:, 0] > 0.02) & (self.p[:, 0] < middle[0] - 0.01)
         palm = self.p[held & (sum(self.share[0]) < 0.2)]
         best = None
-        for slant in (0.65, 0.75, 0.85, 0.95):
+        for slant in (0.45, 0.5, 0.55, 0.60):
             for dip in (-0.2, -0.12, -0.05, 0.02, 0.1):
                 way = unit(np.array([slant, 0.9, dip]))
-                for x in (-0.034, -0.028, -0.022, -0.016):
+                for x in (-0.023, -0.020, -0.017, -0.014, -0.011):
                     for z in (0.012, 0.0145, 0.017, 0.0195):
                         heart = middle + [x, 0, -(z + HANDLE)]
                         total, at = solve(heart, way)
-                        total += 3 * abs(slant - 0.85)
+                        total += 3 * abs(slant - 0.55)
                         # The palm gives way, but only so far.
                         q = palm - heart
                         sunk = HANDLE - np.linalg.norm(q - (q @ way)[:, None] * way, axis=1)
@@ -848,12 +854,15 @@ class Hand:
             for i in range(1, 5)
         ]
 
+        for i in range(1, 5):
+            turns[i][0] = close[i] @ turns[i][0]
+
         def off(p):
             q = p - heart
             return q - way * (q @ way)
 
         # The thumb: over the far side of the handle, past the first finger.
-        goal = heart + way * 0.028 + (HANDLE + 0.011) * unit(
+        goal = heart + way * 0.026 + (HANDLE + 0.016) * unit(
             off(heart + np.array([-0.2, 0, -1.0]))
         )
         first = self.chain(1, turns[1])
@@ -872,7 +881,7 @@ class Hand:
 
         def cost(x):
             line = self.chain(0, thumb(x))
-            c = 30 * np.linalg.norm(line[3] - goal)
+            c = 150 * np.linalg.norm(line[3] - goal)
             for k in (1, 2):
                 for u in (0, 0.5, 1.0):
                     p = line[k] * (1 - u) + line[k + 1] * u
@@ -888,24 +897,42 @@ class Hand:
         least = cost(x)
         for i in range(6000):
             y = x + rng.normal(size=6) * 0.5 * (1 - i / 6500)
-            y = np.clip(y, [-0.9, -0.45, -0.6, -0.1, 0, -1], [0.9, 0.45, 0.6, 0.8, 0.9, 1])
+            y = np.clip(y, [-0.9, -0.95, -0.9, -0.1, 0, -1], [0.9, 0.65, 0.85, 1.0, 0.9, 1])
             c = cost(y)
             if c < least:
                 x, least = y, c
         turns[0] = thumb(x)
         print("grip", round(total, 2), way.round(2), (heart - middle).round(4), "thumb", round(least, 2))
         p = self.pose(turns)
+        # Settle the pads side by side around the shaft.
+        spacing = 0.018 if sex == "male" else 0.0155
+        for i in range(1, 5):
+            line = self.chain(i, turns[i])
+            for n, weight in enumerate(self.share[i]):
+                mid = (line[n] + line[n + 1]) * .5
+                q = off(mid)
+                slide = (2.85 - i) * spacing - (mid - heart) @ way
+                snug = np.clip(np.linalg.norm(q) - HANDLE - THICK[i - 1], 0, .004)
+                p += weight[:, None] * (way * slide * .85 - unit(q) * snug)
+        # Soften creases from blending adjacent knuckles before clearing the grip.
+        fingers = sum(sum(digit) for digit in self.share)
+        patch = tri[(fingers[tri] > 0).any(axis=1)]
+        used, local = np.unique(patch, return_inverse=True)
+        relaxed = smooth(p[used], local.reshape(-1, 3))
+        p[used] += fingers[used, None] * (relaxed - p[used])
         # Flesh gives way to the handle.
         q = p - heart
         u = q @ way
         out = q - u[:, None] * way
         far = np.linalg.norm(out, axis=1)
-        deep = (far < HANDLE + 0.0005) & (self.p[:, 0] > 0.02) & (abs(u) < 0.09)
+        # Match the flared butt and tapered wrap in Body.racket, with a
+        # half-millimetre margin for the faces between skin vertices.
+        radius = np.interp(u, [-.046, -.040, .073], [.018, .015, .014]) + .0005
+        deep = (far < radius) & (self.p[:, 0] > 0.02) & (abs(u) < 0.09)
         p[deep] += out[deep] / np.maximum(far[deep], 1e-6)[:, None] * (
-            HANDLE + 0.0005 - far[deep]
+            radius[deep] - far[deep]
         )[:, None]
-        # It is held near its end.
-        return p, heart + way * 0.018, way
+        return p, heart, way
 
 
 def halved(at):

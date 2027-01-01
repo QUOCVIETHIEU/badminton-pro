@@ -97,6 +97,7 @@ Motion _grown(Motion m, double tall, P shift) {
 /// sides and the racket in hand.
 Body standing({
   required bool blue,
+  Mood mood = Mood.calm,
   bool woman = false,
   Outfit? outfit,
   int lookId = 0,
@@ -110,6 +111,7 @@ Body standing({
   shot: Shot.clear,
   detail: true,
   stand: 1,
+  mood: mood,
 ).body;
 
 // Coordinates are in metres in a right-handed player's local frame.
@@ -1191,7 +1193,7 @@ Motion pose({
       shoulder +
       (arm.length < 1e-8 ? const P(0, 1, 0) : arm.unit) *
           arm.length.clamp(.145, .583);
-  wrist = wrist.mix(shoulder + const P(.130, .070, -.648), stand);
+  wrist = wrist.mix(shoulder + const P(.119, .028, -.653), stand);
   final pole = const P(
     .88,
     -.52,
@@ -1397,7 +1399,7 @@ Motion pose({
         : 0.0;
     (elbow, wrist, shaft) = _fitGrip(shoulder, elbow, wrist, shaft, extension);
   }
-  if (stand > 0) shaft = shaft.mix(const P(.10, .75, -.65), stand).unit;
+  if (stand > 0) shaft = shaft.mix(const P(.08, .91, -.40), stand).unit;
   final tip = wrist + shaft * gripToCenter;
   final normal = const P(
     .34,
@@ -1431,6 +1433,7 @@ Motion pose({
     wrist,
     1,
     gripAxis: shaft,
+    relaxedWrist: stand > 0,
     thumbFace: serving > 0 || (reverse && pivot > 0) || (parry && engage > 0)
         ? stringFace
         : null,

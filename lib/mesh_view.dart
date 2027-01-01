@@ -62,7 +62,13 @@ void drawBody(
   buffers.reserve(n, body.faces.length);
   final positions = buffers.xy, colors = buffers.shades;
   final depth = buffers.distances, seen = buffers.seen;
-  final light = (eye + P(mirrored ? .63 : -.63, 0, 1.08)).unit;
+  // Fade the side light into a soft frontal fill in profile.
+  final studio = even && body.detail && body.hide.isNotEmpty;
+  final soft = studio && body.mood == Mood.friendly;
+  final side = (mirrored ? .63 : -.63) * (soft ? .64 : 1.0);
+  final light = studio
+      ? (eye + P(side * eye.y, .36 * eye.x.abs(), soft ? .62 : .78)).unit
+      : (eye + P(side, 0, 1.08)).unit;
   final points = body.points.raw, normals = body.normals.raw;
   final tints = body.colors.raw, faces = body.faces.raw;
   final bare = body.cloth.isEmpty;
@@ -163,6 +169,7 @@ void drawBody(
   int kept = large ? 0 : n;
   // Only what shows needs its shade.
   final lx = light.x, ly = light.y, lz = light.z;
+  final fill = soft ? .65 : .56, key = soft ? .47 : .55;
   for (int i = 0, k = 0; i < n; i++, k += 3) {
     if (seen[i] == 0) {
       if (large) renamed[i] = -1;
@@ -186,7 +193,7 @@ void drawBody(
     var grazing = facing < 0 ? 1 + facing : 1 - facing;
     if (grazing < 0) grazing = 0;
     final edge = z > -.2 ? grazing * grazing * (z + .2) * 38 : 0.0;
-    final shade = bright ? .84 + .21 * diffuse : .56 + .55 * diffuse + .07 * z;
+    final shade = bright ? .84 + .21 * diffuse : fill + key * diffuse + .07 * z;
     // Never below zero, so adding a half and cutting off rounds them.
     final rgb = tints[i];
     final r = (((rgb >> 16) & 255) * shade + edge * .68 + .5).toInt();

@@ -126,6 +126,7 @@ extension Equipment on Body {
       grip,
       grip + axis,
       [
+        if (detail) (-.057, .0001, .0001),
         (-.056, .018, .018),
         (-.046, .018, .018),
         (-.04, .015, .015),
@@ -138,7 +139,8 @@ extension Equipment on Body {
         (.103, .008, .008),
       ],
       Body.shorts,
-      paint: (j, t) => j == 0 || j == (detail ? 17 : 4) ? 0xe9edf3 : 0x141c25,
+      paint: (j, t) =>
+          j == (detail ? 1 : 0) || j == (detail ? 18 : 4) ? 0xe9edf3 : 0x141c25,
     );
     strip(grip + axis * .103, throat, detail ? .005 : .007, 0xd6e2ea);
     strip(throat - axis * .044, throat, .008, 0x293548);

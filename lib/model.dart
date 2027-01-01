@@ -442,7 +442,7 @@ abstract final class KitSheet {
 
 /// What a face shows: nothing, the smile after a point won, or eyes closed
 /// over one lost.
-enum Mood { calm, joy, regret }
+enum Mood { calm, joy, regret, friendly }
 
 class Body {
   final Outfit? outfit;
@@ -1495,11 +1495,11 @@ class Body {
 
   /// The hand round a handle that runs through [grip] along [shaft], with
   /// the head on the side of the thumb. Of all ways to hold it, the one that
-  /// carries on the line from the [elbow].
-  HandHold _grasp(P elbow, P grip, P shaft, int side) {
+  /// carries on the line of the [forearm].
+  HandHold _grasp(P forearm, P grip, P shaft, int side) {
     final real = _real[look.feminine > .6 ? 2 : 0];
     final d = real.way, s = shaft.unit;
-    final f = (grip - elbow).unit;
+    final f = forearm.unit;
     var aside = f - s * f.dot(s);
     if (aside.length < .02) aside = s.cross(const P(1, .1, .01));
     final across = aside.unit, round = s.cross(across) * (-side * real.turn);
@@ -1573,6 +1573,7 @@ class Body {
     P? handAxis,
     double curl = 0,
     bool showGrip = false,
+    bool relaxedWrist = false,
     bool joinHands = false,
     P? thumbFace,
     double pinch = 0,
@@ -1584,7 +1585,7 @@ class Body {
         // bends for an arm as long as before.
         final grip = wrist, hint = elbow;
         final up = (elbow - shoulder).length;
-        hand = _grasp(elbow, grip, gripAxis, side);
+        hand = _grasp(grip - elbow, grip, gripAxis, side);
         for (int i = 0; i < 4; i++) {
           final reach = hand.wrist - shoulder, far = reach.length;
           final low = max(.258, far - up + .002);
@@ -1595,7 +1596,10 @@ class Body {
               shoulder +
               line * on +
               aside.unit * sqrt(max(0, up * up - on * on));
-          hand = _grasp(elbow, grip, gripAxis, side);
+          // At rest the knuckles follow the forearm. The centre of the
+          // handle sits off that line, slightly inside the palm.
+          final end = relaxedWrist ? hand.wrist : grip;
+          hand = _grasp(end - elbow, grip, gripAxis, side);
         }
       } else {
         hand = _ease(wrist, handAxis ?? wrist - elbow, side);
@@ -2345,7 +2349,7 @@ Body portrait(
     1,
     0,
     look: switch (mood) {
-      Mood.calm => 0,
+      Mood.calm || Mood.friendly => 0,
       Mood.joy => .05,
       Mood.regret => -.20,
     },
