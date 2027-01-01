@@ -1397,7 +1397,7 @@ Motion pose({
         : 0.0;
     (elbow, wrist, shaft) = _fitGrip(shoulder, elbow, wrist, shaft, extension);
   }
-  if (stand > 0) shaft = shaft.mix(const P(.17, .90, -.40), stand).unit;
+  if (stand > 0) shaft = shaft.mix(const P(.10, .75, -.65), stand).unit;
   final tip = wrist + shaft * gripToCenter;
   final normal = const P(
     .34,

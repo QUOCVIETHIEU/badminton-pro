@@ -198,8 +198,9 @@ class _ProfileCaseState extends State<_ProfileCase> {
             ),
           ),
         ),
+        // Up here the racket never hangs over it, in either hand.
         const Positioned(
-          bottom: 18,
+          top: 34,
           left: 18,
           child: Icon(Icons.threesixty, color: _ice, size: 20),
         ),

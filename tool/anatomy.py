@@ -709,6 +709,8 @@ def turn(axis, angle):
 # Metres to a unit of the source, for the arm and hand of each.
 SIZE = {"male": 0.1055, "female": 0.1005}
 HANDLE = 0.0145
+# How far the first two joints of each finger bend round it.
+FIST = [(0.80, 1.15), (0.95, 1.30), (1.05, 1.35), (1.10, 1.35)]
 THICK = [0.0088, 0.0092, 0.0088, 0.0076]
 
 
@@ -802,8 +804,9 @@ class Hand:
             line += [first + b * u for u in (0.35, 0.7, 1)]
             line += [second + c * u for u in (0.45, 0.9)]
             # The last joint follows the middle one, and the first bends most.
-            strain = 0.5 * (steps[2][None, None, :] - 0.6 * steps[1][None, :, None]) ** 2
-            strain = strain + 0.25 * (steps[0][:, None, None] - 0.75) ** 2
+            strain = 0.5 * (steps[2][None, None, :] - 0.8 * steps[1][None, :, None]) ** 2
+            strain = strain + 1.0 * (steps[0][:, None, None] - FIST[i - 1][0]) ** 2
+            strain = strain + 1.6 * (steps[1][None, :, None] - FIST[i - 1][1]) ** 2
             sets.append((np.stack(line, -2), strain))
 
         near = np.array([0.35, 0.35, 0.5, 1, 1, 1, 1, 1])
@@ -814,7 +817,7 @@ class Hand:
                 q = line - heart
                 gap = np.linalg.norm(q - (q @ way)[..., None] * way, axis=-1)
                 gap = gap - HANDLE - thick
-                cost = 900 * np.maximum(0, -gap - 0.0008) + 70 * near * np.maximum(0, gap)
+                cost = 900 * np.maximum(0, -gap - 0.0008) + 160 * near * np.maximum(0, gap)
                 cost = cost.sum(-1) + strain
                 best = np.unravel_index(cost.argmin(), cost.shape)
                 total += cost[best]
@@ -822,15 +825,21 @@ class Hand:
             return total, at
 
         middle = sum(self.joints[i][0] for i in range(1, 5)) / 4
+        held = (self.whole > 0.5) & (self.p[:, 0] > 0.02) & (self.p[:, 0] < middle[0] - 0.01)
+        palm = self.p[held & (sum(self.share[0]) < 0.2)]
         best = None
-        for slant in (0.18, 0.26, 0.34, 0.42, 0.5):
-            for dip in (-0.25, -0.18, -0.12, -0.06, 0):
+        for slant in (0.65, 0.75, 0.85, 0.95):
+            for dip in (-0.2, -0.12, -0.05, 0.02, 0.1):
                 way = unit(np.array([slant, 0.9, dip]))
-                for x in (-0.016, -0.011, -0.006, -0.001):
-                    for z in (0.016, 0.0185, 0.021):
+                for x in (-0.034, -0.028, -0.022, -0.016):
+                    for z in (0.012, 0.0145, 0.017, 0.0195):
                         heart = middle + [x, 0, -(z + HANDLE)]
                         total, at = solve(heart, way)
-                        total += 3 * abs(slant - 0.38)
+                        total += 3 * abs(slant - 0.85)
+                        # The palm gives way, but only so far.
+                        q = palm - heart
+                        sunk = HANDLE - np.linalg.norm(q - (q @ way)[:, None] * way, axis=1)
+                        total += 400 * max(0, sunk.max() - 0.008)
                         if best is None or total < best[0]:
                             best = (total, heart, way, at)
         total, heart, way, at = best
@@ -867,7 +876,9 @@ class Hand:
             for k in (1, 2):
                 for u in (0, 0.5, 1.0):
                     p = line[k] * (1 - u) + line[k + 1] * u
-                    c += 400 * max(0, HANDLE + 0.0095 - np.linalg.norm(off(p)))
+                    # Its root is soft and lies against the handle.
+                    room = 0.0095 if k == 2 else 0.002 + 0.0075 * u
+                    c += 400 * max(0, HANDLE + room - np.linalg.norm(off(p)))
                     gap = np.linalg.norm(beside - p, axis=1)
                     c += 250 * np.maximum(0, 0.0185 - gap).sum()
             return c + 0.10 * (x[:3] ** 2).sum() + 0.05 * (x[3:5] ** 2).sum() + 0.02 * x[5] ** 2
@@ -882,7 +893,7 @@ class Hand:
             if c < least:
                 x, least = y, c
         turns[0] = thumb(x)
-        print("grip", round(total, 2), "thumb", round(least, 2))
+        print("grip", round(total, 2), way.round(2), (heart - middle).round(4), "thumb", round(least, 2))
         p = self.pose(turns)
         # Flesh gives way to the handle.
         q = p - heart
@@ -893,7 +904,8 @@ class Hand:
         p[deep] += out[deep] / np.maximum(far[deep], 1e-6)[:, None] * (
             HANDLE + 0.0005 - far[deep]
         )[:, None]
-        return p, heart, way
+        # It is held near its end.
+        return p, heart + way * 0.018, way
 
 
 def halved(at):
