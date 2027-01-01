@@ -71,6 +71,47 @@ class Motion {
   Motion(this.body, this.hand, this.tip, this.feet, this.head);
 }
 
+/// [m] as tall as its athlete is, and moved by [shift].
+Motion _grown(Motion m, double tall, P shift) {
+  m.body.tall = tall;
+  final p = m.body.points.raw;
+  for (int i = 0; i < 3 * m.body.points.length; i += 3) {
+    p[i] = p[i] * tall + shift.x;
+    p[i + 1] = p[i + 1] * tall + shift.y;
+    p[i + 2] = p[i + 2] * tall + shift.z;
+  }
+  P at(P v) => v * tall + shift;
+  if (m.body.offeredHand case final hand?) {
+    m.body.offeredHand = (
+      wrist: at(hand.wrist),
+      axis: hand.axis,
+      curl: hand.curl,
+    );
+  }
+  return Motion(m.body, at(m.hand), at(m.tip), [
+    for (final foot in m.feet) at(foot),
+  ], at(m.head));
+}
+
+/// An athlete standing for a picture: upright, feet apart, arms loose at the
+/// sides and the racket in hand.
+Body standing({
+  required bool blue,
+  bool woman = false,
+  Outfit? outfit,
+  int lookId = 0,
+}) => pose(
+  blue: blue,
+  woman: woman,
+  lookId: lookId,
+  outfit: outfit,
+  time: 1,
+  contact: const P(0, 0),
+  shot: Shot.clear,
+  detail: true,
+  stand: 1,
+).body;
+
 // Coordinates are in metres in a right-handed player's local frame.
 // Time is in seconds relative to shuttle contact.
 typedef FarewellPose = ({
@@ -121,6 +162,10 @@ Motion pose({
   bool alternate = false,
   Outfit? outfit,
   int lookId = 0,
+  double stand = 0,
+  // The height a stroke is chosen by, where it is not that of the contact.
+  double? level,
+  Mood mood = Mood.calm,
 }) {
   const up = Body.up;
   final body = Body(
@@ -131,9 +176,14 @@ Motion pose({
     alternate: alternate,
     outfit: outfit,
     lookId: lookId,
+    mood: mood,
   );
-  // Contact forecasts need the joints and racket tip, but no vertices.
+  // Contact forecasts need the joints and racket tip, but no vertices. They
+  // go by one standard athlete; only what is drawn is as tall as its look.
   final mesh = buildMesh ? body : null;
+  final tall = mesh == null ? 1.0 : body.look.size;
+  final asked = contact, height = level ?? contact.z;
+  contact = contact * (1 / tall);
   // Widen the bot's backhand swing around contact, keeping both the
   // preparation boundary and the instant the strings meet the cork fixed.
   final t = !blue && backhand && !serve && shot != Shot.smash
@@ -153,7 +203,7 @@ Motion pose({
       ? ease(-serveDuration, -.08, t) * (1 - ease(-.08, 0, t))
       : 0.0;
   final pushServe = serve ? ease(-.08, .08, t) * serving : 0.0;
-  final high = contact.z > 1.85 && !serve;
+  final high = height > 1.85 && !serve;
   final smash = high && shot == Shot.smash;
   final disguised = slice != 0 && high;
   final slicing = disguised && shot == Shot.drop;
@@ -222,7 +272,7 @@ Motion pose({
       !serve &&
       !high &&
       !deceptive &&
-      (parry || reverse || (!blue && contact.z < 1.32));
+      (parry || reverse || (!blue && height < 1.32));
   // A forecourt pickup is a reaching step, distinct from a body block.
   final forehandLift = underhand && !parry && !reverse;
   final reachStep = forehandLift
@@ -284,7 +334,7 @@ Motion pose({
       -run.x * (.29 + .82 * sprint + .56 * corner) -
       .52 * retreat * (1 - ease(.04, .42, run.x.abs()));
   final shuffle = max(corner, lateral * (1 - sprint));
-  final stride = strideLength(pace);
+  final stride = strideLength(pace) / tall;
   final halfPlant = min(.42, stride * .39) * (1 - .38 * shuffle);
   final swing = 1 - halfPlant / stride;
   final rhythm = sin(step - pi * swing);
@@ -310,6 +360,14 @@ Motion pose({
   // contact so the strike solver still owns the wrist and the string bed.
   final guard = (1 - max(engage, pivot)) * (1 - serving) * (1 - cheer);
   final block = defense * guard;
+  // Between strokes an athlete carries the back straight and the head over
+  // the shoulders. The strokes themselves, and every forecast, keep theirs.
+  final proud = mesh == null
+      ? 0.0
+      : (1 - max(max(engage, pivot), max(jumpStance, reachStep))) *
+            (1 - .5 * serving) *
+            (1 - relaxed) *
+            (1 - .55 * block);
   // Load the non-racket leg until the server strikes, then unweight
   // the feet briefly as the stance opens into the first running step.
   final receiving = receive * guard;
@@ -319,14 +377,19 @@ Motion pose({
   final shift = reverse
       ? ease(.54, .97, -contact.x) * engage * ease(1.4, 1.83, contact.z)
       : 0.0;
+  final greeted = farewell?.greeting ?? 0.0;
+  final tallWalk = relaxed * (1 - max(greeted, farewell?.bend ?? 0.0));
   final hipZ =
       .835 +
-      .052 * relaxed -
+      .052 * relaxed +
+      // Off the court they walk tall, on nearly straight legs.
+      tallWalk * (.030 + .033 * speed) -
       .055 * block -
       (parry ? .095 * engage : 0) -
       (.063 + .038 * waiting) * receiving +
       .032 * split +
       .038 * waiting +
+      .018 * proud +
       .015 * serving +
       .012 * sin(clock * 3) +
       .045 * overhead +
@@ -357,7 +420,7 @@ Motion pose({
         .115 * arch +
         .055 * wrongStep,
     hipZ - .16 * pickupBend,
-  );
+  ).mix(const P(0, 0, .930), stand);
   // Sell the opposite corner with the eyes and chest. Keep the gaze
   // there slightly longer than the shoulders as the wrist reverses.
   final fake = slicing
@@ -418,9 +481,10 @@ Motion pose({
       : -.19 * lunge * side;
   final lean =
       .26 -
-      .18 * relaxed +
-      .52 * pickupBend +
-      .10 * (farewell?.greeting ?? 0.0) -
+      .27 * relaxed -
+      (.19 + .10 * receiving) * proud +
+      .61 * pickupBend +
+      .19 * greeted -
       .12 * salute +
       .09 * block +
       .18 * receiving -
@@ -444,9 +508,13 @@ Motion pose({
         sin(lean) - .22 * wide - .33 * coil - .11 * brace,
         cos(lean),
       ) +
-      run * ((.24 - .16 * relaxed) * speed);
-  final chest = hips + spine.unit * .515;
-  final across = P(cos(turn), sin(turn), tan(roll)).unit;
+      run * ((.24 - .19 * relaxed - .08 * proud) * speed);
+  final chest = hips + spine.mix(const P(0, -.035, 1), stand).unit * .515;
+  final across = P(
+    cos(turn),
+    sin(turn),
+    tan(roll),
+  ).unit.mix(const P(1, 0), stand).unit;
   final head =
       chest +
       P(
@@ -454,9 +522,9 @@ Motion pose({
             .047 * reachUp -
             .058 * pivot -
             .065 * sin(watchYaw),
-        .075 + .06 * lunge - .08 * overhead,
-        .225 - .043 * lunge,
-      );
+        .075 + .06 * lunge - .08 * overhead - .040 * max(proud, tallWalk),
+        .213 - .043 * lunge,
+      ).mix(const P(0, .036, .212), stand);
   final feet = <P>[];
   for (final s in [-1, 1]) {
     final hip = hips + P(s * .098, 0).yaw(hipYaw);
@@ -583,6 +651,7 @@ Motion pose({
       ankle = ankle.mix(P(.146 * s, .055 * s, .066), relaxed * (1 - speed));
     }
     ankle = ankle + P(.058 * s * sink, 0, .034 * hop);
+    ankle = ankle.mix(P(.140 * s, .012 * s, .066), stand);
     final delta = ankle - hip;
     if (delta.length > .873) {
       final reach = sqrt(max(0.0, .873 * .873 - delta.z * delta.z));
@@ -628,9 +697,9 @@ Motion pose({
     chest,
     head,
     1,
-    -turn / 3,
-    hipYaw: hipYaw,
-    roll: roll,
+    -turn / 3 * (1 - stand),
+    hipYaw: hipYaw * (1 - stand),
+    roll: roll * (1 - stand),
     look:
         overhead * (.42 - .49 * follow) -
         .17 * lunge -
@@ -651,7 +720,9 @@ Motion pose({
             ? 1.48 * shoulderTurn - .72 * unwindBackhand
             : .58 * pivot * lungeScale + watchYaw - .22 * cheer),
   );
-  final left = chest - across * .202;
+  // The arms hang a little below the top of the spine.
+  final loose = up * (.018 * stand);
+  final left = chest - across * (.202 - .006 * stand) - loose;
   if (farewell != null) {
     // The local rig always starts with the racket on +X. Right-handers
     // pass it to the other hand, so both players can offer their right.
@@ -673,11 +744,11 @@ Motion pose({
               ? const P(-.022, .425, -.165)
               : const P(-.085, .335, -.165));
       final swingArm = .17 * speed * rhythm * side;
-      var palm = shoulder + P(.10 * side, .12 + swingArm, -.50 + .045 * speed);
+      var palm = shoulder + P(.10 * side, .07 + swingArm, -.535 + .045 * speed);
       palm = palm.mix(exchange + P(.024 * side, 0, 0), together);
       if (!holds) {
         final offset = Body.gripOffset(f.handAxis, side.toDouble());
-        palm = palm.mix(f.palm + offset * f.greeting, f.reach);
+        palm = palm.mix(f.palm * (1 / tall) + offset * f.greeting, f.reach);
         palm = palm.mix(
           shoulder + P(.16 * side, .17, .403 + .125 * f.pump),
           f.salute,
@@ -712,7 +783,7 @@ Motion pose({
     }
     final tip = grip + shaft * gripToCenter;
     mesh?.racket(grip, tip, const P(.54, .85, .06));
-    return Motion(body, grip, tip, feet, head);
+    return _grown(Motion(body, grip, tip, feet, head), tall, const P(0, 0));
   }
   final balance =
       left -
@@ -755,7 +826,10 @@ Motion pose({
   if (serve) {
     final retract = ease(-serveRelease, .075, t);
     offHand = balance.mix(
-      holdingHand.mix(left + const P(-.155, .26, -.065), retract) -
+      (holdingHand * (1 / tall)).mix(
+            left + const P(-.155, .26, -.065),
+            retract,
+          ) -
           const P(.065, 0, -.10) * sin(pi * retract),
       serving,
     );
@@ -772,6 +846,7 @@ Motion pose({
         .055 * show,
         .16 * show * (soft ? 1 : -1) + .10 * braceStep,
       );
+  offHand = offHand.mix(left + const P(-.125, .050, -.552), stand);
   mesh?.arm(
     left,
     hinge(
@@ -787,10 +862,12 @@ Motion pose({
     offHand,
     1,
     side: -1,
+    handAxis: stand > 0 ? const P(-.04, .20, -1) : null,
+    curl: .42,
     pinch: serving * (1 - ease(-serveRelease, .045, t)),
   );
 
-  final shoulder = chest + across * .202;
+  final shoulder = chest + across * (.202 - .006 * stand) - loose;
   final ready =
       shoulder +
       run * (.074 * speed * rhythm) +
@@ -988,7 +1065,7 @@ Motion pose({
     final forward = max(0.0, sweep);
     final back = max(0.0, -sweep);
     final centre =
-        servePoint +
+        servePoint * (1 / tall) +
         P(
           .035 * sweep * sweep,
           -.17 * back +
@@ -1114,6 +1191,7 @@ Motion pose({
       shoulder +
       (arm.length < 1e-8 ? const P(0, 1, 0) : arm.unit) *
           arm.length.clamp(.145, .583);
+  wrist = wrist.mix(shoulder + const P(.130, .070, -.648), stand);
   final pole = const P(
     .88,
     -.52,
@@ -1138,7 +1216,7 @@ Motion pose({
         .mix(const P(1, .25, -.53), serving)
         .mix(const P(.43, .94, .23), leadElbow),
     _upperArm,
-    _forearm,
+    _forearm + .055 * stand,
   );
   final cock = high
       ? P(-.19 + .71 * drive, -.82, .55 - .27 * drive)
@@ -1319,6 +1397,7 @@ Motion pose({
         : 0.0;
     (elbow, wrist, shaft) = _fitGrip(shoulder, elbow, wrist, shaft, extension);
   }
+  if (stand > 0) shaft = shaft.mix(const P(.17, .90, -.40), stand).unit;
   final tip = wrist + shaft * gripToCenter;
   final normal = const P(
     .34,
@@ -1357,6 +1436,33 @@ Motion pose({
         : null,
   );
   mesh?.racket(wrist, tip, stringFace);
-  if (serve && t < 0) mesh?.heldShuttle(serviceCork(t));
-  return Motion(body, wrist, tip, feet, head);
+  if (serve && t < 0) mesh?.heldShuttle(serviceCork(t) * (1 / tall));
+  if (tall == 1) return Motion(body, wrist, tip, feet, head);
+  // The strings still meet the cork where the match says they do.
+  final near = farewell != null || stand > 0 || serve
+      ? 0.0
+      : ease(-.22, -.01, t) * (1 - ease(.03, .24, t));
+  var nudge = const P(0, 0);
+  if (near > 0) {
+    final met = pose(
+      blue: blue,
+      time: 0,
+      contact: contact,
+      level: height,
+      shot: shot,
+      velocity: velocity,
+      step: step,
+      clock: clock,
+      backhand: backhand,
+      blockingSmash: blockingSmash,
+      jumpWeight: jumpWeight,
+      slice: slice,
+      reverseSlice: reverseSlice,
+      beat: beat,
+      jumpClear: jumpClear,
+      buildMesh: false,
+    );
+    nudge = (asked - met.tip * tall) * near;
+  }
+  return _grown(Motion(body, wrist, tip, feet, head), tall, nudge);
 }

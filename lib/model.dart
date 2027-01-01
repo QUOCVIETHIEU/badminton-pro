@@ -4,6 +4,9 @@ import 'dart:math';
 
 import 'dye.dart';
 part 'shoe.dart';
+part 'look.dart';
+part 'heads.dart';
+part 'hair.dart';
 
 /// [v] kept from 0 to 1. Much quicker than [num.clamp], which matters for
 /// what is done for every point of a body.
@@ -77,6 +80,10 @@ extension Dyed on Finish {
 /// [shoe] they are metres on a [ShoeSheet].
 typedef Cloth = ({int start, Float32List at, bool shoe});
 typedef Outfit = Map<String, Finish>;
+
+/// Points from [start] on that wear the picture of real skin, and where each
+/// lies on it: across the sheet of a kit, and below it from 1 to 1.5.
+typedef Hide = ({int start, Float32List at});
 
 /// Points or normals kept as plain numbers, three to each, so that building
 /// a body every frame leaves no trail of small objects behind.
@@ -223,6 +230,7 @@ class _Mesh {
   final colors = Tints();
   final faces = Faces();
   final cloth = <Cloth>[];
+  final hide = <Hide>[];
 
   /// Points from start to end that count as nearer than they are.
   final lifts = <({int start, int end, double by})>[];
@@ -266,12 +274,12 @@ class _Shirt {
     (.61, .177, .127),
     (.71, .191, .129),
     (.82, .2, .132),
-    (.94, .225, .116),
-    (1.02, .23, .104),
-    (1.077, .188, .093),
-    (1.12, .107, .076),
-    (1.134, .079, .072),
-    (1.145, .068, .067),
+    (.90, .210, .124),
+    (.97, .212, .112),
+    (1.03, .190, .102),
+    (1.08, .148, .091),
+    (1.118, .103, .078),
+    (1.145, .072, .069),
   ];
 
   /// Where each point lies on the print, then the first column once more: it
@@ -344,11 +352,16 @@ class _Fit {
     this.roll,
     this.scale,
     this.d,
+    this.wide,
   );
   final _Shirt shirt;
   final int start, d;
   final P pelvis, along;
   final double yaw, turn, roll, scale;
+
+  /// How much wider and deeper the build makes it at a height, and how far
+  /// the belly is ahead.
+  final (double, double) Function(double f) wide;
 
   double _angle(double f) => yaw * (1 - f) - turn * f * 3;
 
@@ -388,8 +401,9 @@ class _Fit {
     }
     final a = _Shirt.shape[i], b = _Shirt.shape[i + 1];
     final u = (f - a.$1) / (b.$1 - a.$1);
-    final w = a.$2 + (b.$2 - a.$2) * u + .004;
-    final h = a.$3 + (b.$3 - a.$3) * u + .004;
+    final (more, belly) = wide(f);
+    final w = (a.$2 + (b.$2 - a.$2) * u) * more + .004;
+    final h = (a.$3 + (b.$3 - a.$3) * u) * more + .004 + (y > 0 ? belly : 0);
     final level = sqrt(x * x / (w * w) + y * y / (h * h));
     if (level >= 1 || level < .3) return;
     final by = 1 / level - 1;
@@ -426,8 +440,13 @@ abstract final class KitSheet {
   static const blank = (x: .90, y: .80);
 }
 
+/// What a face shows: nothing, the smile after a point won, or eyes closed
+/// over one lost.
+enum Mood { calm, joy, regret }
+
 class Body {
   final Outfit? outfit;
+  final Mood mood;
   final int lookId;
   final bool blue, detail, woman, alternate;
 
@@ -439,6 +458,7 @@ class Body {
   Tints get colors => _mesh.colors;
   Faces get faces => _mesh.faces;
   List<Cloth> get cloth => _mesh.cloth;
+  List<Hide> get hide => _mesh.hide;
   List<({int start, int end, double by})> get lifts => _mesh.lifts;
 
   /// How the shirt was last put on, for the sleeves sewn to it.
@@ -452,6 +472,7 @@ class Body {
   void recycle() {
     points.length = normals.length = colors.length = faces.length = 0;
     cloth.clear();
+    hide.clear();
     lifts.clear();
     if (!_spare.contains(_mesh)) _spare.add(_mesh);
   }
@@ -464,11 +485,17 @@ class Body {
     this.alternate = false,
     this.outfit,
     this.lookId = 0,
+    this.mood = Mood.calm,
   });
-  int get skin => blue ? 0xb97d62 : 0xcb9271;
+
+  /// How tall it was made, against the athlete every stroke is for.
+  double tall = 1;
+
+  /// Who wears all this.
+  late final Look look = Look.of(lookId, woman: woman, first: blue);
+  int get skin => Look.skins[look.skin];
   int get kit => outfit?['Kit']?.body ?? (blue ? 0x185393 : 0xffd459);
   int get accent => outfit?['Kit']?.edge ?? (blue ? 0x97dfed : 0xfff1be);
-  int get hair => blue ? 0x201a21 : 0x382427;
   static const shorts = 0x18202b, snow = 0xf1f6ff;
   static const up = P(0, 0, 1);
   // The seam wraps around each cross section. Vertex normals are shared
@@ -578,23 +605,29 @@ class Body {
   /// See [_sew].
   void sew(int offset, int count, int rows) => _sew(offset, count, rows);
 
-  static final _fine = <(List<Ring>, int), List<Ring>>{};
+  static final _fine = <(List<Ring>, int, double), List<Ring>>{};
 
   /// A printed sleeve or leg close up: more rings, each gap cut in [parts],
   /// so where two parts of a kit meet the edge is not a row of teeth.
   bool get _tailored => detail && outfit?['Kit'] != null;
-  List<Ring> _cutFine(List<Ring> rings, int parts) => _tailored
-      ? _fine[(rings, parts)] ??= [
-          for (int j = 0; j < rings.length - 1; j++)
-            for (int k = 0; k < parts; k++)
-              (
-                rings[j].$1 + (rings[j + 1].$1 - rings[j].$1) * k / parts,
-                rings[j].$2 + (rings[j + 1].$2 - rings[j].$2) * k / parts,
-                rings[j].$3 + (rings[j + 1].$3 - rings[j].$3) * k / parts,
-              ),
-          rings.last,
-        ]
-      : rings;
+  List<Ring> _cutFine(List<Ring> rings, int parts) {
+    final g = _girth;
+    return _fine[(rings, _tailored ? parts : 1, g)] ??= [
+      for (int j = 0; j < rings.length - 1; j++)
+        for (int k = 0; k < (_tailored ? parts : 1); k++)
+          () {
+            final (f0, w0, h0) = rings[j];
+            final (f1, w1, h1) = rings[j + 1];
+            final t = _tailored ? k / parts : 0.0;
+            return (
+              f0 + (f1 - f0) * t,
+              (w0 + (w1 - w0) * t) * g,
+              (h0 + (h1 - h0) * t) * g,
+            );
+          }(),
+      (rings.last.$1, rings.last.$2 * g, rings.last.$3 * g),
+    ];
+  }
 
   static final _tubes = <(bool, int, int, bool), Float32List>{};
 
@@ -661,28 +694,53 @@ class Body {
     );
   }
 
-  /// Seven numbers a point: where it lies along and around the upper and the
-  /// lower bone, and how much it follows the lower one.
+  /// The limbs for the court, of a man and then a woman. Seven numbers a
+  /// point: where it lies along and around the upper and the lower bone, and
+  /// how much it follows the lower one.
   static final _limbs = <(Float64List, Int32List)>[];
-  void limb(P a, P b, P c, bool arm, int side) {
-    final (shape, triangles) =
-        _limbs[(blue ? 0 : 4) + (detail ? 0 : 2) + (arm ? 0 : 1)];
+
+  /// The same close up, with all of the hand.
+  static final _real = <_Limb>[];
+
+  /// The forearm where the band begins and where it ends.
+  (_Reach, _Reach)? _cuff;
+  void limb(P a, P b, P c, bool arm, int side, {HandHold? hand}) {
+    final kind = (look.feminine > .6 ? 2 : 0) + (arm ? 0 : 1);
+    final real = detail ? _real[kind] : null;
+    final (shape, triangles) = real == null
+        ? _limbs[kind]
+        : (real.shape, real.triangles);
+    final step = real?.step ?? 7;
     final upper = b - a, lower = c - b;
     final axis = upper.cross(lower);
     final x = axis.length > .0001 ? axis.unit : const P(1, 0);
-    final y = upper.unit.cross(x), z = lower.unit.cross(x);
-    final start = points.length, count = shape.length ~/ 7;
+    final way = lower.unit;
+    final y = upper.unit.cross(x), z = way.cross(x);
+    final start = points.length, count = shape.length ~/ step;
     final from = points.extend(count);
     normals.extend(count);
     colors.extend(count);
-    colors.raw.fillRange(start, start + count, skin);
-    final p = points.raw, normal = normals.raw;
+    colors.raw.fillRange(start, start + count, detail ? look.hide : skin);
+    final p = points.raw, normal = normals.raw, g = _girth;
     normal.fillRange(from, from + 3 * count, 0);
-    for (int i = 0, k = from; i < shape.length; i += 7, k += 3) {
-      final ux = shape[i], uy = shape[i + 1], uz = shape[i + 2];
+    // The forearm turns along its length to where the thumb points.
+    var twist = .0;
+    if (hand != null) {
+      final to = real!.thumb;
+      final rest = x * (-side * to.x) + z * to.y;
+      final now = hand.thumb - way * hand.thumb.dot(way);
+      twist = atan2(rest.cross(now).dot(way), rest.dot(now));
+    }
+    for (int i = 0, k = from; i < shape.length; i += step, k += 3) {
+      final ux = shape[i] * g, uy = shape[i + 1] * g, uz = shape[i + 2];
       final lz = shape[i + 5];
-      final lx = shape[i + 3] * side, ly = shape[i + 4];
+      var lx = shape[i + 3] * side * g, ly = shape[i + 4] * g;
       final w = shape[i + 6];
+      if (twist != 0) {
+        final by = side * twist * _share((lz - .08) / .88);
+        final cosine = cos(by), sine = sin(by);
+        (lx, ly) = (lx * cosine + ly * sine, ly * cosine - lx * sine);
+      }
       final m = uy, n = ux * side;
       final px = a.x + upper.x * uz + y.x * m - x.x * n,
           py = a.y + upper.y * uz + y.y * m - x.y * n,
@@ -693,10 +751,30 @@ class Body {
       p[k] = px + (qx - px) * w;
       p[k + 1] = py + (qy - py) * w;
       p[k + 2] = pz + (qz - pz) * w;
+      if (hand == null || shape[i + 7] == 0) continue;
+      final (:wrist, :along, :thumb, :back, :grip) = hand;
+      final share = shape[i + 7], at = i + (grip ? 8 : 11);
+      final e = shape[at], f = shape[at + 1], h = shape[at + 2];
+      p[k] += (wrist.x + along.x * e + thumb.x * f + back.x * h - p[k]) * share;
+      p[k + 1] +=
+          (wrist.y + along.y * e + thumb.y * f + back.y * h - p[k + 1]) * share;
+      p[k + 2] +=
+          (wrist.z + along.z * e + thumb.z * f + back.z * h - p[k + 2]) * share;
+    }
+    final worn = outfit?[arm ? 'Sleeve' : 'Knee'];
+    // The sleeve goes on the arm that holds the racket.
+    final dressed = worn != null && !(arm && side < 0);
+    // How far along it a point is, as a share of its bone: the joint is at 0.
+    final (top, foot) = arm ? (-.75, .60) : (-.27, .31);
+    if (real != null) {
+      hide.add((start: start, at: dressed ? real.under(top, foot) : real.at));
     }
     var f = faces.extend(triangles.length ~/ 3);
     final face = faces.raw;
+    // Hands that are shaken are drawn by themselves.
+    final gone = arm && real != null && hand == null;
     for (int i = 0; i < triangles.length; i += 3) {
+      if (gone && shape[step * triangles[i] + 7] > .5) continue;
       final i0 = start + triangles[i],
           i1 = start + triangles[side < 0 ? i + 1 : i + 2],
           i2 = start + triangles[side < 0 ? i + 2 : i + 1];
@@ -723,6 +801,25 @@ class Body {
       face[f++] = i1;
       face[f++] = i2;
     }
+    faces.length = f ~/ 3;
+    if (real != null) {
+      // One surface, though its picture is cut along the seams.
+      final lead = real.lead;
+      for (int i = 0; i < count; i++) {
+        if (lead[i] == i) continue;
+        final k = from + 3 * i, to = from + 3 * lead[i];
+        normal[to] += normal[k];
+        normal[to + 1] += normal[k + 1];
+        normal[to + 2] += normal[k + 2];
+      }
+      for (int i = 0; i < count; i++) {
+        if (lead[i] == i) continue;
+        final k = from + 3 * i, to = from + 3 * lead[i];
+        normal[k] = normal[to];
+        normal[k + 1] = normal[to + 1];
+        normal[k + 2] = normal[to + 2];
+      }
+    }
     for (int k = from; k < from + 3 * count; k += 3) {
       final x = normal[k], y = normal[k + 1], z = normal[k + 2];
       final length = sqrt(x * x + y * y + z * z);
@@ -731,17 +828,23 @@ class Body {
       normal[k + 1] = y * s;
       normal[k + 2] = z * s;
     }
-    final worn = outfit?[arm ? 'Sleeve' : 'Knee'];
-    // The sleeve goes on the arm that holds the racket.
-    if (worn == null || arm && side < 0) return;
-    // How far along it a point is, as a share of its bone: the joint is at 0.
-    final (top, foot) = arm ? (-.75, .60) : (-.27, .31);
+    if (arm && detail) {
+      final top = _Reach(b, c, x, z, .69), end = _Reach(b, c, x, z, .875);
+      for (int i = 5, n = start; n < start + count; i += step, n++) {
+        if (shape[i + 2] > .7) continue;
+        if ((shape[i] - .69).abs() < .035) top.add(points[n]);
+        if ((shape[i] - .875).abs() < .035) end.add(points[n]);
+      }
+      _cuff = (top, end);
+    }
+    if (!dressed) return;
     final tint = colors.raw;
     final front = (y + z).unit;
     // How far the limb reaches at each end, to close it with a strap.
     final ends = [_Reach(a, b, x, y, 1 + top), _Reach(b, c, x, z, foot)];
     var cap = 0.0;
-    for (int i = 0, n = start; n < start + count; i += 7, n++) {
+    for (int i = 0, n = start; n < start + count; i += step, n++) {
+      if (arm && real != null && shape[i + 7] > .5) continue;
       final w = shape[i + 6];
       final at = (shape[i + 2] - 1) * (1 - w) + shape[i + 5] * w;
       if (at < top - .04 || at > foot + .04) continue;
@@ -871,7 +974,9 @@ class Body {
           lower * at(a.$1, b.$1) -
           x * (at(a.$2, b.$2) * side) +
           z * at(a.$3, b.$3);
-      final wide = at(a.$4, b.$4), deep = at(a.$5, b.$5);
+      // Thicker calves, but the same shoe.
+      final g = 1 + (_girth - 1) * _share((.95 - at(a.$1, b.$1)) / .15);
+      final wide = at(a.$4, b.$4) * g, deep = at(a.$5, b.$5) * g;
       final brace = outfit?['Ankle'];
       final tone = brace != null && n >= 4
           ? (n == 5 ? brace.edge : brace.body)
@@ -974,10 +1079,20 @@ class Body {
       (.52, .07, .073),
     ];
     final start = points.length;
+    // As wide as the thighs in them, from the seat down.
+    final more = max(.94, _girth) - 1;
+    final cut = [
+      for (final (f, w, h) in _cutFine(rings, 4))
+        (
+          f,
+          w * (1 + more * _share((f + .05) / .25)),
+          h * (1 + more * _share((f + .05) / .25)),
+        ),
+    ];
     bone(
       hip,
       knee,
-      _cutFine(rings, 4),
+      cut,
       shorts,
       segments: _tailored ? 48 : null,
       paint: (j, t) => j == 6
@@ -986,7 +1101,6 @@ class Body {
           ? 0x334266
           : shorts,
     );
-    final cut = _cutFine(rings, 4);
     _dress(start, cut, false, side);
     final leg = (start: start, cut: cut, hip: hip, knee: knee, side: side);
     if (_firstLeg case final other?) {
@@ -1078,14 +1192,14 @@ class Body {
   void _sleeve(P shoulder, P elbow, int side) {
     final sleeveStart = points.length;
     const rings = [
-      (-.157, .014, .014),
-      (-.115, .047, .048),
-      (-.055, .067, .069),
-      (.034, .073, .076),
-      (.19, .071, .075),
-      (.35, .067, .07),
-      (.4, .065, .067),
-      (.425, .064, .066),
+      (-.140, .014, .014),
+      (-.105, .043, .045),
+      (-.055, .058, .062),
+      (.034, .064, .069),
+      (.19, .063, .069),
+      (.35, .064, .069),
+      (.4, .065, .069),
+      (.425, .065, .069),
       (.425, .043, .043),
     ];
     final cut = _cutFine(rings, 5), rows = cut.length;
@@ -1379,6 +1493,76 @@ class Body {
     );
   }
 
+  /// The hand round a handle that runs through [grip] along [shaft], with
+  /// the head on the side of the thumb. Of all ways to hold it, the one that
+  /// carries on the line from the [elbow].
+  HandHold _grasp(P elbow, P grip, P shaft, int side) {
+    final real = _real[look.feminine > .6 ? 2 : 0];
+    final d = real.way, s = shaft.unit;
+    final f = (grip - elbow).unit;
+    var aside = f - s * f.dot(s);
+    if (aside.length < .02) aside = s.cross(const P(1, .1, .01));
+    final across = aside.unit, round = s.cross(across) * (-side * real.turn);
+    final m = (const P(1, 0) - d * d.x).unit, n = d.cross(m);
+    final along = s * d.x + across * m.x + round * n.x;
+    final thumb = s * d.y + across * m.y + round * n.y;
+    final back = s * d.z + across * m.z + round * n.z;
+    final heart = real.heart;
+    return (
+      wrist: grip - along * heart.x - thumb * heart.y - back * heart.z,
+      along: along,
+      thumb: thumb,
+      back: back,
+      grip: true,
+    );
+  }
+
+  /// The free hand at the end of an arm, pointing [forward] with the thumb
+  /// up, or ahead where the arm hangs.
+  HandHold _ease(P wrist, P forward, int side) {
+    final real = _real[look.feminine > .6 ? 2 : 0];
+    final along = forward.unit, across = along.cross(up);
+    final lateral = across.length < .02 ? const P(1, 0) : across.unit;
+    // Hanging down it rolls in a little, as a loose arm does.
+    final roll = .45 * max(0, -along.z);
+    final thumb = (lateral.cross(along) - lateral * (side * roll)).unit;
+    return (
+      wrist: wrist,
+      along: along,
+      thumb: thumb,
+      back: along.cross(thumb) * (-side * real.turn),
+      grip: false,
+    );
+  }
+
+  /// Presses the shirt in where an upper arm rests against it, so that the
+  /// two never cut through each other. Under the sleeve it stays as sewn.
+  void _giveWay(P shoulder, P elbow) {
+    final fit = _fit;
+    if (fit == null) return;
+    final bone = elbow - shoulder, long = bone.dot(bone);
+    final room = .058 * _girth, p = points.raw;
+    final shirt = fit.shirt;
+    final end = 3 * (fit.start + shirt.rows * shirt.columns);
+    for (int k = 3 * fit.start; k < end; k += 3) {
+      final x = p[k] - shoulder.x,
+          y = p[k + 1] - shoulder.y,
+          z = p[k + 2] - shoulder.z;
+      final t = (x * bone.x + y * bone.y + z * bone.z) / long;
+      if (t < .2 || t > 1.1) continue;
+      final ox = x - bone.x * t, oy = y - bone.y * t, oz = z - bone.z * t;
+      final far = sqrt(ox * ox + oy * oy + oz * oz);
+      if (far >= room || far < .001) continue;
+      final by = (room / far - 1) * _share((t - .2) / .2);
+      p[k] += ox * by;
+      p[k + 1] += oy * by;
+      p[k + 2] += oz * by;
+    }
+  }
+
+  /// How far the racket hand is bent from the line of its forearm, close up.
+  double wristBend = 0;
+
   void arm(
     P shoulder,
     P elbow,
@@ -1393,13 +1577,57 @@ class Body {
     P? thumbFace,
     double pinch = 0,
   }) {
+    if (detail && !joinHands) {
+      HandHold hand;
+      if (handAxis == null && gripAxis != null) {
+        // The racket stays where it is: the wrist comes to it, and the elbow
+        // bends for an arm as long as before.
+        final grip = wrist, hint = elbow;
+        final up = (elbow - shoulder).length;
+        hand = _grasp(elbow, grip, gripAxis, side);
+        for (int i = 0; i < 4; i++) {
+          final reach = hand.wrist - shoulder, far = reach.length;
+          final low = max(.258, far - up + .002);
+          final on = (up * up - low * low + far * far) / (2 * far);
+          final line = reach * (1 / far);
+          final out = hint - shoulder, aside = out - line * out.dot(line);
+          elbow =
+              shoulder +
+              line * on +
+              aside.unit * sqrt(max(0, up * up - on * on));
+          hand = _grasp(elbow, grip, gripAxis, side);
+        }
+      } else {
+        hand = _ease(wrist, handAxis ?? wrist - elbow, side);
+      }
+      if (hand.grip) {
+        final line = (hand.wrist - elbow).unit.dot(hand.along);
+        wristBend = acos(line.clamp(-1.0, 1.0));
+      }
+      _giveWay(shoulder, elbow);
+      limb(shoulder, elbow, hand.wrist, true, side, hand: hand);
+      _sleeve(shoulder, elbow, side);
+      wristwear(elbow, hand.wrist, side, back: hand.back);
+      return;
+    }
     limb(shoulder, elbow, wrist, true, side);
     _sleeve(shoulder, elbow, side);
-    bone(elbow, wrist, const [
-      (.71, .031, .032),
-      (.91, .028, .03),
-      (1, .026, .026),
-    ], skin);
+    if (_cuff case (_, final end) when detail) {
+      // The forearm runs on into the hand.
+      final down = wrist - end.heart;
+      surface(20, 4, (j, t) {
+        final u = j / 3, skin = end.on(t, .0006);
+        final round =
+            wrist + end.x * (.0235 * cos(t)) + end.y * (.0235 * sin(t));
+        return (skin + down * u).mix(round, u * u * (3 - 2 * u));
+      }, (_, _) => skin);
+    } else {
+      bone(elbow, wrist, const [
+        (.71, .031, .032),
+        (.91, .028, .03),
+        (1, .026, .026),
+      ], skin);
+    }
     wristwear(elbow, wrist, side, closing: handAxis != null || showGrip);
     if (handAxis != null) {
       oval(wrist, .027, .027, .027, skin, segments: 10);
@@ -1429,35 +1657,8 @@ class Body {
           final base = wrist + pad * .024 + edge * .018;
           final end = wrist + pad * .020 + gripAxis * .063;
           strip(base, end, .014, skin);
-          if (detail) {
-            oval(end, .013, .013, .013, skin);
-            for (int i = 0; i < 4; i++) {
-              final finger = wrist + gripAxis * (.031 - i * .02) - pad * .029;
-              strip(finger - edge * .022, finger + edge * .022, .01, skin);
-            }
-          }
           return;
         }
-      }
-      if (detail || showGrip) {
-        final forearm = (wrist - elbow).unit;
-        final across = gripAxis.cross(forearm);
-        final side = across.length > .01
-            ? across.unit
-            : gripAxis
-                  .cross(gripAxis.x.abs() < .95 ? const P(1, 0) : const P(0, 1))
-                  .unit;
-        final front = side.cross(gripAxis);
-        for (int i = 0; i < 4; i++) {
-          final knuckle = wrist + gripAxis * (.032 - i * .02) + front * .029;
-          strip(knuckle - side * .021, knuckle + side * .021, .01, skin);
-        }
-        strip(
-          wrist - side * .033,
-          wrist + gripAxis * .041 + front * .018,
-          .014,
-          skin,
-        );
       }
       return;
     }
@@ -1484,7 +1685,7 @@ class Body {
 
   /// What the wrists wear: bands on both, and a smart band in place of the
   /// one on the free arm.
-  void wristwear(P elbow, P wrist, int side, {bool closing = false}) {
+  void wristwear(P elbow, P wrist, int side, {bool closing = false, P? back}) {
     final free = outfit?['Smartband'], smart = side < 0 ? free : null;
     final band = outfit?['Wristband'];
     final rings = smart != null
@@ -1506,38 +1707,55 @@ class Body {
             (.91, .033, .034),
           ]
         : const <Ring>[
-            (.68, .037, .039),
-            (.72, .038, .04),
-            (.88, .034, .035),
-            (.91, .033, .034),
+            (.690, .0335, .0350),
+            (.700, .0352, .0367),
+            (.748, .0352, .0367),
+            (.752, .0352, .0367),
+            (.788, .0346, .0361),
+            (.792, .0346, .0361),
+            (.872, .0328, .0343),
+            (.885, .0305, .0320),
           ];
     final first = points.length;
-    bone(
-      elbow,
-      wrist,
-      closing
-          ? [
-              (rings.first.$1 - .006, .029, .029),
-              for (final (t, w, h) in rings) (t, w + .005, h + .005),
-              (rings.last.$1 + .006, .025, .025),
-            ]
-          : rings,
-      snow,
-      segments: closing ? 18 : null,
-      paint: (j, t) {
-        if (closing) j = (j - 1).clamp(0, rings.length - 1);
-        if (smart != null) return smart.body;
-        if (band != null) return j == 3 || j == 4 ? band.edge : band.body;
-        return j == 1 ? kit : snow;
-      },
-    );
-    if (band != null || smart != null) {
-      lifts.add((start: first, end: points.length, by: .005));
+    int pigment(int j) {
+      if (smart != null) return smart.body;
+      if (band != null) return j == 3 || j == 4 ? band.edge : band.body;
+      return j == 3 || j == 4 ? kit : snow;
     }
+
+    if (_cuff case (final top, final end) when detail) {
+      // Round the forearm as it is there, and closed against the skin.
+      final last = rings.length;
+      surface(28, last + 2, (j, t) {
+        final edge = j == 0 || j > last;
+        final (at, w, _) = rings[(j - 1).clamp(0, last - 1)];
+        final u = ((at - .69) / .185).clamp(0.0, 1.0);
+        final out = edge ? -.004 : max(.0040, w - .0300 + .0022 * u);
+        return top.on(t, out).mix(end.on(t, out), u) +
+            (wrist - elbow) * (at - .69 - .185 * u);
+      }, (j, _) => pigment((j - 1).clamp(0, last - 1)));
+    } else {
+      bone(
+        elbow,
+        wrist,
+        closing
+            ? [
+                (rings.first.$1 - .006, .029, .029),
+                for (final (t, w, h) in rings) (t, w + .0015, h + .0015),
+                (rings.last.$1 + .006, .025, .025),
+              ]
+            : rings,
+        snow,
+        segments: closing ? 18 : null,
+        paint: (j, t) =>
+            pigment(closing ? (j - 1).clamp(0, rings.length - 1) : j),
+      );
+    }
+    lifts.add((start: first, end: points.length, by: detail ? .0155 : .005));
     if (smart == null) return;
     // Its screen, on the back of the wrist.
     final way = (wrist - elbow).unit;
-    var out = P(side.toDouble(), 0, .35);
+    var out = back ?? P(side.toDouble(), 0, .35);
     out = (out - way * out.dot(way)).unit;
     final heart = elbow.mix(wrist, .8325) + out * (closing ? .043 : .0385);
     final start = points.length;
@@ -1571,10 +1789,10 @@ class Body {
       final hips = points.length;
       oval(
         pelvis - const P(0, 0, .023),
-        .172,
+        .172 * min(_frame.waist, 1.16),
         // Inside the shorts, which close over it, until a lunge opens them:
         // then it is their seat.
-        .070 + .034 * _stride,
+        (.070 + .034 * _stride) * min(_frame.waist, 1.16),
         .048 + .054 * _stride,
         shorts,
         segments: _tailored ? 56 : null,
@@ -1592,7 +1810,7 @@ class Body {
         }
       }
     }
-    final scale = (blue ? 1.0 : 1.045) * (woman ? .93 : 1.0);
+    final scale = 1 - .08 * this.look.feminine;
     final shirt = detail ? _Shirt.fine : _Shirt.court;
     final divisions = shirt.divisions, columns = shirt.columns;
     final count = columns * shirt.rows, back = points.length;
@@ -1607,6 +1825,7 @@ class Body {
     final along = chest - pelvis, form = shirt.form;
     for (int j = 0, k = 0, n = 3 * back; j < shirt.rows; j++) {
       final f = shirt.height[j];
+      final (more, belly) = _wide(f);
       final cr = cos(roll * f) * scale, sr = sin(roll * f) * scale;
       final angle = hipYaw * (1 - f) - turn * f * 3;
       final cy = cos(angle) * d, sy = sin(angle) * d;
@@ -1614,15 +1833,28 @@ class Body {
           oy = pelvis.y + along.y * f,
           oz = pelvis.z + along.z * f;
       for (int i = 0; i < columns; i++, k += 3) {
-        final x = form[k] * cr, y = form[k + 1];
+        final x = form[k] * more * cr;
+        final side = form[k + 1];
+        final y = side * more + (side > 0 ? belly * min(1.0, side / .07) : .0);
         p[n++] = ox + x * cy - y * sy;
         p[n++] = oy + x * sy + y * cy;
-        p[n++] = oz + (form[k] * sr + form[k + 2]) * d;
+        p[n++] = oz + (form[k] * more * sr + form[k + 2]) * d;
       }
     }
     _sew(back, columns, shirt.rows);
     if (outfit?['Kit'] != null) _open(back, shirt);
-    _fit = _Fit(shirt, back, pelvis, along, hipYaw, turn, roll, scale, d);
+    _fit = _Fit(
+      shirt,
+      back,
+      pelvis,
+      along,
+      hipYaw,
+      turn,
+      roll,
+      scale,
+      d,
+      _wide,
+    );
     // The hem hangs over the shorts, however the legs move under it.
     for (int j = 0; j < shirt.rows && shirt.height[j] < .4; j++) {
       lifts.add((
@@ -1691,23 +1923,15 @@ class Body {
       letter(const [7, 4, 6, 4, 7], .028, 10.1, .0115);
     }
     final start = points.length;
-    face(head, d);
+    final tied = start + face(head, d);
     final cy = cos(headYaw), sy = sin(headYaw);
     final cl = cos(look), sl = sin(look);
-    final jaw = lookId == 0 ? .0 : ((lookId % 11) - 5) * .022;
-    final crown = lookId == 0 ? .0 : (((lookId * 5) % 9) - 4) * .014;
-    final cheek = lookId == 0 ? .0 : ((lookId * 3 % 7) - 3) * .011;
     final at = points.raw, normal = normals.raw;
     for (int i = 3 * start; i < 3 * points.length; i += 3) {
-      var x = at[i] - head.x, z = at[i + 2] - head.z;
+      final x = at[i] - head.x, z = at[i + 2] - head.z;
       final y = at[i + 1] - head.y;
-      if (lookId != 0) {
-        final mid = (1 - (z + .03).abs() / .055).clamp(.0, 1.0);
-        final lower = (-z / .09).clamp(.0, 1.0);
-        x *= 1 + jaw * lower + cheek * mid;
-        z *= 1 + crown;
-      }
-      final anchor = _share((-z - .123) / .079);
+      // Hair hangs from the head; only the neck goes down to the chest.
+      final anchor = i < 3 * tied ? _share((-z - .128) / .079) : .0;
       final ty = y * cl - z * sl;
       final px = head.x + x * cy - ty * sy,
           py = head.y + x * sy + ty * cy,
@@ -1722,6 +1946,26 @@ class Body {
       normal[i + 2] = nz * cl + ny * sl;
     }
   }
+
+  late final _frame = Look.frames[look.build];
+
+  /// How much wider the build makes the shirt [f] up the spine, and how far
+  /// ahead the belly stands there.
+  (double, double) _wide(double f) {
+    final (:waist, :chest, limb: _, :belly) = _frame;
+    final up = _share((f - .30) / .34);
+    final shoulder = 1 + (chest - 1) * .5;
+    final thin = waist * (1 - .045 * look.feminine * _share((f - .12) / .15));
+    final body = thin + (chest - thin) * up * up * (3 - 2 * up);
+    final over = _share((f - .78) / .16);
+    final end = _share((f - 1.02) / .08);
+    final wide = body + (shoulder - body) * over;
+    final low = (f - .34) / .24;
+    return (wide + (1 - wide) * end, belly * exp(-low * low));
+  }
+
+  /// How thick the arms and legs are.
+  double get _girth => _frame.limb * (1 - .09 * look.feminine);
 
   static final _seats = <(int, ({double x, double y})), Float32List>{};
 
@@ -1832,11 +2076,8 @@ class Body {
     return light;
   }
 
-  static final _distantHeads = <Body>[];
-  static final _heads = <Body>[];
   static void loadAthletes(ByteData data) {
-    _heads.clear();
-    int offset = 0;
+    int offset = HeadLibrary.load(data);
     int integer() {
       final v = data.getUint32(offset, Endian.little);
       offset += 4;
@@ -1849,57 +2090,80 @@ class Body {
       return v;
     }
 
-    P vector() => P(scalar(), scalar(), scalar());
     int index() {
       final v = data.getUint16(offset, Endian.little);
       offset += 2;
       return v;
     }
 
-    for (int k = 0; k < 4; k++) {
-      final head = Body(k < 2, detail: k.isEven);
-      final vertices = integer(), triangles = integer();
-      for (int i = 0; i < vertices; i++) {
-        head.points.add(vector());
-        head.normals.add(vector());
+    Float64List scalars(int n) {
+      final list = Float64List(n);
+      for (int i = 0; i < n; i++) {
+        list[i] = scalar();
       }
-      for (int i = 0; i < vertices; i++) {
-        head.colors.add(
-          data.getUint8(offset++) << 16 |
-              data.getUint8(offset++) << 8 |
-              data.getUint8(offset++),
-        );
-      }
-      for (int i = 0; i < triangles; i++) {
-        head.faces.add((index(), index(), index()));
-      }
-      _heads.add(head);
+      return list;
     }
-    _distantHeads
-      ..clear()
-      ..addAll([_heads[1]._lighter(.015), _heads[3]._lighter(.015)]);
+
+    Int32List indices(int n) {
+      final list = Int32List(n);
+      for (int i = 0; i < n; i++) {
+        list[i] = index();
+      }
+      return list;
+    }
+
     _limbs.clear();
+    _real.clear();
     for (int k = 0; k < 8; k++) {
-      final n = integer(), m = integer();
-      final shape = Float64List(7 * n), triangles = Int32List(3 * m);
-      for (int i = 0; i < shape.length; i++) {
-        shape[i] = scalar();
+      final n = integer(), m = integer(), arm = k.isEven;
+      if (k % 4 > 1) {
+        final shape = scalars(7 * n);
+        arm ? _tuck(shape, 7) : _slim(shape, 7);
+        _limbs.add((shape, indices(3 * m)));
+        continue;
       }
-      for (int i = 0; i < triangles.length; i++) {
-        triangles[i] = index();
-      }
-      if (k.isOdd) _slim(shape);
-      _limbs.add((shape, triangles));
+      // An arm says first how its hand sits.
+      final sits = arm ? scalars(10) : Float64List(10);
+      final step = arm ? 14 : 7, shape = scalars(step * n);
+      arm ? _tuck(shape, step) : _slim(shape, step);
+      P at(int i) => P(sits[i], sits[i + 1], sits[i + 2]);
+      _real.add(
+        _Limb(
+          step,
+          shape,
+          Float32List.fromList(scalars(2 * n)),
+          indices(n),
+          indices(3 * m),
+          thumb: at(0),
+          turn: sits[3].sign,
+          heart: at(4),
+          way: at(7),
+        ),
+      );
+    }
+  }
+
+  /// Keeps the [shape] of an arm inside its sleeve.
+  static void _tuck(Float64List shape, int step) {
+    for (int i = 0; i < shape.length; i += step) {
+      final size = .86 + .14 * _share((shape[i + 2] - .38) / .14);
+      shape[i] *= size;
+      shape[i + 1] *= size;
     }
   }
 
   /// Makes the [shape] of a leg fit its clothes.
-  static void _slim(Float64List shape) {
-    for (int i = 0; i < shape.length; i += 7) {
+  static void _slim(Float64List shape, int step) {
+    for (int i = 0; i < shape.length; i += step) {
       final uz = shape[i + 2], lz = shape[i + 5];
-      final size = .62 + .38 * _share((uz - .53) / .17);
-      shape[i] *= size;
-      shape[i + 1] *= size;
+      // The thigh fills the shorts, and stays inside them.
+      final x = shape[i] / .097, y = shape[i + 1] / .104;
+      final level = sqrt(x * x + y * y);
+      final most = .80 + .55 * _share((uz - .46) / .24);
+      if (level > most) {
+        shape[i] *= most / level;
+        shape[i + 1] *= most / level;
+      }
       // Inside the sock the leg is a little slimmer than it.
       final hidden = lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
       shape[i + 3] *= hidden;
@@ -1907,10 +2171,16 @@ class Body {
     }
   }
 
-  void face(P origin, int d) {
-    final head = distant
-        ? _distantHeads[blue ? 0 : 1]
-        : _heads[(blue ? 0 : 2) + (detail ? 0 : 1)];
+  /// Puts the head on at [origin] and returns how many points of it the
+  /// neck ties to the chest.
+  int face(P origin, int d) {
+    final ready = HeadLibrary.loaded.head(
+      look,
+      near: detail,
+      distant: distant,
+      mood: mood,
+    );
+    final head = ready.mesh;
     final offset = points.length, count = head.points.length;
     final from = points.extend(count), shape = head.points.raw;
     final p = points.raw;
@@ -1928,105 +2198,231 @@ class Body {
     for (int i = 0; i < size; i++) {
       face[f + i] = corners[i] + offset;
     }
-    if (woman) {
-      // Tie the hair above the nape, following the same yaw as the face.
-      oval(origin + const P(0, -.064, .057), .092, .099, .093, hair);
-      oval(origin + const P(0, -.147, .11), .053, .045, .054, accent);
-      oval(origin + const P(0, -.17, .126), .064, .066, .065, hair);
-      if (alternate) {
-        bone(
-          origin + const P(0, -.185, .11),
-          origin + const P(0, -.235, -.113),
-          const [(0, .034, .035), (.4, .051, .048), (1, .021, .024)],
-          hair,
-        );
-      }
+    for (final (:start, :at) in head.hide) {
+      hide.add((start: offset + start, at: at));
+    }
+    for (final (:start, :end, :by) in head.lifts) {
+      lifts.add((start: offset + start, end: offset + end, by: by));
     }
     final band = outfit?['Headband'];
-    if (band != null) {
-      surface(detail ? 72 : 20, 8, (j, t) {
-        final r = const [
-          .997,
-          1.004,
-          1.010,
-          1.010,
-          1.010,
-          1.010,
-          1.004,
-          .997,
-        ][j];
-        final up = const [0, .0012, .0068, .0072, .0118, .0122, .0178, .019][j];
-        return origin +
-            P(
-              .083 * r * cos(t),
-              -.008 + .124 * r * sin(t),
-              .024 + up + .003 * sin(t),
-            );
-      }, (j, t) => j == 3 || j == 4 ? band.edge : band.body);
-    } else if ((lookId == 0 ? blue : lookId.isOdd) && !alternate) {
-      surface(detail ? 72 : 16, 5, (j, t) {
-        final r = [.997, 1.01, 1.012, 1.01, .997][j];
-        return origin +
-            P(
-              .083 * r * cos(t),
-              -.008 + .124 * r * sin(t),
-              .027 + j * .0034 + .003 * sin(t),
-            );
-      }, (j, t) => j == 0 ? 0xa6b1c1 : snow);
-    }
-    for (int s in [-1, 1]) {
-      final center = origin + P(.0306 * s, .0812, -.0017);
-      oval(center, .0165, .0165, .0165, 0xbcb2a4, segments: detail ? 28 : 8);
-      oval(
-        center + const P(0, .01555, 0),
-        .0062,
-        .0016,
-        .0062,
-        0x36241f,
-        segments: detail ? 20 : 6,
+    final plain = band == null && lookId == 0 && blue && !alternate && !woman;
+    if (band != null || plain) {
+      final girth = ready.girth, start = points.length;
+      final rows = plain ? 5 : 8;
+      surface(
+        detail ? 72 : 20,
+        rows,
+        (j, t) {
+          final at = t / (2 * pi) * 48,
+              i = at.floor() % 48,
+              s = at - at.floor();
+          final over = girth[i] * (1 - s) + girth[(i + 1) % 48] * s + .012;
+          final r =
+              over *
+              (plain
+                  ? const [.985, 1.0, 1.004, 1.0, .985][j]
+                  : const [
+                      .985,
+                      .996,
+                      1.002,
+                      1.002,
+                      1.002,
+                      1.002,
+                      .996,
+                      .985,
+                    ][j]);
+          final up = plain
+              ? .004 + j * .0036
+              : const [0, .0012, .0068, .0072, .0118, .0122, .0178, .019][j];
+          return origin +
+              P(
+                .088 * r * cos(t),
+                -.008 + .131 * r * sin(t),
+                .032 + up + .003 * sin(t),
+              );
+        },
+        (j, t) => plain
+            ? (j == 0 ? 0xa6b1c1 : snow)
+            : j == 3 || j == 4
+            ? band!.edge
+            : band!.body,
       );
-      if (detail) {
-        oval(center + const P(0, .01685, 0), .003, .00042, .003, 0x100f13);
-        oval(
-          center + const P(.0016, .0172, .0015),
-          .0011,
-          .0005,
-          .0011,
-          snow,
-          segments: 8,
-        );
-      }
+      lifts.add((start: start, end: points.length, by: .006));
     }
+    return ready.skin < 0 ? count : ready.skin;
   }
 }
 
-Body portrait(bool blue, {bool woman = false, Outfit? outfit, int lookId = 0}) {
+/// A body on its way from one shape to another that is built the same.
+class Morph {
+  Morph(this._from, this._end)
+    : body = Body(
+        _from.blue,
+        detail: _from.detail,
+        woman: _from.woman,
+        outfit: _from.outfit,
+        lookId: _from.lookId,
+      ) {
+    assert(_from.faces.length == _end.faces.length);
+    final n = _from.points.length, f = 3 * _from.faces.length;
+    body
+      ..tall = _from.tall
+      ..points.extend(n)
+      ..normals.extend(n)
+      ..colors.extend(n)
+      ..faces.extend(_from.faces.length);
+    body.faces.raw.setRange(0, f, _from.faces.raw);
+    body.cloth.addAll(_from.cloth);
+    body.hide.addAll(_from.hide);
+    body.lifts.addAll(_from.lifts);
+    body.points.raw.setRange(0, 3 * n, _from.points.raw);
+    body.normals.raw.setRange(0, 3 * n, _from.normals.raw);
+    body.colors.raw.setRange(0, n, _from.colors.raw);
+    // Only the head moves: leave the rest alone.
+    final a = _from.points.raw, b = _end.points.raw;
+    while (_first < n && _still(a, b, _first)) {
+      _first++;
+    }
+    while (_last > _first && _still(a, b, _last - 1)) {
+      _last--;
+    }
+  }
+  static bool _still(Float64List a, Float64List b, int i) =>
+      a[3 * i] == b[3 * i] &&
+      a[3 * i + 1] == b[3 * i + 1] &&
+      a[3 * i + 2] == b[3 * i + 2];
+
+  final Body _from, _end, body;
+  int _first = 0;
+  late int _last = _from.points.length;
+  double _at = 0;
+
+  /// Goes to [t] of the way, and tells whether that changed anything.
+  bool to(double t) {
+    if (t == _at) return false;
+    _at = t;
+    void mix(Float64List a, Float64List b, Float64List out) {
+      for (int i = 3 * _first; i < 3 * _last; i++) {
+        out[i] = a[i] + (b[i] - a[i]) * t;
+      }
+    }
+
+    mix(_from.points.raw, _end.points.raw, body.points.raw);
+    mix(_from.normals.raw, _end.normals.raw, body.normals.raw);
+    // Lids shut in a moment, not as slowly as a mouth moves.
+    final tint = _ramp(.45, .70, t);
+    final a = _from.colors.raw, b = _end.colors.raw, out = body.colors.raw;
+    for (int i = _first; i < _last; i++) {
+      out[i] = a[i] == b[i] ? a[i] : _Comb.blend(a[i], b[i], tint);
+    }
+    return true;
+  }
+}
+
+/// A player standing square, or only their [bust], down to the hands.
+Body portrait(
+  bool blue, {
+  bool woman = false,
+  Outfit? outfit,
+  int lookId = 0,
+  bool bust = false,
+  bool legs = true,
+  Mood mood = Mood.calm,
+}) {
   final body = Body(
     blue,
     detail: true,
     woman: woman,
     outfit: outfit,
     lookId: lookId,
+    mood: mood,
   );
   const chest = P(0, 0, 1.42);
-  body.torso(const P(0, 0, .9), chest, const P(0, .036, 1.642), 1, 0);
+  body.torso(
+    const P(0, 0, .9),
+    chest,
+    mood == Mood.regret ? const P(0, .046, 1.628) : const P(0, .036, 1.632),
+    1,
+    0,
+    look: switch (mood) {
+      Mood.calm => 0,
+      Mood.joy => .05,
+      Mood.regret => -.20,
+    },
+  );
   for (int s in [-1, 1]) {
-    body.leg(
-      P(s * .102, 0, .91),
-      P(s * .172, .079, .488),
-      P(s * .22, -.012, .064),
-      s,
-      1,
-    );
+    if (legs && !bust) {
+      body.leg(
+        P(s * .102, 0, .91),
+        P(s * .125, .042, .489),
+        P(s * .145, -.012, .064),
+        s,
+        1,
+      );
+    }
     body.arm(
-      P(s * .201, 0, 1.42),
-      P(s * .292, -.025, 1.106),
-      P(s * .322, .084, .858),
+      P(s * .196, 0, 1.402),
+      P(s * .262, -.030, 1.101),
+      P(s * .276, .065, .850),
       1,
       side: s,
+      handAxis: P(s * -.10, .22, -1),
+      curl: .42,
     );
   }
   return body;
+}
+
+/// Where a hand is: its wrist, the ways its fingers, its thumb and its back
+/// point, and whether it is closed round a handle.
+typedef HandHold = ({P wrist, P along, P thumb, P back, bool grip});
+
+/// A limb close up. Its first seven numbers a point are those of the limbs
+/// on court; an arm adds how much the point belongs to the hand, and where
+/// it is from the wrist round a handle and at ease.
+class _Limb {
+  _Limb(
+    this.step,
+    this.shape,
+    this.at,
+    this.lead,
+    this.triangles, {
+    required this.thumb,
+    required this.turn,
+    required this.heart,
+    required this.way,
+  });
+  final int step;
+  final Float64List shape;
+
+  /// Where each point is on the picture of the skin.
+  final Float32List at;
+
+  /// The first point at the same place, for those along the seams.
+  final Int32List lead;
+  final Int32List triangles;
+
+  /// Where the thumb is from the forearm at rest, and the [heart] and the
+  /// [way] of the handle in the closed hand.
+  final P thumb, heart, way;
+
+  /// Which way round the axes of the hand go.
+  final double turn;
+
+  final _under = <double, Float32List>{};
+
+  /// As [at], with no skin under a cloth from [top] to [foot].
+  Float32List under(double top, double foot) => _under[top] ??= () {
+    final to = Float32List.fromList(at);
+    for (int i = 0, n = 0; i < shape.length; i += step, n++) {
+      final w = shape[i + 6];
+      final along = (shape[i + 2] - 1) * (1 - w) + shape[i + 5] * w;
+      if (along <= top || along >= foot) continue;
+      to[2 * n] = KitSheet.blank.x;
+      to[2 * n + 1] = KitSheet.blank.y;
+    }
+    return to;
+  }();
 }
 
 /// The oval a limb fills across [at] of the bone from [a] to [b].

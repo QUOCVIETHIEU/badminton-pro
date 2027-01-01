@@ -526,6 +526,9 @@ class Match {
 
   /// What a player wears. Every kit carries a flag.
   Outfit outfitOf(Player p) => p.dir == 1 ? _ally : _guest;
+
+  /// How a player looks, as [Look.id].
+  int lookOf(Player p) => 0;
   static final _ally = _plainKit(_homeNation(), ally: true);
   static final _guest = _plainKit(_homeNation());
 

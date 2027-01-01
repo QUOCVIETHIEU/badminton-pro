@@ -46,6 +46,31 @@ class _QuickMatch extends Match {
     );
   }
 
+  /// The career player's look, if there is one.
+  int? look;
+  final _looks = <(Player, bool, int), int>{};
+
+  @override
+  int lookOf(Player p) {
+    final woman = isWoman(p);
+    return _looks[(p, woman, level)] ??= () {
+      if (p == me && look != null) {
+        final own = Look.of(look!);
+        // In a draw of the other sex somebody else plays.
+        if (own.sex == Look.unisex || (own.sex == Look.female) == woman) {
+          return look!;
+        }
+      }
+      final ours = p.dir == 1;
+      if (p == cpu) return _QuickSetup._face(woman, level);
+      return Look.random(
+        Random(ours ? 5 : 40 + level),
+        ours ? nation : _QuickSetup._rivals[woman]![level].nation,
+        woman: woman,
+      ).id;
+    }();
+  }
+
   @override
   int get _powerBonus => 13;
   @override
@@ -75,6 +100,7 @@ typedef QuickProfile = ({
   int best,
   int points,
   bool left,
+  int look,
 });
 
 class _QuickSetup extends StatelessWidget {
@@ -595,6 +621,16 @@ class _QuickSetup extends StatelessWidget {
 
   /// The opponent each level stands for, taken from the career world
   /// ranking: #10, #5, #2 and #1, men's or women's.
+  /// The look of a rival: always the same, of their nation and height.
+  static int _face(bool woman, int level) {
+    final r = _rivals[woman]![level];
+    return Look.random(
+      Random(100 * level + (woman ? 7 : 3)),
+      r.nation,
+      woman: woman,
+    ).copyWith(height: r.height).id;
+  }
+
   static const _rivals = {
     false: [
       (

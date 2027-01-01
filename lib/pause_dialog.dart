@@ -13,6 +13,39 @@ typedef _Corner = ({
   Body body,
 });
 
+_Corner _cornerOf(Match g, Season? s, QuickProfile? me, bool mine, Body body) {
+  if (mine) {
+    return (
+      name: s?.p.str('display_name') ?? me?.name ?? 'You',
+      nation: s?.p.str('nation') ?? me?.nation ?? '',
+      rank: s?.p.numAt('world_rank') ?? me?.rank,
+      left: g.me.leftHanded,
+      body: body,
+    );
+  }
+  if (s != null) {
+    final r = s.rival;
+    return (
+      name: r.str('alias'),
+      nation: r.str('nation'),
+      rank: s.table
+          .where((row) => row['athlete'] == r['id'])
+          .firstOrNull
+          ?.numAt('rank'),
+      left: g.cpu.leftHanded,
+      body: body,
+    );
+  }
+  final r = _QuickSetup._rivals[g.mode == MatchMode.women]![g.level];
+  return (
+    name: r.name,
+    nation: r.nation,
+    rank: r.rank,
+    left: g.cpu.leftHanded,
+    body: body,
+  );
+}
+
 /// The pause dialog, the same for Career and Quick Match: both players face
 /// to face with their portraits, the score so far, and a table comparing
 /// them. The figures are the ones the match engine plays with.
@@ -69,56 +102,30 @@ class _PauseDialogState extends State<_PauseDialog>
   }
 
   // Portraits are detailed meshes: build them once, not on every frame.
-  late final mine = _mine(), rival = _rival();
+  late final mine = _corner(true), rival = _corner(false);
 
-  Match get g => widget.game;
-
-  _Corner _mine() {
-    final s = widget.season, me = widget.me;
-    return (
-      name: s?.p.str('display_name') ?? me?.name ?? 'You',
-      nation: s?.p.str('nation') ?? me?.nation ?? '',
-      rank: s?.p.numAt('world_rank') ?? me?.rank,
-      left: g.me.leftHanded,
-      body: portrait(
-        true,
-        woman: g.isWoman(g.me),
-        outfit: g.outfitOf(g.me),
-        lookId: s?.lookId ?? 0,
+  _Corner _corner(bool mine) {
+    final p = mine ? g.me : g.cpu;
+    return _cornerOf(
+      g,
+      widget.season,
+      widget.me,
+      mine,
+      portrait(
+        mine,
+        woman: g.isWoman(p),
+        outfit: g.outfitOf(p),
+        lookId: g.lookOf(p),
+        mood: g.phase != Phase.over
+            ? Mood.calm
+            : mine == (g.setsWon == 2)
+            ? Mood.joy
+            : Mood.regret,
       ),
     );
   }
 
-  _Corner _rival() {
-    final s = widget.season;
-    final woman = g.isWoman(g.cpu);
-    if (s != null) {
-      final r = s.rival;
-      return (
-        name: r.str('alias'),
-        nation: r.str('nation'),
-        rank: s.table
-            .where((row) => row['athlete'] == r['id'])
-            .firstOrNull
-            ?.numAt('rank'),
-        left: g.cpu.leftHanded,
-        body: portrait(
-          false,
-          woman: woman,
-          outfit: g.outfitOf(g.cpu),
-          lookId: r['face_seed'] as int? ?? 0,
-        ),
-      );
-    }
-    final r = _QuickSetup._rivals[g.mode == MatchMode.women]![g.level];
-    return (
-      name: r.name,
-      nation: r.nation,
-      rank: r.rank,
-      left: g.cpu.leftHanded,
-      body: portrait(false, woman: woman, outfit: g.outfitOf(g.cpu)),
-    );
-  }
+  Match get g => widget.game;
 
   @override
   void dispose() {
@@ -273,128 +280,6 @@ class _PauseDialogState extends State<_PauseDialog>
     );
   }
 
-  /// A player's card: the portrait lit in the side's colour, with rank and
-  /// name on a plate across the foot.
-  Widget _card(_Corner p, Color color, bool right) {
-    final shape = BeveledRectangleBorder(
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(right ? 0 : 14),
-        topRight: Radius.circular(right ? 14 : 0),
-        bottomLeft: Radius.circular(right ? 14 : 0),
-        bottomRight: Radius.circular(right ? 0 : 14),
-      ),
-      side: BorderSide(color: color.withAlpha(170), width: 1.2),
-    );
-    return AnimatedBuilder(
-      animation: intro,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(
-          (right ? 34 : -34) * (1 - Curves.easeOutCubic.transform(intro.value)),
-          0,
-        ),
-        child: child,
-      ),
-      child: Container(
-        width: 128,
-        clipBehavior: Clip.antiAlias,
-        decoration: ShapeDecoration(
-          shape: shape,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.lerp(const Color(0xff0b1a2e), color, .5)!,
-              const Color(0xff0b1a2e),
-            ],
-          ),
-          shadows: [BoxShadow(color: color.withAlpha(60), blurRadius: 16)],
-        ),
-        foregroundDecoration: ShapeDecoration(shape: shape),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(painter: _Slashes(color, right)),
-            Positioned(
-              left: -14,
-              right: -14,
-              top: -2,
-              height: 136,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: Studio(
-                    p.body,
-                    // Each player looks in at the other.
-                    (right ? .42 : -.42) * (p.left ? -1 : 1),
-                    true,
-                    mirrored: p.left,
-                    stage: true,
-                  ),
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                height: 62,
-                padding: const EdgeInsets.fromLTRB(10, 16, 10, 7),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00081423), Color(0xff081423)],
-                    stops: [0, .42],
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        p.name.toUpperCase(),
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.1,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
-                          letterSpacing: .3,
-                          color: white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        [
-                          if (p.nation.isNotEmpty) _flag(p.nation),
-                          p.rank == null ? 'GUEST' : 'WORLD #${p.rank}',
-                        ].join('  '),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 10,
-                          height: 1.2,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .8,
-                          color: p.rank == 1
-                              ? _gold
-                              : Color.lerp(color, white, .45),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// The set in play and its score, over a rule in both colours.
   Widget _score() {
     Widget points(int n, Color color) => SizedBox(
@@ -513,7 +398,7 @@ class _PauseDialogState extends State<_PauseDialog>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _card(mine, _mineSide, false),
+                  _PlayerCard(mine, _mineSide, intro: intro),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -543,7 +428,7 @@ class _PauseDialogState extends State<_PauseDialog>
                     ),
                   ),
                   const SizedBox(width: 12),
-                  _card(rival, _rivalSide, true),
+                  _PlayerCard(rival, _rivalSide, right: true, intro: intro),
                 ],
               ),
             ),
@@ -618,6 +503,160 @@ class _PauseDialogState extends State<_PauseDialog>
       ),
     ),
   );
+}
+
+/// A player's card: the portrait lit in the side's colour, with rank and
+/// name on a plate across the foot.
+class _PlayerCard extends StatelessWidget {
+  const _PlayerCard(
+    this.p,
+    this.color, {
+    this.right = false,
+    required this.intro,
+    this.moving,
+    this.sheet,
+  });
+  final _Corner p;
+  final Color color;
+  final bool right;
+  final Animation<double> intro;
+
+  /// Tells when the portrait has changed its face.
+  final Listenable? moving;
+  final int? sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BeveledRectangleBorder(
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(right ? 0 : 14),
+        topRight: Radius.circular(right ? 14 : 0),
+        bottomLeft: Radius.circular(right ? 14 : 0),
+        bottomRight: Radius.circular(right ? 0 : 14),
+      ),
+      side: BorderSide(color: color.withAlpha(170), width: 1.2),
+    );
+    return AnimatedBuilder(
+      animation: intro,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(
+          (right ? 34 : -34) * (1 - Curves.easeOutCubic.transform(intro.value)),
+          0,
+        ),
+        child: child,
+      ),
+      child: Container(
+        width: 128,
+        clipBehavior: Clip.antiAlias,
+        decoration: ShapeDecoration(
+          shape: shape,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(const Color(0xff0b1a2e), color, .5)!,
+              const Color(0xff0b1a2e),
+            ],
+          ),
+          shadows: [BoxShadow(color: color.withAlpha(60), blurRadius: 16)],
+        ),
+        foregroundDecoration: ShapeDecoration(shape: shape),
+        child: LayoutBuilder(
+          builder: (context, card) => Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(painter: _Slashes(color, right)),
+              Positioned(
+                left: -14,
+                right: -14,
+                top: -2,
+                // Down into the shade behind the name, in a tall card too.
+                height: max(136, card.maxHeight - 32),
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _SoftPortrait(
+                      Studio(
+                        p.body,
+                        // Each player looks in at the other.
+                        (right ? .42 : -.42) * (p.left ? -1 : 1),
+                        true,
+                        mirrored: p.left,
+                        stage: true,
+                        sheet: sheet,
+                        shine: moving == null,
+                        // Near enough to read the face when it moves.
+                        near: moving == null ? 1 : 1.14,
+                        aim: moving == null ? 1.60 : 1.615,
+                      ),
+                      MediaQuery.devicePixelRatioOf(context),
+                      moving,
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  height: 62,
+                  padding: const EdgeInsets.fromLTRB(10, 16, 10, 7),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00081423), Color(0xff081423)],
+                      stops: [0, .42],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          p.name.toUpperCase(),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            letterSpacing: .3,
+                            color: white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          [
+                            if (p.nation.isNotEmpty) _flag(p.nation),
+                            p.rank == null ? 'GUEST' : 'WORLD #${p.rank}',
+                          ].join('  '),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10,
+                            height: 1.2,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .8,
+                            color: p.rank == 1
+                                ? _gold
+                                : Color.lerp(color, white, .45),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Slanted light behind a portrait, leaning toward the opponent.

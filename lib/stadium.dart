@@ -154,14 +154,10 @@ const _cut = BeveledRectangleBorder(
 );
 Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
   final mine = r['id'] == 'SELF';
-  final body = pose(
+  final body = standing(
     blue: mine,
     woman: s.woman,
     lookId: mine ? s.lookId : r['face_seed'] ?? 0,
-    time: 1,
-    contact: const P(0, 0),
-    shot: Shot.clear,
-    detail: true,
     outfit: mine
         ? _outfit(s)
         : _plainKit(
@@ -169,7 +165,7 @@ Widget _athleteBanner(BuildContext ctx, Season s, RowData r) {
             name: '${r['alias'] ?? r['name'] ?? ''}',
             against: _outfit(s)['Kit'],
           ),
-  ).body;
+  );
   return Material(
     color: const Color(0xff0a1b30),
     shape: _cut,

@@ -2,8 +2,9 @@ part of 'main.dart';
 
 // Every nation a player can represent: code, continental zone, English and
 // Vietnamese name. The zone picks the continental events and championships.
-// Nations without catalog athletes still work: local draws borrow guests who
-// take the player's nationality.
+// Nations without players in the ranking still work: local draws are filled
+// with people of the nation (lib/lineup.dart); a new nation needs its people
+// there and in `People` (lib/look.dart).
 const _nationRows = r'''
 VN|AS|Vietnam|Việt Nam
 AF|AS|Afghanistan|Afghanistan

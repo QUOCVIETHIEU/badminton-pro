@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
+import 'lineup.dart';
+import 'model.dart' show Look;
 
 part 'career_draw.dart';
 part 'rewards.dart';
@@ -57,7 +59,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 20;
+  static const catalogVersion = 21;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -172,12 +174,77 @@ class CareerStore {
             "UPDATE item SET category='Retired',tier=NULL WHERE $old",
           );
         }
+        // Version 21 gives every career athletes of its own. Careers that are
+        // under way keep the names they know; only the looks are new.
+        await t.execute(_lineupTable);
+        if (from < 21) {
+          for (final row in await t.query('profile')) {
+            await _fillLineup(t, row, Random(row.numAt('seed')), known: true);
+            final looks = jsonDecode(row.str('appearance')) as Map;
+            final old = looks['look'] as int? ?? 0;
+            if (Look.packed(old)) continue;
+            looks['look'] = Look.random(
+              Random(row.numAt('seed') + old),
+              row.str('nation'),
+              woman: row['division'] == 'WS',
+            ).id;
+            await t.update(
+              'profile',
+              {'appearance': jsonEncode(looks)},
+              where: 'id=?',
+              whereArgs: [row['id']],
+            );
+          }
+        }
         await t.execute('PRAGMA user_version=$catalogVersion');
       });
     } finally {
       await db.execute('DETACH DATABASE seed');
       await databaseFactory.deleteDatabase(seedPath);
     }
+  }
+
+  static const _lineupTable =
+      'CREATE TABLE IF NOT EXISTS lineup('
+      'owner TEXT REFERENCES profile ON DELETE CASCADE,athlete TEXT,alias TEXT NOT NULL,nation TEXT NOT NULL,'
+      'look INTEGER NOT NULL,height_cm INTEGER NOT NULL,PRIMARY KEY(owner,athlete))';
+
+  /// Makes up who stands behind each place of the [profile]'s ranking: a new
+  /// name, country, face, hair and build. Their strength and style stay with
+  /// the place. With [known] names and countries are kept as well.
+  static Future<void> _fillLineup(
+    DatabaseExecutor t,
+    RowData profile,
+    Random dice, {
+    bool known = false,
+  }) async {
+    final places = await t.query(
+      'opponent',
+      columns: ['id', 'alias', 'nation'],
+      where: 'division=? AND slot<500',
+      whereArgs: [profile['division']],
+      orderBy: 'slot',
+    );
+    final nations = [for (final r in places) r.str('nation')];
+    if (!known) nations.shuffle(dice);
+    final people = drawLineup(
+      dice,
+      nations,
+      woman: profile['division'] == 'WS',
+    );
+    final all = t.batch();
+    for (final (i, r) in places.indexed) {
+      final (:name, :nation, :look) = people[i];
+      all.insert('lineup', {
+        'owner': profile['id'],
+        'athlete': r['id'],
+        'alias': known ? r['alias'] : name,
+        'nation': nation,
+        'look': look.id,
+        'height_cm': look.height,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await all.commit(noResult: true);
   }
 
   static Future<String> get _path async =>
@@ -349,6 +416,7 @@ class CareerStore {
         }),
         'seed': random.nextInt(1 << 30),
       });
+      await _fillLineup(t, {'id': owner, 'division': division}, random);
       await t.rawInsert(
         'INSERT INTO standing SELECT ?,id,slot,start_points,0,0 FROM opponent WHERE division=? AND slot<500',
         [owner, division],
@@ -829,7 +897,7 @@ class Season {
       [id],
     );
     table = await db.rawQuery(
-      "SELECT s.*,o.hand,o.height_cm,o.face_seed,o.rating,o.style,coalesce(o.alias,?) name,coalesce(o.nation,?) nation FROM standing s LEFT JOIN opponent o ON o.id=s.athlete WHERE owner=? ORDER BY rank",
+      "SELECT s.*,o.hand,coalesce(l.height_cm,o.height_cm) height_cm,coalesce(l.look,o.face_seed) face_seed,o.rating,o.style,coalesce(l.alias,o.alias,?) name,coalesce(l.nation,o.nation,?) nation FROM standing s LEFT JOIN opponent o ON o.id=s.athlete LEFT JOIN lineup l ON l.owner=s.owner AND l.athlete=s.athlete WHERE s.owner=? ORDER BY rank",
       [p['display_name'], p['nation'], id],
     );
     final rows = await db.rawQuery(
@@ -839,6 +907,22 @@ class Season {
     if (rows.isNotEmpty) {
       event = rows.single;
       draw = jsonDecode(event!.str('bracket_json'));
+      _faces(draw);
+    }
+  }
+
+  /// Gives the players of a draw made before the line-ups their new looks.
+  void _faces(Object? part) {
+    if (part is List) {
+      part.forEach(_faces);
+    } else if (part is Map) {
+      final seed = part['face_seed'], of = '${part['id']}';
+      if (seed is int && !Look.packed(seed)) {
+        final id = of.startsWith('guest-') ? of.substring(6) : of;
+        final now = table.where((r) => r['athlete'] == id).firstOrNull;
+        part['face_seed'] = now?['face_seed'] ?? seed;
+      }
+      part.values.forEach(_faces);
     }
   }
 
@@ -1165,7 +1249,7 @@ class Season {
     final local = e.numAt('chapter') < 5;
     final random = Random(seed);
     final rivals = await t.rawQuery(
-      'SELECT o.id,o.alias,o.nation,o.rating,o.style,o.hand,o.face_seed,o.height_cm,s.rank FROM opponent o JOIN standing s ON s.athlete=o.id WHERE s.owner=? ORDER BY s.rank',
+      'SELECT o.id,coalesce(l.alias,o.alias) alias,coalesce(l.nation,o.nation) nation,o.rating,o.style,o.hand,coalesce(l.look,o.face_seed) face_seed,coalesce(l.height_cm,o.height_cm) height_cm,s.rank FROM opponent o JOIN standing s ON s.athlete=o.id LEFT JOIN lineup l ON l.owner=s.owner AND l.athlete=o.id WHERE s.owner=? ORDER BY s.rank',
       [id],
     );
     final pool = rivals
@@ -1181,16 +1265,33 @@ class Season {
     final people = <RowData>[];
     if (local) {
       pool.shuffle(random);
-      final extras = rivals.where((r) => r['nation'] != p['nation']).toList()
-        ..shuffle(random);
+      // Where the ranking has too few players of the nation, others who have
+      // no rank fill the draw. They are made up once for a career, so a
+      // number always stands for the same person.
+      final others = rivals.where((r) => r['nation'] != p['nation']).toList()
+        ..sort((a, b) => a.str('id').compareTo(b.str('id')));
+      final locals = drawLineup(
+        Random(p.numAt('seed')),
+        List.filled(min(64, others.length), p.str('nation')),
+        woman: woman,
+        besides: pool.map((r) => r.str('alias')),
+      );
+      final extras = [
+        for (final (i, who) in locals.indexed)
+          {
+            ...others[i],
+            // Told apart from the ranked player whose style they have.
+            'id': 'guest-${others[i]['id']}',
+            'alias': who.name,
+            'nation': who.nation,
+            'face_seed': who.look.id,
+            'height_cm': who.look.height,
+          },
+      ]..shuffle(random);
       for (int i = 0; i < count; i++) {
         final guest = i < pool.length ? pool[i] : extras[i - pool.length];
         people.add({
           ...guest,
-          // Borrowed foreign entrants are local stand-ins, not the real pro
-          // with that id, so head-to-head records stay separate.
-          if (i >= pool.length) 'id': 'guest-${guest['id']}',
-          'nation': p['nation'],
           'rating': rating[e.numAt('chapter')] + random.nextInt(6),
         });
       }

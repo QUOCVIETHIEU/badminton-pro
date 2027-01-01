@@ -93,14 +93,10 @@ class _ProfileCaseState extends State<_ProfileCase> {
   late final bool left = r['hand'] == 'L';
   late final int seed = mine ? s.lookId : r['face_seed'] as int? ?? 0;
   late double angle = left ? .28 : -.28;
-  late final Body _own = pose(
+  late final Body _own = standing(
     blue: mine,
     woman: s.woman,
     lookId: seed,
-    time: 1,
-    contact: const P(0, 0),
-    shot: Shot.clear,
-    detail: true,
     outfit: mine
         ? _outfit(s)
         : _plainKit(
@@ -108,7 +104,7 @@ class _ProfileCaseState extends State<_ProfileCase> {
             name: '${r['alias'] ?? r['name'] ?? ''}',
             against: _outfit(s)['Kit'],
           ),
-  ).body;
+  );
   late final Future<(List<RowData>, int)>? record = mine
       ? (widget.season.archives(), widget.season.earned()).wait
       : null;

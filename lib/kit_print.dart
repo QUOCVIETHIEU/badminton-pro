@@ -1532,19 +1532,88 @@ class _KitPainter {
 
 enum _Part { shirt, sleeve, leg }
 
+/// The pictures of real skin, eyes and brows that players wear close up. See
+/// tool/anatomy.py.
+abstract final class _SkinArt {
+  static const _names = [
+    'asian-male',
+    'asian-female',
+    'caucasian-male',
+    'caucasian-female',
+    'african-male',
+    'african-female',
+  ];
+  static List<ui.Image>? _skins;
+  static ui.Image? _small;
+  static bool get ready => _skins != null;
+
+  static Future<void> load() async {
+    Future<ui.Image> read(String file) async {
+      final data = await rootBundle.load('assets/skin/$file');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      return (await codec.getNextFrame()).image;
+    }
+
+    final all = await Future.wait([
+      for (final name in _names) read('$name.jpg'),
+      read('small.png'),
+    ]);
+    _small = all.removeLast();
+    _skins = all;
+  }
+
+  /// Draws the strip for [ground] across a sheet [size] wide, below the kit.
+  static void lay(Canvas c, int ground, double size) {
+    final skin = _skins![ground], small = _small!;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..blendMode = BlendMode.src;
+    final k = size / skin.width;
+    c.drawImageRect(
+      skin,
+      Offset.zero & Size(skin.width + .0, skin.height + .0),
+      Rect.fromLTWH(0, size, size, size / 2),
+      paint,
+    );
+    // The eyes, brows and lashes have the corner the head leaves free.
+    const wide = 1384.0;
+    c.drawImageRect(
+      small,
+      Rect.fromLTWH(0, 0, wide, small.height + .0),
+      Rect.fromLTWH(
+        0,
+        size + (skin.height - small.height) * k,
+        wide * k,
+        small.height * k,
+      ),
+      paint,
+    );
+  }
+}
+
+/// Gets the pictures of real skin ready, before anyone is shown.
+Future<void> loadSkins() => _SkinArt.load();
+
 /// The printed sheet of a kit and shoes, made once for each use and kept.
 abstract final class _KitPrint {
   static const court = 512, card = 1024, close = 2048;
-  static final _sheets = <(Finish?, Finish?, int, bool), (ui.Image, Shader)>{};
+  static final _sheets =
+      <(Finish?, Finish?, int, bool, int?), (ui.Image, Shader)>{};
 
   /// The sheet for [kit] with [shoes] on it, or for [shoes] by themselves,
   /// [size] pixels a side; null until its flag is here. [foil] is what
-  /// shines on it.
-  static Shader? of(Finish? kit, int size, {Finish? shoes, bool foil = false}) {
+  /// shines on it. With [skin] it has that picture of skin below the kit.
+  static Shader? of(
+    Finish? kit,
+    int size, {
+    Finish? shoes,
+    bool foil = false,
+    int? skin,
+  }) {
     final nation = kit?.nation ?? '';
     final art = _FlagArt.of(nation);
     if (!_FlagArt.ready(nation)) return null;
-    final key = (kit, shoes, size, foil);
+    final key = (kit, shoes, size, foil, skin);
     final kept = _sheets.remove(key);
     if (kept != null) {
       _sheets[key] = kept;
@@ -1564,7 +1633,8 @@ abstract final class _KitPrint {
           dials: false,
           dye: 0,
         );
-    final image = _CasePainter._picture(Size.square(size + .0), 1, (c) {
+    final tall = skin == null ? size : size * 1.5;
+    final image = _CasePainter._picture(Size(size + .0, tall + .0), 1, (c) {
       c.save();
       if (kit != null) {
         _KitPainter(kit, c, art, foil: foil).draw(size + .0);
@@ -1577,6 +1647,7 @@ abstract final class _KitPrint {
       }
       _ShoePainter(pair, c, foil: foil).drawPair();
       c.restore();
+      if (skin != null) _SkinArt.lay(c, skin, size + .0);
     });
     final sheet = ui.ImageShader(
       image,

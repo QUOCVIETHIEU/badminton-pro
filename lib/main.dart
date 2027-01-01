@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 import 'career_store.dart';
 import 'package:flutter/foundation.dart'
-    show compute, kIsWeb, defaultTargetPlatform;
+    show compute, kIsWeb, defaultTargetPlatform, mapEquals;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -50,12 +50,14 @@ part 'quick_match.dart';
 part 'settings.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
+part 'creator.dart';
 part 'countries.dart';
 part 'career_hub.dart';
 part 'prime_button.dart';
 part 'pro_shop.dart';
 part 'shelf.dart';
 part 'shop_filter.dart';
+part 'reactions.dart';
 part 'racket_art.dart';
 part 'racket_makes.dart';
 part 'racket_card.dart';
@@ -87,6 +89,7 @@ part 'match_controls.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Body.loadAthletes(await rootBundle.load('assets/athletes.bin'));
+  await loadSkins();
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
@@ -163,6 +166,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   late final Match g;
   final sounds = CourtAudio();
   final frames = ValueNotifier<int>(0);
+  final faces = _Faces();
 
   /// How long the match can do without a frame. Play, and anything held
   /// down, takes every one the screen has. Before a serve only the players
@@ -175,7 +179,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         g._holding != null) {
       return Duration.zero;
     }
-    final idle = g.server == g.me && g.clock - g.pointAt > PointBanner._show;
+    final idle = g.server == g.me && g.clock - g.pointAt > _PointBanner._show;
     return Duration(milliseconds: idle ? 50 : 24);
   }
 
@@ -210,6 +214,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   bool inventoryReady = false;
   double debt = 0, countdown = 0;
   void _startTicker() {
+    if (!_choosing && g is! _Practice) faces.meet(g);
     if (ticker.isActive) return;
     // A restarted ticker has a fresh time origin. Exclude time spent paused.
     last = 0;
@@ -356,6 +361,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         : widget.season == null
         ? (_QuickMatch(sounds.play)
             ..nation = widget.me?.nation ?? _homeNation()
+            ..look = widget.me?.look
             ..name = widget.me?.name ?? '')
         : _CareerMatch(widget.season!, widget.saved, (cue) {
             if (ready) sounds.play(cue);
@@ -476,6 +482,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
     HardwareKeyboard.instance.removeHandler(key);
     ticker.dispose();
     frames.dispose();
+    faces.dispose();
     g.crowd.dispose();
     g._officialPictures.dispose();
     g._setting.dispose();
@@ -818,7 +825,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                 if (practice == null && !g.live && _Prefs.pointBanner)
                   Transform.scale(
                     scale: scale,
-                    child: PointBanner(game: g, frames: frames),
+                    child: _PointBanner(game: g, frames: frames, faces: faces),
                   ),
               ],
               if (!over && !_choosing)
@@ -842,9 +849,12 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                       if (over)
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Material(
+                          child: _ResultStage(
+                            game: g,
+                            faces: faces,
+                            season: widget.season,
+                            me: widget.me,
+                            board: Material(
                               clipBehavior: Clip.antiAlias,
                               shape: _cut,
                               color: const Color(0xf2091827),
@@ -916,28 +926,34 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                         )
                       else if (g.setFinished)
                         scaled(
-                          button(
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                label(
-                                  g.a > g.b
-                                      ? 'You win the set'
-                                      : 'Opponent wins set',
-                                  21,
-                                  lime,
-                                ),
-                                label(
-                                  g.setNumber == 1
-                                      ? 'Up next • SET 2'
-                                      : 'Up next • FINAL',
-                                  15,
-                                ),
-                              ],
+                          _BetweenFaces(
+                            faces: faces,
+                            game: g,
+                            won: g.a > g.b,
+                            size: 72,
+                            child: button(
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  label(
+                                    g.a > g.b
+                                        ? 'You win the set'
+                                        : 'Opponent wins set',
+                                    21,
+                                    lime,
+                                  ),
+                                  label(
+                                    g.setNumber == 1
+                                        ? 'Up next • SET 2'
+                                        : 'Up next • FINAL',
+                                    15,
+                                  ),
+                                ],
+                              ),
+                              () => g.play(Shot.clear),
+                              width: 228,
+                              height: 72,
                             ),
-                            () => g.play(Shot.clear),
-                            width: 228,
-                            height: 72,
                           ),
                           Alignment.center,
                         ),

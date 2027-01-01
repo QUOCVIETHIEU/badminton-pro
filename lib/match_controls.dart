@@ -198,9 +198,14 @@ class SetIndicator extends StatelessWidget {
 
 /// A short frosted note over the court after each rally: who took the
 /// point, why, the score, and a game or match point warning.
-class PointBanner extends StatelessWidget {
-  const PointBanner({super.key, required this.game, required this.frames});
+class _PointBanner extends StatelessWidget {
+  const _PointBanner({
+    required this.game,
+    required this.frames,
+    required this.faces,
+  });
   final Match game;
+  final _Faces faces;
   final Listenable frames;
 
   static const _show = 1.85, _fadeIn = .18, _fadeOut = .35;
@@ -213,6 +218,7 @@ class PointBanner extends StatelessWidget {
     builder: (context, _) {
       final g = game;
       final t = g.clock - g.pointAt;
+      if (g.phase == Phase.ready) faces.prepare(g);
       if (g.live || g.setFinished || t < 0 || t > _show) {
         return const SizedBox.shrink();
       }
@@ -228,7 +234,16 @@ class PointBanner extends StatelessWidget {
             opacity: ease,
             child: Transform.translate(
               offset: Offset(0, 8 * (1 - ease)),
-              child: Transform.scale(scale: .94 + .06 * ease, child: _card(g)),
+              child: Transform.scale(
+                scale: .94 + .06 * ease,
+                child: _BetweenFaces(
+                  faces: faces,
+                  game: g,
+                  won: g.lastPointWon,
+                  size: 46,
+                  child: _card(g),
+                ),
+              ),
             ),
           ),
         ),

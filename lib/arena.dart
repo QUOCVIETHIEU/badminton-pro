@@ -749,13 +749,14 @@ class Arena extends CustomPainter {
     final motion = pose(
       // The closing camera comes close enough to need the full head.
       distant: g.phase != Phase.over,
+      mood: g.phase != Phase.over
+          ? Mood.calm
+          : near == (g.setsWon == 2)
+          ? Mood.joy
+          : Mood.regret,
       farewell: closing?.gesture,
       blue: near,
-      lookId: near && g is _Feed
-          ? (g as _Feed).owner.lookId
-          : g is _CareerMatch
-          ? (g as _CareerMatch).look(near)
-          : 0,
+      lookId: g.lookOf(p),
       outfit: g.outfitOf(p),
       woman: g.isWoman(p),
       alternate: p == g.partner || p == g.rival,

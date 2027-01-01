@@ -164,7 +164,9 @@ class _CareerMatch extends Match {
     if (lostPoints.length > 3) lostPoints.removeAt(0);
   }
 
-  int look(bool near) => near ? season.lookId : season.rival['face_seed'] ?? 0;
+  @override
+  int lookOf(Player p) =>
+      p.dir == 1 ? season.lookId : season.rival['face_seed'] ?? 0;
   late final outfit = _outfit(season);
   late final _rivalOutfit = _plainKit(
     season.rival['nation'] as String? ?? '',

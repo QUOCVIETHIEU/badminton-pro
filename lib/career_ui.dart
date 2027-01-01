@@ -85,8 +85,7 @@ class _CareerMenuState extends State<CareerMenu> {
   bool creating = false;
   static const _chosenProfile = 'career.selectedProfile';
   String? error;
-  String nation = 'VN', division = 'MS', category = 'Racket';
-  final name = TextEditingController();
+  String category = 'Racket';
   int tab = 0;
 
   /// What the Store shows, and in which order.
@@ -95,33 +94,9 @@ class _CareerMenuState extends State<CareerMenu> {
     tab = page;
     if (gear != null) category = gear;
   });
-  int look = 1;
   double angle = -.28;
-  bool zoom = false;
   bool leftHanded = false;
-  Body character() => pose(
-    blue: true,
-    woman: division == 'WS',
-    lookId: look,
-    time: 1,
-    contact: const P(0, 0),
-    shot: Shot.clear,
-    detail: true,
-    // A new player starts in the club's own shirt.
-    outfit: {
-      'Kit': (
-        base: 0x334155,
-        trim: 0xe2e8f0,
-        shape: 'Raglan',
-        detail: 3,
-        nation: nation,
-        name: '',
-        dials: false,
-        dye: 0,
-      ),
-    },
-  ).body;
-  late Body model = character();
+  late Body model;
 
   /// Tells a dialog over the menu that something here has changed.
   final changes = ValueNotifier(0);
@@ -140,7 +115,6 @@ class _CareerMenuState extends State<CareerMenu> {
   @override
   void dispose() {
     changes.dispose();
-    name.dispose();
     super.dispose();
   }
 
@@ -167,14 +141,19 @@ class _CareerMenuState extends State<CareerMenu> {
     }
     slotIndex = 0;
     slots = profiles;
-    if (slots.length == 1) {
-      final player = slots.single;
-      final appearance = jsonDecode(player.str('appearance')) as RowData;
-      division = player.str('division');
-      look = appearance['look'] ?? 0;
-      leftHanded = appearance['hand'] == 'L';
-      model = character();
-    }
+    if (slots.isNotEmpty) _showSlot();
+  }
+
+  /// Puts the player of the chosen save on show.
+  void _showSlot() {
+    final player = slots[slotIndex];
+    final appearance = jsonDecode(player.str('appearance')) as RowData;
+    leftHanded = appearance['hand'] == 'L';
+    model = standing(
+      blue: true,
+      woman: player['division'] == 'WS',
+      lookId: appearance['look'] ?? 0,
+    );
   }
 
   Future<void> run(Future<void> Function() fn) async {
@@ -194,16 +173,12 @@ class _CareerMenuState extends State<CareerMenu> {
   }
 
   /// The player as they stand on the home page.
-  static Body _standing(Season s) => pose(
+  static Body _standing(Season s) => standing(
     blue: true,
     woman: s.woman,
     lookId: s.lookId,
-    time: 1,
-    contact: const P(0, 0),
-    shot: Shot.clear,
-    detail: true,
     outfit: _outfit(s),
-  ).body;
+  );
 
   Future<void> read(String owner) async {
     final s = await store!.load(owner);
@@ -681,479 +656,37 @@ class _CareerMenuState extends State<CareerMenu> {
 
   Widget _start() => LayoutBuilder(
     builder: (context, c) {
-      final portrait = c.maxWidth < 470 && c.maxHeight > c.maxWidth;
       // While the single save opens, show only the progress bar.
       if (!creating && slots.length <= 1) return const SizedBox.shrink();
-      final form = creating ? _creationForm() : _resumeForm();
-      final title = name.text.trim().isEmpty
-          ? _tr('New player')
-          : name.text.trim();
-      final preview = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: _cut.copyWith(
-            side: BorderSide(
-              color: creating
-                  ? const Color(0x9958ebff)
-                  : const Color(0x444ea8df),
-              width: 1.4,
-            ),
-          ),
-          shadows: const [BoxShadow(color: Color(0x5558ebff), blurRadius: 28)],
-        ),
-        child: Material(
-          shape: _cut,
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              GestureDetector(
-                onHorizontalDragUpdate: (d) =>
-                    setState(() => angle += d.delta.dx * .015),
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: Studio(
-                    model,
-                    angle,
-                    creating && zoom,
-                    mirrored: leftHanded,
-                  ),
-                ),
-              ),
-              if (creating) ...[
-                const IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0, .3, .78, 1],
-                        colors: [
-                          Color(0xcc071426),
-                          Color(0x00071426),
-                          Color(0x00071426),
-                          Color(0xcc071426),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 16,
-                  top: 12,
-                  right: 56,
-                  child: IgnorePointer(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _fit(
-                          Text(
-                            title.toUpperCase(),
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              fontStyle: FontStyle.italic,
-                              letterSpacing: .4,
-                              color: name.text.trim().isEmpty
-                                  ? const Color(0x88e6eff9)
-                                  : _ice,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // Identity tags sit in a narrow column on the right edge,
-                // clear of the player and the racket.
-                Positioned(
-                  right: 10,
-                  top: 58,
-                  child: IgnorePointer(
-                    child: IntrinsicWidth(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 4,
-                        children: [
-                          for (final (icon, tag) in [
-                            (
-                              Text(
-                                _flag(nation),
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              nation,
-                            ),
-                            (
-                              Icon(
-                                division == 'MS'
-                                    ? Icons.male_rounded
-                                    : Icons.female_rounded,
-                                size: 13,
-                                color: lime,
-                              ),
-                              _tr(division == 'MS' ? 'MEN' : 'WOMEN'),
-                            ),
-                            (
-                              Transform.flip(
-                                flipX: leftHanded,
-                                child: const Icon(
-                                  Icons.sports_tennis_rounded,
-                                  size: 12,
-                                  color: lime,
-                                ),
-                              ),
-                              _tr(leftHanded ? 'LEFT' : 'RIGHT'),
-                            ),
-                          ])
-                            DecoratedBox(
-                              decoration: ShapeDecoration(
-                                shape: _cut.copyWith(
-                                  side: const BorderSide(
-                                    color: Color(0x6658ebff),
-                                  ),
-                                ),
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xcc0b1d33),
-                                    Color(0xaa071426),
-                                  ],
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(6, 2, 7, 2),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 14,
-                                      child: Center(child: icon),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Expanded(
-                                      child: Text(
-                                        tag,
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: .9,
-                                          color: _aqua,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: IconButton(
-                    tooltip: _tr(zoom ? 'Full body' : 'Close-up'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0x66071426),
-                    ),
-                    onPressed: () => setState(() => zoom = !zoom),
-                    icon: Icon(
-                      zoom ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
-                      color: _ice,
-                    ),
-                  ),
-                ),
-                if (c.maxHeight > 260)
-                  Positioned(
-                    left: 12,
-                    bottom: 8,
-                    child: IgnorePointer(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.threed_rotation_rounded,
-                            size: 11,
-                            color: Color(0xaaacbfd4),
-                          ),
-                          const SizedBox(width: 4),
-                          _T(
-                            'DRAG TO ROTATE',
-                            style: const TextStyle(
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
-                              color: Color(0xaaacbfd4),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      );
-      return Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: portrait ? 900 : 510,
-            maxWidth: 980,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: c.maxHeight < 310 ? 4 : 10),
-            child: Flex(
-              direction: portrait ? Axis.vertical : Axis.horizontal,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: c.maxWidth < 710 ? 12 : 26,
-              children: [
-                Expanded(flex: 55, child: form),
-                Expanded(flex: 45, child: preview),
-              ],
+      if (creating) {
+        return _Creator(
+          onBegin: (who) => run(() async {
+            final owner = await store!.create(
+              who.name,
+              who.nation,
+              _countries[who.nation]!,
+              who.look.sex == Look.female || who.ladies ? 'WS' : 'MS',
+              who.look.id,
+              leftHanded: who.left,
+            );
+            creating = false;
+            await _loadProfiles();
+            await read(owner);
+          }),
+        );
+      }
+      return _CreatorFrame(
+        form: _resumeForm(),
+        preview: _CreatorStage(
+          child: GestureDetector(
+            onHorizontalDragUpdate: (d) =>
+                setState(() => angle += d.delta.dx * .015),
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: Studio(model, angle, false, mirrored: leftHanded),
             ),
           ),
         ),
-      );
-    },
-  );
-
-  void _cycleLook(int delta) => setState(() {
-    look = (look - 1 + delta) % 12 + 1;
-    model = character();
-  });
-
-  Widget _creationForm() => LayoutBuilder(
-    builder: (context, c) {
-      final short = c.maxHeight < 320;
-      final typing =
-          MediaQuery.viewInsetsOf(context).bottom > 0 && c.maxHeight < 220;
-      final ready = name.text.trim().isNotEmpty;
-      final gap = short ? 6.0 : 10.0;
-      final nameField = _Field(
-        child: Row(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(
-                Icons.badge_outlined,
-                size: short ? 18 : 22,
-                color: ready ? lime : _aqua,
-              ),
-            ),
-            Expanded(
-              child: TextField(
-                key: const ValueKey('playerName'),
-                controller: name,
-                maxLength: 18,
-                textInputAction: TextInputAction.done,
-                onTapOutside: (_) => FocusScope.of(context).unfocus(),
-                cursorColor: lime,
-                style: TextStyle(
-                  fontSize: short ? 16 : 20,
-                  fontWeight: FontWeight.w900,
-                  fontStyle: FontStyle.italic,
-                  letterSpacing: .3,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: _tr('Player name'),
-                  hintStyle: const TextStyle(
-                    color: Color(0x99acbfd4),
-                    fontStyle: FontStyle.italic,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  counterText: '',
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 14, left: 6),
-              child: Text(
-                '${name.text.characters.length}/18',
-                style: const TextStyle(fontSize: 11, color: _muted),
-              ),
-            ),
-          ],
-        ),
-      );
-      final nationField = _Field(
-        child: InkWell(
-          key: const ValueKey('nationPicker'),
-          customBorder: _cut,
-          onTap: () async {
-            final code = await _pickNation(context, nation);
-            if (code != null && mounted) {
-              setState(() {
-                nation = code;
-                model = character();
-              });
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Text(_flag(nation), style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _country(nation),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                const Icon(Icons.expand_more_rounded, color: _aqua),
-              ],
-            ),
-          ),
-        ),
-      );
-      final lookField = _Field(
-        child: Row(
-          children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _cycleLook(-1),
-              icon: const Icon(Icons.chevron_left_rounded, color: _aqua),
-            ),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '${look.toString().padLeft(2, '0')}  /  12',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontStyle: FontStyle.italic,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _cycleLook(1),
-              icon: const Icon(Icons.chevron_right_rounded, color: _aqua),
-            ),
-          ],
-        ),
-      );
-      Widget row(List<Widget> cells) => Expanded(
-        flex: 30,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: gap,
-          children: [for (final cell in cells) Expanded(child: cell)],
-        ),
-      );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!typing) ...[
-            Expanded(
-              flex: 10,
-              child: _fit(
-                Row(
-                  children: [
-                    Container(width: 18, height: 3, color: lime),
-                    const SizedBox(width: 8),
-                    _caption('CREATE PLAYER   ·   SINGLES'),
-                  ],
-                ),
-              ),
-            ),
-            _slot(22, _heading('Your player', 40)),
-            SizedBox(height: gap / 2),
-            Expanded(
-              flex: 15,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: gap,
-                children: const [
-                  _StatTile(Icons.leaderboard_rounded, 'World rank', '#500'),
-                  _StatTile(Icons.payments_outlined, 'Purse', '\$100'),
-                  _StatTile(Icons.route_rounded, 'Milestones', '$_lastChapter'),
-                ],
-              ),
-            ),
-            SizedBox(height: gap * 1.4),
-          ],
-          Expanded(
-            flex: 31,
-            child: _Labeled('Player name', nameField, hide: typing),
-          ),
-          if (!typing) ...[
-            SizedBox(height: gap),
-            row([
-              _Labeled('Nation', nationField),
-              _Labeled(
-                'Division',
-                _Segments(
-                  [
-                    ('Men', Icons.male_rounded),
-                    ('Women', Icons.female_rounded),
-                  ],
-                  division == 'MS' ? 0 : 1,
-                  (i) => setState(() {
-                    division = i == 0 ? 'MS' : 'WS';
-                    model = character();
-                  }),
-                ),
-              ),
-            ]),
-            SizedBox(height: gap),
-            row([
-              _Labeled(
-                'Racket hand',
-                _Segments(
-                  [('Right', null), ('Left', null)],
-                  leftHanded ? 1 : 0,
-                  (i) => setState(() {
-                    final left = i == 1;
-                    if (leftHanded != left) angle = -angle;
-                    leftHanded = left;
-                  }),
-                ),
-              ),
-              _Labeled('Look', lookField),
-            ]),
-            SizedBox(height: gap * 1.4),
-            Expanded(
-              flex: 25,
-              child: _BeginButton(
-                ready,
-                () => run(() async {
-                  final owner = await store!.create(
-                    name.text,
-                    nation,
-                    _countries[nation]!,
-                    division,
-                    look,
-                    leftHanded: leftHanded,
-                  );
-                  creating = false;
-                  await _loadProfiles();
-                  await read(owner);
-                  name.clear();
-                }),
-              ),
-            ),
-          ] else
-            Expanded(
-              flex: 40,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  onPressed: () => FocusScope.of(context).unfocus(),
-                  icon: const Icon(Icons.keyboard_hide),
-                ),
-              ),
-            ),
-        ],
       );
     },
   );
@@ -1177,9 +710,10 @@ class _CareerMenuState extends State<CareerMenu> {
                 child: _playerName(slot.str('display_name')),
               ),
           ],
-          onChanged: (id) => setState(
-            () => slotIndex = slots.indexWhere((r) => r['id'] == id),
-          ),
+          onChanged: (id) => setState(() {
+            slotIndex = slots.indexWhere((r) => r['id'] == id);
+            _showSlot();
+          }),
         ),
       ],
       if (slots.isNotEmpty)
@@ -1765,253 +1299,6 @@ class _CareerMenuState extends State<CareerMenu> {
   }
 }
 
-/// A bevelled input plate used by the player creator.
-class _Field extends StatelessWidget {
-  const _Field({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      shape: _cut.copyWith(side: const BorderSide(color: Color(0x554ea8df))),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xf0163453), Color(0xf00b1c31)],
-      ),
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: Center(child: child),
-    ),
-  );
-}
-
-/// Small caption above a creator control.
-class _Labeled extends StatelessWidget {
-  const _Labeled(this.label, this.child, {this.hide = false});
-  final String label;
-  final Widget child;
-  final bool hide;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (!hide)
-        Expanded(
-          flex: 3,
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: _fit(
-              Padding(
-                padding: const EdgeInsets.only(left: 2, bottom: 3),
-                child: _caption(label.toUpperCase(), _muted),
-              ),
-            ),
-          ),
-        ),
-      Expanded(flex: 7, child: child),
-    ],
-  );
-}
-
-/// Two-option segmented control with a sliding highlight.
-class _Segments extends StatelessWidget {
-  const _Segments(this.options, this.selected, this.onSelect);
-  final List<(String, IconData?)> options;
-  final int selected;
-  final ValueChanged<int> onSelect;
-  @override
-  Widget build(BuildContext context) => _Field(
-    child: Padding(
-      padding: const EdgeInsets.all(3),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final width = c.maxWidth / options.length;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                left: width * selected,
-                top: 0,
-                bottom: 0,
-                width: width,
-                child: const DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: _cut,
-                    gradient: LinearGradient(
-                      colors: [Color(0xff7af2ff), _aqua],
-                    ),
-                    shadows: [
-                      BoxShadow(color: Color(0x6658ebff), blurRadius: 12),
-                    ],
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  for (final (i, (label, icon)) in options.indexed)
-                    Expanded(
-                      child: InkWell(
-                        customBorder: _cut,
-                        onTap: () => onSelect(i),
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (icon != null) ...[
-                                    Icon(
-                                      icon,
-                                      size: 17,
-                                      color: i == selected ? navy : _muted,
-                                    ),
-                                    const SizedBox(width: 4),
-                                  ],
-                                  _T(
-                                    label,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 15,
-                                      color: i == selected ? navy : _ice,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    ),
-  );
-}
-
-/// Starting numbers shown as broadcast-style tiles.
-class _StatTile extends StatelessWidget {
-  const _StatTile(this.icon, this.label, this.value);
-  final IconData icon;
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: DecoratedBox(
-      decoration: const ShapeDecoration(
-        shape: _cut,
-        gradient: LinearGradient(
-          colors: [Color(0xaa16314f), Color(0x660b1c31)],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: _fit(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: lime),
-              const SizedBox(width: 8),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(width: 7),
-              _T(
-                label.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: _muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The creator's call to action. Without a name it says what is missing.
-class _BeginButton extends StatelessWidget {
-  const _BeginButton(this.ready, this.onPressed);
-  final bool ready;
-  final VoidCallback onPressed;
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: ShapeDecoration(
-      shape: _cut.copyWith(
-        side: ready
-            ? BorderSide.none
-            : const BorderSide(color: Color(0x55d8ff3e)),
-      ),
-      gradient: ready
-          ? const LinearGradient(colors: [Color(0xffe4ff5c), lime])
-          : const LinearGradient(
-              colors: [Color(0xff142c44), Color(0xff0e2137)],
-            ),
-      shadows: ready
-          ? const [BoxShadow(color: Color(0x66d8ff3e), blurRadius: 22)]
-          : const [],
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        customBorder: _cut,
-        onTap: ready ? onPressed : null,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!ready) ...[
-                    const Icon(Icons.edit_outlined, size: 18, color: _muted),
-                    const SizedBox(width: 10),
-                  ],
-                  _T(
-                    ready ? 'Begin career' : 'Enter a name to begin',
-                    style: TextStyle(
-                      fontSize: ready ? 22 : 15,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      color: ready ? navy : _muted,
-                    ),
-                  ),
-                  if (ready) ...[
-                    const SizedBox(width: 14),
-                    const Icon(
-                      Icons.double_arrow_rounded,
-                      size: 24,
-                      color: navy,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// The career player as the Quick Match setup shows them.
 QuickProfile _quickProfile(Season s) {
   final row = s.table.where((r) => r['athlete'] == 'SELF').firstOrNull;
@@ -2022,5 +1309,6 @@ QuickProfile _quickProfile(Season s) {
     best: s.p.numAt('best_rank'),
     points: row?.numAt('points') ?? 0,
     left: s.leftHanded,
+    look: s.lookId,
   );
 }

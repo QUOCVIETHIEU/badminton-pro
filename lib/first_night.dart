@@ -41,6 +41,8 @@ abstract class _Feed extends Match {
   @override
   bool isWoman(Player p) => owner.woman;
   @override
+  int lookOf(Player p) => p.dir == 1 ? owner.lookId : 0;
+  @override
   Shot? get requested => receiver == me ? super.requested : null;
   @override
   void _offerTrick(Flight f) {}

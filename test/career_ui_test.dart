@@ -161,11 +161,31 @@ void main() {
     );
     await settle();
     expect(find.text('Enter a name to begin'), findsOneWidget);
-    await tester.tap(find.text('Women'));
+    await tester.tap(find.text('Female'));
     await tester.tap(find.text('Left'));
-    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
     await tester.pump();
-    expect(find.text('02  /  12'), findsOneWidget);
+    // Every part can be chosen; the dice make up all of them.
+    for (final (page, parts) in const [
+      ('Body', ['Slim', 'Heavy']),
+      ('Face', ['Eyes', 'Nose', 'Ears', 'Large']),
+      ('Hair', []),
+    ]) {
+      await tester.tap(find.text(page));
+      await tester.pump(const Duration(milliseconds: 400));
+      for (final part in parts) {
+        // The strip opens at what the dice chose, which may be far along.
+        await tester.ensureVisible(find.text(part));
+        await tester.pump();
+        await tester.tap(find.text(part));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull, reason: page);
+    }
+    expect(find.text('Beard'), findsNothing);
+    await tester.tap(find.text('Random'));
+    await tester.pump();
+    await tester.tap(find.text('Enter a name to begin'));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('nationPicker')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('CHOOSE NATION'), findsOneWidget);

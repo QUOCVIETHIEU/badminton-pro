@@ -71,11 +71,11 @@ final _terms = {
   },
 };
 final _phrases = RegExp(
-  r'(?<![A-Za-z])(?:' +
+  r'(?<![A-Za-zÀ-ỹ])(?:' +
       ((_terms.keys.toList()..sort((a, b) => b.length.compareTo(a.length)))
           .map(RegExp.escape)
           .join('|')) +
-      r')(?![A-Za-z])',
+      r')(?![A-Za-zÀ-ỹ])',
 );
 final _weekCode = RegExp(r'\bW(?=\d)');
 final _yearCode = RegExp(r'\bY(?=\d)');

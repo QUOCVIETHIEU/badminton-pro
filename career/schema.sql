@@ -50,6 +50,8 @@ CREATE INDEX expiry ON result(owner,week_no,athlete);
 CREATE TABLE standing(
  owner TEXT REFERENCES profile ON DELETE CASCADE,athlete TEXT,rank INTEGER NOT NULL,points INTEGER NOT NULL,race INTEGER NOT NULL,
  form INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,athlete));
+-- Who stands behind each place of a career's ranking, made up anew for it.
+CREATE TABLE lineup(owner TEXT REFERENCES profile ON DELETE CASCADE,athlete TEXT,alias TEXT NOT NULL,nation TEXT NOT NULL,look INTEGER NOT NULL,height_cm INTEGER NOT NULL,PRIMARY KEY(owner,athlete));
 CREATE TABLE journal(
  owner TEXT REFERENCES profile ON DELETE CASCADE,token TEXT,week_no INTEGER NOT NULL,kind TEXT NOT NULL,payload_json TEXT NOT NULL,
  PRIMARY KEY(owner,token));
@@ -69,5 +71,5 @@ CREATE VIEW calendar AS SELECT p.id AS owner,e.id AS event,e.name,e.tier,p.week_
  FROM profile p JOIN loadout l ON l.owner=p.id JOIN balance b ON b.owner=p.id JOIN event e
  ON (p.week_no-1)%52+1=e.week AND (CAST((p.week_no-1)/52 AS INTEGER)+1-e.offset)%e.period=0
  AND e.scope IN ('ALL',p.zone,p.division);
-PRAGMA user_version=7;
+PRAGMA user_version=21;
 COMMIT;

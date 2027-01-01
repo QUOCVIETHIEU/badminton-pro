@@ -1,24 +1,38 @@
-"""Build assets/athletes.bin with NumPy and the CC0 files in models/SOURCES.md."""
+"""Build assets/athletes.bin and assets/skin with NumPy, ImageMagick and the
+CC0 files in models/SOURCES.md.
+
+python anatomy.py <shapes> <skins> <weights file>, from the project folder.
+"""
 
 from pathlib import Path
 import sys
+import json
 import struct
+import subprocess
 import numpy as np
 from collections import defaultdict
 
+RACES = ["african", "asian", "caucasian"]
 source = Path(sys.argv[1])
+skins = Path(sys.argv[2])
+weights = json.loads(Path(sys.argv[3]).read_text())["weights"]
 faces = defaultdict(list)
+seams = defaultdict(list)
 v = []
+vt = []
 for line in (source / "base.obj").read_text().splitlines():
     a = line.split()
     if not a:
         continue
     if a[0] == "v":
         v.append([float(i) for i in a[1:]])
+    if a[0] == "vt":
+        vt.append([float(i) for i in a[1:3]])
     if a[0] == "g":
         g = a[1]
     if a[0] == "f":
         faces[g].append([int(i.split("/")[0]) - 1 for i in a[1:]])
+        seams[g].append([int(i.split("/")[1]) - 1 for i in a[1:]])
 
 
 def morph(name):
@@ -28,12 +42,15 @@ def morph(name):
     return m
 
 
-def male(f):
-    return (
-        np.array(v)
-        + f * morph("asian-male-young")
-        + (1 - f) * morph("caucasian-male-young")
-        + (0.83 - 0.38 * f) * morph("universal-male-young-maxmuscle-averageweight")
+def body(sex, muscle=None):
+    """An athlete between the peoples of the world, fairly muscled."""
+    if muscle is None:
+        muscle = 0.62 if sex == "male" else 0.42
+    m = np.array(v)
+    for r in RACES:
+        m = m + morph(f"{r}-{sex}-young") / 3
+    return m + muscle * morph(
+        f"universal-{sex}-young-maxmuscle-averageweight"
     )
 
 
@@ -49,6 +66,221 @@ tri = np.array(
         for i in range(2, len(face))
     ]
 )
+# The same corners on the picture of the skin.
+trim = np.array(
+    [
+        (face[0], face[i - 1], face[i])
+        for face in seams["body"]
+        for i in range(2, len(face))
+    ]
+)
+vt = np.array(vt)
+
+
+# The strip of skin below the print of a kit: 2048 by 1024, in which every
+# piece of the source has its place. Only what a player shows is on it: the
+# head, one arm and hand, and one leg, which the other side wears mirrored.
+WIDE, TALL = 2048, 1024
+
+
+def islands():
+    """Which island of the picture each of its points is on."""
+    parent = np.arange(len(vt))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for a, b, c in trim:
+        parent[find(b)] = find(a)
+        parent[find(c)] = find(a)
+    return np.array([find(a) for a in range(len(vt))])
+
+
+class Piece:
+    """A rectangle of a source picture of [size] pixels, from [low] to [high]
+    in its uv, laid at [x], [y] of the strip [scale] times as large, and
+    [turned] on its side."""
+
+    def __init__(self, low, high, size, x, y, scale=1.0, turned=False, rim=5):
+        self.low = np.floor(np.array(low) * size - rim)
+        self.high = np.ceil(np.array(high) * size + rim)
+        self.size, self.x, self.y = size, x, y
+        self.scale, self.turned = scale, turned
+        wide, tall = (self.high - self.low) * scale
+        self.wide, self.tall = (tall, wide) if turned else (wide, tall)
+        assert x + self.wide <= WIDE and y + self.tall <= TALL, (x, y, wide, tall)
+
+    def on(self, uv):
+        """Where [uv] is on the strip, in widths of it below the kit."""
+        a = (np.asarray(uv) * self.size - self.low) * self.scale
+        b = (self.high - np.asarray(uv) * self.size) * self.scale
+        q = np.column_stack([b[:, 1], b[:, 0]] if self.turned else [a[:, 0], b[:, 1]])
+        return (q + [self.x, self.y]) / WIDE + [0, 1]
+
+    def cut(self, image):
+        """This piece of [image], as it lies on the strip."""
+        wide, tall = int(round(self.wide)), int(round(self.tall))
+        x, y = np.meshgrid(np.arange(wide) + 0.5, np.arange(tall) + 0.5)
+        x, y = x / self.scale, y / self.scale
+        if self.turned:
+            u, w = self.high[0] - y, self.high[1] - x
+        else:
+            u, w = self.low[0] + x, self.high[1] - y
+        return sample(image, u, self.size - w, self.scale)
+
+    def put(self, strip, image):
+        q = self.cut(image)
+        x, y = int(self.x), int(self.y)
+        strip[y : y + q.shape[0], x : x + q.shape[1]] = q
+
+
+def sample(image, x, y, scale):
+    """[image] at [x], [y] in pixels, over as many as one of them covers."""
+    n = max(1, int(np.ceil(1 / scale)))
+    total = 0
+    for i in range(n):
+        for j in range(n):
+            px = x + ((i + 0.5) / n - 0.5) / scale - 0.5
+            py = y + ((j + 0.5) / n - 0.5) / scale - 0.5
+            px = np.clip(px, 0, image.shape[1] - 1.001)
+            py = np.clip(py, 0, image.shape[0] - 1.001)
+            a, b = px.astype(int), py.astype(int)
+            s, t = (px - a)[..., None], (py - b)[..., None]
+            total = total + (
+                (image[b, a] * (1 - s) + image[b, a + 1] * s) * (1 - t)
+                + (image[b + 1, a] * (1 - s) + image[b + 1, a + 1] * s) * t
+            )
+    return total / n / n
+
+
+def picture(path):
+    size = subprocess.check_output(["magick", "identify", "-format", "%w %h", str(path)])
+    wide, tall = map(int, size.split())
+    raw = subprocess.check_output(["magick", str(path), "-depth", "8", "RGBA:-"])
+    return np.frombuffer(raw, np.uint8).reshape(tall, wide, 4) / 255.0
+
+
+def write(path, image, *options):
+    raw = np.round(np.clip(image, 0, 1) * 255).astype(np.uint8)
+    kind = "RGBA" if raw.shape[2] == 4 else "RGB"
+    size = f"{raw.shape[1]}x{raw.shape[0]}"
+    subprocess.run(
+        ["magick", "-size", size, "-depth", "8", f"{kind}:-", *options, path],
+        input=raw.tobytes(),
+        check=True,
+    )
+
+
+def unit(x):
+    return x / np.linalg.norm(x)
+
+
+def bones(arm):
+    """The joints of a limb, and the frames of its two bones."""
+    a, b, c = [
+        joint("l-" + name)
+        for name in (
+            ["shoulder", "elbow", "hand"] if arm else ["upper-leg", "knee", "ankle"]
+        )
+    ]
+    axis = unit(b - a)
+    axis2 = unit(c - b)
+    side = unit(np.cross(axis, axis2))
+
+    def frame(origin, end):
+        z = unit(end - origin)
+        return np.column_stack(
+            [side, np.cross(z, side), z / np.linalg.norm(end - origin)]
+        )
+
+    return a, b, c, side, axis2, frame(a, b), frame(b, c)
+
+
+def shown(arm, detail):
+    """Which points of the body belong to the limb as far as it shows."""
+    a, b, _, _, _, first, second = bones(arm)
+    local = (pts - a) @ first
+    last = (pts - b) @ second
+    keep = (local[:, 2] > 0.19) & (last[:, 2] < 0.91) & (pts[:, 0] > 0)
+    if not arm:
+        return keep & (pts[:, 1] < -0.55)
+    keep &= (pts[:, 0] > (1.93 if sex == "male" else 1.68)) & (pts[:, 1] > 1.5)
+    keep &= local[:, 2] > 0.235
+    if detail:
+        # The hand with it, in one piece.
+        keep |= (last[:, 2] > 0.5) & (pts[:, 0] > 2.6)
+    return keep
+
+
+island = islands()
+
+
+def piece_of(corners, *place, **more):
+    used = vt[np.unique(corners)]
+    return Piece(used.min(0), used.max(0), 2048, *place, **more)
+
+
+def lay_out():
+    """The pieces of skin, and which of them each corner of the body is on."""
+    m = np.array(v)
+    spot = np.zeros(len(vt), int)
+    spot[trim] = tri
+    at = m[spot]
+    of = island[trim[:, 0]]
+    middle = m[tri].mean(1)
+    found = {}
+    for name, test in {
+        "head": lambda q: (q[:, 1] > 5.5) & (abs(q[:, 0]) < 1.5),
+        "hand": lambda q: (q[:, 0] > 3) & (q[:, 1] > 0),
+    }.items():
+        best = [i for i in np.unique(of) if test(at[np.isin(np.arange(len(vt)), trim[of == i])]).all()]
+        found[name] = max(best, key=lambda i: (of == i).sum())
+    rest = [i for i in np.unique(of) if (of == i).sum() > 50]
+    mouth = [i for i in rest if i != found["head"] and (abs(middle[of == i][:, 0]) < 0.6).all() and (middle[of == i][:, 1] > 5.5).all()]
+    global pts, sex
+    arm = leg = False
+    for sex in ["male", "female"]:
+        pts = body(sex, 1.0 if sex == "male" else 0.70)
+        arm = arm | shown(True, True)[tri].all(1)
+        leg = leg | shown(False, True)[tri].all(1)
+    arm = arm & (of != found["hand"])
+    # The foot of the neck is on the picture of the body.
+    neck = (of != found["head"]) & (abs(middle[:, 0]) < 1.6) & (middle[:, 1] > 5.8)
+    for i in mouth:
+        neck &= of != i
+    pieces = {
+        "head": (of == found["head"], piece_of(trim[of == found["head"]], 4, 4, turned=True)),
+        "hand": (of == found["hand"], piece_of(trim[of == found["hand"]], 1392, 4)),
+        "arm": (arm, piece_of(trim[arm], 1802, 4, scale=0.71, turned=True)),
+        "leg": (leg, piece_of(trim[leg], 1392, 404, scale=0.92)),
+    }
+    pieces["neck"] = (neck, piece_of(trim[neck], 1900, 730, scale=0.5, turned=True))
+    for k, i in enumerate(mouth):
+        pieces[f"mouth{k}"] = (of == i, piece_of(trim[of == i], 1940, 420 + 110 * k, scale=0.28))
+    for name, (_, p) in pieces.items():
+        print("piece", name, int(p.x), int(p.y), int(p.wide), int(p.tall))
+    return pieces
+
+
+PIECES = lay_out()
+SHOWN = np.zeros(len(tri), bool)
+
+
+def placed_on_strip(chosen):
+    """For each corner of the [chosen] faces, its place on the strip."""
+    SHOWN[chosen] = True
+    at = np.zeros((len(chosen), 3, 2))
+    done = np.zeros(len(chosen), bool)
+    for which, piece in PIECES.values():
+        mine = which[chosen] & ~done
+        at[mine] = piece.on(vt[trim[chosen[mine]]].reshape(-1, 2)).reshape(-1, 3, 2)
+        done |= mine
+    assert done.all(), (~done).sum()
+    return at
+
 
 
 def compact(p, t):
@@ -86,183 +318,654 @@ def reduced(p, t, size):
     return result, t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
 
 
-def write(p, t, rgb):
-    n = np.zeros_like(p)
-    a, b, c = p[t].transpose(1, 0, 2)
-    normal = np.cross(b - a, c - a)
-    for k in t.T:
-        np.add.at(n, k, normal)
-    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-10)
-    out.write(struct.pack("<II", len(p), len(t)))
-    out.write(np.c_[p, n].astype("<f4").tobytes())
-    out.write(rgb.clip(0, 255).astype("u1").tobytes())
-    out.write(t.astype("<u2").tobytes())
+# The head library. One mesh fits every face: what makes one a girl from
+# Seoul or a broad man from Lagos is how far each target moves its points.
+# lib/heads.dart mixes them, adds the hair and paints the skin.
+PAIRS = {
+    "eye": "scale-incr scale-decr corner1-up corner1-down corner2-up "
+    "corner2-down epicanthus-in epicanthus-out eyefold-down eyefold-up "
+    "height2-incr height2-decr trans-in trans-out bag-incr eyefold-convex "
+    "eyefold-concave",
+    "ear": "scale-incr scale-decr wing-incr wing-decr lobe-incr shape-pointed "
+    "shape-round shape-square",
+    "cheek": "bones-incr bones-decr volume-incr volume-decr",
+}
+SINGLE = {
+    "head": "round square oval rectangular triangular invertedtriangular "
+    "diamond fat-incr fat-decr scale-horiz-incr scale-horiz-decr "
+    "scale-vert-incr scale-vert-decr",
+    "eyebrows": "angle-down angle-up trans-up trans-down trans-forward",
+    "nose": "scale-horiz-incr scale-horiz-decr scale-vert-incr "
+    "scale-vert-decr scale-depth-incr scale-depth-decr hump-incr "
+    "curve-concave curve-convex point-up point-down point-width-incr "
+    "point-width-decr nostrils-width-incr nostrils-width-decr volume-incr "
+    "volume-decr width1-incr width1-decr width2-incr width2-decr "
+    "flaring-incr flaring-decr greek-incr",
+    "mouth": "scale-horiz-incr scale-horiz-decr upperlip-volume-incr "
+    "upperlip-volume-decr lowerlip-volume-incr lowerlip-volume-decr "
+    "upperlip-height-incr upperlip-height-decr lowerlip-height-incr "
+    "lowerlip-height-decr angles-up angles-down cupidsbow-incr",
+    "chin": "width-incr width-decr height-incr height-decr prominent-incr "
+    "prominent-decr cleft-incr bones-incr bones-decr triangle",
+    "forehead": "nubian-incr nubian-decr scale-vert-incr scale-vert-decr "
+    "temple-incr temple-decr",
+    "neck": "scale-horiz-incr scale-horiz-decr double-incr",
+}
 
 
-def head(blue, detail):
-    eye = joint("l-eye")
-    # Rotate into right-handed game coordinates (right, forward, up).
-    p = pts[:, [0, 2, 1]] * [-1, 1, 1] + [0, 0.78 - eye[2], -eye[1]]
-    t = tri[(p[tri, 2].min(axis=1) > -1.44)]
-    p, t = compact(p, t)
-    if detail:
-        p, t = refine(p, t)
-    else:
-        p, t = reduced(p, t, 0.092)
-    p = smooth(p, t)
-    x, y, z = p.T
-    u = abs(x)
+# The small pictures at the foot of the strip, from a sheet of their own that
+# is clear between the hairs.
+SMALL = 740
+CARDS = [("eyebrows", f"eyebrow{n}") for n in ["001", "004", "002", "012", "011", "003"]]
+CARDS += [("eyelashes", f"eyelashes{n}") for n in ["01", "02"]]
+IRISES = [0x2C1B15, 0x4F3120, 0x6E5A2C, 0x4E6B46, 0x4A7390]
+EYE = 136
+small = np.zeros((TALL - SMALL, WIDE, 4))
+spots = iter(
+    [(4 + 228 * i, SMALL + 146 + 70 * j, 220, 62) for i in range(6) for j in range(2)]
+    + [(708 + 168 * i, SMALL + 2 + 72 * j, 160, 66) for i in range(4) for j in range(2)]
+)
 
-    def spot(cx, cy, w, h):
-        return np.exp(-(((u - cx) / w) ** 2) - ((z - cy) / h) ** 2) * (y > 0.34)
 
-    base = [185, 125, 98] if blue else [203, 146, 113]
-    rgb = np.tile(np.array(base, dtype=float), (len(p), 1))
+def card(kind, name):
+    """A [name]d card of hair: what each point hangs on, how far beside that
+    it is, its place on the strip, and the faces."""
+    folder = skins / kind / name
+    at, share, off, on = [], [], [], False
+    scale = {}
+    m = np.array(v)
+    for line in (folder / f"{name}.mhclo").read_text().splitlines():
+        a = line.split()
+        if not a:
+            continue
+        if a[0].endswith("_scale"):
+            axis = "xyz".index(a[0][0])
+            i, j = int(a[1]), int(a[2])
+            scale[axis] = abs(m[i, axis] - m[j, axis]) / float(a[3])
+        if on and a[0].isdigit():
+            one = len(a) == 1
+            at.append([int(a[0])] * 3 if one else [int(x) for x in a[:3]])
+            share.append([1, 0, 0] if one else [float(x) for x in a[3:6]])
+            off.append([0, 0, 0] if one else [float(x) for x in a[6:9]])
+        on = on or a[0] == "verts"
+    off = np.array(off) * [scale[i] for i in range(3)]
+    uv, corners, marks = [], [], []
+    for line in (folder / f"{name}.obj").read_text().splitlines():
+        a = line.split()
+        if a and a[0] == "vt":
+            uv.append([float(x) for x in a[1:3]])
+        if a and a[0] == "f":
+            q = [[int(x) - 1 for x in c.split("/")[:2]] for c in a[1:]]
+            for i in range(2, len(q)):
+                corners.append([q[0][0], q[i - 1][0], q[i][0]])
+                marks.append([q[0][1], q[i - 1][1], q[i][1]])
+    uv, corners, marks = np.array(uv), np.array(corners), np.array(marks)
+    image = picture(folder / f"{name}.png")
+    size = image.shape[0]
+    assert size == image.shape[1]
+    # One picture for each strip of hair.
+    parent = list(range(len(uv)))
 
-    def tint(weight, color):
-        nonlocal rgb
-        rgb += np.reshape(weight, (-1, 1)) * np.array(color)
+    def find(a):
+        while parent[a] != a:
+            a = parent[a]
+        return a
 
-    tint(spot(0.31, -0.015, 0.2, 0.108), [-30, -30, -28])
-    tint(spot(0.42, -0.24, 0.17, 0.13), [12, -4, 0])
-    tint(spot(0, -0.4, 0.17, 0.05), [-42, -38, -32])
-    tint(spot(0, -0.705, 0.23, 0.093), [-3, -29, -13])
-    tint(spot(0, -0.692, 0.21, 0.022), [-66, -35, -27])
-    tint(spot(0, -0.94, 0.43, 0.22), [-20, -13, -9])
-    tint(spot(0.31, 0.14, 0.21, 0.04), [-42, -37, -29])
-    tint(spot(0.3, 0.046, 0.17, 0.021), [-73, -61, -43])
-    tint((z < -0.96) * np.clip((y - 0.05) * 2, 0, 1), [-21, -18, -14])
-    tint(spot(0.32, -0.11, 0.18, 0.039), [-13, -15, -12])
-    tint(spot(0.48, -0.52, 0.22, 0.15), [-14, -11, -7])
-    tint(spot(0, -0.14, 0.057, 0.21), [17, 13, 9])
-    # Fine variations in complexion and a subtle beard shadow.
-    noise = np.random.default_rng(17).normal(size=len(x))
-    tint(noise, [2, 1.8, 1.6])
-    tint(
-        np.clip((-z - 0.56) * 3, 0, 1)
-        * np.clip((y - 0.12) * 3, 0, 1)
-        * np.clip((z + 1.26) * 6, 0, 1)
-        * (0.75 + 0.16 * noise),
-        [-24, -13, -6] if blue else [-15, -9, -5],
+    for a, b, c in marks:
+        parent[find(b)] = find(a)
+        parent[find(c)] = find(a)
+    group = np.array([find(a) for a in marks[:, 0]])
+    strips = []
+    for g in np.unique(group):
+        q = uv[np.unique(marks[group == g])]
+        low, high = q.min(0), q.max(0)
+        for s in strips:
+            # Strips that share their picture share its copy.
+            both = np.clip(np.minimum(high, s[1]) - np.maximum(low, s[0]), 0, 1)
+            if both.prod() > 0.7 * (high - low).prod():
+                s[0], s[1] = np.minimum(low, s[0]), np.maximum(high, s[1])
+                s[2].append(g)
+                break
+        else:
+            strips.append([low, high, [g]])
+    place = np.zeros((len(uv), 2))
+    print(name, "strips", len(strips))
+    for low, high, groups in strips:
+        x, y, wide, tall = next(spots)
+        # Hairs only, without the empty rest.
+        by = min(wide / ((high - low)[0] * size + 4), tall / ((high - low)[1] * size + 4))
+        piece = Piece(low, high, size, x, y, scale=by, rim=2)
+        q = piece.cut(image * [0, 0, 0, 1] + [1, 1, 1, 0])
+        if kind == "eyelashes":
+            # Fine hairs, the lower ones hardly to be seen.
+            q[..., 3] *= 0.40 if high[1] < 0.5 else 0.85
+        else:
+            # As full as a brow is from a little way off.
+            q[..., 3] = np.clip((blurred(q[..., 3], 1) + q[..., 3]) * 0.62, 0, 1) ** 0.75
+        small[y - SMALL : y - SMALL + q.shape[0], x : x + q.shape[1]] = q
+        mine = np.unique(marks[np.isin(group, groups)])
+        place[mine] = piece.on(uv[mine])
+    # A point for each of its places.
+    pair, corners = np.unique(
+        np.c_[corners.reshape(-1), marks.reshape(-1)], axis=0, return_inverse=True
     )
-    # Hairline swept up over the temples and tapered at the nape.
-    theta = np.arctan2(x, y)
-    edge = np.interp(
-        y,
-        [-0.9, -0.43, -0.2, 0.05, 0.18, 0.29, 0.42, 0.65, 0.85],
-        [-0.55, -0.35, 0.02, 0.144, 0.015, 0.13, 0.39, 0.505, 0.53],
+    a, b = pair.T
+    return (
+        np.array(at)[a],
+        np.array(share)[a],
+        off[a][:, [0, 2, 1]] * [-1, 1, 1],
+        place[b],
+        corners.reshape(-1, 3),
     )
-    edge += 0.024 * np.sin(11 * theta) + 0.011 * np.sin(34 * theta)
-    f = np.clip((z - edge + 0.03) * 17, 0, 1)
-    crown = np.clip((z - 0.23) * 1.3, 0, 1)
-    wave = np.sin(theta * 43 + z * 7) + 0.6 * np.sin(theta * 109 - z * 15)
-    hair = (
-        np.array([24, 21, 24] if blue else [34, 26, 25])
-        + ((wave * 5 + 5) * (0.48 + crown))[:, None]
+
+
+def eyes():
+    """Eyes in every colour, seen from the front, side by side."""
+    image = picture(skins / "eyes/materials/grey_eye.png")[:, :, :3]
+    # The pupil of the lower eye, and the iris round it.
+    part = image[512:, :600].mean(2)
+    y, x = np.nonzero(part < 0.12)
+    x, y = np.median(x), np.median(y) + 512
+    print("pupil", x, y)
+    wide = 118 / 0.52
+    at = (np.arange(EYE) + 0.5) / EYE * 2 - 1
+    u, w = np.meshgrid(at, at)
+    cut = sample(image, x + u * wide, y + w * wide, EYE / (2 * wide))
+    r = np.hypot(u, w) / 0.52
+    inside = np.clip((1.04 - r) / 0.10, 0, 1)[..., None]
+    light = cut.mean(2, keepdims=True)
+    for i, colour in enumerate(IRISES):
+        rgb = np.array([colour >> 16, colour >> 8 & 255, colour & 255]) / 255
+        iris = light**1.25 * (0.75 * rgb + 0.25 * rgb.mean()) * (2.6 if i < 2 else 1.9)
+        white = np.clip(cut * 1.16, 0, 1)
+        left = 4 + i * (EYE + 4)
+        small[2 : 2 + EYE, left : left + EYE, :3] = white * (1 - inside) + iris * inside
+        small[2 : 2 + EYE, left : left + EYE, 3] = 1
+
+
+def blurred(a, r):
+    """[a] with each pixel the average of those within [r], three times."""
+    for _ in range(3):
+        for axis in (0, 1):
+            pad = [(r + 1, r) if k == axis else (0, 0) for k in range(a.ndim)]
+            total = np.cumsum(np.pad(a, pad, mode="edge"), axis)
+            n = a.shape[axis]
+            a = (
+                np.take(total, np.arange(2 * r + 1, 2 * r + 1 + n), axis)
+                - np.take(total, np.arange(n), axis)
+            ) / (2 * r + 1)
+    return a
+
+
+def painted(share, corners, wide, tall):
+    """[share] of each corner, filled in over its face, at [corners]."""
+    area = np.zeros((tall, wide))
+    for (a, b, c), q in zip(share, corners):
+        if max(a, b, c) <= 0:
+            continue
+        x, y = q[:, 0], q[:, 1]
+        x0, x1 = int(x.min()) - 1, int(x.max()) + 2
+        y0, y1 = int(y.min()) - 1, int(y.max()) + 2
+        gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        d = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
+        if d == 0:
+            continue
+        s = ((gx - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (gy - y[0])) / d
+        t = ((x[1] - x[0]) * (gy - y[0]) - (gx - x[0]) * (y[1] - y[0])) / d
+        inside = (s > -0.1) & (t > -0.1) & (s + t < 1.1)
+        value = a + (b - a) * np.clip(s, 0, 1) + (c - a) * np.clip(t, 0, 1)
+        part = area[y0:y1, x0:x1]
+        part[inside] = np.maximum(part[inside], value[inside])
+    return area
+
+
+SKINS = {
+    "asian-male": "young_asian_male/young_lightskinned_male_diffuse3",
+    "asian-female": "young_asian_female/young_lightskinned_female_diffuse3",
+    "caucasian-male": "young_caucasian_male/young_lightskinned_male_diffuse",
+    "caucasian-female": "young_caucasian_female/young_lightskinned_female_diffuse",
+    "african-male": "young_african_male/young_darkskinned_male_diffuse",
+    "african-female": "young_african_female/young_darkskinned_female_diffuse",
+}
+
+
+def paint(ref):
+    """The strips: how much lighter or redder each spot is than the skin as a
+    whole, so that one picture does for every tone. The scalp is even, for
+    hair to grow on."""
+    which, piece = PIECES["head"]
+    which = np.flatnonzero(which)
+    at = (piece.on(vt[trim[which]].reshape(-1, 2)) - [0, 1]) * WIDE
+    x, y, z = ref[tri[which]].transpose(2, 0, 1)
+    line = np.interp(
+        y, [-0.2, 0.0, 0.10, 0.3, 0.45, 0.62, 0.8], [-3, -1.3, -0.5, -0.10, 0.05, 0.35, 0.40]
     )
-    rgb = rgb * (1 - f[:, None]) + hair * f[:, None]
-    p[:, 0] += f * (x * 0.045 + crown**2 * (0.052 if blue else -0.114))
-    p[:, 1] += f * (y * 0.053 + crown * 0.047)
-    p[:, 2] += f * (0.029 + 0.016 * wave + crown**2 * (0.056 if blue else 0.13))
-    # Shape the brows along the forehead, tapering at both ends.
-    arc = 0.105 + 0.068 * np.sin(np.clip((u - 0.115) / 0.42, 0, 1) * 2.65)
-    brow = (
-        np.exp(-(((z - arc) / 0.037) ** 4))
-        * np.clip((u - 0.107) * 23, 0, 1)
-        * np.clip((0.565 - u) * 12, 0, 1)
-        * (y > 0.62)
-    )
-    rgb += brow[:, None] * (np.array([38, 26, 26]) - rgb)
-    # Extend the open neck loop under the shirt. The runtime blends it
-    # toward the collar as the player looks up.
-    edges = np.vstack((t[:, :2], t[:, 1:], t[:, [2, 0]]))
-    _, idx, counts = np.unique(
-        np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True
-    )
-    rim = edges[(counts[idx.flatten()] == 1) & (z[edges].max(axis=1) < -1.02)]
-    ring, link = np.unique(rim, return_inverse=True)
-    link = link.reshape(-1, 2)
-    start = p[ring]
-    alpha = np.arctan2(start[:, 0], start[:, 1] + 0.21)
-    last = ring
-    for i in range(1, 6):
-        blend = i / 5
-        target = np.column_stack(
-            [
-                np.sin(alpha) * 0.62,
-                np.cos(alpha) * 0.64 - 0.28,
-                np.full_like(alpha, -2.03),
-            ]
+    bald = np.clip((z - line) / 0.14, 0, 1)
+    bald = painted(bald, at.reshape(-1, 3, 2), WIDE, TALL)
+    bald = np.clip(blurred(bald, 8), 0, 1)[..., None]
+    # Only what a player shows is kept: all else is filled in from its rim.
+    kept = np.zeros((TALL, WIDE))
+    for name, (mine, p) in PIECES.items():
+        which = np.flatnonzero(mine & SHOWN)
+        q = (p.on(vt[trim[which]].reshape(-1, 2)) - [0, 1]) * WIDE
+        kept = np.maximum(
+            kept, painted(np.ones((len(which), 3)), q.reshape(-1, 3, 2), WIDE, TALL)
         )
-        next_ring = len(p) + np.arange(len(ring))
-        p = np.vstack((p, start * (1 - blend) + target * blend))
-        rgb = np.vstack((rgb, rgb[ring] * (1 - 0.14 * blend)))
-        a, b = last[link].T
-        c, d = next_ring[link].T
-        t = np.vstack((t, np.column_stack((b, a, c)), np.column_stack((b, c, d))))
-        last = next_ring
-    write(p * 0.104, t, rgb)
-    print("head", blue, detail, len(p), len(t))
+    kept = kept[..., None]
+    for name, file in SKINS.items():
+        image = picture(skins / "skins" / (file + ".png"))[:, :, :3]
+        strip = np.ones((TALL, WIDE, 3))
+
+        def area(p, whole):
+            x, y = int(p.x), int(p.y)
+            return whole[y : y + int(round(p.tall)), x : x + int(round(p.wide))]
+
+        for part, (_, p) in PIECES.items():
+            q, own = p.cut(image), area(p, kept)
+            mean = np.median(q[own[..., 0] > 0.5], axis=0)
+            if part == "head":
+                # The face, without the scalp.
+                b = area(p, bald)
+                face = np.median(q[(b[..., 0] < 0.02) & (own[..., 0] > 0.5)], axis=0)
+                mean = face
+            elif part.startswith("mouth") or part == "neck":
+                mean = face
+            else:
+                mean = face * (mean / face) ** 0.75
+            q = q / mean
+            if "african" in name:
+                # Its dark blues are mostly noise.
+                q = q * 0.4 + q.mean(2, keepdims=True) * 0.6
+            if part == "head":
+                # Shaved hair is darker: only the grain of it stays.
+                about = blurred(q * own, 24) / np.maximum(blurred(own, 24), 1e-3)
+                even = np.clip(q / np.maximum(about, 0.05), 0.85, 1.12) ** 0.6
+                q = q * (1 - b) + even * b
+            if part in ("leg", "arm"):
+                # Hardly any of the red of the knees and the folds.
+                about = blurred(q * own, 30) / np.maximum(blurred(own, 30), 1e-3)
+                q = q / np.maximum(about, 0.3) ** 0.65
+            fill, some = q * own, own
+            for r in (2, 6, 20):
+                near = blurred(fill * own, r) / np.maximum(blurred(own, r), 1e-4)
+                fill = np.where((some < 0.5) & (blurred(own, r) > 0.02), near, fill)
+                some = np.maximum(some, blurred(own, r) > 0.02)
+            q = np.where(some > 0.5, fill, 1.0)
+            x, y = int(p.x), int(p.y)
+            strip[y : y + q.shape[0], x : x + q.shape[1]] = q
+        # Room above for what is lighter than the whole: the palms of dark
+        # skin most of all.
+        room = 0.62 if "african" in name else 0.93
+        strip = strip * room
+        knee = 0.92
+        strip = np.where(
+            strip > knee, 1 - (1 - knee) * np.exp(-(strip - knee) / (1 - knee)), strip
+        )
+        write(f"assets/skin/{name}.jpg", strip, "-quality", "88")
+
+
+def heads():
+    global pts
+    base = np.array(v)
+    full = {}
+    for sex in ["male", "female"]:
+        for r in RACES:
+            full[f"{r}-{sex}"] = base + morph(f"{r}-{sex}-young")
+    middle = sum(full.values()) / 6
+    eyeball = np.unique(faces["helper-l-eye"])
+
+    def placed(m):
+        """In game axes (right, forward, up) about the height of the eyes."""
+        e = m[eyeball].mean(axis=0)
+        return m[:, [0, 2, 1]] * [-1, 1, 1] + [0, 0.78 - e[2], -e[1]]
+
+    def ball(m):
+        q = m[eyeball]
+        return np.r_[abs(q.mean(axis=0)[0]), (q.max(0) - q.min(0)).mean() / 2]
+
+    ref = placed(middle)
+    pts = middle
+    chosen = np.flatnonzero(ref[tri, 2].min(axis=1) > -1.44)
+    t = tri[chosen]
+    seam = placed_on_strip(chosen)
+    used, t = np.unique(t, return_inverse=True)
+    t = t.reshape(-1, 3)
+    p = ref[used]
+    # Brows and lashes hang on points of the skin and some beside it.
+    cards = [card(*c) for c in CARDS]
+    beside = np.setdiff1d(np.unique(np.concatenate([c[0] for c in cards])), used)
+    used = np.r_[used, beside]
+    _, group = np.unique(np.round(p / 0.092), axis=0, return_inverse=True)
+    group = group.flatten()
+    far = group[t]
+    far = far[
+        (far[:, 0] != far[:, 1]) & (far[:, 1] != far[:, 2]) & (far[:, 2] != far[:, 0])
+    ]
+    moves = {}
+    for name, m in full.items():
+        moves[name] = (placed(m) - ref, ball(m) - ball(middle))
+
+    def feature(name, files, still=False):
+        m = middle + sum(morph(f) for f in files)
+        d = (placed(m) - ref) if still else (m - middle)[:, [0, 2, 1]] * [-1, 1, 1]
+        moves[name] = (d, ball(m) - ball(middle))
+
+    for sex in ["male", "female"]:
+        for name, file in [
+            ("muscle", "maxmuscle-averageweight"),
+            ("heavy", "averagemuscle-maxweight"),
+            ("slim", "averagemuscle-minweight"),
+        ]:
+            feature(f"{name}-{sex}", [f"universal-{sex}-young-{file}"], True)
+    for part, names in PAIRS.items():
+        for n in names.split():
+            feature(f"{part}-{n}", [f"{s}-{part}-{n}" for s in "lr"])
+    for part, names in SINGLE.items():
+        for n in names.split():
+            feature(f"{part}-{n}", [f"{part}-{n}"])
+    out.write(
+        struct.pack("<IIIII", len(p), len(beside), len(t), len(far), len(moves))
+    )
+    out.write(ref[used].astype("<f4").tobytes())
+    out.write(t.astype("<u2").tobytes())
+    out.write(seam.astype("<f4").tobytes())
+    out.write(group.astype("<u2").tobytes())
+    out.write(far.astype("<u2").tobytes())
+    out.write(ball(middle).astype("<f4").tobytes())
+    for name, (d, eye) in moves.items():
+        d = d[used]
+        most = max(abs(d).max(), 1e-6)
+        q = np.round(d / most * 32767).astype("<i2")
+        at = np.flatnonzero(abs(d).max(axis=1) > 0.0006)
+        label = name.encode()
+        out.write(struct.pack("<II", len(label), len(at)) + label)
+        out.write(struct.pack("<fff", most / 32767, *eye))
+        out.write(at.astype("<u2").tobytes() + q[at].tobytes())
+    number = np.full(len(v), -1)
+    number[used] = np.arange(len(used))
+    out.write(struct.pack("<I", len(cards)))
+    for at, share, off, uv, corners in cards:
+        out.write(struct.pack("<II", len(at), len(corners)))
+        out.write(number[at].astype("<u2").tobytes())
+        out.write(np.c_[share, off, uv].astype("<f4").tobytes())
+        out.write(corners.astype("<u2").tobytes())
+    global unmoved
+    unmoved = ref
+    print("head", len(p), len(t), group.max() + 1, len(far), len(moves))
 
 
 with open("assets/athletes.bin", "wb") as out:
-    for blue in [True, False]:
-        pts = male(0.99 if blue else 0.39)
-        for detail in [True, False]:
-            head(blue, detail)
+    heads()
+eyes()
+write("assets/skin/small.png", small)
+
+
+def turn(axis, angle):
+    x, y, z = axis
+    k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(angle) * k + (1 - np.cos(angle)) * k @ k
+
+
+# Metres to a unit of the source, for the arm and hand of each.
+SIZE = {"male": 0.1055, "female": 0.1005}
+HANDLE = 0.0145
+THICK = [0.0088, 0.0092, 0.0088, 0.0076]
+
+
+class Hand:
+    """A left hand about its wrist, in metres: along the fingers, to the
+    thumb, and out of its back."""
+
+    def __init__(self):
+        k, o = SIZE[sex], joint("l-hand")
+        knuckles = [joint(f"l-finger-{i}-1") for i in range(1, 6)]
+        along = unit((knuckles[2] + knuckles[3]) / 2 - o)
+        thumb = knuckles[1] - knuckles[4]
+        thumb = unit(thumb - along * (thumb @ along))
+        back = np.cross(along, thumb)
+        # The thumb hangs to the side of the palm.
+        if (joint("l-finger-1-3") - o) @ back > 0:
+            back = -back
+        self.frame = np.stack([along, thumb, back])
+        self.p = (pts - o) @ self.frame.T * k
+        self.joints = [
+            [(joint(f"l-finger-{i}-{n}") - o) @ self.frame.T * k for n in range(1, 5)]
+            for i in range(1, 6)
+        ]
+        self.share = [
+            [self.weight(f"finger{i}-{n}.L") for n in (1, 2, 3)] for i in range(1, 6)
+        ]
+        self.whole = sum(
+            self.weight(n)
+            for n in weights
+            if n.endswith(".L") and n.startswith(("finger", "metacarpal", "wrist"))
+        )
+
+    @staticmethod
+    def weight(name):
+        a, q = np.zeros(len(v)), np.array(weights[name])
+        a[q[:, 0].astype(int)] = q[:, 1]
+        return a
+
+    def bend(self, i, n):
+        """Turning about this bends joint [n] of finger [i] into the palm."""
+        d = unit(self.joints[i][n + 1] - self.joints[i][n])
+        return unit(np.cross([0, 0, 1.0], d))
+
+    def pose(self, turns):
+        out = self.p.copy()
+        for i in range(5):
+            m, at = np.eye(3), self.joints[i][0].copy()
+            for n in range(3):
+                m = m @ turns[i][n]
+                q = at + (self.p - self.joints[i][n]) @ m.T
+                out += self.share[i][n][:, None] * (q - self.p)
+                at = at + m @ (self.joints[i][n + 1] - self.joints[i][n])
+        return out
+
+    def chain(self, i, turns):
+        m, at = np.eye(3), self.joints[i][0]
+        line = [at]
+        for n in range(3):
+            m = m @ turns[n]
+            at = at + m @ (self.joints[i][n + 1] - self.joints[i][n])
+            line.append(at)
+        return np.array(line)
+
+    def easy(self):
+        """Hanging at ease: the thumb lies along the palm, and the fingers are
+        together, each a little more bent than the last."""
+        side = turn([0, 0, 1.0], -0.42) @ turn([1, 0, 0], 0.56)
+        turns = [[side] + [turn(self.bend(0, n), 0.16) for n in (1, 2)]]
+        for i, m, close in zip(range(1, 5), [0.5, 0.64, 0.78, 0.9], [-0.07, 0, 0.06, 0.12]):
+            bent = [turn(self.bend(i, n), by * m) for n, by in enumerate([0.34, 0.55, 0.32])]
+            turns.append([turn([0, 0, 1.0], close) @ bent[0]] + bent[1:])
+        return self.pose(turns)
+
+    def grip(self):
+        """Round a handle: the points, where its middle line runs, and which
+        way, to the side of the thumb."""
+        steps = [np.radians(np.arange(a, b, 5.0)) for a, b in ((0, 90), (15, 112), (5, 80))]
+        sets = []
+        for i in range(1, 5):
+            r = [np.array([turn(self.bend(i, n), a) for a in steps[n]]) for n in range(3)]
+            j = self.joints[i]
+            d = [j[n + 1] - j[n] for n in range(3)]
+            two = np.einsum("aij,bjk->abik", r[0], r[1])
+            three = np.einsum("abij,cjk->abcik", two, r[2])
+            shape = three.shape[:3]
+            a = np.broadcast_to((r[0] @ d[0])[:, None, None], shape + (3,))
+            b = np.broadcast_to((two @ d[1])[:, :, None], shape + (3,))
+            c = three @ d[2]
+            first, second = j[0] + a, j[0] + a + b
+            line = [j[0] + a * u for u in (0.35, 0.65, 1)]
+            line += [first + b * u for u in (0.35, 0.7, 1)]
+            line += [second + c * u for u in (0.45, 0.9)]
+            # The last joint follows the middle one, and the first bends most.
+            strain = 0.5 * (steps[2][None, None, :] - 0.6 * steps[1][None, :, None]) ** 2
+            strain = strain + 0.25 * (steps[0][:, None, None] - 0.75) ** 2
+            sets.append((np.stack(line, -2), strain))
+
+        near = np.array([0.35, 0.35, 0.5, 1, 1, 1, 1, 1])
+
+        def solve(heart, way):
+            total, at = 0, []
+            for (line, strain), thick in zip(sets, THICK):
+                q = line - heart
+                gap = np.linalg.norm(q - (q @ way)[..., None] * way, axis=-1)
+                gap = gap - HANDLE - thick
+                cost = 900 * np.maximum(0, -gap - 0.0008) + 70 * near * np.maximum(0, gap)
+                cost = cost.sum(-1) + strain
+                best = np.unravel_index(cost.argmin(), cost.shape)
+                total += cost[best]
+                at.append(best)
+            return total, at
+
+        middle = sum(self.joints[i][0] for i in range(1, 5)) / 4
+        best = None
+        for slant in (0.18, 0.26, 0.34, 0.42, 0.5):
+            for dip in (-0.25, -0.18, -0.12, -0.06, 0):
+                way = unit(np.array([slant, 0.9, dip]))
+                for x in (-0.016, -0.011, -0.006, -0.001):
+                    for z in (0.016, 0.0185, 0.021):
+                        heart = middle + [x, 0, -(z + HANDLE)]
+                        total, at = solve(heart, way)
+                        total += 3 * abs(slant - 0.38)
+                        if best is None or total < best[0]:
+                            best = (total, heart, way, at)
+        total, heart, way, at = best
+        turns = [None] + [
+            [turn(self.bend(i, n), steps[n][at[i - 1][n]]) for n in range(3)]
+            for i in range(1, 5)
+        ]
+
+        def off(p):
+            q = p - heart
+            return q - way * (q @ way)
+
+        # The thumb: over the far side of the handle, past the first finger.
+        goal = heart + way * 0.028 + (HANDLE + 0.011) * unit(
+            off(heart + np.array([-0.2, 0, -1.0]))
+        )
+        first = self.chain(1, turns[1])
+        beside = [first[1] * (1 - u) + first[2] * u for u in (0, 0.5, 1)]
+        beside += [first[2] * (1 - u) + first[3] * u for u in (0.5, 1)]
+        beside = np.array(beside)
+        joints = self.joints[0]
+
+        def thumb(x):
+            a, b = [
+                unit(np.cross([0, 0, 1.0], unit(joints[n + 1] - joints[n])) + [0, 0, x[5]])
+                for n in (1, 2)
+            ]
+            m = turn([1, 0, 0], x[0]) @ turn([0, 1, 0], x[1]) @ turn([0, 0, 1], x[2])
+            return [m, turn(a, x[3]), turn(b, x[4])]
+
+        def cost(x):
+            line = self.chain(0, thumb(x))
+            c = 30 * np.linalg.norm(line[3] - goal)
+            for k in (1, 2):
+                for u in (0, 0.5, 1.0):
+                    p = line[k] * (1 - u) + line[k + 1] * u
+                    c += 400 * max(0, HANDLE + 0.0095 - np.linalg.norm(off(p)))
+                    gap = np.linalg.norm(beside - p, axis=1)
+                    c += 250 * np.maximum(0, 0.0185 - gap).sum()
+            return c + 0.10 * (x[:3] ** 2).sum() + 0.05 * (x[3:5] ** 2).sum() + 0.02 * x[5] ** 2
+
+        rng = np.random.default_rng(3)
+        x = np.zeros(6)
+        least = cost(x)
+        for i in range(6000):
+            y = x + rng.normal(size=6) * 0.5 * (1 - i / 6500)
+            y = np.clip(y, [-0.9, -0.45, -0.6, -0.1, 0, -1], [0.9, 0.45, 0.6, 0.8, 0.9, 1])
+            c = cost(y)
+            if c < least:
+                x, least = y, c
+        turns[0] = thumb(x)
+        print("grip", round(total, 2), "thumb", round(least, 2))
+        p = self.pose(turns)
+        # Flesh gives way to the handle.
+        q = p - heart
+        u = q @ way
+        out = q - u[:, None] * way
+        far = np.linalg.norm(out, axis=1)
+        deep = (far < HANDLE + 0.0005) & (self.p[:, 0] > 0.02) & (abs(u) < 0.09)
+        p[deep] += out[deep] / np.maximum(far[deep], 1e-6)[:, None] * (
+            HANDLE + 0.0005 - far[deep]
+        )[:, None]
+        return p, heart, way
+
+
+def halved(at):
+    """The corners [at] of faces cut the way [refine] cuts them."""
+    a, b, c = at.transpose(1, 0, 2)
+    x, y, z = (a + b) / 2, (b + c) / 2, (c + a) / 2
+    return np.concatenate(
+        [np.stack(q, 1) for q in [(a, x, z), (b, y, x), (c, z, y), (x, y, z)]]
+    )
 
 
 # Store the same skin in both bone frames for weighted bending.
-def limb(arm, blue, detail):
-    a, b, c = [
-        joint("l-" + name)
-        for name in (
-            ["shoulder", "elbow", "hand"] if arm else ["upper-leg", "knee", "ankle"]
-        )
-    ]
-
-    def unit(x):
-        return x / np.linalg.norm(x)
-
-    axis = unit(b - a)
-    axis2 = unit(c - b)
-    side = unit(np.cross(axis, axis2))
-
-    def frame(origin, end):
-        z = unit(end - origin)
-        return np.column_stack(
-            [side, np.cross(z, side), z / np.linalg.norm(end - origin)]
-        )
-
-    first, second = frame(a, b), frame(b, c)
-    local = (pts - a) @ first
-    last = (pts - b) @ second
-    keep = (local[:, 2] > 0.19) & (last[:, 2] < 0.91) & (pts[:, 0] > 0)
-    if arm:
-        keep &= (pts[:, 0] > 1.93) & (pts[:, 1] > 1.5) & (local[:, 2] > 0.235)
-    else:
-        keep &= pts[:, 1] < -0.55
-    p, t = compact(pts, tri[keep[tri].all(1)])
+def limb(arm, detail):
+    a, b, c, side, axis2, first, second = bones(arm)
+    keep = shown(arm, detail)
+    chosen = np.flatnonzero(keep[tri].all(1))
+    used, t = np.unique(tri[chosen], return_inverse=True)
+    t, p = t.reshape(-1, 3), pts[used]
     if detail:
-        p, t = refine(p, t)
+        at = placed_on_strip(chosen)
+        if not arm:
+            p, t = refine(p, t)
+            at = halved(at)
+            p = smooth(p, t)
     else:
         p, t = reduced(p, t, 0.126 if arm else 0.163)
-    p = smooth(p, t)
+        p = smooth(p, t)
     u = (p - a) @ first
     l = (p - b) @ second
     weight = np.clip(((u[:, 2] - 1 + l[:, 2]) * 0.5 + 0.23) / 0.46, 0, 1)
     weight = weight**2 * (3 - 2 * weight)
-    u[:, :2] *= 0.108 if arm else 0.105
-    l[:, :2] *= 0.108 if arm else 0.105
-    print("arm" if arm else "leg", len(p), u[:, 2].min(), l[:, 2].max())
-    out.write(struct.pack("<II", len(p), len(t)))
-    out.write(np.c_[u, l, weight].astype("<f4").tobytes())
-    out.write(t.astype("<u2").tobytes())
+    wide = (SIZE[sex] if detail else 0.108) if arm else 0.105
+    u[:, :2] *= wide
+    l[:, :2] *= wide
+    row = [u, l, weight]
+    if not detail:
+        print("arm" if arm else "leg", len(p), len(t))
+        out.write(struct.pack("<II", len(p), len(t)))
+        out.write(np.column_stack(row).astype("<f4").tobytes())
+        out.write(t.astype("<u2").tobytes())
+        return
+    # A point for each place a corner has on the picture of the skin.
+    key = np.c_[t.reshape(-1), np.round(at.reshape(-1, 2) * 1e5).astype(int)]
+    key, where, corners = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    of = key[:, 0]
+    _, lead = np.unique(of, return_index=True)
+    print("arm" if arm else "leg", len(p), len(of), len(t), "close up")
+    out.write(struct.pack("<II", len(of), len(t)))
+    if arm:
+        hand = Hand()
+        grip, heart, way = hand.grip()
+        easy = hand.easy()
+        flat = np.column_stack([side, np.cross(axis2, side), axis2])
+        row += [np.clip(hand.whole[used], 0, 1), grip[used], easy[used]]
+        # Where the thumb points from the forearm, which way round the hand
+        # is, and the handle in it.
+        out.write(
+            np.r_[
+                hand.frame[1] @ flat, np.linalg.det(hand.frame), heart, way
+            ].astype("<f4").tobytes()
+        )
+    out.write(np.column_stack(row)[of].astype("<f4").tobytes())
+    out.write(at.reshape(-1, 2)[where].astype("<f4").tobytes())
+    out.write(lead[of].astype("<u2").tobytes())
+    out.write(corners.reshape(-1, 3).astype("<u2").tobytes())
 
 
 with open("assets/athletes.bin", "ab") as out:
-    for blue in [True, False]:
-        pts = male(0.99 if blue else 0.39)
+    for sex in ["male", "female"]:
+        # Full arms and legs, with the muscles to be seen.
+        pts = body(sex, 1.0 if sex == "male" else 0.70)
         for detail in [True, False]:
             for arm in [True, False]:
-                limb(arm, blue, detail)
+                limb(arm, detail)
+paint(unmoved)
