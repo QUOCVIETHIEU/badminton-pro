@@ -110,7 +110,8 @@ extension _VenueArt on Arena {
     c.restore();
   }
 
-  void _title(String title, Offset centre, double size, Color color) {
+  /// Writes [title] round [centre] and returns how wide it is.
+  double _title(String title, Offset centre, double size, Color color) {
     final label = TextPainter(
       textDirection: TextDirection.ltr,
       text: TextSpan(
@@ -127,8 +128,10 @@ extension _VenueArt on Arena {
         ),
       ),
     )..layout();
-    label.paint(c, centre - Offset(label.width / 2, label.height / 2));
+    final width = label.width;
+    label.paint(c, centre - Offset(width / 2, label.height / 2));
     label.dispose();
+    return width;
   }
 
   void _banner(Rect rect, {bool side = false}) {
@@ -210,8 +213,8 @@ extension _VenueArt on Arena {
     } else if (side) {
       for (final d in [-1.0, 1.0]) {
         final at = Offset(width * .262 * d, 0);
-        _title(_event.title, at, height * .46, white);
-        _crest(at - Offset(height * 2.04, 0), height * .35);
+        final wide = _title(_event.title, at, height * .46, white);
+        _crest(at - Offset(wide / 2 + height * .6, 0), height * .35);
       }
     } else {
       // The central portion sits directly behind the set score and high clears.
@@ -238,16 +241,21 @@ extension _VenueArt on Arena {
           Offset(.64, -1),
         ], ink(_light));
       case _Event.crown:
-        path(const [
-          Offset(-1, -.51),
-          Offset(-.43, -.08),
-          Offset(0, -.9),
-          Offset(.43, -.08),
-          Offset(1, -.51),
-          Offset(.7, .48),
-          Offset(-.7, .48),
-        ], ink(_light));
-        line(const Offset(-.65, .74), const Offset(.65, .74), _light, .16);
+        // The app's own mark, in its own colours.
+        for (final (:color, :shape) in _markFacets) {
+          final facet = Path()
+            ..addPolygon([for (final (x, y) in shape) Offset(x, -y)], true);
+          final paint = ink(Color(0xff000000 | color));
+          c
+            ..drawPath(facet, paint)
+            // A hairline of its own colour closes the seams between facets.
+            ..drawPath(
+              facet,
+              paint
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = .03,
+            );
+        }
       case _Event.pacific:
         c.drawArc(
           const Rect.fromLTWH(-.76, -.76, 1.52, 1.52),
@@ -369,6 +377,8 @@ extension _VenueArt on Arena {
     if (_event == _Event.pacific) return;
     for (final d in [-1.0, 1.0]) {
       quad(3.37 * d, -7.22, 3.39 * d, 7.09, _light.withAlpha(130));
+      // The mark in the middle is enough on this mat.
+      if (_event == _Event.crown) continue;
       for (final end in [-1.0, 1.0]) {
         final a = project(P(d * 3.22, end * 6.84));
         _crest(a, camera.scale(P(d * 3.22, end * 6.84)) * .115);

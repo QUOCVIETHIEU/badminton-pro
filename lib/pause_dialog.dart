@@ -1,6 +1,8 @@
 part of 'main.dart';
 
-const _mineSide = Color(0xff4d9bff), _rivalSide = Color(0xffff5a66);
+/// The player's blue, and for the rival a jade green far from that blue and
+/// from the lime of the button below.
+const _mineSide = Color(0xff4d9bff), _rivalSide = Color(0xff14cfa0);
 
 /// One side of the pause dialog's comparison.
 typedef _Corner = ({
@@ -526,7 +528,7 @@ class _PauseDialogState extends State<_PauseDialog>
                                 Color(0x004d9bff),
                                 _mineSide,
                                 _rivalSide,
-                                Color(0x00ff5a66),
+                                Color(0x0014cfa0),
                               ],
                             ),
                           ),

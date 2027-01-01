@@ -110,7 +110,7 @@ class _BrandPainter extends CustomPainter {
   bool shouldRepaint(_BrandPainter old) => false;
 }
 
-/// The full logo: the mark beside the name, RALLY in white, COURT in lime.
+/// The full logo: the mark beside the name, BADMINTON in white, CAREER in lime.
 class _BrandLogo extends StatelessWidget {
   const _BrandLogo(this.size);
 
@@ -126,9 +126,9 @@ class _BrandLogo extends StatelessWidget {
       Text.rich(
         const TextSpan(
           children: [
-            TextSpan(text: 'RALLY '),
+            TextSpan(text: 'BADMINTON '),
             TextSpan(
-              text: 'COURT',
+              text: 'CAREER',
               style: TextStyle(color: lime),
             ),
           ],

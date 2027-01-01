@@ -364,6 +364,23 @@ class Match {
   _Difficulty? _customSkill;
   _Difficulty get _skill => _customSkill ?? difficulties[level];
   final setScores = <(int, int)>[];
+
+  /// How long each finished set took, in whole seconds.
+  final setTimes = <int>[];
+
+  /// The set being played: from its first serve to its last point, with the
+  /// walks between rallies. A pause stops it, and so does the break.
+  double _setTime = 0;
+  int get setSeconds => _setTime.floor();
+  int get matchSeconds => setTimes.fold(setSeconds, (sum, t) => sum + t);
+
+  /// False when a part of the match was played before it was timed.
+  bool get timed => true;
+
+  void _runClock(double dt) {
+    if (!setFinished && (_setTime > 0 || phase == Phase.rally)) _setTime += dt;
+  }
+
   int get setsWon => setScores.where((s) => s.$1 > s.$2).length;
   int get setsLost => setScores.length - setsWon;
   bool get setFinished => phase == Phase.setBreak || phase == Phase.over;
@@ -1016,6 +1033,8 @@ class Match {
     pointAt = double.negativeInfinity;
     a = b = 0;
     setScores.clear();
+    setTimes.clear();
+    _setTime = 0;
     _nearRight = me;
     _farRight = cpu;
     serving = true;
@@ -2458,6 +2477,8 @@ class Match {
     final leader = max(a, b);
     if (leader >= 15 && (a - b).abs() >= 2 || leader == 21) {
       setScores.add((a, b));
+      setTimes.add(setSeconds);
+      _setTime = 0;
       phase = setsWon == 2 || setsLost == 2 ? Phase.over : Phase.setBreak;
     } else {
       phase = Phase.point;
@@ -2492,6 +2513,7 @@ class Match {
   void tick(double dt) {
     if (paused) return;
     clock += dt;
+    _runClock(dt);
     if (phase == Phase.over && elapsed >= .60) {
       elapsed += dt;
       _walkOff(dt);

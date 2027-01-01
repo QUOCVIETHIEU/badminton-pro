@@ -61,7 +61,8 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
   String get ending => 'Round over';
   G make(Season season, void Function(SoundCue) sound);
 
-  /// The buttons, and what on them has changed when they are to be redrawn.
+  /// The buttons, which keep clear of the notch themselves, and what on them
+  /// has changed when they are to be redrawn.
   Widget controls(double scale);
   Object get hudState;
 
@@ -281,15 +282,7 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
             ),
             if (veil case final veil? when !over) veil,
             // The match screen is English only, whatever the menus use.
-            if (!over)
-              _English(
-                child: SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.all(16 * scale),
-                    child: controls(scale),
-                  ),
-                ),
-              ),
+            if (!over) _English(child: controls(scale)),
             if (word case (final text, final share) when !over)
               // Clear of both players and of what they look at.
               Align(

@@ -546,7 +546,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             Align(
               alignment: Alignment.centerRight,
               child: _T(
-                'Rally Court   ·   Sound effects by freesfx.co.uk',
+                'Badminton Career   ·   Sound effects by freesfx.co.uk',
                 style: const TextStyle(
                   color: Color(0x80acbfd4),
                   fontSize: 10.5,

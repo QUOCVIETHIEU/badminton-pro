@@ -73,7 +73,7 @@ void main() {
       body.faces.length * 3,
     );
     final json = jsonEncode({
-      'asset': {'version': '2.0', 'generator': 'Rally Court'},
+      'asset': {'version': '2.0', 'generator': 'Badminton Career'},
       'scene': 0,
       'scenes': [
         {

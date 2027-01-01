@@ -14,6 +14,13 @@ String parted(int n) =>
 /// An amount in dollars, as in \$1,234.
 String usd(int n) => '\$${parted(n)}';
 
+/// Seconds as on a match clock: 4:05, or 1:02:09 from an hour on.
+String clockOf(int seconds) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  final h = seconds ~/ 3600, m = seconds ~/ 60 % 60, s = two(seconds % 60);
+  return h > 0 ? '$h:${two(m)}:$s' : '$m:$s';
+}
+
 typedef RowData = Map<String, dynamic>;
 
 extension Fields on RowData {
@@ -1457,6 +1464,7 @@ class Season {
     List<String> lostPoints, {
     bool simulated = false,
     List<double>? memory,
+    List<int>? times,
   }) => action(simulated ? 'Simulated match' : 'Match', (t) async {
     final won = scores.where((s) => s.$1 > s.$2).length == 2;
     final money = won ? 10 : 4;
@@ -1500,6 +1508,17 @@ class Season {
           'opponentId': other,
           'summary': lostPoints.join('\n'),
         }),
+      });
+    }
+    if (times != null) {
+      await _keepTime(t, '$week/${p['revision']}', {
+        'title': e['name'],
+        'rival': rival['alias'],
+        'won': won,
+        'sets': times,
+        'scores': [
+          for (final s in scores) [s.$1, s.$2],
+        ],
       });
     }
     final field = b['field'] as List;
@@ -1642,6 +1661,32 @@ class Season {
     ]);
     return '$summary  +${usd(money)}';
   });
+
+  Future<void> _keepTime(DatabaseExecutor t, String token, RowData match) =>
+      t.insert('journal', {
+        'owner': id,
+        'week_no': week,
+        'token': 'time/$token',
+        'kind': 'Match time',
+        'payload_json': jsonEncode(match),
+      });
+
+  /// Writes down how long a finished Quick Match took.
+  Future<void> keepQuickTime(RowData match) => _keepTime(
+    db,
+    'quick/${DateTime.now().microsecondsSinceEpoch}',
+    {...match, 'quick': true},
+  );
+
+  /// Every match that was timed, the latest first: title, rival, won, the
+  /// seconds of each set and the scores; quick for a Quick Match.
+  Future<List<RowData>> matchTimes() async => [
+    for (final row in await db.rawQuery(
+      "SELECT payload_json FROM journal WHERE owner=? AND kind='Match time' ORDER BY rowid DESC",
+      [id],
+    ))
+      jsonDecode(row.str('payload_json')) as RowData,
+  ];
 
   /// What leaving the current event costs: the fee already paid is gone, a
   /// fine of half of it (at least \$5, never more than the player has) and

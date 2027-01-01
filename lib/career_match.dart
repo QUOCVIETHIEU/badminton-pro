@@ -302,6 +302,16 @@ class _CareerMatch extends Match {
       for (final score in state['sets']) {
         setScores.add((score[0] as int, score[1] as int));
       }
+      // A match begun before there was a clock plays on without a record.
+      final times = state['times'];
+      if (times is List && times.length == setScores.length) {
+        setTimes.addAll(times.map((t) => (t as num).toInt()));
+        _setTime = (state['time'] as num?)?.toDouble() ?? 0;
+        timed = state['timed'] != false;
+      } else {
+        setTimes.addAll(setScores.map((_) => 0));
+        timed = setScores.isEmpty && a + b == 0;
+      }
       final ai = List<double>.from(state['ai']);
       _liftRead = ai[0];
       _sideRead = ai[1];
@@ -410,6 +420,9 @@ class _CareerMatch extends Match {
       'b': b,
       'serve': serving,
       'clock': clock,
+      'time': _setTime,
+      'times': List<int>.of(setTimes),
+      if (!timed) 'timed': false,
       'lost': List<String>.of(lostPoints),
       'sets': [
         for (final s in setScores) [s.$1, s.$2],
@@ -440,6 +453,8 @@ class _CareerMatch extends Match {
       // Keep the breathing pose live and fold the idle time into the replay.
       clock += .008;
       base['clock'] = (base['clock'] as double) + .008;
+      _runClock(.008);
+      base['time'] = _setTime;
       return;
     }
     final before = phase;
@@ -461,6 +476,8 @@ class _CareerMatch extends Match {
     'commands': commands,
     'long': longRally,
   });
+  @override
+  bool timed = true;
   bool nested = false;
   void logInput(String type, Object? key, dynamic value) {
     if (restoring || nested || paused || phase == Phase.over) return;

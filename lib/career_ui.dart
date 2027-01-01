@@ -420,7 +420,7 @@ class _CareerMenuState extends State<CareerMenu> {
       icon: Icons.delete_forever_rounded,
       kicker: 'Delete all data',
       title: 'Erase everything?',
-      subtitle: 'Rally Court goes back to a fresh install.',
+      subtitle: 'Badminton Career goes back to a fresh install.',
       lose: const [
         'Your player profile',
         'All career progress',

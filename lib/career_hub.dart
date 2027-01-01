@@ -101,7 +101,10 @@ extension _Hub on _CareerMenuState {
         const Color(0xff1fbf74),
         () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => Game(me: _quickProfile(s))),
+          MaterialPageRoute(
+            builder: (_) =>
+                Game(me: _quickProfile(s), onTimed: s.keepQuickTime),
+          ),
         ),
       ),
       _HeadButton(
@@ -872,7 +875,7 @@ Widget _trainButton(
   Widget fit(Widget child, Alignment alignment) =>
       FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
   final shape = _cut.copyWith(
-    side: BorderSide(color: lime.withValues(alpha: .7), width: 1.3),
+    side: BorderSide(color: _aqua.withValues(alpha: .7), width: 1.3),
   );
   return Material(
     shape: shape,
@@ -885,7 +888,7 @@ Widget _trainButton(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [
-            lime.withValues(alpha: .26),
+            _aqua.withValues(alpha: .26),
             const Color(0xe0102b45),
             const Color(0xf209172b),
           ],
@@ -895,7 +898,7 @@ Widget _trainButton(
       child: InkWell(
         onTap: action,
         customBorder: shape,
-        splashColor: lime.withValues(alpha: .2),
+        splashColor: _aqua.withValues(alpha: .2),
         child: Stack(
           children: [
             Padding(
@@ -913,12 +916,12 @@ Widget _trainButton(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [lime, lime.withValues(alpha: .6)],
+                                colors: [_aqua, _aqua.withValues(alpha: .6)],
                               ),
                               borderRadius: BorderRadius.circular(10),
                               boxShadow: [
                                 BoxShadow(
-                                  color: lime.withValues(alpha: .35),
+                                  color: _aqua.withValues(alpha: .35),
                                   blurRadius: 12,
                                 ),
                               ],
@@ -944,7 +947,7 @@ Widget _trainButton(
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    _caption('TRAINING', lime),
+                                    _caption('TRAINING', _aqua),
                                     if (freeCourt) ...[
                                       const SizedBox(width: 8),
                                       _caption('FREE COURT ×2', _gold),
@@ -970,11 +973,11 @@ Widget _trainButton(
                           aspectRatio: 1,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: lime,
+                              color: _aqua,
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: lime.withValues(alpha: .5),
+                                  color: _aqua.withValues(alpha: .5),
                                   blurRadius: 14,
                                 ),
                               ],
@@ -994,7 +997,7 @@ Widget _trainButton(
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Container(height: 1, color: lime.withValues(alpha: .25)),
+                  Container(height: 1, color: _aqua.withValues(alpha: .25)),
                   const SizedBox(height: 4),
                   Expanded(
                     flex: 2,
@@ -1021,7 +1024,7 @@ Widget _trainButton(
                               const Icon(
                                 Icons.bolt_rounded,
                                 size: 16,
-                                color: lime,
+                                color: _aqua,
                               ),
                               const SizedBox(width: 4),
                               const _T(
@@ -1029,14 +1032,14 @@ Widget _trainButton(
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: lime,
+                                  color: _aqua,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               if (maxed)
                                 Text(
                                   '$stamina',
-                                  style: number.copyWith(color: lime),
+                                  style: number.copyWith(color: _aqua),
                                 )
                               else ...[
                                 Text(
@@ -1051,10 +1054,10 @@ Widget _trainButton(
                                 Text(
                                   '$after',
                                   style: number.copyWith(
-                                    color: lime,
+                                    color: _aqua,
                                     shadows: [
                                       Shadow(
-                                        color: lime.withValues(alpha: .6),
+                                        color: _aqua.withValues(alpha: .6),
                                         blurRadius: 10,
                                       ),
                                     ],

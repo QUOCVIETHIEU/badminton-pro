@@ -238,7 +238,7 @@ class PointBanner extends StatelessWidget {
 
   Widget _card(Match g) {
     final won = g.lastPointWon;
-    final team = won ? Colors.blueAccent : Colors.redAccent;
+    final team = won ? Colors.blueAccent : _rivalSide;
     final headline = won
         ? 'YOU SCORE'
         : g.doubles && g is! _CareerMatch
@@ -356,7 +356,7 @@ class MatchScoreboard extends StatelessWidget {
   const MatchScoreboard({super.key, required this.game, this.onProfile});
   final ValueChanged<bool>? onProfile;
   final Match game;
-  static const height = 89.0;
+  static const height = 112.0;
   static const _cell = 46.0;
   static const _muted = Color(0xff9aafc1);
   static const _nameStyle = TextStyle(
@@ -475,10 +475,38 @@ class MatchScoreboard extends StatelessWidget {
           points(true),
           const SizedBox(height: 1),
           points(false),
+          _clock(
+            Alignment.center,
+            _T(
+              !played && !(current && game.setSeconds > 0)
+                  ? '–'
+                  : !game.timed
+                  ? '–'
+                  : clockOf(played ? game.setTimes[index] : game.setSeconds),
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: current ? lime : _muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+
+  /// The foot of the board: how long each set takes, and the whole match.
+  Widget _clock(Alignment at, Widget child) => Container(
+    height: 23,
+    alignment: at,
+    decoration: const BoxDecoration(
+      color: Color(0x66030a14),
+      border: Border(top: BorderSide(color: Color(0x334ea8df))),
+    ),
+    child: child,
+  );
 
   Widget _name(bool human) => GestureDetector(
     behavior: HitTestBehavior.opaque,
@@ -488,7 +516,7 @@ class MatchScoreboard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            (human ? Colors.blueAccent : Colors.redAccent).withAlpha(58),
+            (human ? Colors.blueAccent : _rivalSide).withAlpha(58),
             Colors.transparent,
           ],
           stops: const [0, .85],
@@ -499,11 +527,12 @@ class MatchScoreboard extends StatelessWidget {
           Container(
             width: 5,
             decoration: BoxDecoration(
-              color: human ? Colors.blueAccent : Colors.redAccent,
+              color: human ? Colors.blueAccent : _rivalSide,
               boxShadow: [
                 BoxShadow(
-                  color: (human ? Colors.blueAccent : Colors.redAccent)
-                      .withAlpha(150),
+                  color: (human ? Colors.blueAccent : _rivalSide).withAlpha(
+                    150,
+                  ),
                   blurRadius: 6,
                 ),
               ],
@@ -609,6 +638,42 @@ class MatchScoreboard extends StatelessWidget {
                     color: Color(0x14ffffff),
                   ),
                   _name(false),
+                  _clock(
+                    Alignment.centerLeft,
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: Row(
+                        spacing: 5,
+                        children: [
+                          const Icon(
+                            Icons.timer_outlined,
+                            size: 13,
+                            color: Color(0xff7fc4ee),
+                          ),
+                          _T(
+                            'MATCH',
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(
+                              color: Color(0xff7fc4ee),
+                              fontSize: 10,
+                              letterSpacing: 1.2,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          _T(
+                            game.timed ? clockOf(game.matchSeconds) : '–',
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(
+                              color: white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: [ui.FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -694,379 +759,531 @@ class MatchControls extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final g = game;
-      final base = min(
-        bounds.maxHeight * .192,
-        bounds.maxWidth * .084,
-      ).clamp(48.0, 96.0);
-      final moveSize = base * 1.42025;
-      final compact = bounds.maxWidth < 12 * base;
-      final movePadding = base * (compact ? .06 : .09);
-      final small = (base * .62).clamp(44.0, 54.0);
-      final raise = base * .26;
-      final d = min(
-        base * 1.20,
-        max(44.0, (bounds.maxHeight - small - raise - 32) / 2.84),
-      );
-      // Leave a gutter between the expanded targets, including the two
-      // corners where the lower row meets the smash button.
-      final shotPadding = d * .13;
-      final lowerPitch = d * 1.38;
-      final shotBottom = raise - shotPadding;
-      final smashSize = d * 1.5;
-      final upperRow = d * 1.34;
-      // Clear and Smash share the same right inset and touch padding.
-      const smashRight = 0.0;
-
-      // Leave the sideline clear when the controls have narrow side gutters.
-      final showTrick = g.trickReady || g.trickQueued;
-      final stackedBottom =
-          shotBottom + upperRow + smashSize + 2 * shotPadding + 2;
-      final roomAbove = bounds.maxHeight - small - stackedBottom - 8;
-      final stackTrick =
-          bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
-      final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
-      final boardWidth = g is _Feed
-          ? g.panelWidth
-          : MatchScoreboard.widthFor(g);
-      final panelWidth = min(boardWidth * hudScale, bounds.maxWidth * .36);
-      final panelHeight = MatchScoreboard.height * panelWidth / boardWidth;
-      final drinkHeight = max(44.0, 40 * hudScale);
-      final drinkTop = panelHeight + 16 * hudScale;
-      final serving = g.phase == Phase.ready && g.server == g.me;
-      bool uses(Shot s) => g is! _Feed || g.uses(s);
-      final nearTurn =
-          g.doubles &&
-          g.live &&
-          g.receiver?.dir == 1 &&
-          !g.flight!.fault &&
-          !g.missed;
-      final turn = nearTurn
-          ? (g.receiver == g.me ? 'YOUR SHOT' : 'PARTNER')
-          : g.info;
-      Widget key(
-        _Glyph icon,
-        String name,
-        VoidCallback action, {
-        double? left,
-        double? right,
-        double? bottom,
-        double? top,
-        double? diameter,
-        double hitPadding = 0,
-        bool selected = false,
-        bool hint = false,
-        String? caption,
-        Shot? shot,
-        double? direction,
-      }) {
-        final power = direction != null
-            ? (selected ? g.aimCharge : null)
-            : shot != null && g.queued == shot
-            ? g.charge
-            : null;
-        final limit = direction != null
-            ? g.aimLimit
-            : shot == Shot.clear
-            ? Match.longClear
-            : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
-            ? g.driveThreshold
-            : null;
-        // Only colours the ring of a charging button.
-        final risky = power != null && (direction != null ? g.wide : g.risky);
-        return Positioned(
-          // Keep the pointer listener mounted as Drop changes to Drive.
-          key: ValueKey<Object>(shot ?? name),
-          left: left,
-          right: right,
-          bottom: bottom,
-          top: top,
-          child: _Kept(
-            (
-              g,
-              icon,
-              name,
-              diameter,
-              hitPadding,
-              selected,
-              hint,
-              caption,
-              power,
-              limit,
-              risky,
-            ),
-            () => _Pad(
-              icon: icon,
-              name: name,
-              diameter: diameter ?? d,
-              hitPadding: hitPadding,
-              action: action,
-              selected: selected,
-              hint: hint,
-              caption: caption,
-              onPress: direction != null
-                  ? (id) => g.pressAim(direction, id)
-                  : shot != null
-                  ? (id) {
-                      if (g.live || g.canBuffer) g.press(shot, id);
-                    }
-                  : null,
-              onRelease: shot == null && direction == null
-                  ? null
-                  : (id, cancel) => g.release(id, cancel: cancel),
-              power: power,
-              limit: limit,
-              risky: risky,
-            ),
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).left;
+    // The arrows reach past the safe area, so the left of it is kept here.
+    final gutter = inset + 16 * hudScale;
+    return SafeArea(
+      left: false,
+      child: Padding(
+        padding: EdgeInsets.all(16 * hudScale).copyWith(left: 0),
+        child: LayoutBuilder(
+          builder: (context, box) => _layout(
+            context,
+            BoxConstraints.tight(Size(box.maxWidth - gutter, box.maxHeight)),
+            inset,
+            gutter,
           ),
-        );
-      }
+        ),
+      ),
+    );
+  }
 
-      Widget stroke(Shot s, _Glyph glyph, double right, double bottom) => key(
-        glyph,
-        glyph == _Glyph.kill
-            ? 'Net Kill'
-            : glyph == _Glyph.drive
-            ? 'Drive'
-            : labels[s.index],
-        () {
-          if (g.canReturn || (s == Shot.smash && g.smashReady)) g.play(s);
-        },
-        diameter: s == Shot.smash ? smashSize : d,
+  Widget _layout(
+    BuildContext context,
+    BoxConstraints bounds,
+    double inset,
+    double gutter,
+  ) {
+    final g = game;
+    final base = min(
+      bounds.maxHeight * .192,
+      bounds.maxWidth * .084,
+    ).clamp(48.0, 96.0);
+    final moveSize = base * 1.42025;
+    final compact = bounds.maxWidth < 12 * base;
+    final movePadding = base * (compact ? .06 : .09);
+    // Under the thumb: beside a notch, which ends above them, and near the
+    // edge of a screen without one.
+    final moveLeft = max(
+      0.0,
+      min(gutter + movePadding, max(10.0, inset * .65)) - movePadding,
+    );
+    final small = (base * .62).clamp(44.0, 54.0);
+    final raise = base * .26;
+    final d = min(
+      base * 1.20,
+      max(44.0, (bounds.maxHeight - small - raise - 32) / 2.84),
+    );
+    // Leave a gutter between the expanded targets, including the two
+    // corners where the lower row meets the smash button.
+    final shotPadding = d * .13;
+    final lowerPitch = d * 1.38;
+    final shotBottom = raise - shotPadding;
+    final smashSize = d * 1.5;
+    final upperRow = d * 1.34;
+    // Clear and Smash share the same right inset and touch padding.
+    const smashRight = 0.0;
+
+    // Leave the sideline clear when the controls have narrow side gutters.
+    final showTrick = g.trickReady || g.trickQueued;
+    final stackedBottom =
+        shotBottom + upperRow + smashSize + 2 * shotPadding + 2;
+    final roomAbove = bounds.maxHeight - small - stackedBottom - 8;
+    final stackTrick =
+        bounds.maxWidth < 1.97 * bounds.maxHeight && roomAbove >= 38;
+    final trickSize = stackTrick ? min(1.06 * d, roomAbove) : 1.06 * d;
+    final boardWidth = g is _Feed ? g.panelWidth : MatchScoreboard.widthFor(g);
+    final panelWidth = min(boardWidth * hudScale, bounds.maxWidth * .36);
+    final panelHeight = MatchScoreboard.height * panelWidth / boardWidth;
+    final drinkHeight = max(44.0, 40 * hudScale);
+    final boardScale = panelWidth / boardWidth;
+    final drinkTop =
+        panelHeight + _RallyTab.size.height * boardScale + 10 * hudScale;
+    final serving = g.phase == Phase.ready && g.server == g.me;
+    bool uses(Shot s) => g is! _Feed || g.uses(s);
+    final nearTurn =
+        g.doubles &&
+        g.live &&
+        g.receiver?.dir == 1 &&
+        !g.flight!.fault &&
+        !g.missed;
+    final turn = nearTurn
+        ? (g.receiver == g.me ? 'YOUR SHOT' : 'PARTNER')
+        : g.info;
+    Widget key(
+      _Glyph icon,
+      String name,
+      VoidCallback action, {
+      double? left,
+      double? right,
+      double? bottom,
+      double? top,
+      double? diameter,
+      double hitPadding = 0,
+      double reach = 0,
+      bool selected = false,
+      bool hint = false,
+      String? caption,
+      Shot? shot,
+      double? direction,
+    }) {
+      final power = direction != null
+          ? (selected ? g.aimCharge : null)
+          : shot != null && g.queued == shot
+          ? g.charge
+          : null;
+      final limit = direction != null
+          ? g.aimLimit
+          : shot == Shot.clear
+          ? Match.longClear
+          : shot == Shot.drop && g._combinedControls && !g.twoBeatQueued
+          ? g.driveThreshold
+          : null;
+      // Only colours the ring of a charging button.
+      final risky = power != null && (direction != null ? g.wide : g.risky);
+      return Positioned(
+        // Keep the pointer listener mounted as Drop changes to Drive.
+        key: ValueKey<Object>(shot ?? name),
+        left: left,
         right: right,
-        bottom: bottom + shotBottom,
-        hitPadding: shotPadding,
-        shot: s,
-        caption: glyph == _Glyph.kill
-            ? 'Net Kill'
-            : glyph == _Glyph.drive
-            ? 'Drive'
-            : !g.twoBeatQueued || g.queued != s
-            ? null
-            : s != Shot.smash
-            ? '2×'
-            : g.jumpClearQueued
-            ? '2× Clear'
-            : '2× Drop',
-        selected: !g.trickQueued && g.queued == s,
-        hint: g is _Feed
-            ? g.canReturn && g.wants(s)
-            : s == Shot.smash && g.smashReady,
-      );
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          key(
-            audio ? _Glyph.sound : _Glyph.mute,
-            audio ? 'Mute sound' : 'Enable sound',
-            toggleAudio,
-            right: small + 16,
-            top: 0,
-            diameter: small,
+        bottom: bottom,
+        top: top,
+        child: _Kept(
+          (
+            g,
+            icon,
+            name,
+            diameter,
+            hitPadding,
+            reach,
+            selected,
+            hint,
+            caption,
+            power,
+            limit,
+            risky,
           ),
-          key(_Glyph.pause, 'Pause', pause, right: 0, top: 0, diameter: small),
+          () => _Pad(
+            icon: icon,
+            name: name,
+            diameter: diameter ?? d,
+            hitPadding: hitPadding,
+            reach: reach,
+            action: action,
+            selected: selected,
+            hint: hint,
+            caption: caption,
+            onPress: direction != null
+                ? (id) => g.pressAim(direction, id)
+                : shot != null
+                ? (id) {
+                    if (g.live || g.canBuffer) g.press(shot, id);
+                  }
+                : null,
+            onRelease: shot == null && direction == null
+                ? null
+                : (id, cancel) => g.release(id, cancel: cancel),
+            power: power,
+            limit: limit,
+            risky: risky,
+          ),
+        ),
+      );
+    }
+
+    Widget stroke(Shot s, _Glyph glyph, double right, double bottom) => key(
+      glyph,
+      glyph == _Glyph.kill
+          ? 'Net Kill'
+          : glyph == _Glyph.drive
+          ? 'Drive'
+          : labels[s.index],
+      () {
+        if (g.canReturn || (s == Shot.smash && g.smashReady)) g.play(s);
+      },
+      diameter: s == Shot.smash ? smashSize : d,
+      right: right,
+      bottom: bottom + shotBottom,
+      hitPadding: shotPadding,
+      shot: s,
+      caption: glyph == _Glyph.kill
+          ? 'Net Kill'
+          : glyph == _Glyph.drive
+          ? 'Drive'
+          : !g.twoBeatQueued || g.queued != s
+          ? null
+          : s != Shot.smash
+          ? '2×'
+          : g.jumpClearQueued
+          ? '2× Clear'
+          : '2× Drop',
+      selected: !g.trickQueued && g.queued == s,
+      hint: g is _Feed
+          ? g.canReturn && g.wants(s)
+          : s == Shot.smash && g.smashReady,
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        key(
+          audio ? _Glyph.sound : _Glyph.mute,
+          audio ? 'Mute sound' : 'Enable sound',
+          toggleAudio,
+          right: small + 16,
+          top: 0,
+          diameter: small,
+        ),
+        key(_Glyph.pause, 'Pause', pause, right: 0, top: 0, diameter: small),
+        // Grows out from under the scoreboard, so it is drawn first.
+        if (g is! _Feed)
           Positioned(
-            // Sit a little closer to the edge than the buttons do.
-            left: -14 * hudScale,
-            top: 0,
-            width: panelWidth,
+            left: gutter - 14 * hudScale + 12 * boardScale,
+            top: panelHeight - 5 * boardScale,
+            width: _RallyTab.size.width * boardScale,
+            height: _RallyTab.size.height * boardScale,
             child: IgnorePointer(
-              ignoring: g is! _CareerMatch,
               child: FittedBox(
-                child: g is _Feed
-                    ? g.panel
-                    : _Kept(
-                        (
-                          g,
-                          g.a,
-                          g.b,
-                          g.serving,
-                          g.setFinished,
-                          g.setScores.length,
-                        ),
-                        () => MatchScoreboard(
-                          game: g,
-                          onProfile: g is! _CareerMatch
-                              ? null
-                              : (human) {
-                                  if (g.paused) return;
-                                  pause();
-                                  _profile(
-                                    context,
-                                    g.season,
-                                    human ? g.season.self : g.season.rival,
-                                    live: g,
-                                  );
-                                },
-                        ),
-                      ),
+                child: _RallyTab(
+                  shown: g.live || g.phase == Phase.point,
+                  hits: g.hits,
+                  // The note over the court already tells who scored.
+                  word: g.live || !_Prefs.pointBanner ? turn : '',
+                  color: nearTurn
+                      ? (g.receiver == g.me ? lime : white)
+                      : g.live
+                      ? white
+                      : g.serving
+                      ? lime
+                      : const Color(0xffffbb83),
+                ),
               ),
             ),
           ),
-          if (g.phase != Phase.over && g is! _CareerMatch && g is! _Feed)
-            Positioned(
-              top: drinkTop,
-              left: 0,
-              height: drinkHeight,
-              width: min(panelWidth, max(94.0, 125 * hudScale)),
-              child: _Kept((
-                g,
-                g.canDrink && onDrink != null,
-                g.bottles,
-                g.bottleRecovery,
-              ), _drinkButton),
-            ),
-          if (g is! _Feed && (g.live || g.phase == Phase.point))
-            Positioned(
-              top: drinkTop + drinkHeight + 3,
-              left: 0,
-              width: min(bounds.maxWidth * .215, 182 * hudScale),
-              child: IgnorePointer(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: navy.withAlpha(215),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: FittedBox(
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.scaleDown,
-                    child: _T(
-                      g.live ? '${g.hits}   /   $turn' : g.info,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: nearTurn && g.receiver == g.me
-                            ? lime
-                            : g.live
-                            ? white
-                            : g.serving
-                            ? lime
-                            : const Color(0xffffbb83),
-                        fontWeight: FontWeight.bold,
+        Positioned(
+          // Sit a little closer to the edge than the buttons do.
+          left: gutter - 14 * hudScale,
+          top: 0,
+          width: panelWidth,
+          child: IgnorePointer(
+            ignoring: g is! _CareerMatch,
+            child: FittedBox(
+              child: g is _Feed
+                  ? g.panel
+                  : _Kept(
+                      (
+                        g,
+                        g.a,
+                        g.b,
+                        g.serving,
+                        g.setFinished,
+                        g.setScores.length,
+                        g.matchSeconds,
+                      ),
+                      () => MatchScoreboard(
+                        game: g,
+                        onProfile: g is! _CareerMatch
+                            ? null
+                            : (human) {
+                                if (g.paused) return;
+                                pause();
+                                _profile(
+                                  context,
+                                  g.season,
+                                  human ? g.season.self : g.season.rival,
+                                  live: g,
+                                );
+                              },
                       ),
                     ),
+            ),
+          ),
+        ),
+        if (g.phase != Phase.over && g is! _CareerMatch && g is! _Feed)
+          Positioned(
+            top: drinkTop,
+            left: gutter,
+            height: drinkHeight,
+            width: min(panelWidth, max(94.0, 125 * hudScale)),
+            child: _Kept((
+              g,
+              g.canDrink && onDrink != null,
+              g.bottles,
+              g.bottleRecovery,
+            ), _drinkButton),
+          ),
+        if (!g.setFinished) ...[
+          key(
+            _Glyph.left,
+            'Aim left',
+            () => g.selectAim(-1),
+            diameter: moveSize,
+            hitPadding: movePadding,
+            left: 0,
+            reach: moveLeft,
+            bottom: 0,
+            direction: -1,
+            selected: g.aim == -1,
+          ),
+          key(
+            _Glyph.right,
+            'Aim right',
+            () => g.selectAim(1),
+            diameter: moveSize,
+            hitPadding: movePadding,
+            left: moveLeft + moveSize + base * (compact ? .22 : .37),
+            bottom: 0,
+            direction: 1,
+            selected: g.aim == 1,
+          ),
+          // Serve prompts occupy the same slots as drop and clear.
+          if (!serving && uses(Shot.drop))
+            stroke(
+              Shot.drop,
+              g.driveQueued ? _Glyph.drive : _Glyph.drop,
+              lowerPitch,
+              0,
+            ),
+          if (!serving && uses(Shot.clear))
+            stroke(Shot.clear, _Glyph.clear, 0, 0),
+          if (serving && g is _QuickMatch)
+            Positioned(
+              right: 0,
+              bottom: shotBottom + upperRow,
+              width: lowerPitch + d + 2 * shotPadding,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _caption('YOUR SERVE   /   SHORT OR LONG'),
+              ),
+            )
+          else
+            stroke(
+              Shot.smash,
+              g.netKillButton ? _Glyph.kill : _Glyph.smash,
+              smashRight,
+              upperRow,
+            ),
+          if (showTrick)
+            key(
+              _Glyph.trick,
+              'Trickshot',
+              g.playTrick,
+              right: stackTrick
+                  ? (smashSize - trickSize) / 2 + shotPadding - 3
+                  : smashRight + smashSize + 2 * shotPadding + d * .04,
+              bottom: stackTrick
+                  ? stackedBottom
+                  : shotBottom + upperRow + (smashSize - trickSize) / 2,
+              diameter: trickSize,
+              hitPadding: stackTrick ? 3 : shotPadding,
+              caption: 'Trickshot',
+              selected: g.trickQueued,
+              hint: !g.trickQueued,
+            ),
+          if ((g is! _Feed || g.wants(Shot.smash)) &&
+              g.smashReady &&
+              !(showTrick && stackTrick))
+            Positioned(
+              right: 0,
+              width: smashSize + 2 * shotPadding,
+              bottom: raise + upperRow + smashSize + 5,
+              child: IgnorePointer(
+                child: _T(
+                  g.netKillReady ? 'KILL NOW' : 'SMASH NOW',
+                  textAlign: TextAlign.center,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    color: lime,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                    shadows: [Shadow(color: navy, blurRadius: 4)],
                   ),
                 ),
               ),
             ),
-          if (!g.setFinished) ...[
-            key(
-              _Glyph.left,
-              'Aim left',
-              () => g.selectAim(-1),
-              diameter: moveSize,
-              hitPadding: movePadding,
-              left: 0,
-              bottom: 0,
-              direction: -1,
-              selected: g.aim == -1,
-            ),
-            key(
-              _Glyph.right,
-              'Aim right',
-              () => g.selectAim(1),
-              diameter: moveSize,
-              hitPadding: movePadding,
-              left: moveSize + base * (compact ? .22 : .37),
-              bottom: 0,
-              direction: 1,
-              selected: g.aim == 1,
-            ),
-            // Serve prompts occupy the same slots as drop and clear.
-            if (!serving && uses(Shot.drop))
-              stroke(
-                Shot.drop,
-                g.driveQueued ? _Glyph.drive : _Glyph.drop,
-                lowerPitch,
-                0,
-              ),
-            if (!serving && uses(Shot.clear))
-              stroke(Shot.clear, _Glyph.clear, 0, 0),
-            if (serving && g is _QuickMatch)
-              Positioned(
-                right: 0,
-                bottom: shotBottom + upperRow,
-                width: lowerPitch + d + 2 * shotPadding,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _caption('YOUR SERVE   /   SHORT OR LONG'),
-                ),
-              )
-            else
-              stroke(
-                Shot.smash,
-                g.netKillButton ? _Glyph.kill : _Glyph.smash,
-                smashRight,
-                upperRow,
-              ),
-            if (showTrick)
-              key(
-                _Glyph.trick,
-                'Trickshot',
-                g.playTrick,
-                right: stackTrick
-                    ? (smashSize - trickSize) / 2 + shotPadding - 3
-                    : smashRight + smashSize + 2 * shotPadding + d * .04,
-                bottom: stackTrick
-                    ? stackedBottom
-                    : shotBottom + upperRow + (smashSize - trickSize) / 2,
-                diameter: trickSize,
-                hitPadding: stackTrick ? 3 : shotPadding,
-                caption: 'Trickshot',
-                selected: g.trickQueued,
-                hint: !g.trickQueued,
-              ),
-            if ((g is! _Feed || g.wants(Shot.smash)) &&
-                g.smashReady &&
-                !(showTrick && stackTrick))
-              Positioned(
-                right: 0,
-                width: smashSize + 2 * shotPadding,
-                bottom: raise + upperRow + smashSize + 5,
-                child: IgnorePointer(
-                  child: _T(
-                    g.netKillReady ? 'KILL NOW' : 'SMASH NOW',
-                    textAlign: TextAlign.center,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      color: lime,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12,
-                      shadows: [Shadow(color: navy, blurRadius: 4)],
+        ],
+        if (serving) ...[
+          key(
+            _Glyph.drop,
+            'Short serve',
+            () => g.play(Shot.drop),
+            right: lowerPitch,
+            bottom: shotBottom,
+            hitPadding: shotPadding,
+            caption: 'SHORT',
+          ),
+          key(
+            _Glyph.clear,
+            'Long serve',
+            () => g.play(Shot.clear),
+            right: 0,
+            bottom: shotBottom,
+            hitPadding: shotPadding,
+            caption: 'LONG',
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The rally being played, on a tab that hangs from the scoreboard: how many
+/// strokes so far and the last one, or whose turn it is in doubles.
+class _RallyTab extends StatelessWidget {
+  const _RallyTab({
+    required this.shown,
+    required this.hits,
+    required this.word,
+    required this.color,
+  });
+  final bool shown;
+  final int hits;
+  final String word;
+  final Color color;
+
+  /// In the units of the scoreboard. One width for every word, so the tab
+  /// stands still while the strokes change; without one it draws in. The top
+  /// lies under the board.
+  static const size = Size(222, 31);
+
+  @override
+  Widget build(BuildContext context) => SizedBox.fromSize(
+    size: size,
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: !shown
+          ? const SizedBox.shrink()
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: word.isEmpty ? 134 : size.width,
+                child: CustomPaint(
+                  painter: const _TabPlate(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 5, 24, 0),
+                    child: Row(
+                      children: [
+                        _T(
+                          'RALLY',
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(
+                            color: Color(0xff7fc4ee),
+                            fontSize: 10,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 40,
+                          child: Text(
+                            '$hits',
+                            textAlign: TextAlign.center,
+                            textScaler: TextScaler.noScaling,
+                            style: _sport(15, lime).copyWith(
+                              fontFeatures: const [
+                                ui.FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (word.isNotEmpty) ...[
+                          const _Blade(Color(0x997fc4ee)),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: _T(
+                                word.toUpperCase(),
+                                maxLines: 1,
+                                textScaler: TextScaler.noScaling,
+                                style: _sport(12, color),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
-          if (serving) ...[
-            key(
-              _Glyph.drop,
-              'Short serve',
-              () => g.play(Shot.drop),
-              right: lowerPitch,
-              bottom: shotBottom,
-              hitPadding: shotPadding,
-              caption: 'SHORT',
             ),
-            key(
-              _Glyph.clear,
-              'Long serve',
-              () => g.play(Shot.clear),
-              right: 0,
-              bottom: shotBottom,
-              hitPadding: shotPadding,
-              caption: 'LONG',
-            ),
-          ],
-        ],
-      );
-    },
+    ),
   );
+}
+
+class _TabPlate extends CustomPainter {
+  const _TabPlate();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, lean = h * .5;
+    final plate = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w - lean, h)
+      ..lineTo(7, h)
+      ..lineTo(0, h - 7)
+      ..close();
+    canvas
+      ..drawPath(
+        plate,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), const [
+            Color(0xf4050e1a),
+            Color(0xf412294a),
+          ]),
+      )
+      ..drawPath(
+        plate,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0x664ea8df),
+      )
+      // A lit edge along the slant.
+      ..drawLine(
+        Offset(w - 1, 2),
+        Offset(w - lean, h - 1),
+        Paint()
+          ..color = lime
+          ..strokeWidth = 2,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_TabPlate old) => false;
 }
 
 Color _powerColor(double power, bool risky) {
@@ -1080,6 +1297,7 @@ class _Pad extends StatefulWidget {
     required this.name,
     required this.diameter,
     required this.hitPadding,
+    this.reach = 0,
     required this.action,
     required this.selected,
     required this.hint,
@@ -1092,6 +1310,9 @@ class _Pad extends StatefulWidget {
   });
   final _Glyph icon;
   final double diameter, hitPadding;
+
+  /// How much further to the left a touch still counts.
+  final double reach;
   final String name;
   final String? caption;
   final ValueChanged<int>? onPress;
@@ -1140,7 +1361,9 @@ class _PadState extends State<_Pad> {
         onPointerUp: release,
         onPointerCancel: release,
         child: Padding(
-          padding: EdgeInsets.all(widget.hitPadding),
+          padding: EdgeInsets.all(
+            widget.hitPadding,
+          ).copyWith(left: widget.hitPadding + widget.reach),
           child: AnimatedScale(
             alignment:
                 widget.icon == _Glyph.smash ||

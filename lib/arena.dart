@@ -211,11 +211,12 @@ class Arena extends CustomPainter {
           colors: _venue.mat,
         ).createShader(Rect.fromPoints(court.last, court[1])),
     );
+    // Below the grain of the mat, its light and the shadow of the net.
+    _matMark(const P(0, 0), .84);
     for (double y = -7; y < CourtCamera.matEnd; y += .24) {
       quad(-3.48, y, 3.48, y + .009, const Color(0x0effffff));
     }
     _matDetail(court);
-    _matMark(const P(0, -1.07), .78);
     for (final x in [-3.05, -2.59, 2.59, 3.05]) {
       quad(x - .021, -6.72, x + .021, 6.72, white);
     }
@@ -236,12 +237,11 @@ class Arena extends CustomPainter {
     }
   }
 
-  /// The QH mark printed on the mat round [middle], [unit] metres to the tips
-  /// of its blades. Between the net and the service line no line crosses it,
-  /// and on the near side the net does not cover it. The mat shows through, so
-  /// that a white shuttle still stands out above it.
+  /// The QH mark sunk into the mat round [middle], [unit] metres to the tips
+  /// of its blades. In the middle of the court it lies clear of every line and
+  /// below the mesh of the net.
   void _matMark(P middle, double unit) {
-    c.saveLayer(null, Paint()..color = const Color(0x99000000));
+    c.saveLayer(null, Paint()..color = const Color(0x2b000000));
     for (final (:color, :shape) in _markFacets) {
       final facet = Path()
         ..addPolygon([

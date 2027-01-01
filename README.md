@@ -1,4 +1,4 @@
-# Rally Court
+# Badminton Career
 
 On macOS, iOS and Android, create your player on first launch to start an offline singles career at #500 with $100. Use **Continue** to return to the same player on later launches. Enter **Lantern Hall** and choose **Play match**. Pause and select **Save & exit** to return to the same profile and **Continue match**. After the match, select **Back to competition** to settle the result. Saves live in the application's local SQLite database. Removing app data deletes local careers.
 

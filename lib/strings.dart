@@ -170,7 +170,7 @@ Controls|Điều khiển
 Vibration|Rung
 Light buzz when your aim goes out|Rung nhẹ khi hướng đánh đi ra ngoài
 Back|Quay lại
-Rally Court   ·   Sound effects by freesfx.co.uk|Rally Court   ·   Hiệu ứng âm thanh từ freesfx.co.uk
+Badminton Career   ·   Sound effects by freesfx.co.uk|Badminton Career   ·   Hiệu ứng âm thanh từ freesfx.co.uk
 Device language|Theo thiết bị
 Home|Sự nghiệp
 Calendar|Lịch đấu
@@ -298,7 +298,7 @@ Training progress|Tiến độ tập luyện
 This cannot be undone. Think it over before you decide.|Không thể hoàn tác. Hãy cân nhắc kỹ trước khi quyết định.
 Delete all data|Xóa toàn bộ dữ liệu
 Erase everything?|Xóa sạch mọi thứ?
-Rally Court goes back to a fresh install.|Rally Court sẽ trở về như lúc mới cài đặt.
+Badminton Career goes back to a fresh install.|Badminton Career sẽ trở về như lúc mới cài đặt.
 Your player profile|Hồ sơ cầu thủ
 All career progress|Toàn bộ tiến trình sự nghiệp
 All items and money|Toàn bộ vật phẩm và tiền
@@ -578,6 +578,18 @@ Online  ·  Men's singles|Online  ·  Đơn nam
 Online  ·  Women's singles|Online  ·  Đơn nữ
 Owned gear|Vật phẩm sở hữu
 Friends|Bạn bè
+Match times|Thời gian
+No match timed yet|Chưa có trận nào được tính giờ
+The clock starts with the first serve of your next match.|Đồng hồ chạy từ cú phát cầu đầu tiên của trận tới.
+Average match|Trung bình mỗi trận
+Average set|Trung bình mỗi hiệp
+Tournaments|Giải đấu
+Longest|Dài nhất
+Shortest|Ngắn nhất
+Time on court|Tổng thời gian
+Latest matches|Các trận gần đây
+Match won|Thắng
+Match lost|Thua
 Age|Tuổi
 Won – lost|Thắng – thua
 Prize money|Tiền thưởng
@@ -944,7 +956,7 @@ Buy a kit|Mua quần áo
 Only the champion is paid. Enter again to replay the event from the first round.|Chỉ nhà vô địch mới nhận thưởng. Đăng ký lại để đánh lại giải từ vòng đầu.
 More events in the Calendar|Xem thêm giải trong Lịch đấu
 Nothing is paid and the fee is not refunded. The event stays open: enter again any time and play it from the first round.|Không nhận thưởng và không hoàn lệ phí. Giải vẫn mở: đăng ký lại bất cứ lúc nào và đánh lại từ vòng đầu.
-RALLY COURT|RALLY COURT
+Badminton Career|Badminton Career
 Current form|Phong độ
 Attack|Tấn công
 Live|Đang đấu

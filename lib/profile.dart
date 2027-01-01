@@ -10,6 +10,9 @@ typedef _Friend = ({
   int lost,
 });
 
+/// The page of a rival, a deep violet beside the blue of the player's own.
+const _rivalPage = Color(0xff6d3fd0);
+
 /// Nobody yet: friends come with online play.
 const _friends = <_Friend>[];
 
@@ -56,6 +59,7 @@ class _ProfileCaseState extends State<_ProfileCase> {
   static const _tabs = [
     (Icons.badge_rounded, 'General info'),
     (Icons.backpack_rounded, 'Owned gear'),
+    (Icons.timer_outlined, 'Match times'),
     (Icons.group_rounded, 'Friends'),
   ];
   int tab = 0;
@@ -109,6 +113,8 @@ class _ProfileCaseState extends State<_ProfileCase> {
       ? (widget.season.archives(), widget.season.earned()).wait
       : null;
 
+  late final Future<List<RowData>> times = widget.season.matchTimes();
+
   @override
   Widget build(BuildContext context) => widget.menu == null
       ? _page(context)
@@ -118,7 +124,7 @@ class _ProfileCaseState extends State<_ProfileCase> {
         );
 
   Widget _page(BuildContext context) {
-    final tone = _Tone.of(mine ? _mineSide : _rivalSide);
+    final tone = _Tone.of(mine ? _mineSide : _rivalPage);
     return _GameCase(
       tone: tone,
       width: double.infinity,
@@ -151,7 +157,8 @@ class _ProfileCaseState extends State<_ProfileCase> {
                         key: ValueKey(tab),
                         child: switch (tab) {
                           1 => _gear(tone),
-                          2 => _FriendList(_friends, tone),
+                          2 => _times(tone),
+                          3 => _FriendList(_friends, tone),
                           _ => _facts(tone),
                         },
                       ),
@@ -531,6 +538,176 @@ class _ProfileCaseState extends State<_ProfileCase> {
           _ => 'Change pace and probe the backhand corner.',
         }, style: const TextStyle(fontSize: 12.5, height: 1.3, color: _ice)),
       ),
+    ],
+  );
+
+  // Match times --------------------------------------------------------------
+
+  /// How long matches take: on average, at the ends, and the latest ones.
+  Widget _times(_Tone tone) => FutureBuilder(
+    future: times,
+    builder: (_, snap) {
+      final all = snap.data;
+      if (all == null) return const SizedBox();
+      if (all.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Icon(Icons.timer_outlined, size: 34, color: tone.light),
+              _T('No match timed yet', style: _sport(17)),
+              const _T(
+                'The clock starts with the first serve of your next match.',
+                style: TextStyle(color: _muted, fontSize: 12.5),
+              ),
+            ],
+          ),
+        );
+      }
+      int length(RowData m) =>
+          (m['sets'] as List).fold(0, (sum, t) => sum + (t as int));
+      String mean(Iterable<int> of) => of.isEmpty
+          ? '–'
+          : clockOf((of.fold(0, (sum, t) => sum + t) / of.length).round());
+      final lengths = all.map(length).toList();
+      final longest = lengths.reduce(max);
+      final (top, foot, ink) = tone.fill;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 74,
+            child: CustomPaint(
+              painter: _RankPlate(top, foot, tone.light),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 32, right: 40),
+                child: Row(
+                  spacing: 20,
+                  children: [
+                    Expanded(
+                      child: _plateFigure(
+                        'Average match',
+                        mean(lengths),
+                        ink,
+                        large: true,
+                      ),
+                    ),
+                    _plateFigure(
+                      'Average set',
+                      mean(all.expand((m) => (m['sets'] as List).cast<int>())),
+                      ink,
+                    ),
+                    _plateFigure('Matches', parted(all.length), ink),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 9),
+          _strip(tone, [
+            ('Longest', clockOf(longest)),
+            ('Shortest', clockOf(lengths.reduce(min))),
+            (
+              'Tournaments',
+              mean(all.where((m) => m['quick'] != true).map(length)),
+            ),
+            (
+              'Quick Match',
+              mean(all.where((m) => m['quick'] == true).map(length)),
+            ),
+            ('Time on court', clockOf(lengths.fold(0, (sum, t) => sum + t))),
+          ]),
+          const SizedBox(height: 9),
+          _T('Latest matches', style: _sport(11.5, tone.light)),
+          const SizedBox(height: 2),
+          for (final m in all.take(4))
+            Expanded(child: _timeRow(tone, m, length(m), longest)),
+          if (all.length < 4) Spacer(flex: 4 - all.length),
+        ],
+      );
+    },
+  );
+
+  Widget _timeRow(_Tone tone, RowData m, int seconds, int longest) => Row(
+    spacing: 10,
+    children: [
+      SizedBox(
+        width: 34,
+        child: _fit(
+          _T(
+            m['won'] == true ? 'Match won' : 'Match lost',
+            maxLines: 1,
+            style: _sport(12, m['won'] == true ? lime : _muted),
+          ),
+        ),
+      ),
+      Expanded(
+        flex: 5,
+        child: Text(
+          [
+            _tr(m.str('title')),
+            if (m['rival'] case final String r when r.isNotEmpty) r,
+          ].join('  ·  '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: _ice,
+          ),
+        ),
+      ),
+      // Room for three sets, so the bars below each other start in line.
+      SizedBox(
+        width: 120,
+        child: Text(
+          (m['scores'] as List).map((s) => '${s[0]}–${s[1]}').join('   '),
+          maxLines: 1,
+          style: _sport(11.5, _muted),
+        ),
+      ),
+      Expanded(
+        flex: 2,
+        child: CustomPaint(
+          size: const Size.fromHeight(8),
+          painter: _ShareBar(seconds / max(1, longest), tone.light),
+        ),
+      ),
+      SizedBox(
+        width: 46,
+        child: Text(
+          clockOf(seconds),
+          maxLines: 1,
+          textAlign: TextAlign.right,
+          style: _sport(13.5),
+        ),
+      ),
+    ],
+  );
+
+  /// A figure on the broad plate under its name.
+  Widget _plateFigure(
+    String label,
+    String value,
+    Color ink, {
+    bool large = false,
+  }) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _T(
+        label.toUpperCase(),
+        maxLines: 1,
+        style: _sport(10, ink.withAlpha(190)),
+      ),
+      if (large)
+        SizedBox(
+          height: 46,
+          child: _fit(Text(value, style: _sport(48, ink).copyWith(height: 1))),
+        )
+      else
+        Text(value, maxLines: 1, style: _sport(22, ink)),
     ],
   );
 
@@ -963,21 +1140,22 @@ class _ProfileTabs extends StatelessWidget {
                           customBorder: const _Lean(),
                           onTap: () => onPick(i),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 11),
+                            padding: const EdgeInsets.symmetric(horizontal: 9),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Row(
-                                spacing: 7,
+                                spacing: 5,
                                 children: [
                                   Icon(
                                     icon,
-                                    size: 16,
+                                    size: 14,
                                     color: i == lit ? ink : _muted,
                                   ),
                                   _T(
                                     label,
                                     maxLines: 1,
-                                    style: _sport(13, i == lit ? ink : _ice),
+                                    // One size for all: the longest label just fits.
+                                    style: _sport(10.5, i == lit ? ink : _ice),
                                   ),
                                 ],
                               ),

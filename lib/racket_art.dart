@@ -1522,7 +1522,7 @@ _Gear _craft(_Make make) {
       ? _markFacets.sublist(0, _markFacets.length - _markLetter)
       : _markFacets;
   g.lift = .005;
-  // The Rally Court mark inlaid on both faces. It stands upright when the
+  // The Badminton Career mark inlaid on both faces. It stands upright when the
   // racket lies with its head to the right, like the names on the frame,
   // and stays clear of the frame, which stands prouder than the throat.
   // The loan racket has it printed in one colour, the others inlaid.

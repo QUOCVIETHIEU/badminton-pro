@@ -2,7 +2,7 @@ part of 'main.dart';
 
 enum _Event {
   ignite('IGNITE', 18.5, .70, [.31, .69]),
-  crown('CROWN', 26, .723, [.49]),
+  crown('BADMINTON CAREER', 26, .723, [.49]),
   pacific('PACIFIC', 24, .71, [.49]),
   aurora('AURORA', 30, .694, [.39, .79]);
 

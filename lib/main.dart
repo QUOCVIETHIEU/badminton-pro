@@ -103,7 +103,7 @@ void main() async {
     ValueListenableBuilder<String>(
       valueListenable: _language,
       builder: (_, choice, child) => MaterialApp(
-        title: 'Rally Court',
+        title: 'Badminton Career',
         locale: choice == 'auto' ? null : Locale(choice),
         localeListResolutionCallback: (languages, supported) =>
             Locale(languages?.firstOrNull?.languageCode == 'vi' ? 'vi' : 'en'),
@@ -141,13 +141,18 @@ class Game extends StatefulWidget {
   final bool _weekly;
   // The career player shown on the Quick Match setup, when there is one.
   final QuickProfile? me;
-  const Game({super.key, this.season, this.saved, this.me})
+
+  /// Keeps the time of a finished Quick Match, when there is a career to
+  /// keep it in.
+  final Future<void> Function(RowData match)? onTimed;
+  const Game({super.key, this.season, this.saved, this.me, this.onTimed})
     : _practice = null,
       _weekly = false;
   const Game._practiceGame(Season owner, _Drill drill, this._weekly)
     : season = owner,
       _practice = drill,
       saved = null,
+      onTimed = null,
       me = null;
   @override
   State<Game> createState() => _GameState();
@@ -255,6 +260,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
             match.longRally,
             match.lostPoints,
             memory: match.memory,
+            times: match.timed ? match.setTimes : null,
           );
         }
       } catch (e) {
@@ -268,6 +274,23 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
       }
     }
     if (mounted) Navigator.pop(context);
+  }
+
+  /// The last frame of a Quick Match: later ones never get here.
+  void _keepTime() {
+    final keep = widget.onTimed;
+    if (keep == null || g is! _QuickMatch) return;
+    keep({
+      'title': 'Quick Match',
+      'rival': g.doubles
+          ? ''
+          : _QuickSetup._rivals[g.mode == MatchMode.women]![g.level].name,
+      'won': g.setsWon == 2,
+      'sets': List<int>.of(g.setTimes),
+      'scores': [
+        for (final s in g.setScores) [s.$1, s.$2],
+      ],
+    }).catchError((Object e) => debugPrint('Unable to keep the time: $e'));
   }
 
   Future<void> loadBottles() async {
@@ -396,6 +419,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
           g.tick(step);
           dt -= step;
         }
+        if (g.phase == Phase.over) _keepTime();
       }
       if (g.takeAimWarning(frameSeconds) &&
           _Prefs.haptics &&
@@ -408,6 +432,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
       final state = (
         g.phase,
         g.setScores.length,
+        g.matchSeconds,
         g.hits,
         g.info,
         g.a,
@@ -796,25 +821,24 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                     child: PointBanner(game: g, frames: frames),
                   ),
               ],
+              if (!over && !_choosing)
+                MatchControls(
+                  hudScale: scale,
+                  game: g,
+                  onDrink: inventoryReady || widget.season != null
+                      ? drink
+                      : null,
+                  audio: sounds.enabled,
+                  toggleAudio: () => setState(
+                    () => _Prefs.soundOn = sounds.enabled = !sounds.enabled,
+                  ),
+                  pause: pause,
+                ),
               SafeArea(
                 child: Padding(
                   padding: EdgeInsets.all(16 * scale),
                   child: Stack(
                     children: [
-                      if (!over && !_choosing)
-                        MatchControls(
-                          hudScale: scale,
-                          game: g,
-                          onDrink: inventoryReady || widget.season != null
-                              ? drink
-                              : null,
-                          audio: sounds.enabled,
-                          toggleAudio: () => setState(
-                            () => _Prefs.soundOn = sounds.enabled =
-                                !sounds.enabled,
-                          ),
-                          pause: pause,
-                        ),
                       if (over)
                         Align(
                           alignment: Alignment.bottomCenter,
@@ -845,6 +869,18 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                                               .map((s) => "${s.$1}–${s.$2}")
                                               .join('   '),
                                         ),
+                                        if (g.timed)
+                                          Row(
+                                            spacing: 4,
+                                            children: [
+                                              const Icon(
+                                                Icons.timer_outlined,
+                                                size: 12,
+                                                color: _muted,
+                                              ),
+                                              _caption(clockOf(g.matchSeconds)),
+                                            ],
+                                          ),
                                       ],
                                     ),
                                     const SizedBox(width: 18),

@@ -518,76 +518,81 @@ class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch>
   }
 
   @override
-  Widget controls(double scale) => LayoutBuilder(
-    builder: (context, box) {
-      final base = min(
-        box.maxHeight * .192,
-        box.maxWidth * .084,
-      ).clamp(48.0, 96.0);
-      final small = (base * .62).clamp(44.0, 54.0), d = base * 1.85;
-      Widget pad(int side) {
-        final name = side < 0 ? 'Left' : 'Right';
-        return Positioned(
-          left: side < 0 ? 0 : null,
-          right: side < 0 ? null : 0,
-          bottom: 0,
-          child: _Pad(
-            icon: side < 0 ? _Glyph.left : _Glyph.right,
-            name: name,
-            diameter: d,
-            hitPadding: base * .12,
-            action: () => g.touch(side),
-            selected: g.choice == side,
-            hint: g.open,
-          ),
-        );
-      }
-
-      final wide = min(g.panelWidth * scale, box.maxWidth * .40);
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Either half of the screen is the button: the eyes stay on play.
-          Positioned.fill(
-            top: small + 12,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) =>
-                  g.touch(e.localPosition.dx < box.maxWidth / 2 ? -1 : 1),
-            ),
-          ),
-          pad(-1),
-          pad(1),
-          Positioned(
-            left: -14 * scale,
-            top: 0,
-            width: wide,
-            child: IgnorePointer(child: FittedBox(child: g.panel)),
-          ),
-          for (final (glyph, name, right, action) in [
-            (
-              sounds.enabled ? _Glyph.sound : _Glyph.mute,
-              sounds.enabled ? 'Mute sound' : 'Enable sound',
-              small + 16,
-              _sound,
-            ),
-            (_Glyph.pause, 'Pause', 0.0, _pause),
-          ])
-            Positioned(
-              right: right,
-              top: 0,
+  Widget controls(double scale) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.all(16 * scale),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final base = min(
+            box.maxHeight * .192,
+            box.maxWidth * .084,
+          ).clamp(48.0, 96.0);
+          final small = (base * .62).clamp(44.0, 54.0), d = base * 1.85;
+          Widget pad(int side) {
+            final name = side < 0 ? 'Left' : 'Right';
+            return Positioned(
+              left: side < 0 ? 0 : null,
+              right: side < 0 ? null : 0,
+              bottom: 0,
               child: _Pad(
-                icon: glyph,
+                icon: side < 0 ? _Glyph.left : _Glyph.right,
                 name: name,
-                diameter: small,
-                hitPadding: 0,
-                action: action,
-                selected: false,
-                hint: false,
+                diameter: d,
+                hitPadding: base * .12,
+                action: () => g.touch(side),
+                selected: g.choice == side,
+                hint: g.open,
               ),
-            ),
-        ],
-      );
-    },
+            );
+          }
+
+          final wide = min(g.panelWidth * scale, box.maxWidth * .40);
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Either half of the screen is the button: the eyes stay on play.
+              Positioned.fill(
+                top: small + 12,
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) =>
+                      g.touch(e.localPosition.dx < box.maxWidth / 2 ? -1 : 1),
+                ),
+              ),
+              pad(-1),
+              pad(1),
+              Positioned(
+                left: -14 * scale,
+                top: 0,
+                width: wide,
+                child: IgnorePointer(child: FittedBox(child: g.panel)),
+              ),
+              for (final (glyph, name, right, action) in [
+                (
+                  sounds.enabled ? _Glyph.sound : _Glyph.mute,
+                  sounds.enabled ? 'Mute sound' : 'Enable sound',
+                  small + 16,
+                  _sound,
+                ),
+                (_Glyph.pause, 'Pause', 0.0, _pause),
+              ])
+                Positioned(
+                  right: right,
+                  top: 0,
+                  child: _Pad(
+                    icon: glyph,
+                    name: name,
+                    diameter: small,
+                    hitPadding: 0,
+                    action: action,
+                    selected: false,
+                    hint: false,
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ),
   );
 }

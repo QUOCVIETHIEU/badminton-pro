@@ -10,7 +10,7 @@ enum _Wrap { smooth, twin, ribbed, cut, stitched, crossed, bound, lit }
 
 /// How a make is finished. Every series tells its own story, so each has its
 /// own paint, frame, throat, strings, metal and grip; what they share is the
-/// woven carbon of the shaft and the Rally Court mark.
+/// woven carbon of the shaft and the Badminton Career mark.
 class _Look {
   _Look({
     required this.cuts,
