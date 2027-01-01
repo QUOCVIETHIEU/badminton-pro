@@ -215,6 +215,7 @@ class Arena extends CustomPainter {
       quad(-3.48, y, 3.48, y + .009, const Color(0x0effffff));
     }
     _matDetail(court);
+    _matMark(const P(0, -1.07), .78);
     for (final x in [-3.05, -2.59, 2.59, 3.05]) {
       quad(x - .021, -6.72, x + .021, 6.72, white);
     }
@@ -233,6 +234,31 @@ class Arena extends CustomPainter {
     for (final side in [-1.0, 1.0]) {
       _postBase(side);
     }
+  }
+
+  /// The QH mark printed on the mat round [middle], [unit] metres to the tips
+  /// of its blades. Between the net and the service line no line crosses it,
+  /// and on the near side the net does not cover it. The mat shows through, so
+  /// that a white shuttle still stands out above it.
+  void _matMark(P middle, double unit) {
+    c.saveLayer(null, Paint()..color = const Color(0x99000000));
+    for (final (:color, :shape) in _markFacets) {
+      final facet = Path()
+        ..addPolygon([
+          for (final (x, y) in shape) project(middle + P(x, y) * unit),
+        ], true);
+      final paint = ink(Color(0xff000000 | color));
+      c
+        ..drawPath(facet, paint)
+        // A hairline of its own colour closes the seams between facets.
+        ..drawPath(
+          facet,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .6,
+        );
+    }
+    c.restore();
   }
 
   static const _socketHeight = .125;
