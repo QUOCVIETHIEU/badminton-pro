@@ -485,6 +485,8 @@ class _CareerMenuState extends State<CareerMenu> {
 
   @override
   Widget build(BuildContext context) {
+    // Settings opens over this page: its words follow a new language.
+    Localizations.localeOf(context);
     final s = current;
     // The safe area already clears the notch; add no extra side margin.
     final insets = MediaQuery.paddingOf(context);
@@ -549,18 +551,6 @@ class _CareerMenuState extends State<CareerMenu> {
                                 if (s == null) ...[
                                   const _BrandLogo(17),
                                   const Spacer(),
-                                  TextButton.icon(
-                                    onPressed: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const Game(),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.sports_esports_rounded,
-                                    ),
-                                    label: const _T('Quick Match'),
-                                  ),
                                 ] else if (_section case (
                                   final icon,
                                   final title,

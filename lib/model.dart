@@ -334,6 +334,32 @@ class _Shirt {
 
   /// Half width, depth and rise of each point.
   late final form = Float64List(3 * rows * columns);
+  // A sports jersey bridges the centre of the chest and drapes into the
+  // waist. Bake the front panel once at each detail level, preserving the
+  // armholes, print coordinates and vertex count.
+  late final fittedForm = () {
+    final panel = Float64List.fromList(form);
+    for (int row = 0; row < rows; row++) {
+      final f = height[row];
+      if (f <= .32 || f >= .96) continue;
+      final heightOffset = (f - .655) / (f < .655 ? .17 : .19);
+      final fullness =
+          .046 *
+          exp(-heightOffset * heightOffset) *
+          _ramp(.32, .48, f) *
+          _ramp(.96, .82, f);
+      for (int i = 0; i < columns; i++) {
+        final k = 3 * (row * columns + i);
+        if (form[k + 1] <= 0) continue;
+        final x = form[k].abs();
+        final round = (x - .074) / .061;
+        panel[k + 1] +=
+            fullness * _ramp(.172, .073, x) * (.72 + .28 * exp(-round * round));
+      }
+    }
+    return panel;
+  }();
+
   static final fine = _Shirt(5, 72), court = _Shirt(2, 30);
 
   /// Its print, for each kit.
@@ -463,6 +489,8 @@ class Body {
 
   /// How the shirt was last put on, for the sleeves sewn to it.
   _Fit? _fit;
+  // The studio cut follows the narrower shoulder joints of the standing pose.
+  double _standingFit = 0;
 
   /// Meshes given back by [recycle], ready for the next body.
   static final _spare = <_Mesh>[];
@@ -610,8 +638,8 @@ class Body {
   /// A printed sleeve or leg close up: more rings, each gap cut in [parts],
   /// so where two parts of a kit meet the edge is not a row of teeth.
   bool get _tailored => detail && outfit?['Kit'] != null;
-  List<Ring> _cutFine(List<Ring> rings, int parts) {
-    final g = _girth;
+  List<Ring> _cutFine(List<Ring> rings, int parts, {double scale = 1}) {
+    final g = _girth * scale;
     return _fine[(rings, _tailored ? parts : 1, g)] ??= [
       for (int j = 0; j < rings.length - 1; j++)
         for (int k = 0; k < (_tailored ? parts : 1); k++)
@@ -1202,7 +1230,8 @@ class Body {
       (.425, .065, .069),
       (.425, .043, .043),
     ];
-    final cut = _cutFine(rings, 5), rows = cut.length;
+    final cuff = 1 - .13 * _standingFit;
+    final cut = _cutFine(rings, 5, scale: cuff), rows = cut.length;
     final count = _tailored
         ? 54
         : detail
@@ -1786,9 +1815,11 @@ class Body {
     double roll = 0,
     double look = 0,
     double headYaw = 0,
+    double standingFit = 0,
     bool shirtOnly = false,
     bool empty = false,
   }) {
+    _standingFit = standingFit;
     if (!shirtOnly) {
       final hips = points.length;
       oval(
@@ -1814,7 +1845,7 @@ class Body {
         }
       }
     }
-    final scale = 1 - .08 * this.look.feminine;
+    final scale = 1 - .08 * this.look.feminine - .035 * standingFit;
     final shirt = detail ? _Shirt.fine : _Shirt.court;
     final divisions = shirt.divisions, columns = shirt.columns;
     final count = columns * shirt.rows, back = points.length;
@@ -1826,7 +1857,8 @@ class Body {
     colors.raw.setAll(back, print);
     points.extend(count);
     final p = points.raw;
-    final along = chest - pelvis, form = shirt.form;
+    final along = chest - pelvis,
+        form = this.look.feminine == 1 ? shirt.fittedForm : shirt.form;
     for (int j = 0, k = 0, n = 3 * back; j < shirt.rows; j++) {
       final f = shirt.height[j];
       final (more, belly) = _wide(f);
@@ -1965,6 +1997,15 @@ class Body {
     final end = _share((f - 1.02) / .08);
     final wide = body + (shoulder - body) * over;
     final low = (f - .34) / .24;
+    if (_standingFit > 0) {
+      // Keep the hem over the shorts, taper to the waist, then follow
+      // the rib cage. Use the same envelope for the sleeve seam.
+      final taper = _share(f / .27);
+      final ease = .105 * taper * (1 - .25 * up) - .01 * (1 - taper);
+      final cut = wide * (1 - ease * _standingFit);
+
+      return (cut + (1 - cut) * end, belly * exp(-low * low));
+    }
     return (wide + (1 - wide) * end, belly * exp(-low * low));
   }
 
@@ -2122,14 +2163,14 @@ class Body {
       final n = integer(), m = integer(), arm = k.isEven;
       if (k % 4 > 1) {
         final shape = scalars(7 * n);
-        arm ? _tuck(shape, 7) : _slim(shape, 7);
+        arm ? _tuck(shape, 7) : _slim(shape, 7, k < 4);
         _limbs.add((shape, indices(3 * m)));
         continue;
       }
       // An arm says first how its hand sits.
       final sits = arm ? scalars(10) : Float64List(10);
       final step = arm ? 14 : 7, shape = scalars(step * n);
-      arm ? _tuck(shape, step) : _slim(shape, step);
+      arm ? _tuck(shape, step) : _slim(shape, step, k < 4);
       P at(int i) => P(sits[i], sits[i + 1], sits[i + 2]);
       _real.add(
         _Limb(
@@ -2157,16 +2198,27 @@ class Body {
   }
 
   /// Makes the [shape] of a leg fit its clothes.
-  static void _slim(Float64List shape, int step) {
+  static void _slim(Float64List shape, int step, bool man) {
     for (int i = 0; i < shape.length; i += step) {
       final uz = shape[i + 2], lz = shape[i + 5];
-      // The thigh fills the shorts, and stays inside them.
+      // The thigh fills the shorts, and stays inside them. A man's stands
+      // ahead of the cloth as measured: it goes to the middle first. He is
+      // held by one even measure from the seat to well below the hem, let go
+      // slowly and never cut off, so the skin has no waist at the hem.
+      if (man) shape[i + 1] -= .017 * _ramp(.92, .60, uz);
       final x = shape[i] / .097, y = shape[i + 1] / .104;
       final level = sqrt(x * x + y * y);
-      final most = .80 + .55 * _share((uz - .46) / .24);
-      if (level > most) {
-        shape[i] *= most / level;
-        shape[i + 1] *= most / level;
+      final most = man
+          ? .93 + .55 * _ramp(.62, .95, uz)
+          : .80 + .55 * _share((uz - .46) / .24);
+      final free = man ? .80 * most : most;
+      if (level > free) {
+        final room = most - free;
+        final to = room == 0
+            ? most
+            : free + room * (1 - exp(-(level - free) / room));
+        shape[i] *= to / level;
+        shape[i + 1] *= to / level;
       }
       // Inside the sock the leg is a little slimmer than it.
       final hidden = lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
@@ -2188,10 +2240,11 @@ class Body {
     final offset = points.length, count = head.points.length;
     final from = points.extend(count), shape = head.points.raw;
     final p = points.raw;
+    final headScale = 1 + .06 * _standingFit;
     for (int i = 0; i < 3 * count; i += 3) {
-      p[from + i] = origin.x + shape[i];
-      p[from + i + 1] = origin.y + shape[i + 1];
-      p[from + i + 2] = origin.z + shape[i + 2];
+      p[from + i] = origin.x + shape[i] * headScale;
+      p[from + i + 1] = origin.y + shape[i + 1] * headScale;
+      p[from + i + 2] = origin.z + shape[i + 2] * headScale;
     }
     final n = normals.extend(count);
     normals.raw.setRange(n, n + 3 * count, head.normals.raw);

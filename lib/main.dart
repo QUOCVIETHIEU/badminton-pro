@@ -51,6 +51,7 @@ part 'settings.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
 part 'creator.dart';
+part 'actor.dart';
 part 'countries.dart';
 part 'career_hub.dart';
 part 'prime_button.dart';
@@ -102,37 +103,39 @@ void main() async {
   _language.value =
       await SharedPreferencesAsync().getString('language') ?? 'auto';
   await _Prefs.load();
-  runApp(
-    ValueListenableBuilder<String>(
-      valueListenable: _language,
-      builder: (_, choice, child) => MaterialApp(
-        title: 'Badminton Career',
-        locale: choice == 'auto' ? null : Locale(choice),
-        localeListResolutionCallback: (languages, supported) =>
-            Locale(languages?.firstOrNull?.languageCode == 'vi' ? 'vi' : 'en'),
-        supportedLocales: const [Locale('en'), Locale('vi')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: lime,
-            secondary: _aqua,
-            surface: _panel,
-          ),
-          dialogTheme: const DialogThemeData(
-            shape: _cut,
-            backgroundColor: navy,
-          ),
-          chipTheme: const ChipThemeData(
-            shape: _cut,
-            selectedColor: Color(0xff196384),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(shape: _cut, foregroundColor: _aqua),
-          ),
+  runApp(const CareerApp());
+}
+
+/// The whole game, in the language chosen in the settings.
+class CareerApp extends StatelessWidget {
+  const CareerApp({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: _language,
+    builder: (_, choice, child) => MaterialApp(
+      title: 'Badminton Career',
+      locale: choice == 'auto' ? null : Locale(choice),
+      localeListResolutionCallback: (languages, supported) =>
+          Locale(languages?.firstOrNull?.languageCode == 'vi' ? 'vi' : 'en'),
+      supportedLocales: const [Locale('en'), Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark().copyWith(
+        colorScheme: const ColorScheme.dark(
+          primary: lime,
+          secondary: _aqua,
+          surface: _panel,
         ),
-        home: kIsWeb ? const Game() : const CareerMenu(),
+        dialogTheme: const DialogThemeData(shape: _cut, backgroundColor: navy),
+        chipTheme: const ChipThemeData(
+          shape: _cut,
+          selectedColor: Color(0xff196384),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(shape: _cut, foregroundColor: _aqua),
+        ),
       ),
+      home: kIsWeb ? const Game() : const CareerMenu(),
     ),
   );
 }
@@ -926,34 +929,28 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                         )
                       else if (g.setFinished)
                         scaled(
-                          _BetweenFaces(
-                            faces: faces,
-                            game: g,
-                            won: g.a > g.b,
-                            size: 72,
-                            child: button(
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  label(
-                                    g.a > g.b
-                                        ? 'You win the set'
-                                        : 'Opponent wins set',
-                                    21,
-                                    lime,
-                                  ),
-                                  label(
-                                    g.setNumber == 1
-                                        ? 'Up next • SET 2'
-                                        : 'Up next • FINAL',
-                                    15,
-                                  ),
-                                ],
-                              ),
-                              () => g.play(Shot.clear),
-                              width: 228,
-                              height: 72,
+                          button(
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                label(
+                                  g.a > g.b
+                                      ? 'You win the set'
+                                      : 'Opponent wins set',
+                                  21,
+                                  lime,
+                                ),
+                                label(
+                                  g.setNumber == 1
+                                      ? 'Up next • SET 2'
+                                      : 'Up next • FINAL',
+                                  15,
+                                ),
+                              ],
                             ),
+                            () => g.play(Shot.clear),
+                            width: 228,
+                            height: 72,
                           ),
                           Alignment.center,
                         ),

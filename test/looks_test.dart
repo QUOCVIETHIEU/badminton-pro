@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:badminton_pro/career_store.dart';
 import 'package:badminton_pro/lineup.dart';
+import 'package:badminton_pro/equipment.dart';
 import 'package:badminton_pro/model.dart';
 import 'package:badminton_pro/motion.dart';
 import 'package:flutter/services.dart';
@@ -138,6 +139,76 @@ void main() {
         }
       }
     }
+  });
+
+  test('the thighs of a standing man stay inside the shorts', () {
+    Body.loadAthletes(
+      ByteData.sublistView(File('assets/athletes.bin').readAsBytesSync()),
+    );
+    for (var build = 0; build < Look.frames.length; build++) {
+      final body = standing(
+        blue: true,
+        lookId: Look(build: build, height: 178).id,
+      );
+      // The front of whatever is there, skin and cloth apart.
+      double front(bool skin, double low, double high) {
+        var most = -1.0;
+        final bare = <int>{
+          for (final (:start, :at) in body.hide)
+            for (var i = 0; i < at.length ~/ 2; i++) start + i,
+        };
+        for (var i = 0; i < body.points.length; i++) {
+          final p = body.points[i];
+          if (p.z < low || p.z > high || p.x.abs() > .2) continue;
+          if (p.y < .2 && bare.contains(i) == skin) most = max(most, p.y);
+        }
+        return most;
+      }
+
+      expect(
+        front(true, .70, .74),
+        lessThan(front(false, .70, .76)),
+        reason: 'build $build',
+      );
+      // No dent and no step: from above the knee to the hem the front of the
+      // thigh changes little by little.
+      for (var z = .58; z < .72; z += .01) {
+        expect(
+          (front(true, z + .01, z + .03) - front(true, z, z + .02)).abs(),
+          lessThan(.004),
+          reason: 'build $build, a dent at ${z.toStringAsFixed(2)}',
+        );
+      }
+    }
+  });
+
+  test('a rally starts from the stances of real players', () {
+    Motion at({double time = 1, bool serve = false, double receive = 0}) =>
+        pose(
+          blue: true,
+          buildMesh: false,
+          time: time,
+          contact: serve ? servePoint : const P(0, 0),
+          shot: Shot.drop,
+          serve: serve,
+          receive: receive,
+        );
+    // The server: racket foot ahead, the other on its toes, and the strings
+    // hanging under both the hand and the shuttle until they meet it.
+    final ready = at(time: -serveDuration, serve: true);
+    expect(ready.feet[1].y - ready.feet[0].y, greaterThan(.35));
+    expect(ready.feet[0].z, greaterThan(ready.feet[1].z));
+    expect(ready.hand.z - ready.tip.z, greaterThan(.2));
+    expect(ready.tip.z, lessThan(servePoint.z - .08));
+    final met = at(time: 0, serve: true);
+    expect((met.tip - servePoint).length, lessThan(.01));
+    // The receiver: the other foot ahead, the racket level before the chin.
+    final waiting = at(receive: 1);
+    expect(waiting.feet[0].y - waiting.feet[1].y, greaterThan(.45));
+    expect(waiting.feet[1].z, greaterThan(waiting.feet[0].z));
+    expect((waiting.tip.z - waiting.hand.z).abs(), lessThan(.1));
+    expect(waiting.tip.z, lessThan(waiting.head.z - .08));
+    expect(waiting.tip.x, lessThan(waiting.hand.x - .3));
   });
 
   test('every style of hair can be worn by a whole player', () {

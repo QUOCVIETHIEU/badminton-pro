@@ -234,16 +234,7 @@ class _PointBanner extends StatelessWidget {
             opacity: ease,
             child: Transform.translate(
               offset: Offset(0, 8 * (1 - ease)),
-              child: Transform.scale(
-                scale: .94 + .06 * ease,
-                child: _BetweenFaces(
-                  faces: faces,
-                  game: g,
-                  won: g.lastPointWon,
-                  size: 46,
-                  child: _card(g),
-                ),
-              ),
+              child: Transform.scale(scale: .94 + .06 * ease, child: _card(g)),
             ),
           ),
         ),

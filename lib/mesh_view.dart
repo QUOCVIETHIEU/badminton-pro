@@ -481,6 +481,11 @@ class Studio extends CustomPainter {
 
   /// How high up the player the middle of a close view is.
   final double aim;
+
+  /// Looks at any part of the player instead, clear of a [margin] at the
+  /// sides.
+  final Framing? camera;
+  final double margin;
   Studio(
     this.body,
     this.angle,
@@ -492,23 +497,54 @@ class Studio extends CustomPainter {
     double? near,
     this.sheet,
     this.aim = 1.60,
+    this.camera,
+    this.margin = 0,
   }) : near = near ?? (close ? 1 : 0),
        super(repaint: _FlagArt.arrivals);
+
+  double _scale(Size size) => camera == null
+      ? min(
+          size.width / (1.25 - .51 * near),
+          size.height / (2.13 - 1.49 * near),
+        )
+      : min(
+          (size.width - 2 * margin) / camera!.wide,
+          size.height / camera!.high,
+        );
+
+  /// Where a point of the player comes on a picture of this [size], and where
+  /// the eye is.
+  ({Offset Function(P) place, P eye}) view(Size size) {
+    final center = size.center(Offset.zero), scale = _scale(size);
+    final turn = mirrored ? -angle : angle;
+    final at =
+        camera?.at.yaw(turn) ??
+        P(0, 0, .94 + (aim * body.tall - .94) * min(near, 1));
+    return (
+      eye: const P(0, 1, .06).yaw(-turn).unit,
+      place: (p) {
+        final v = p.yaw(turn);
+        return center +
+            Offset(
+                  mirrored ? v.x - at.x : at.x - v.x,
+                  at.z - v.z + (v.y - at.y) * .06,
+                ) *
+                scale;
+      },
+    );
+  }
+
   @override
   void paint(Canvas c, Size size) {
-    final center = size.center(Offset.zero);
-    final scale = min(
-      size.width / (1.25 - .51 * near),
-      size.height / (2.13 - 1.49 * near),
-    );
+    final scale = _scale(size);
+    final (:place, :eye) = view(size);
     if (!stage) _StudioRoom.draw(c, size, 145 - (70 * near).round());
     // Backlit podium behind the player, kept out of the on-court renderer.
     c.save();
     c.clipRect(Offset.zero & size);
     final foil = Paint();
-    final middle = .94 + (aim * body.tall - .94) * min(near, 1);
     if (near < 1 && podium) {
-      final base = center + Offset(0, middle * scale);
+      final base = place(const P(0, 0));
       c.drawOval(
         Rect.fromCenter(center: base, width: scale * 1.55, height: scale * .22),
         foil..color = const Color(0xff091b34),
@@ -529,16 +565,10 @@ class Studio extends CustomPainter {
       );
     }
     c.restore();
-    final turn = mirrored ? -angle : angle;
-    final eye = const P(0, 1, .06).yaw(-turn).unit;
     drawBody(
       c,
       body,
-      (p) {
-        final v = p.yaw(turn);
-        return center +
-            Offset(mirrored ? v.x : -v.x, middle - v.z + v.y * .06) * scale;
-      },
+      place,
       eye,
       mirrored: mirrored,
       shine: shine,
@@ -554,5 +584,7 @@ class Studio extends CustomPainter {
       old.mirrored != mirrored ||
       old.angle != angle ||
       old.body != body ||
+      old.camera != camera ||
+      old.margin != margin ||
       old.near != near;
 }

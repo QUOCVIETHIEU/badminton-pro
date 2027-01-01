@@ -94,7 +94,8 @@ enum _View {
   final double ahead;
 }
 
-class _CreatorState extends State<_Creator> {
+class _CreatorState extends State<_Creator>
+    with SingleTickerProviderStateMixin {
   final dice = Random();
   final name = TextEditingController();
   final naming = FocusNode();
@@ -107,9 +108,14 @@ class _CreatorState extends State<_Creator> {
   /// makes up a new look.
   bool touched = false;
   late Look look = _thrown();
-  final angle = ValueNotifier(-.28);
-  late bool near = false;
-  late Body model = _model();
+  late final _Actor actor = _Actor(this);
+  late Outfit club = _club(nation);
+
+  @override
+  void initState() {
+    super.initState();
+    _dress();
+  }
 
   static Outfit _club(String nation) => {
     // A new player starts in the club's own shirt.
@@ -125,13 +131,7 @@ class _CreatorState extends State<_Creator> {
     ),
   };
 
-  Body _model() => standing(
-    blue: true,
-    mood: Mood.friendly,
-    woman: ladies,
-    lookId: look.id,
-    outfit: _club(nation),
-  );
+  void _dress() => actor.wear(look, woman: ladies, outfit: club);
 
   /// A look made up for the nation, of the sex chosen so far.
   Look _thrown([int sex = Look.male]) {
@@ -142,7 +142,7 @@ class _CreatorState extends State<_Creator> {
   void _wear(Look next, {bool mine = true}) => setState(() {
     look = next;
     touched = touched || mine;
-    model = _model();
+    _dress();
   });
 
   void _roll() {
@@ -181,8 +181,9 @@ class _CreatorState extends State<_Creator> {
 
   void _open(int to) => setState(() {
     page = to;
-    near = to > 1;
-    angle.value = left ? .28 : -.28;
+    // Close to what the page is about.
+    actor.play(_Move.stand);
+    actor.look(to > 1 ? _Sight.head : _Sight.full);
     _PartPictures.forget();
   });
 
@@ -204,15 +205,18 @@ class _CreatorState extends State<_Creator> {
   @override
   void dispose() {
     _PartPictures.clear();
-    angle.dispose();
+    actor.dispose();
     name.dispose();
     naming.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _CreatorFrame(form: _form(), preview: _preview());
+  Widget build(BuildContext context) {
+    // Every word here follows a new language at once.
+    Localizations.localeOf(context);
+    return _CreatorFrame(form: _form(), preview: _preview());
+  }
 
   Widget _form() => LayoutBuilder(
     builder: (context, c) {
@@ -321,6 +325,7 @@ class _CreatorState extends State<_Creator> {
           final code = await _pickNation(context, nation);
           if (code == null || !mounted) return;
           nation = code;
+          club = _club(code);
           _wear(touched ? look : _thrown(look.sex), mine: false);
         },
         child: Padding(
@@ -364,8 +369,8 @@ class _CreatorState extends State<_Creator> {
                     ],
                     left ? 1 : 0,
                     (i) => setState(() {
-                      if (left != (i == 1)) angle.value = -angle.value;
                       left = i == 1;
+                      actor.hand(left: left);
                     }),
                   ),
                 ),
@@ -622,66 +627,92 @@ class _CreatorState extends State<_Creator> {
     ),
   );
 
-  Widget _stage() => Stack(
-    fit: StackFit.expand,
-    children: [
-      const RepaintBoundary(child: CustomPaint(painter: _StudioRoom())),
-      GestureDetector(
-        onHorizontalDragUpdate: (d) => angle.value += d.delta.dx * .015,
-        child: TweenAnimationBuilder(
-          tween: Tween(end: near ? 1.0 : 0.0),
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeInOutCubic,
-          builder: (_, near, _) => ValueListenableBuilder(
-            valueListenable: angle,
-            builder: (_, angle, _) => RepaintBoundary(
+  /// The player between two rows of buttons: the parts to look at on the
+  /// left, what to show on the right.
+  Widget _stage() => LayoutBuilder(
+    builder: (context, c) {
+      const edge = 7.0;
+      final gap = c.maxHeight < 260 ? 4.0 : 5.0;
+      final keys = _Sight.values.length;
+      final tall = ((c.maxHeight - 2 * edge - gap * (keys - 1)) / keys).clamp(
+        24.0,
+        64.0,
+      );
+      final wide = (tall * 1.7).clamp(60.0, 92.0);
+      Widget rail(List<Widget> keys) => SizedBox(
+        width: wide,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: gap,
+          children: [
+            for (final key in keys)
+              SizedBox(width: wide, height: tall, child: key),
+          ],
+        ),
+      );
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const RepaintBoundary(child: CustomPaint(painter: _StudioRoom())),
+          GestureDetector(
+            onHorizontalDragUpdate: (d) => actor.drag(d.delta.dx * .015),
+            child: RepaintBoundary(
               child: CustomPaint(
                 size: Size.infinite,
-                painter: Studio(
-                  model,
-                  angle,
-                  false,
-                  mirrored: left,
-                  near: near,
-                  stage: true,
-                  shine: false,
+                painter: _ActorPainter(actor, wide + edge),
+              ),
+            ),
+          ),
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, .2, .9, 1],
+                  colors: [
+                    Color(0x66071426),
+                    Color(0x00071426),
+                    Color(0x00071426),
+                    Color(0x66071426),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-      ),
-      const IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, .2, .9, 1],
-              colors: [
-                Color(0x66071426),
-                Color(0x00071426),
-                Color(0x00071426),
-                Color(0x66071426),
-              ],
-            ),
+          Positioned(
+            left: edge,
+            top: 0,
+            bottom: 0,
+            child: rail([
+              for (final s in _Sight.values)
+                _StageKey(
+                  key: ValueKey(s),
+                  label: _say(s.label),
+                  figure: _Sign.values.byName(s.name),
+                  on: actor.sight == s,
+                  onTap: () => setState(() => actor.look(s)),
+                ),
+            ]),
           ),
-        ),
-      ),
-      Positioned(
-        right: 6,
-        top: 6,
-        child: IconButton(
-          tooltip: _tr(near ? 'Full body' : 'Close-up'),
-          style: IconButton.styleFrom(backgroundColor: const Color(0x66071426)),
-          onPressed: () => setState(() => near = !near),
-          icon: Icon(
-            near ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
-            color: _ice,
+          Positioned(
+            right: edge,
+            top: 0,
+            bottom: 0,
+            child: rail([
+              for (final a in _Move.values)
+                _StageKey(
+                  key: ValueKey(a),
+                  label: _say(a.label),
+                  figure: _Sign.values.byName(a.name),
+                  on: actor.act == a,
+                  onTap: () => setState(() => actor.play(a)),
+                ),
+            ]),
           ),
-        ),
-      ),
-    ],
+        ],
+      );
+    },
   );
 
   /// Under the player: their flag and name, and the dice.
@@ -1104,6 +1135,18 @@ Height|Chiều cao
 Skin|Màu da
 Colour|Màu
 Random|Ngẫu nhiên
+Full|Toàn thân
+Head|Khuôn mặt
+Chest|Thân trên
+Back|Sau lưng
+Arms|Cánh tay
+Legs|Đôi chân
+Stand|Đứng
+Walk|Đi bộ
+Run|Chạy
+Hit|Đánh cầu
+Save|Cứu cầu
+Smash|Đập cầu
 Type|Kiểu mặt
 Shape|Dáng mặt
 Eyes|Mắt

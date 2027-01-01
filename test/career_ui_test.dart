@@ -182,6 +182,32 @@ void main() {
       expect(tester.takeException(), isNull, reason: page);
     }
     expect(find.text('Beard'), findsNothing);
+    // Every part can be looked at while every move is shown.
+    for (final part in const [
+      'Head',
+      'Chest',
+      'Back',
+      'Arms',
+      'Legs',
+      'Full',
+    ]) {
+      await tester.tap(find.text(part));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    for (final move in const ['Walk', 'Run', 'Hit', 'Save', 'Smash']) {
+      await tester.tap(find.text(move));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tester.takeException(), isNull, reason: move);
+      expect(tester.hasRunningAnimations, isTrue, reason: move);
+    }
+    // At rest again nothing is drawn anew.
+    await tester.tap(find.text('Stand'));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.hasRunningAnimations, isFalse);
     await tester.tap(find.text('Random'));
     await tester.pump();
     await tester.tap(find.text('Enter a name to begin'));

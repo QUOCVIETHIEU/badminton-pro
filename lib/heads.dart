@@ -304,19 +304,17 @@ class HeadLibrary {
       final line = -.668 + .22 * u * u, apart = z - line;
       final front = _ramp(.45, .85, y);
       if (mood == Mood.friendly) {
-        // A closed smile for the creator. Move both lips together and
-        // gather the cheek gently under the lower lid.
-        final smile = bell(u, .265, .16) * bell(apart, 0, .18) * front;
-        p[k] += x.sign * .029 * smile;
-        p[k + 1] -= .024 * smile;
-        p[k + 2] += .036 * smile;
-        final lips = bell(u, 0, .32) * bell(apart, 0, .19) * front;
-        p[k + 2] -= .26 * apart * lips;
-        p[k + 1] -= .018 * lips;
-        final cheek = bell(u, .43, .25) * bell(z, -.40, .24) * front;
-        p[k + 1] += .045 * cheek;
-        p[k + 2] += .030 * cheek;
-        p[k + 2] += .006 * bell(u, .31, .18) * bell(z, -.09, .07) * front;
+        // The base face already lifts the lip corners and closes the mouth.
+        // Raise the corners slightly without pulling the lips sideways.
+        final corner = bell(u, .26, .14) * bell(apart, 0, .15) * front;
+        p[k + 2] += .014 * corner;
+        final cheek = bell(u, .43, .23) * bell(z, -.37, .20) * front;
+        p[k + 1] += .018 * cheek;
+        p[k + 2] += .013 * cheek;
+        // Ease the upper lid open, tapering off before the brow and canthi.
+        final lid = bell(u, .30, .135) * bell(z, .035, .065) * front;
+        final ease = _ramp(.065, .010, p[k + 2]);
+        p[k + 2] += .015 * ease * lid * _ramp(-.045, .025, z);
         continue;
       }
       final corner = bell(u, .27, .12) * bell(z, -.65, .13) * front;
@@ -562,8 +560,8 @@ class HeadLibrary {
     _turn(body, total);
     if (near) {
       weave.smooth(body.normals.raw, _still, const [.6, .45]);
-      _soften(body, n, total, ears);
-      _seams.cut(body, total);
+      _soften(body, n, total, ears, look.feminine == 1);
+      _seams.cut(body, total, look.feminine == 1);
     }
     final tied = body.points.length;
     // Dark between the lips, whichever way they part.
@@ -614,7 +612,7 @@ class HeadLibrary {
         for (var i = browStart; i < body.points.length; i++) {
           final v = body.points[i];
           body.points[i] =
-              v + P(0, 0, .0008 + .0034 * _ramp(.052, .012, v.x.abs()));
+              v + P(0, 0, .0004 + .0030 * _ramp(.052, .012, v.x.abs()));
         }
       }
       // Every mood has the same parts, so that one can turn into another:
@@ -660,6 +658,28 @@ class HeadLibrary {
   /// Rounds the lower neck and the rings under it to one even column, slim on
   /// a woman.
   static void _column(Float64List skin, int n, Int32List rim, double f) {
+    if (f == 1) {
+      // Blend the nape down from the skull, but leave the jaw intact.
+      // The centreline recedes towards the shoulders and the base widens
+      // continuously, independent of the uneven cut around the source mesh.
+      for (int k = 0; k < skin.length; k += 3) {
+        final z = skin[k + 2];
+        if (z > -.065) continue;
+        final x = skin[k], y = skin[k + 1];
+        final throat = _ramp(-.04, .035, y);
+        final blend = _ramp(-.065 - .056 * throat, -.154 - .012 * throat, z);
+        if (blend == 0) continue;
+        final depth = _ramp(-.087, -.202, z);
+        final flare = _ramp(-.119, -.215, z);
+        final axis = -.010 - .008 * depth;
+        final dy = y + .022;
+        final radius = sqrt(x * x + dy * dy);
+        if (radius < .022) continue;
+        skin[k] += (x * (.052 + .022 * flare) / radius - x) * blend;
+        skin[k + 1] += (axis + dy * (.055 + .016 * flare) / radius - y) * blend;
+      }
+      return;
+    }
     var wide = .0, front = -1.0, back = 1.0, top = -1.0;
     for (final i in rim) {
       wide = max(wide, skin[3 * i].abs());
@@ -706,20 +726,17 @@ class HeadLibrary {
       if (shut) heart = heart - const P(0, .016);
       body.oval(heart, r, r, r, 0xffffff, segments: 52);
       final count = body.points.length - from, at = Float32List(2 * count);
-      final friendly = mood == Mood.friendly;
-      final irisScale = (friendly ? .135 : .22) - .095 * look.feminine;
-      final gaze = friendly ? -.105 : 0.0;
+      final irisScale = .22 - .095 * look.feminine;
       for (int i = 0; i < count; i++) {
         final p = body.points[from + i];
         final x = (p.x - heart.x) / r, up = (p.z - heart.z) / r;
         final tile = 4 + look.iris * 140 + 68;
-        // Keep the iris proportionate to the lid opening. Taper the UV
-        // shift back to zero at the edge of the eye's atlas tile.
+        // Keep the iris proportionate to the lid opening. Center the iris
+        // on each eye so the gaze follows the head as the preview rotates.
         final v = up - .025;
         final zoom =
             66 * (1 + irisScale * (1 - _ramp(.32, .86, x * x + v * v)));
-        final pupil = x - gaze * (1 - _ramp(.42, .78, x.abs()));
-        at[2 * i] = (tile + pupil * zoom) / 2048;
+        at[2 * i] = (tile + x * zoom) / 2048;
         at[2 * i + 1] = 1 + (740 + 2 + 68 - v * zoom) / 2048;
         body.colors[from + i] = _shade(
           0xfffdfb,
@@ -730,7 +747,7 @@ class HeadLibrary {
       body.hide.add((start: from, at: at));
       // The light in it.
       body.oval(
-        heart + P(r * (gaze - .13), r, r * .15),
+        heart + P(-r * .13, r, r * .15),
         r * .075,
         .0003,
         r * .085,
@@ -958,11 +975,20 @@ class HeadLibrary {
 
   /// Turns the skin a little towards the round of the head, so light runs
   /// softly over the cheeks.
-  static void _soften(Body body, int count, int total, Float64List ears) {
+  static void _soften(
+    Body body,
+    int count,
+    int total,
+    Float64List ears,
+    bool fitted,
+  ) {
     final p = body.points.raw, n = body.normals.raw;
     // The neck is a smooth column.
     for (int i = 0; i < total; i++) {
-      final k = 3 * i, by = 14 * _ramp(-.112, -.135, p[k + 2]);
+      final k = 3 * i;
+      final by = fitted
+          ? 9 * _ramp(-.095, -.150, p[k + 2])
+          : 14 * _ramp(-.112, -.135, p[k + 2]);
       if (by == 0) continue;
       final x = p[k], y = p[k + 1] + .022, l = sqrt(x * x + y * y);
       final a = n[k] + x / l * by, b = n[k + 1] + y / l * by, c = n[k + 2];
@@ -1470,16 +1496,48 @@ class _Seams {
   late final Int32List corners, twins;
   late final Float32List at;
 
+  // In the atlas from tool/anatomy.py the neck is a separate island with
+  // V running around the collar. Extend the jaw's colour along that axis
+  // through the shared vertices, leaving the mesh and its indices intact.
+  late final Float32List joined = _joinNeckUV();
+  Float32List _joinNeckUV() {
+    final uv = Float32List.fromList(at);
+    bool neck(int k) => uv[k] >= 1900 / 2048 && uv[k + 1] >= 1 + 730 / 2048;
+    final edge = <(double, int)>[];
+    final total = uv.length ~/ 2 - twins.length;
+    for (int i = 0; i < twins.length; i++) {
+      final a = 2 * twins[i], b = 2 * (total + i);
+      if (neck(a) == neck(b)) continue;
+      edge.add(neck(a) ? (uv[a + 1], b) : (uv[b + 1], a));
+    }
+    if (edge.length < 2) return at;
+    edge.sort((a, b) => a.$1.compareTo(b.$1));
+    for (int k = 0; k < uv.length; k += 2) {
+      if (!neck(k)) continue;
+      final v = uv[k + 1];
+      var j = 1;
+      while (j < edge.length - 1 && edge[j].$1 < v) {
+        j++;
+      }
+      final (low, a) = edge[j - 1];
+      final (high, b) = edge[j];
+      final t = _share((v - low) / max(1e-9, high - low));
+      uv[k] = uv[a] + t * (uv[b] - uv[a]);
+      uv[k + 1] = uv[a + 1] + t * (uv[b + 1] - uv[a + 1]);
+    }
+    return uv;
+  }
+
   /// Parts the finished skin of [body], its first [total] points, where the
   /// seams run.
-  void cut(Body body, int total) {
+  void cut(Body body, int total, bool fitted) {
     body.faces.raw.setRange(0, corners.length, corners);
     for (final i in twins) {
       body.points.add(body.points[i]);
       body.normals.add(body.normals[i]);
       body.colors.add(body.colors[i]);
     }
-    body.hide.add((start: 0, at: at));
+    body.hide.add((start: 0, at: fitted ? joined : at));
   }
 }
 

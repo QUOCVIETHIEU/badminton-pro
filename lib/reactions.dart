@@ -51,7 +51,6 @@ _Sitting _sit((ByteData, List<_Sitter>) job) {
 class _Faces extends ChangeNotifier {
   List<_Sitter> _sitters = const [];
   final _busts = <(bool, Mood), Body>{};
-  final _pictures = <(bool, Mood), ui.Image>{};
   bool _gone = false;
 
   bool get ready => _busts.isNotEmpty;
@@ -104,48 +103,16 @@ class _Faces extends ChangeNotifier {
     }
   }
 
-  /// A small picture of a face, drawn once.
-  ui.Image picture(bool mine, Mood mood, bool left) =>
-      _pictures[(mine, mood)] ??= _CasePainter._picture(
-        const Size.square(200),
-        2,
-        (c) {
-          // Only the face: from the hair to the collar.
-          c
-            ..translate(100, 100)
-            ..scale(1.62)
-            ..translate(-100, -100);
-          Studio(
-            bust(mine, mood),
-            (mine ? -.34 : .34) * (left ? -1 : 1),
-            true,
-            mirrored: left,
-            stage: true,
-            shine: false,
-            sheet: _KitPrint.court,
-            near: 1.36,
-            aim: mood == Mood.regret ? 1.640 : 1.655,
-          ).paint(c, const Size.square(200));
-        },
-      );
-
   final _changes = <(bool, Mood), Morph>{};
 
   /// The calm face on its way to [mood].
   Morph change(bool mine, Mood mood) =>
       _changes[(mine, mood)] ??= Morph(bust(mine, Mood.calm), bust(mine, mood));
 
-  /// Draws one picture still missing, while the players wait for a serve.
+  /// Makes ready what the end of the match needs, once it may come, one
+  /// piece at a time while the players wait for a serve.
   void prepare(Match g) {
     if (!ready) return;
-    for (final mood in [Mood.joy, Mood.regret]) {
-      for (final mine in [true, false]) {
-        if (_pictures.containsKey((mine, mood))) continue;
-        picture(mine, mood, (mine ? g.me : g.cpu).leftHanded);
-        return;
-      }
-    }
-    // Then what the end of the match needs, once it may come.
     if (g.setScores.isEmpty) return;
     for (final mood in [Mood.joy, Mood.regret]) {
       for (final mine in [true, false]) {
@@ -157,10 +124,6 @@ class _Faces extends ChangeNotifier {
   }
 
   void _clear() {
-    for (final p in _pictures.values) {
-      p.dispose();
-    }
-    _pictures.clear();
     _changes.clear();
     _busts.clear();
   }
@@ -201,85 +164,6 @@ class _SoftPortrait extends CustomPainter {
   @override
   bool shouldRepaint(_SoftPortrait old) =>
       old.ratio != ratio || portrait.shouldRepaint(old.portrait);
-}
-
-/// The face of one player after a point: a smile for the one who won it,
-/// closed eyes for the other.
-class _FaceTile extends StatelessWidget {
-  const _FaceTile(this.faces, this.game, this.mine, this.won, this.size);
-  final _Faces faces;
-  final Match game;
-  final bool mine, won;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = mine ? _mineSide : _rivalSide;
-    final shape = BeveledRectangleBorder(
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(mine ? size * .2 : 0),
-        bottomLeft: Radius.circular(mine ? 0 : size * .2),
-        topRight: Radius.circular(mine ? 0 : size * .2),
-        bottomRight: Radius.circular(mine ? size * .2 : 0),
-      ),
-      side: BorderSide(color: won ? color : color.withAlpha(140), width: 1.4),
-    );
-    return Container(
-      width: size,
-      height: size,
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        shape: shape,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(const Color(0xff0b1a2e), color, won ? .62 : .30)!,
-            const Color(0xff0b1a2e),
-          ],
-        ),
-      ),
-      foregroundDecoration: ShapeDecoration(shape: shape),
-      child: RawImage(
-        image: faces.picture(
-          mine,
-          won ? Mood.joy : Mood.regret,
-          (mine ? game.me : game.cpu).leftHanded,
-        ),
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-      ),
-    );
-  }
-}
-
-/// [child] between the faces of both players, once these are there.
-class _BetweenFaces extends StatelessWidget {
-  const _BetweenFaces({
-    required this.faces,
-    required this.game,
-    required this.won,
-    required this.size,
-    required this.child,
-  });
-  final _Faces faces;
-  final Match game;
-  final bool won;
-  final double size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => !faces.ready
-      ? child
-      : Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            _FaceTile(faces, game, true, won, size),
-            child,
-            _FaceTile(faces, game, false, !won, size),
-          ],
-        );
 }
 
 /// The end of a match: both players on their cards at either side of the

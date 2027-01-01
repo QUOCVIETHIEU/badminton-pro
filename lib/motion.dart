@@ -388,11 +388,11 @@ Motion pose({
       tallWalk * (.030 + .033 * speed) -
       .055 * block -
       (parry ? .095 * engage : 0) -
-      (.063 + .038 * waiting) * receiving +
+      (.026 + .038 * waiting) * receiving +
       .032 * split +
       .038 * waiting +
       .018 * proud +
-      .015 * serving +
+      .045 * serving +
       .012 * sin(clock * 3) +
       .045 * overhead +
       (rear ? .025 : .068) * shift +
@@ -415,7 +415,8 @@ Motion pose({
         .09 * brace -
         (rear ? .215 : .09) * shift +
         .085 * (supportTurn - plantTurn),
-    .06 * receiving +
+    .075 * receiving +
+        .055 * serving +
         .067 * lunge +
         .075 * plant -
         .048 * reachStep +
@@ -489,7 +490,7 @@ Motion pose({
       .19 * greeted -
       .12 * salute +
       .09 * block +
-      .18 * receiving -
+      .27 * receiving -
       (soft ? .11 : -.09) * show +
       .24 * wrongStep -
       .21 * cheer -
@@ -511,7 +512,12 @@ Motion pose({
         cos(lean),
       ) +
       run * ((.24 - .19 * relaxed - .08 * proud) * speed);
-  final chest = hips + spine.mix(const P(0, -.035, 1), stand).unit * .515;
+  // Only the relaxed studio stance changes. Keep the court skeleton and
+  // contact forecasts independent of the selected appearance.
+  final fit = stand == 0 ? 0.0 : body.look.feminine * stand;
+  final chest =
+      hips +
+      spine.mix(P(0, -.035 + .025 * fit, 1), stand).unit * (.515 - .015 * fit);
   final across = P(
     cos(turn),
     sin(turn),
@@ -526,7 +532,7 @@ Motion pose({
             .065 * sin(watchYaw),
         .075 + .06 * lunge - .08 * overhead - .040 * max(proud, tallWalk),
         .213 - .043 * lunge,
-      ).mix(const P(0, .036, .212), stand);
+      ).mix(P(0, .036 - .010 * fit, .212 - .010 * fit), stand);
   final feet = <P>[];
   for (final s in [-1, 1]) {
     final hip = hips + P(s * .098, 0).yaw(hipYaw);
@@ -617,11 +623,20 @@ Motion pose({
           P(.29 * s, .086 * s, .066).mix(stance, reachStep) +
           up * ((front ? .105 : .025) * sin(pi * reachStep));
     }
+    if (serving > 0) {
+      // The racket foot leads on an almost straight leg, the other one
+      // waits behind it on its toes.
+      ankle = ankle.mix(
+        s == 1 ? const P(.115, .235, .066) : const P(-.095, -.20, .118),
+        serving,
+      );
+    }
     if (receiving > 0) {
+      // One foot behind the other, the rear one on its toes.
       final rearFoot = s == 1;
       ankle =
           ankle.mix(
-            P(.205 * s, rearFoot ? -.265 : .33, rearFoot ? .092 : .066),
+            rearFoot ? const P(.125, -.27, .128) : const P(-.105, .29, .066),
             receiving,
           ) +
           up * (.041 * split);
@@ -680,7 +695,9 @@ Motion pose({
           rollFoot +
           (s == 1 ? -.18 * sin(pi * reachStep) : .13 * reachStep) +
           .64 * tuck +
-          (s == 1 ? .135 * receiving : .13 * sin(pi * supportTurn)),
+          (s == 1
+              ? .50 * receiving
+              : .44 * serving + .13 * sin(pi * supportTurn)),
       heading:
           travelHeading +
           (forehandLift
@@ -700,6 +717,7 @@ Motion pose({
     head,
     1,
     -turn / 3 * (1 - stand),
+    standingFit: fit,
     hipYaw: hipYaw * (1 - stand),
     roll: roll * (1 - stand),
     look:
@@ -724,7 +742,8 @@ Motion pose({
   );
   // The arms hang a little below the top of the spine.
   final loose = up * (.018 * stand);
-  final left = chest - across * (.202 - .006 * stand) - loose;
+  final shoulderSpan = .202 - .006 * stand - .021 * fit;
+  final left = chest - across * shoulderSpan - loose;
   if (farewell != null) {
     // The local rig always starts with the racket on +X. Right-handers
     // pass it to the other hand, so both players can offer their right.
@@ -794,7 +813,7 @@ Motion pose({
         -.085 - .08 * defense,
         .335,
         -.165 - .05 * defense,
-      ).mix(const P(-.12, .20, -.33), receiving);
+      ).mix(const P(-.03, .27, -.115), receiving);
   final guide =
       left +
       (smash
@@ -848,7 +867,10 @@ Motion pose({
         .055 * show,
         .16 * show * (soft ? 1 : -1) + .10 * braceStep,
       );
-  offHand = offHand.mix(left + const P(-.125, .050, -.552), stand);
+  offHand = offHand.mix(
+    left + P(-.125 + .026 * fit, .050, -.552 - .012 * fit),
+    stand,
+  );
   mesh?.arm(
     left,
     hinge(
@@ -857,7 +879,9 @@ Motion pose({
       const P(-1, -.32, -.75)
           .yaw(reverse ? turn : 0)
           .mix(const P(-.32, -.18, -1), guard)
-          .mix(const P(-.65, -.13, -1), serving),
+          // Both elbows stand out to the sides at the start of a rally.
+          .mix(const P(-1, -.10, -.50), serving)
+          .mix(const P(-1, -.05, -.38), receiving),
       .309,
       .269,
     ),
@@ -869,7 +893,7 @@ Motion pose({
     pinch: serving * (1 - ease(-serveRelease, .045, t)),
   );
 
-  final shoulder = chest + across * (.202 - .006 * stand) - loose;
+  final shoulder = chest + across * shoulderSpan - loose;
   final ready =
       shoulder +
       run * (.074 * speed * rhythm) +
@@ -877,10 +901,10 @@ Motion pose({
         -.022 - .09 * defense,
         .425,
         -.165 - .135 * defense + .035 * speed * rhythm,
-      ).mix(const P(.04, .538, -.035), receiving);
+      ).mix(const P(.10, .315, .015), receiving);
   final rest = const P(.24, .34, .91)
       .mix(const P(-.67, .69, .29), defense)
-      .mix(const P(.29, .44, .85), receiving)
+      .mix(const P(-.92, .36, .10), receiving)
       .unit;
   final loading =
       shoulder +
@@ -1073,12 +1097,12 @@ Motion pose({
           -.17 * back +
               .09 * (1 - ease(-serveDuration, -.08, t)) +
               (flick ? .24 : .14) * forward,
-          -.048 * back + (flick ? .25 : .085) * forward,
+          -.125 * back + (flick ? .25 : .085) * forward,
         );
     serviceAxis = P(
-      -.88 + .29 * forward,
-      .25 + .33 * sweep,
-      -.39 + (flick ? .58 : .26) * forward,
+      -.66 + .14 * forward,
+      .24 + .33 * sweep,
+      -.66 + (flick ? .76 : .38) * forward,
     ).unit;
     wrist = ready.mix(centre - serviceAxis * gripToCenter, serving);
   }
@@ -1193,7 +1217,7 @@ Motion pose({
       shoulder +
       (arm.length < 1e-8 ? const P(0, 1, 0) : arm.unit) *
           arm.length.clamp(.145, .583);
-  wrist = wrist.mix(shoulder + const P(.119, .028, -.653), stand);
+  wrist = wrist.mix(shoulder + P(.119 - .014 * fit, .028, -.653), stand);
   final pole = const P(
     .88,
     -.52,
@@ -1215,7 +1239,8 @@ Motion pose({
         )
         .mix(const P(.36, -.2, -1), guideWeight)
         .mix(const P(.45, -.86, -.15), reachStep)
-        .mix(const P(1, .25, -.53), serving)
+        .mix(const P(1, .02, -.34), serving)
+        .mix(const P(1, .0, -.10), receiving)
         .mix(const P(.43, .94, .23), leadElbow),
     _upperArm,
     _forearm + .055 * stand,
@@ -1423,7 +1448,7 @@ Motion pose({
       : P(0, 1, parry ? .32 : .87);
   final stringFace = face
       .mix(const P(.56, .85, .04).mix(const P(.21, .85, .48), defense), guard)
-      .mix(const P(.50, .85, .04), receiving)
+      .mix(const P(.28, .90, .34), receiving)
       .mix(openFace, lift)
       .mix(guideFace, guideWeight)
       .mix(P(.84 * brushSide, .72, .09), cut);
