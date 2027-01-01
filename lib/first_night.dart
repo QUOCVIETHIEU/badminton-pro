@@ -52,6 +52,9 @@ abstract class _Feed extends Match {
   /// Whether the button of [s] lights up as the one to press.
   bool wants(Shot s);
 
+  /// Whether the game has a use for [s] at all: other buttons are not shown.
+  bool uses(Shot s) => true;
+
   /// Draws on the mat, below the players and the net.
   void paintFloor(Arena on);
 

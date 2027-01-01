@@ -533,11 +533,9 @@ You won|Bạn trúng
 Hit the target|Đánh cầu trúng đích
 Land it in the ring|Đưa cầu vào vòng tròn
 Smash power|Đập cầu tốc độ
-Hit it on time|Đập đúng thời điểm
-Smash it|Đập cầu
+Smash into the gap|Đập vào chỗ trống
 Fastest|Nhanh nhất
-Missed the shuttle|Đánh hụt cầu
-Tap when the shuttle meets the lime line.|Chạm khi cầu rơi đến vạch xanh chanh.
+Winners|Ăn điểm
 Smash defence|Đỡ đập
 Return 18 smashes|Đỡ 18 cú đập
 A new storm tomorrow|Mai lại có cơn mưa đập mới
@@ -572,6 +570,7 @@ Taken|Đã nhận
 Next round|Chơi tiếp
 Your best|Kỷ lục
 New record!|Kỷ lục mới!
+New top speed!|Tốc độ kỷ lục mới!
 Round over|Kết thúc lượt
 You earned|Bạn nhận được
 Online play is coming soon. No money was taken.|Chế độ online sắp có. Bạn chưa bị trừ tiền.

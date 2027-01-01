@@ -11,7 +11,7 @@ class _DefendGame extends _MiniPage {
   State<_DefendGame> createState() => _DefendGameState();
 }
 
-class _DefendMatch extends _CourtRound {
+class _DefendMatch extends _CourtRound with _Force {
   _DefendMatch(super.owner, super.sound) {
     // The feet of the best bot; how fast it hits is set below.
     level = difficulties.length - 1;
@@ -22,15 +22,14 @@ class _DefendMatch extends _CourtRound {
   @override
   MiniGame get game => MiniGame.defence;
   static const waves = 3;
-  int get inWave => game.tries ~/ waves;
+  int get inWave => tries ~/ waves;
   int get wave => min(waves - 1, marks.length ~/ inWave);
 
   /// The first smash of a wave, which leaves time to breathe.
   bool get opening => !done && marks.length % inWave == 0;
 
   /// Seconds from the strike to the strings of the player, ever fewer.
-  double get _flightTime =>
-      .56 - .20 * min(1.0, marks.length / (game.tries - 1));
+  double get _flightTime => .56 - .20 * min(1.0, marks.length / (tries - 1));
 
   /// Seconds the shuttle takes up to the bot again.
   double get _liftTime => opening ? 1.15 : .72 - .06 * wave;
@@ -51,9 +50,11 @@ class _DefendMatch extends _CourtRound {
 
   final _dice = Random();
 
+  int choice = 0;
+
   /// The side of the next smash or of the one in the air, whether the
-  /// shoulders lie about it, and the side the player went to, 0 before that.
-  int way = 1, choice = 0;
+  /// shoulders lie about it.
+  int way = 1;
   bool fake = false, _late = false, _perfect = false;
 
   /// Returns in a row.
@@ -61,12 +62,21 @@ class _DefendMatch extends _CourtRound {
 
   /// The word on the last smash, and when things happened on [clock].
   String said = '';
-  double _said = -9, _struck = -9, _returned = -9, _landed = -9;
+  double _said = -9, _returned = -9;
   P _spot = const P(0, 0);
 
   bool get _lifted => live && receiver == cpu;
   bool get _smashed => live && receiver == me;
-  bool get last => marks.length == game.tries - 1;
+  bool get last => marks.length == tries - 1;
+
+  @override
+  bool get rushing => _smashed;
+  @override
+  double get burstAt => _returned;
+  @override
+  P get burstSpot => _spot;
+  @override
+  bool get burstBig => _perfect;
 
   /// Whether a press counts: from the turn of the shoulders to the contact.
   bool get open =>
@@ -76,19 +86,18 @@ class _DefendMatch extends _CourtRound {
   /// Whether that word still shows.
   bool get speaks => clock - _said < (opening ? .55 : .72);
 
-  /// A perfect return stops the picture for a blink; the last smash hangs in
-  /// the air before it comes down at full power.
+  /// The last smash hangs in the air before it comes down at full power.
   @override
   double get pace {
-    if (_perfect && clock - _returned < .016) return .16;
     if (!hangs) return 1;
     return _lifted
-        ? 1 - .66 * ease(.36, .28, remaining)
-        : .34 + .66 * ease(.0, .05, elapsed);
+        ? 1 - .5 * ease(.36, .24, remaining)
+        : .5 + .5 * ease(.0, .12, elapsed);
   }
 
+  @override
   bool get hangs =>
-      last && (_lifted && remaining < .36 || _smashed && elapsed < .05);
+      last && (_lifted && remaining < .36 || _smashed && elapsed < .12);
 
   @override
   bool get settles => marks.length % inWave == 0;
@@ -120,7 +129,7 @@ class _DefendMatch extends _CourtRound {
   @override
   bool wants(Shot s) => false;
 
-  void guard(int side) {
+  void touch(int side) {
     if (paused || !open) return;
     choice = side;
     final left = standingTime - elapsed;
@@ -220,7 +229,6 @@ class _DefendMatch extends _CourtRound {
         (ball.x + (way * _side - ball.x) / share).clamp(-2.45, 2.45),
         end,
       );
-      _struck = clock;
     } else {
       _spot = ball;
       if (returning) {
@@ -313,7 +321,6 @@ class _DefendMatch extends _CourtRound {
   void score() {
     if (_lastHitter == cpu) {
       _mark(0, choice == -way ? 'Wrong side' : 'Too late');
-      _landed = clock;
       sound((clip: CourtClip.sigh, volume: .5));
     }
     ball = flight!.to;
@@ -444,116 +451,11 @@ class _DefendMatch extends _CourtRound {
   );
 
   @override
-  Widget slot(int i) {
-    final played = i < marks.length, now = i == marks.length;
-    return Container(
-      height: 15,
-      decoration: ShapeDecoration(
-        shape: _Lean(
-          slope: .3,
-          side: BorderSide(
-            color: now ? lime : const Color(0x669fb6d8),
-            width: now ? 1.8 : 1,
-          ),
-        ),
-        color: played
-            ? _MiniRound._markColor(const [0.0, .7, 1.0][marks[i]])
-            : const Color(0x66060d18),
-      ),
-    );
-  }
+  Widget slot(int i) => _forceSlot(marks, i);
 }
 
-/// The force of it all, over the court: streaks of air round a smash, the
-/// flash where it is struck and the burst where it is returned.
-class _StormPainter extends CustomPainter {
-  _StormPainter(this.g, Listenable frames) : super(repaint: frames);
-  final _DefendMatch g;
-  static const fire = Color(0xffff7a2e);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final view = g.crowd.venue.event;
-    final camera = CourtCamera(
-      size.width,
-      size.height,
-      distance: view.distance,
-      pitch: view.pitch,
-    );
-    Offset at(P p) {
-      final q = camera.project(p);
-      return Offset(q.x, q.y);
-    }
-
-    void star(Offset o, double r, int points, double turn, Color color) {
-      final path = Path();
-      for (var i = 0; i < points * 2; i++) {
-        final p =
-            o +
-            Offset.fromDirection(
-              turn + i * pi / points,
-              i.isEven ? r * (i % 4 == 0 ? 1 : .72) : r * .26,
-            );
-        i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(path..close(), Paint()..color = color);
-    }
-
-    final u = camera.scale(const P(0, 0));
-    if (g._smashed) {
-      // Air torn from the edges of the screen towards the shuttle.
-      final k = (1 - g.elapsed / g._flightTime).clamp(0.0, 1.0);
-      final aim = at(g.ball), reach = size.longestSide * .62;
-      final dice = Random(g.marks.length * 97 + (g.elapsed * 28).floor());
-      final paint = Paint()
-        ..color = Color.lerp(
-          white,
-          fire,
-          .3 + .3 * g.wave,
-        )!.withAlpha((k * (70 + 25 * g.wave)).round());
-      for (var i = 0; i < 26; i++) {
-        final way = Offset.fromDirection((i + dice.nextDouble()) * pi / 13);
-        final side = Offset(-way.dy, way.dx) * (2 + 4 * dice.nextDouble());
-        final inner = reach * (.46 + .22 * dice.nextDouble());
-        canvas.drawPath(
-          Path()..addPolygon([
-            aim + way * inner,
-            aim + way * reach * 1.7 + side * 2,
-            aim + way * reach * 1.7 - side * 2,
-          ], true),
-          paint,
-        );
-      }
-      final f = g.elapsed / .13;
-      if (f < 1) {
-        final fade = (255 * (1 - f)).round();
-        final o = at(g.flight!.from), r = u * (.55 + .5 * f);
-        star(o, r, 9, .3, fire.withAlpha(fade));
-        star(o, r * .55, 9, .3, const Color(0xfffff0b8).withAlpha(fade));
-      }
-    }
-    final since = (g.clock - g._returned) / (g._perfect ? .30 : .20);
-    if (since >= 0 && since < 1 && g._lifted) {
-      final o = at(g._spot), fade = (255 * (1 - since * since)).round();
-      final color = g._perfect ? lime : _gold;
-      final r = u * (g._perfect ? 1.0 : .5) * (.5 + .7 * since);
-      if (g._perfect) {
-        canvas.drawCircle(
-          o,
-          r * 1.35,
-          _rim(white.withAlpha(fade), u * .09 * (1 - since) + .5),
-        );
-      }
-      star(o, r, 11, .1, color.withAlpha(fade));
-      star(o, r * .5, 11, .1, white.withAlpha(fade));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StormPainter old) => old.g != g;
-}
-
-class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch> {
+class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch>
+    with _ForceState {
   @override
   String get title => 'Smash defence';
   @override
@@ -584,31 +486,13 @@ class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch> {
   @override
   bool get wordNear => true;
 
-  /// Every smash shakes the hall, a perfect return more.
-  @override
-  Offset get jolt {
-    var x = 0.0, y = 0.0;
-    for (final (at, force) in [
-      (g._struck, 3.0 + 1.5 * g.wave),
-      (g._returned, g._perfect ? 8.0 : 2.5),
-      (g._landed, 4.0),
-    ]) {
-      final t = g.clock - at;
-      if (t < 0 || t > .3) continue;
-      final k = force * exp(-t * 15);
-      x += k * sin(t * 95);
-      y += k * cos(t * 80);
-    }
-    return Offset(x, y);
-  }
-
   @override
   Widget get facts => Column(
     crossAxisAlignment: CrossAxisAlignment.end,
     mainAxisSize: MainAxisSize.min,
     children: [
       for (final (label, value) in [
-        ('Returned', '${g.marks.where((m) => m > 0).length} / ${g.game.tries}'),
+        ('Returned', '${g.marks.where((m) => m > 0).length} / ${g.tries}'),
         ('Perfect', '${g.marks.where((m) => m > 1).length}'),
         ('Longest streak', '${_longest()}'),
       ])
@@ -633,35 +517,6 @@ class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch> {
     return best;
   }
 
-  /// The hall goes dark while the last smash hangs in the air.
-  @override
-  Widget get veil => IgnorePointer(
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        AnimatedOpacity(
-          opacity: g.hangs ? 1 : 0,
-          duration: const Duration(milliseconds: 140),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, -.25),
-                radius: .95,
-                colors: [
-                  Color(0x00020811),
-                  Color(0x33020811),
-                  Color(0xd9020811),
-                ],
-                stops: [0, .42, 1],
-              ),
-            ),
-          ),
-        ),
-        RepaintBoundary(child: CustomPaint(painter: _StormPainter(g, frames))),
-      ],
-    ),
-  );
-
   @override
   Widget controls(double scale) => LayoutBuilder(
     builder: (context, box) {
@@ -681,7 +536,7 @@ class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch> {
             name: name,
             diameter: d,
             hitPadding: base * .12,
-            action: () => g.guard(side),
+            action: () => g.touch(side),
             selected: g.choice == side,
             hint: g.open,
           ),
@@ -692,13 +547,13 @@ class _DefendGameState extends _CourtRoundState<_DefendGame, _DefendMatch> {
       return Stack(
         clipBehavior: Clip.none,
         children: [
-          // Either half of the screen is the button: eyes stay on the bot.
+          // Either half of the screen is the button: the eyes stay on play.
           Positioned.fill(
             top: small + 12,
             child: Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) =>
-                  g.guard(e.localPosition.dx < box.maxWidth / 2 ? -1 : 1),
+                  g.touch(e.localPosition.dx < box.maxWidth / 2 ? -1 : 1),
             ),
           ),
           pad(-1),

@@ -82,19 +82,38 @@ void main() {
 
   test('the best round of the day pays, a better one the rest', () async {
     const g = MiniGame.smash;
-    for (final (score, today) in [(9, 9), (6, 9), (20, 20), (20, 20)]) {
+    for (final (score, today) in [(9, 9), (6, 9), (20, 20), (24, 24)]) {
       final money = s.money, before = s.paidToday(g);
       await s.finishRound(g, score);
       await reload();
       expect((s.bestToday(g), s.bestEver(g)), (today, today));
-      expect(s.paidToday(g), g.prize * today ~/ g.perfect);
+      // More points than the prize takes are a record and nothing more.
+      expect(s.paidToday(g), today < g.perfect ? 2 : g.prize);
       expect(s.money, money + s.paidToday(g) - before);
     }
     expect(s.paidToday(g), g.prize);
     expect(s.paidToday(MiniGame.gear), 0);
     now = DateTime(2026, 12, 29, 9);
     await reload();
-    expect((s.paidToday(g), s.bestToday(g), s.bestEver(g)), (0, 0, 20));
+    expect((s.paidToday(g), s.bestToday(g), s.bestEver(g)), (0, 0, 24));
+  });
+
+  test('the fastest smash is kept apart from the points', () async {
+    const g = MiniGame.smash;
+    expect(s.topSpeed, 0);
+    for (final (score, speed, best, top) in [
+      (9, 401, 9, 401),
+      (12, 390, 12, 401),
+      (3, 433, 12, 433),
+      (12, 433, 12, 433),
+    ]) {
+      await s.finishRound(g, score, speed: speed);
+      await reload();
+      expect((s.bestEver(g), s.topSpeed), (best, top));
+    }
+    await s.finishRound(g, 24);
+    await reload(await store.restart(s.id));
+    expect((s.bestEver(g), s.topSpeed), (24, 433));
   });
 
   test('gear pairs has one round a day and pays each pair once', () async {

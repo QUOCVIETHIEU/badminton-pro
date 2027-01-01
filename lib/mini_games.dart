@@ -119,7 +119,7 @@ class _MiniGames extends StatelessWidget {
         'Land it in the ring',
         _TargetGame(menu),
       ),
-      MiniGame.smash => ('Smash power', 'Hit it on time', _SmashGame(menu)),
+      MiniGame.smash => ('Smash power', 'Smash into the gap', _SmashGame(menu)),
       MiniGame.defence => (
         'Smash defence',
         'Return 18 smashes',
@@ -132,7 +132,7 @@ class _MiniGames extends StatelessWidget {
       ),
     };
     // Smash power pays its best round; the others are open once a day.
-    final court = g.tries > 0, once = g != MiniGame.smash;
+    final court = g != MiniGame.gear, once = g != MiniGame.smash;
     final left = switch (g) {
       MiniGame.target =>
         (s.triesLeft(g) == 0 && s.triesOpen(g) ? g.tries : s.triesLeft(g)) *
@@ -150,13 +150,16 @@ class _MiniGames extends StatelessWidget {
       about: about,
       left: left > 0 ? left : null,
       shut: once && left == 0,
+      speed: s.topSpeed,
       onTap: () async {
         if (menu.busy || once && left == 0) return;
         if (!court) {
           _openMini(context, page);
           return;
         }
-        if (s.triesLeft(g) == 0) await menu.change(() => s.renewTries(g));
+        if (once && s.triesLeft(g) == 0) {
+          await menu.change(() => s.renewTries(g));
+        }
         if (!context.mounted || menu.error != null) return;
         // Played on the court itself, not in a dialog.
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -200,19 +203,14 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
   Color get color;
   int get score;
 
-  /// Whether the round is the only one of the day.
-  bool get once => false;
-
-  /// The heading of the end page, and a point as it is written there.
+  /// The heading of the end page, unless the game has its own.
   String get ending => record ? 'New record!' : 'Round over';
-  String points(int n) => game.perfect == game.prize ? usd(n) : '$n';
 
   /// Clears the board for a new round.
   void begin();
 
   final sounds = CourtAudio();
-  bool over = false, record = false, saving = false;
-  int pay = 0;
+  bool over = false, record = false;
 
   Season get season => widget.menu.current!;
 
@@ -225,22 +223,20 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
 
   Future<void> finish() async {
     if (over) return;
-    final s = season, won = score;
+    final won = score;
     setState(() {
-      over = saving = true;
-      pay = once ? won : s.roundPay(game, won);
+      over = true;
       record = won > bestBefore;
     });
     if (record) play(CourtClip.applause);
     await widget.menu.change(() => save(won));
-    if (mounted) setState(() => saving = false);
   }
 
   /// The best round before this one.
-  int get bestBefore => season.bestEver(game);
+  int get bestBefore;
 
   /// Writes down a round of [won] points and pays for it.
-  Future<void> save(int won) => season.finishRound(game, won);
+  Future<void> save(int won);
 
   Widget shell(List<Widget> stage) {
     final tone = _Tone.of(color);
@@ -335,75 +331,47 @@ mixin _MiniRound<T extends _MiniPage> on State<T> {
     ),
   );
 
-  Widget _result(_Tone tone) {
-    final s = season;
-    void close() => Navigator.pop(context);
-    Widget fact(String label, String value, [Color color = white]) => Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 10,
-      children: [
-        _T(label, style: _sport(13, _ice)),
-        Text(value, style: _sport(24, color)),
-      ],
-    );
-    final rest = game.prize - s.paidToday(game) - (saving ? pay : 0);
-    return ColoredBox(
-      color: const Color(0xb3050b14),
-      child: Center(
-        child: _RoundEnd(
-          tone: tone,
-          tag: title,
-          icon: icon,
-          title: ending,
-          record: record,
-          note: once
-              ? _tr('A new round tomorrow')
-              : rest > 0
-              ? _tr(
-                  'Beat today\'s best to earn up to {n} more',
-                ).replaceFirst('{n}', usd(rest))
-              : _tr('Today\'s prize is all yours. Play for fun!'),
-          result: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                once && score > 0 ? '+${points(score)}' : points(score),
-                style: _sport(
-                  66,
-                  score == 0 ? _muted : (once ? lime : white),
-                ).copyWith(height: 1.1),
-              ),
-              Text(' / ${points(game.perfect)}', style: _sport(22, _muted)),
-            ],
-          ),
-          side: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (!once)
-                pay > 0
-                    ? fact('You earned', '+${usd(pay)}', lime)
-                    : fact('Best today', points(max(score, s.bestToday(game)))),
-              fact('Your best', points(max(score, s.bestEver(game)))),
-            ],
-          ),
-          onClose: close,
-          onAgain: once
-              ? null
-              : () {
-                  if (saving) return;
-                  setState(() {
-                    over = false;
-                    begin();
-                  });
-                },
+  Widget _result(_Tone tone) => ColoredBox(
+    color: const Color(0xb3050b14),
+    child: Center(
+      child: _RoundEnd(
+        tone: tone,
+        tag: title,
+        icon: icon,
+        title: ending,
+        record: record,
+        note: _tr('A new round tomorrow'),
+        result: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              score > 0 ? '+${usd(score)}' : usd(0),
+              style: _sport(
+                66,
+                score == 0 ? _muted : lime,
+              ).copyWith(height: 1.1),
+            ),
+            Text(' / ${usd(game.perfect)}', style: _sport(22, _muted)),
+          ],
         ),
+        side: _fact('Your best', usd(max(score, season.bestEver(game)))),
+        onClose: () => Navigator.pop(context),
       ),
-    );
-  }
+    ),
+  );
 }
+
+/// One of the facts beside the result of a round.
+Widget _fact(String label, String value, [Color color = white]) => Row(
+  mainAxisSize: MainAxisSize.min,
+  spacing: 10,
+  children: [
+    _T(label, style: _sport(13, _ice)),
+    Text(value, style: _sport(20, color)),
+  ],
+);
 
 /// How a round of a mini game ended, in a frame of its own: what it brought
 /// on the left, the facts on the right, and the ways on.

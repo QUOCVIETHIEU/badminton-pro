@@ -1,343 +1,5 @@
 part of 'main.dart';
 
-/// Smash power: five shuttles fall to the racket, each faster than the one
-/// before. The nearer to the right moment the smash, the harder it goes.
-class _SmashGame extends _MiniPage {
-  const _SmashGame(super.menu);
-  @override
-  State<_SmashGame> createState() => _SmashGameState();
-}
-
-class _Drop extends ChangeNotifier {
-  /// Seconds since the shuttle began to fall, or since it was hit.
-  double t = -1;
-
-  /// Seconds from the top to the bottom.
-  double fall = 1.3;
-
-  /// The speed of the smash in km/h, 0 after a miss; null while it falls.
-  int? speed;
-
-  /// Where a hit one left from.
-  double from = 0;
-  double get y => (t / fall).clamp(0.0, 1.0);
-  void moved() => notifyListeners();
-}
-
-class _SmashGameState extends State<_SmashGame>
-    with SingleTickerProviderStateMixin, _MiniRound {
-  static const smashes = 5;
-
-  /// Where along the fall the racket meets the shuttle.
-  static const sweet = .60;
-
-  /// The player's own racket, as large as it is shown.
-  static const held = Size(270, 270);
-  static _ProductMesh racket(Finish finish) =>
-      // As the hall behind it: no light of its own.
-      _ProductMesh('Racket', finish, const Color(0xff3a171d));
-  final drop = _Drop(), dice = Random();
-  final marks = <int>[];
-  late final Ticker ticker;
-  Duration last = Duration.zero;
-  int top = 0;
-
-  @override
-  MiniGame get game => MiniGame.smash;
-  @override
-  String get title => 'Smash power';
-  @override
-  IconData get icon => Icons.speed_rounded;
-  @override
-  Color get color => const Color(0xffe0482f);
-  @override
-  int get score => marks.fold(0, (a, b) => a + b);
-
-  @override
-  void initState() {
-    super.initState();
-    ready();
-    ticker = createTicker(_tick);
-    begin();
-  }
-
-  @override
-  void dispose() {
-    ticker.dispose();
-    drop.dispose();
-    sounds.dispose();
-    super.dispose();
-  }
-
-  @override
-  void begin() {
-    marks.clear();
-    top = 0;
-    _next();
-    last = Duration.zero;
-    if (!ticker.isActive) ticker.start();
-  }
-
-  void _next() => drop
-    ..speed = null
-    ..fall = 1.35 - .13 * marks.length
-    // It never comes at the same moment.
-    ..t = -.7 - dice.nextDouble() * .9;
-
-  void _tick(Duration now) {
-    final dt = min(.05, (now - last).inMicroseconds / 1e6);
-    last = now;
-    drop.t += dt;
-    if (drop.speed == null) {
-      if (drop.t >= drop.fall) _strike(missed: true);
-    } else if (drop.t >= 1.1) {
-      if (marks.length == smashes) {
-        ticker.stop();
-        finish();
-      } else {
-        setState(_next);
-      }
-    }
-    drop.moved();
-  }
-
-  void _strike({bool missed = false}) {
-    if (over || drop.speed != null || drop.t < 0) return;
-    final late = (drop.t - drop.fall * sweet).abs();
-    final mark = missed
-        ? 0
-        : late < .032
-        ? 4
-        : late < .065
-        ? 3
-        : late < .11
-        ? 2
-        : late < .17
-        ? 1
-        : 0;
-    if (mark == 0) {
-      play(CourtClip.floor);
-    } else {
-      play(mark > 2 ? CourtClip.smash : CourtClip.halfSmash);
-      mark > 2 ? HapticFeedback.heavyImpact() : HapticFeedback.lightImpact();
-    }
-    setState(() {
-      marks.add(mark);
-      drop
-        ..from = drop.y
-        ..speed = mark == 0 ? 0 : (426 - late * 1350).round()
-        ..t = 0;
-      top = max(top, drop.speed!);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => shell([
-    GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _strike(),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final hit = _SmashPainter.spot(box.biggest, sweet);
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(
-                child: CustomPaint(
-                  painter: _Baked(
-                    _SmashPainter(drop, back: true),
-                    spill: 0,
-                    most: 2,
-                  ),
-                ),
-              ),
-              // The player's own racket, its face at the right spot.
-              Positioned(
-                left: hit.dx - 202,
-                top: hit.dy - 74,
-                width: held.width,
-                height: held.height,
-                child: AnimatedBuilder(
-                  animation: drop,
-                  builder: (_, child) {
-                    final k = drop.speed == null || drop.speed == 0
-                        ? 0.0
-                        : sin(min(1.0, drop.t / .28) * pi);
-                    return Transform.rotate(
-                      angle: .62 * k,
-                      alignment: const Alignment(-.8, .8),
-                      child: child,
-                    );
-                  },
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: racket(_outfit(season)['Racket']!),
-                    ),
-                  ),
-                ),
-              ),
-              RepaintBoundary(
-                child: CustomPaint(painter: _SmashPainter(drop, back: false)),
-              ),
-            ],
-          );
-        },
-      ),
-    ),
-    if (!over) ...[
-      board(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            slots(marks, smashes, 4),
-            if (top > 0)
-              Row(
-                spacing: 8,
-                children: [
-                  _T('Fastest', style: _sport(12, _muted)),
-                  Text('$top km/h', style: _sport(18, _gold)),
-                ],
-              ),
-          ],
-        ),
-      ),
-      if (marks.isEmpty) hint('Tap when the shuttle meets the lime line.'),
-      if (drop.speed case final int speed)
-        Positioned(
-          right: 40,
-          top: 96,
-          child: _verdict(
-            speed == 0 ? _tr('Missed the shuttle') : '$speed km/h',
-            marks.last / 4,
-            marks.length,
-          ),
-        ),
-      Positioned(
-        right: 26,
-        bottom: 24,
-        width: 200,
-        height: 56,
-        child: _ConfirmButton(
-          label: 'Smash it',
-          icon: Icons.bolt_rounded,
-          arrow: false,
-          color: lime,
-          text: navy,
-          onTap: _strike,
-        ),
-      ),
-    ],
-  ]);
-}
-
-class _SmashPainter extends CustomPainter {
-  _SmashPainter(this.drop, {required this.back}) : super(repaint: drop);
-  final _Drop drop;
-
-  /// The hall behind the racket, or the shuttle before it.
-  final bool back;
-
-  static Offset spot(Size size, double y) =>
-      Offset(size.width * .52, -10 + (size.height + 10) * y);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final hit = spot(size, _SmashGameState.sweet);
-    if (back) {
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), const [
-            Color(0xff1c0f1d),
-            Color(0xff471a1c),
-          ]),
-      );
-      // Blades of light that lean the way the smash goes.
-      for (final (x, wide, alpha) in [
-        (.30, .10, 12), (.46, .16, 18), (.70, .07, 12), //
-      ]) {
-        canvas.drawPath(
-          Path()..addPolygon([
-            Offset(w * x + h * .3, 0),
-            Offset(w * (x + wide) + h * .3, 0),
-            Offset(w * (x + wide) - h * .3, h),
-            Offset(w * x - h * .3, h),
-          ], true),
-          Paint()..color = white.withAlpha(alpha),
-        );
-      }
-      return;
-    }
-    // The right height, broken where the shuttle comes through.
-    for (final side in [-1.0, 1.0]) {
-      canvas.drawPath(
-        Path()..addPolygon([
-          hit + Offset(side * 26, -2),
-          hit + Offset(side * 96, -2),
-          hit + Offset(side * 90, 2),
-          hit + Offset(side * 26, 2),
-        ], true),
-        Paint()..color = lime,
-      );
-    }
-    final speed = drop.speed;
-    const u = 13.0;
-    if (speed == null) {
-      if (drop.t < 0) return;
-      final at = spot(size, drop.y);
-      for (var i = 5; i > 0; i--) {
-        canvas.drawLine(
-          at - Offset(0, 16.0 + i * 9),
-          at - Offset(0, 7.0 + i * 9),
-          Paint()
-            ..color = white.withAlpha(90 - i * 15)
-            ..strokeWidth = 9 - i * 1.2,
-        );
-      }
-      _drawShuttle(canvas, at, pi / 2, u);
-      return;
-    }
-    if (speed == 0) {
-      // Past the racket, down to the floor.
-      final y = min(1.1, drop.from + drop.t * .9);
-      _drawShuttle(canvas, spot(size, y), pi / 2, u);
-      return;
-    }
-    final from = spot(size, drop.from), k = drop.t / .24;
-    if (k < 1) {
-      final to = from + Offset(w * .55 * k, h * .5 * k);
-      canvas.drawPath(
-        Path()..addPolygon([
-          from,
-          to + const Offset(6, -8),
-          to + const Offset(-6, 8),
-        ], true),
-        Paint()..color = const Color(0xb3ffb27a),
-      );
-      _drawShuttle(canvas, to, .75, u);
-    }
-    // Chips of light at the strings.
-    final burst = (drop.t / .3).clamp(0.0, 1.0);
-    if (burst < 1) {
-      for (var i = 0; i < 10; i++) {
-        final way = Offset.fromDirection(i * pi / 5 + .2, 14 + 44 * burst);
-        canvas.drawLine(
-          from + way,
-          from + way * 1.3,
-          Paint()
-            ..color = lime.withAlpha((230 * (1 - burst)).round())
-            ..strokeWidth = 3,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SmashPainter old) => old.drop != drop;
-}
-
 /// Gear pairs: twelve cards, shown for a moment, turned over, and a few of
 /// them moved about. One round a day.
 class _PairsGame extends _MiniPage {
@@ -346,7 +8,8 @@ class _PairsGame extends _MiniPage {
   State<_PairsGame> createState() => _PairsGameState();
 }
 
-class _PairsGameState extends State<_PairsGame> with _MiniRound {
+class _PairsGameState extends State<_PairsGame>
+    with SingleTickerProviderStateMixin, _MiniRound {
   final dice = Random();
 
   /// The gear on each card, as category and finish.
@@ -381,7 +44,12 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
 
   /// While the cards are shown, or two that differ lie open.
   bool wait = true;
-  Timer? timer, countdown;
+  Timer? timer;
+
+  /// Runs as long as the cards are on the table, also while none moves: a
+  /// phone slows down when it has nothing to draw, and a card turned just
+  /// then would get only half its frames.
+  late final Ticker clock = createTicker(_count);
 
   /// The clock of the phone at the end of the round. It is set before the
   /// cards are turned down and runs on while the app is away, so there is no
@@ -401,8 +69,6 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
   @override
   int get score => found.length ~/ 2;
 
-  @override
-  bool get once => true;
   @override
   int get bestBefore => before;
   @override
@@ -428,7 +94,7 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
   @override
   void dispose() {
     timer?.cancel();
-    countdown?.cancel();
+    clock.dispose();
     // Leaving ends the round with what it has brought so far.
     if (day case final day? when !over) {
       _settle();
@@ -463,6 +129,8 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     turns.clear();
     wait = true;
     place = [for (var i = 0; i < cards.length; i++) i];
+    end = null;
+    if (!clock.isActive) clock.start();
   }
 
   /// The size of the gear on a card, and the cards whose gear is drawn.
@@ -482,6 +150,13 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
       _GearCard.mesh(category, finish).paint(Canvas(recorder), inside!);
       recorder.endRecording().dispose();
     }
+    final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
+    for (final found in [false, true]) {
+      _GearCard.front(
+        found,
+      ).paint(canvas, _GearCard.inset.inflateSize(inside!));
+    }
+    recorder.endRecording().dispose();
   }
 
   Future<void> _start() async {
@@ -501,7 +176,6 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     end = Rewards.clock().add(
       _deal + _show + _down + _slide * swaps + const Duration(seconds: limit),
     );
-    countdown = Timer.periodic(const Duration(milliseconds: 100), _count);
     timer = Timer(_deal, _reveal);
   }
 
@@ -547,7 +221,8 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
     }
   }
 
-  void _count(Timer _) {
+  void _count(Duration _) {
+    if (end == null) return;
     final before = left.value.ceil();
     left.value = (end!.difference(Rewards.clock()).inMilliseconds / 1000).clamp(
       0.0,
@@ -571,7 +246,8 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
 
   void _lose() {
     timer?.cancel();
-    countdown?.cancel();
+    end = null;
+    clock.stop();
     HapticFeedback.heavyImpact();
     play(CourtClip.sigh);
     _settle();
@@ -598,22 +274,19 @@ class _PairsGameState extends State<_PairsGame> with _MiniRound {
         menu.change(() => season.payGear(day!, score));
       }
       if (done) {
-        countdown?.cancel();
-        timer = Timer(const Duration(milliseconds: 600), finish);
+        end = null;
+        timer = Timer(const Duration(milliseconds: 600), () {
+          clock.stop();
+          finish();
+        });
       }
     });
   }
 
   @override
   Widget build(BuildContext context) => shell([
-    const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xff150d2b), Color(0xff2a1552)],
-        ),
-      ),
+    const RepaintBoundary(
+      child: CustomPaint(painter: _Baked(_TablePainter(), spill: 0, most: 2)),
     ),
     Positioned(
       left: 192,
@@ -983,6 +656,23 @@ class _StartCardPainter extends CustomPainter {
   bool shouldRepaint(_StartCardPainter old) => false;
 }
 
+/// The dark table under the cards.
+class _TablePainter extends CustomPainter {
+  const _TablePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = Offset.zero & size;
+    canvas.drawRect(
+      all,
+      _down(all, const [Color(0xff150d2b), Color(0xff2a1552)]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TablePainter old) => false;
+}
+
 /// A card that turns over on its upright axis.
 class _GearCard extends StatelessWidget {
   const _GearCard({
@@ -996,7 +686,8 @@ class _GearCard extends StatelessWidget {
   final VoidCallback onTap;
 
   /// The room between the edge of the card and its gear.
-  static const edge = 9.0;
+  static const edge = 9.0, inset = EdgeInsets.all(edge);
+  static _Baked front(bool found) => _Baked(_CardFace(found), key: found);
   static _ProductMesh mesh(String category, Finish finish) =>
       _ProductMesh(category, finish, const Color(0xff5f78b5));
 
@@ -1005,9 +696,9 @@ class _GearCard extends StatelessWidget {
     final (category, finish) = gear;
     final face = RepaintBoundary(
       child: CustomPaint(
-        painter: _Baked(_CardFace(found), key: found),
+        painter: front(found),
         child: Padding(
-          padding: const EdgeInsets.all(edge),
+          padding: inset,
           child: CustomPaint(
             size: Size.infinite,
             painter: mesh(category, finish),

@@ -289,9 +289,8 @@ class _AheadState extends State<_Ahead> {
     final still = ModalRoute.isCurrentOf(context) ?? true;
     timer?.cancel();
     if (s == null) return;
-    final racket = _outfit(s)['Racket'];
-    if (drawn != (screen, racket)) {
-      drawn = (screen, racket);
+    if (drawn != screen) {
+      drawn = screen;
       left = [
         () => _drawPage(
           (c) => _fitCase(c, _GiftCaseState.height, _GiftCase(widget.menu)),
@@ -299,14 +298,6 @@ class _AheadState extends State<_Ahead> {
         () => _drawPage(
           (c) => _fitCase(c, _MiniGames.height, _MiniGames(widget.menu)),
         ),
-        if (racket != null)
-          () {
-            final recorder = ui.PictureRecorder();
-            _SmashGameState.racket(
-              racket,
-            ).paint(Canvas(recorder), _SmashGameState.held);
-            recorder.endRecording().dispose();
-          },
       ];
     }
     if (still && left.isNotEmpty) _wait();

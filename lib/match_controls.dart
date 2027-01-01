@@ -736,6 +736,7 @@ class MatchControls extends StatelessWidget {
       final drinkHeight = max(44.0, 40 * hudScale);
       final drinkTop = panelHeight + 16 * hudScale;
       final serving = g.phase == Phase.ready && g.server == g.me;
+      bool uses(Shot s) => g is! _Feed || g.uses(s);
       final nearTurn =
           g.doubles &&
           g.live &&
@@ -977,14 +978,15 @@ class MatchControls extends StatelessWidget {
               selected: g.aim == 1,
             ),
             // Serve prompts occupy the same slots as drop and clear.
-            if (!serving)
+            if (!serving && uses(Shot.drop))
               stroke(
                 Shot.drop,
                 g.driveQueued ? _Glyph.drive : _Glyph.drop,
                 lowerPitch,
                 0,
               ),
-            if (!serving) stroke(Shot.clear, _Glyph.clear, 0, 0),
+            if (!serving && uses(Shot.clear))
+              stroke(Shot.clear, _Glyph.clear, 0, 0),
             if (serving && g is _QuickMatch)
               Positioned(
                 right: 0,

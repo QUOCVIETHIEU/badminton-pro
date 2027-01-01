@@ -12,7 +12,8 @@ abstract class _CourtRound extends _Feed {
   final String day;
   late final List<int> marks;
 
-  bool get done => marks.length == game.tries;
+  int get tries => game.tries;
+  bool get done => marks.length == tries;
   int get total => Rewards.worthOf(game, marks);
 
   /// Whether the marks so far are written down now, or a little later with
@@ -24,7 +25,7 @@ abstract class _CourtRound extends _Feed {
 
   /// One try, with what it brought.
   Widget slot(int i);
-  List<Widget> get slots => [for (var i = 0; i < game.tries; i++) slot(i)];
+  List<Widget> get slots => [for (var i = 0; i < tries; i++) slot(i)];
 
   /// Called on the way out. A shuttle already struck counts: leaving is no
   /// second try.
@@ -70,10 +71,16 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
   /// Whether it stands at the near end instead of over the far one.
   bool get wordNear => false;
 
-  /// How far the picture is thrown by a hard strike.
-  Offset get jolt => Offset.zero;
+  /// What the round brought, whether it is the best ever, and how to play
+  /// the next one; null for a game that is open once a day.
+  Widget get result => Text(
+    g.total > 0 ? '+${usd(g.total)}' : usd(0),
+    style: _sport(66, g.total > 0 ? lime : _muted).copyWith(height: 1.1),
+  );
+  bool get best => false;
+  VoidCallback? get onAgain => null;
 
-  /// What the round brought, beside the money at its end.
+  /// More about it, beside that.
   Widget get facts => SizedBox(
     height: 44,
     child: FittedBox(child: Row(children: g.slots)),
@@ -165,7 +172,7 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
     if (g.marks.length > played) {
       if (g.settles) _pay();
       if (_Prefs.haptics) {
-        g.marks.last > 0
+        g.marks.last > 0 && g is! _Force
             ? HapticFeedback.heavyImpact()
             : HapticFeedback.lightImpact();
       }
@@ -186,13 +193,12 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
     tag: title,
     icon: icon,
     title: ending,
+    record: best,
     note: more,
-    result: Text(
-      g.total > 0 ? '+${usd(g.total)}' : usd(0),
-      style: _sport(66, g.total > 0 ? lime : _muted).copyWith(height: 1.1),
-    ),
+    result: result,
     side: facts,
     onClose: _leave,
+    onAgain: onAgain,
   );
 
   Widget _pauseCase() {
@@ -212,7 +218,7 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
               tag: title,
               icon: icon,
               title: 'Paused',
-              subtitle: '${g.marks.length} of ${g.game.tries} played',
+              subtitle: '${g.marks.length} of ${g.tries} played',
             ),
             const SizedBox(height: 18),
             Container(
@@ -270,13 +276,8 @@ abstract class _CourtRoundState<W extends _MiniPage, G extends _CourtRound>
             RepaintBoundary(
               child: CustomPaint(painter: Arena(g), isComplex: true),
             ),
-            AnimatedBuilder(
-              animation: frames,
-              builder: (_, child) =>
-                  Transform.translate(offset: jolt, child: child),
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _action, willChange: true),
-              ),
+            RepaintBoundary(
+              child: CustomPaint(painter: _action, willChange: true),
             ),
             if (veil case final veil? when !over) veil,
             // The match screen is English only, whatever the menus use.

@@ -1,7 +1,7 @@
 part of 'career_store.dart';
 
-/// The games of skill, each with the points of a perfect round and the
-/// [prize] in dollars for it. Those played on the court have a number of
+/// The games of skill, each with the points that bring the whole [prize], in
+/// dollars. Those played on the court have a number of
 /// [tries] a day, each paid by itself.
 enum MiniGame {
   target(9, 9, tries: 3),
@@ -213,14 +213,18 @@ extension Rewards on Season {
   int bestEver(MiniGame g) =>
       (gifts['best-${g.name}'] ?? const {})['score'] as int? ?? 0;
 
+  /// The fastest smash ever in Smash power, in km/h; 0 before the first.
+  int get topSpeed => (gifts['best-smash'] ?? const {})['speed'] as int? ?? 0;
+
   /// What a round of [g] with [score] points pays now.
   int roundPay(MiniGame g, int score) =>
-      max(0, g.prize * score ~/ g.perfect - paidToday(g));
+      max(0, min(g.prize, g.prize * score ~/ g.perfect) - paidToday(g));
 
-  /// Writes down a finished round and pays for it.
-  Future<void> finishRound(MiniGame g, int score) {
+  /// Writes down a finished round, with its fastest smash, and pays for it.
+  Future<void> finishRound(MiniGame g, int score, {int speed = 0}) {
     final pay = roundPay(g, score), paid = paidToday(g);
     final today = bestToday(g), ever = bestEver(g);
+    final fastest = topSpeed;
     return action('Mini game', (t) async {
       await _note(t, 'did-game');
       if (score > today) {
@@ -229,7 +233,12 @@ extension Rewards on Season {
           'paid': paid + pay,
         });
       }
-      if (score > ever) await _write(t, 'best-${g.name}', {'score': score});
+      if (score > ever || speed > fastest) {
+        await _write(t, 'best-${g.name}', {
+          'score': max(score, ever),
+          if (g == MiniGame.smash) 'speed': max(speed, fastest),
+        });
+      }
       if (pay > 0) await cash(t, pay, 'Mini game');
       return '$score/${g.perfect}  ·  +${usd(pay)}';
     });

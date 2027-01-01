@@ -93,9 +93,13 @@ class _MiniCard extends StatelessWidget {
     required this.about,
     required this.left,
     this.shut = false,
+    this.speed = 0,
     required this.onTap,
   });
   final MiniGame game;
+
+  /// The fastest smash so far, on the speed board; 0 before the first.
+  final int speed;
   final String title, about;
   final int? left;
   final bool shut;
@@ -156,7 +160,16 @@ class _MiniCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FractionallySizedBox(widthFactor: .68, child: name()),
-            FractionallySizedBox(widthFactor: .56, child: note),
+            FractionallySizedBox(
+              widthFactor: .56,
+              child: speed == 0
+                  ? note
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('$speed km/h', style: _sport(20, _gold)),
+                    ),
+            ),
             const Spacer(),
             chip,
           ],
