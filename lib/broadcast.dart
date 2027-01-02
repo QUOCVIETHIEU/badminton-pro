@@ -41,9 +41,12 @@ void _broadcast(
   final b = archive ?? (active ? s.draw : <String, dynamic>{});
   final rounds = <RowData>[...?(b['rounds'] as List?)?.cast<RowData>()];
   final groups = b['groups'] as List? ?? [];
-  final groupSize = e['format'] == 'KO'
-      ? e.numAt('draw')
-      : e.numAt('draw') ~/ 2;
+  final groupSize = Season.knockoutSize(e);
+  final width = groups.isEmpty
+      ? Season.groupWidth(e)
+      : (groups.first as List).length;
+  // Groups of three play one match a day, groups of four two.
+  final perDay = width == 3 ? 1 : 2;
   final current = rounds.length;
   // Preserve unstructured scores from saves created before per-round capture.
   final legacyCount = max(
@@ -53,7 +56,9 @@ void _broadcast(
   );
   if (b.isEmpty && e['format'] != 'KO') {
     for (int d = 1; d <= 3; d++) {
-      rounds.add(_pairs('Group', e.numAt('draw'), [], day: d));
+      rounds.add(
+        _pairs('Group', e.numAt('draw') ~/ width * 2 * perDay, [], day: d),
+      );
     }
   }
   if (active && b['stage'] == 'Group' && groups.isEmpty) {
@@ -68,16 +73,21 @@ void _broadcast(
     );
   }
   if (groups.isNotEmpty) {
-    for (int d = b['groupGames']; d < 3; d++) {
+    final done = rounds.where((r) => r['stage'] == 'Group').length;
+    for (int d = done; d < 3; d++) {
       final rest = [1, 2, 3]..remove(d + 1);
       rounds.add(
-        _pairs('Group', groups.length * 4, [
-          for (final g in groups) ...[
-            g[0],
-            g[d + 1],
-            g[rest.first],
-            g[rest.last],
-          ],
+        _pairs('Group', groups.length * 2 * perDay, [
+          for (final g in groups)
+            if (width == 3) ...[
+              g[d < 2 ? 0 : 1],
+              g[d < 2 ? d + 1 : 2],
+            ] else ...[
+              g[0],
+              g[d + 1],
+              g[rest.first],
+              g[rest.last],
+            ],
         ], day: d + 1),
       );
     }
@@ -147,6 +157,18 @@ void _broadcast(
                 ),
               ),
             ),
+            if (p['wild'] == true)
+              const Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: Text(
+                  'WC',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    color: _gold,
+                  ),
+                ),
+              ),
             if (p['rank'] != null && !p.str('id').startsWith('guest-'))
               Padding(
                 padding: const EdgeInsets.only(left: 4, right: 6),
@@ -369,8 +391,7 @@ void _broadcast(
 
   // One group: its standings in a card.
   Widget group(int i, List g) => Container(
-    width: 260,
-    margin: const EdgeInsets.only(right: 12),
+    width: 320,
     clipBehavior: Clip.antiAlias,
     decoration: ShapeDecoration(
       gradient: const LinearGradient(
@@ -426,7 +447,7 @@ void _broadcast(
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
-                      color: k < 2 ? lime : _muted,
+                      color: k < (width == 3 ? 1 : 2) ? lime : _muted,
                     ),
                   ),
                 ),
@@ -662,10 +683,27 @@ void _broadcast(
                         2 => SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                          // Groups of three are low: two stand in a column.
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 12,
                             children: [
-                              for (final (i, g) in groups.indexed) group(i, g),
+                              for (
+                                var i = 0;
+                                i < groups.length;
+                                i += 3 - perDay
+                              )
+                                Column(
+                                  spacing: 10,
+                                  children: [
+                                    for (
+                                      var k = i;
+                                      k < min(groups.length, i + 3 - perDay);
+                                      k++
+                                    )
+                                      group(k, groups[k]),
+                                  ],
+                                ),
                             ],
                           ),
                         ),
@@ -688,7 +726,7 @@ void _broadcast(
                               (w) => card(
                                 m,
                                 r['stage'] == 'Group'
-                                    ? 'Group ${String.fromCharCode(65 + j ~/ 2)}'
+                                    ? 'Group ${String.fromCharCode(65 + j ~/ perDay)}'
                                     : 'Match ${j + 1}',
                                 w,
                               ),

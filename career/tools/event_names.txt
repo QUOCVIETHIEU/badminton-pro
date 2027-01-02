@@ -93,9 +93,6 @@ Western Europe Open 300|Open 300 Tây Âu
 Africa Open 300|Open 300 châu Phi
 North America Open 300|Open 300 Bắc Mỹ
 Oceania Open 300|Open 300 châu Đại Dương
-Central Asia Open 300|Open 300 Trung Á
-Southern Europe Open 300|Open 300 Nam Âu
-Latin America Open 300|Open 300 Mỹ Latinh
 Northern Europe Masters 500|Masters 500 Bắc Âu
 Western Europe Masters 500|Masters 500 Tây Âu
 Africa Masters 500|Masters 500 châu Phi
@@ -104,16 +101,17 @@ Oceania Masters 500|Masters 500 châu Đại Dương
 Central Asia Masters 500|Masters 500 Trung Á
 Southern Europe Masters 500|Masters 500 Nam Âu
 Latin America Masters 500|Masters 500 Mỹ Latinh
+West Asia Masters 500|Masters 500 Tây Á
 Africa Masters 750|Masters 750 châu Phi
 North America Masters 750|Masters 750 Bắc Mỹ
 Oceania Masters 750|Masters 750 châu Đại Dương
 Central Asia Masters 750|Masters 750 Trung Á
 Southern Europe Masters 750|Masters 750 Nam Âu
-Latin America Masters 750|Masters 750 Mỹ Latinh
 Royal Classic 1000|Royal Classic 1000
 Pacific Masters 1000|Masters 1000 Thái Bình Dương
 Eastern Masters 1000|Masters 1000 phương Đông
 Grand Masters 1000|Grand Masters 1000
+Nordic Masters 1000|Masters 1000 Bắc Âu
 Tour Finals|Chung kết Pro Tour
 Asia Crown|Giải Vô địch châu Á
 Asia Games|Đại hội châu Á

@@ -160,12 +160,12 @@ tiers=[
 ('Lift300',9,12,95,'3332',85,120,1150,7000,32,16,8),
 ('Lift500',10,13,80,'4433',120,150,1500,9200,32,16,8),
 ('Lift750',11,14,48,'4443',160,210,2000,11000,32,0,0),
-('Crown',12,15,40,'5544',220,300,2800,12000,32,0,0),
-('Finals',16,16,16,'5544',0,200,3200,12000,8,0,0),
+('Crown',12,15,60,'5544',220,300,2800,13500,48,0,0),
+('Finals',16,16,16,'5544',0,200,3200,16000,8,0,0),
 ('Continental',13,17,40,'5554',30,200,3400,12000,32,0,0),
 ('Intercontinental',22,19,32,'6554',0,250,3600,12000,32,0,0),
-('World',15,20,64,'6555',0,250,4000,14500,64,0,0),
-('Games',17,21,16,'6655',0,0,5500,14500,32,0,0)]
+('World',15,20,64,'6555',0,250,4000,16500,48,0,0),
+('Games',17,21,16,'6655',0,0,5500,16500,32,0,0)]
 TIER={t[0]:n for n,t in enumerate(tiers)}
 events=[]; refs=[]
 VI={}
@@ -175,6 +175,8 @@ def named(en,vi):
 def add(kind,week,name,ref,zone='ALL',fmt='KO',period=1,offset=1,eid=None):
     order=TIER[kind]
     _,prefix,chapter,rank,gear,fee,travel,prize,pts,draw,qm,qw=tiers[order]
+    # Asia counts as a 1000 event, Europe as a 500 event, the rest as a 300 event.
+    if kind=='Continental': pts={'AS':13500,'EU':9200}.get(zone,7000)
     num=sum(e[1]==kind and e[6]==zone for e in events) if zone.startswith('N:') else sum(e[1]==kind and not e[6].startswith('N:') for e in events)
     eid=eid or f'T{prefix:02}-{num+1:02}'
     item=('RSKA'[(num+order)%4]+str(min(7,order//3+1))+str(num%3))
@@ -232,19 +234,21 @@ regional('Series',[4,12,18,27,37,47],'{} Challenger 100','Challenger 100 {}','Re
 regional('Challenge',[7,14,21,29,39,46],'{} Challenger 200','Challenger 200 {}','Top challenger',4)
 # The weeks are the game's recurring schedule, never live dates.
 regional('Lift100',[6,11,16,23,30,35,41,47],'{} Open 100','Open 100 {}','Pro Tour gateway',1)
-regional('Lift300',[3,7,12,15,19,24,27,34,39,43,48],'{} Open 300','Open 300 {}','Pro Tour open',0)
-regional('Lift500',[4,10,18,25,32,37,42,46],'{} Masters 500','Masters 500 {}','Pro Tour masters',3)
-regional('Lift750',[2,13,28,36,40,44],'{} Masters 750','Masters 750 {}','Pro Tour masters',5)
-# Royal Classic 1000 is the oldest of the four and the one the road asks for.
-for week,(en,vi) in zip([10,1,22,38],[('Royal Classic 1000','Royal Classic 1000'),('Pacific Masters 1000','Masters 1000 Thái Bình Dương'),
-        ('Eastern Masters 1000','Masters 1000 phương Đông'),('Grand Masters 1000','Grand Masters 1000')],strict=True):
-    add('Crown',week,named(en,vi),'Pro Tour top level')
+# The World Tour from 2027: 5 of 1000, 5 of 750, 9 of 500, 8 of 300, 8 of 100.
+regional('Lift300',[3,7,12,19,24,34,39,43],'{} Open 300','Open 300 {}','Pro Tour open',0)
+regional('Lift500',[4,9,18,25,32,37,40,46,48],'{} Masters 500','Masters 500 {}','Pro Tour masters',3)
+regional('Lift750',[2,13,28,36,44],'{} Masters 750','Masters 750 {}','Pro Tour masters',5)
+# Royal Classic 1000 is the oldest of the five and the one the road asks for.
+for week,(en,vi) in zip([10,1,22,38,42],[('Royal Classic 1000','Royal Classic 1000'),('Pacific Masters 1000','Masters 1000 Thái Bình Dương'),
+        ('Eastern Masters 1000','Masters 1000 phương Đông'),('Grand Masters 1000','Grand Masters 1000'),
+        ('Nordic Masters 1000','Masters 1000 Bắc Âu')],strict=True):
+    add('Crown',week,named(en,vi),'Pro Tour top level',fmt='GROUP48')
 add('Finals',50,named('Tour Finals','Chung kết Pro Tour'),'Season finals',fmt='PODS')
 for zone,en,vi in [('AS','Asia','châu Á'),('EU','Europe','châu Âu'),('AF','Africa','châu Phi'),('PA','Americas','châu Mỹ'),('OC','Oceania','châu Đại Dương')]:
     add('Continental',14,named(en+' Crown','Giải Vô địch '+vi),'Continental championships',zone)
     add('Continental',33,named(en+' Games','Đại hội '+vi),'Continental games',zone,period=4,offset=2)
 add('Intercontinental',26,named('Intercontinental Cup','Cúp Liên lục địa'),'Intercontinental cup')
-add('World',31,named('World Crown','Giải Vô địch Thế giới'),'World championships')
+add('World',31,named('World Crown','Giải Vô địch Thế giới'),'World championships',fmt='GROUP48')
 add('Games',29,named('World Games','Đại hội Thế giới'),'Multi-sport world games',fmt='GROUP32',period=4,offset=4)
 assert len(set(e[2] for e in events))==len(events), 'event names must be unique'
 assert len(set(e[0] for e in events))==len(events), 'event ids must be unique'

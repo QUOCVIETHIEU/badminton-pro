@@ -235,9 +235,9 @@ const _norwegian = _Names(
   'Andrea Aurora Eline Frøya Guro Hedda Ingeborg Kaja Kari Marte Nora Oda Silje Solveig Synne Thea Tuva',
 );
 const _icelandic = _Names(
-  'Jónsson Sigurðsson Gunnarsson Ólafsson Einarsson Magnússon Stefánsson Björnsson Árnason Helgason Pálsson Ragnarsson',
-  'Aron Árni Birkir Bjarki Einar Gunnar Jón Kári Ólafur Ragnar Sindri Þór',
-  'Anna Ásta Birta Edda Elín Freyja Guðrún Hekla Katrín Lilja Sigrún Sóley',
+  'Jónsson Sigurðsson Gunnarsson Ólafsson Einarsson Magnússon Stefánsson Björnsson Árnason Helgason Pálsson Ragnarsson Kristjánsson Guðmundsson Jóhannsson Halldórsson',
+  'Aron Árni Birkir Bjarki Einar Gunnar Jón Kári Ólafur Ragnar Sindri Þór Baldur Davíð Egill Hlynur Ísak Snorri',
+  'Anna Ásta Birta Edda Elín Freyja Guðrún Hekla Katrín Lilja Sigrún Sóley Arna Eva Helga Íris Salka Unnur',
 );
 const _finnish = _Names(
   'Korhonen Virtanen Mäkinen Nieminen Mäkelä Hämäläinen Laine Heikkinen Koskinen Järvinen Lehtonen Saarinen Salminen Niemi Heinonen Rantanen',
@@ -325,9 +325,9 @@ const _ghanaian = _Names(
   'Abena Adwoa Afia Akosua Akua Ama Araba Efua Esi Fatmata Gifty Isatou Mariama Priscilla Mabinty Naana Yaa Comfort',
 );
 const _malagasy = _Names(
-  'Rakoto Rabe Randria Rasoa Ravelo Rajaona Andria Razafy Ramaroson Rasolofo',
-  'Andry Faniry Hery Mamy Naina Solofo Tahina Tiana Toky Zo',
-  'Fara Haja Hanitra Lalao Mialy Noro Onja Sahondra Voahangy Vola',
+  'Rakoto Rabe Randria Rasoa Ravelo Rajaona Andria Razafy Ramaroson Rasolofo Ratsimba Rabary Rakotobe Randrianasolo Razanaka Ravalison',
+  'Andry Faniry Hery Mamy Naina Solofo Tahina Tiana Toky Zo Fidy Lova Mihaja Ny_Aina Rivo',
+  'Fara Haja Hanitra Lalao Mialy Noro Onja Sahondra Voahangy Vola Aina Bakoly Fanja Lanto Miora',
 );
 const _lusoAfrican = _Names(
   'Silva Santos Fernandes Neto Domingos Manuel Cardoso Tavares Monteiro Gomes Semedo Andrade Mucavele Sitoe Lopes Pereira',
@@ -497,7 +497,8 @@ List<Athlete> drawLineup(
           final own = from.order == _Order.familyFirst
               ? name.split(' ').last
               : name.split(' ').first;
-          if ((words[own] ?? 0) > again ~/ 60) continue;
+          // A large field from one country has to share some.
+          if (again < 300 && (words[own] ?? 0) > again ~/ 60) continue;
           used.add(key);
           words[own] = (words[own] ?? 0) + 1;
           break;

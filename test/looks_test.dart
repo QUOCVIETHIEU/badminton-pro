@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final _nations = [
-  for (final line in File('lib/countries.dart').readAsLinesSync())
+  for (final line in File('lib/nations.dart').readAsLinesSync())
     if (RegExp(r'^[A-Z]{2}\|').hasMatch(line)) line.substring(0, 2),
 ];
 

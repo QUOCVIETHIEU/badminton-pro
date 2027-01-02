@@ -268,6 +268,15 @@ This is the world championship, the summit every player dreams of conquering in 
 These are the World Games, the greatest sporting event on the planet, held only once every four years. Compete for your country, for a gold medal here carves your name into history forever.|Đây là Đại hội thể thao thế giới, sự kiện thể thao vĩ đại nhất hành tinh, bốn năm mới diễn ra một lần. Hãy thi đấu vì quốc gia, tấm huy chương vàng nơi đây sẽ khắc tên bạn vào lịch sử mãi mãi.
 Total cost|Tổng chi phí
 Matches to win|Số trận để vô địch
+Home players only|Chỉ tay vợt trong nước
+Players of your continent|Chỉ tay vợt cùng châu lục
+Best of the season|Tốt nhất mùa giải
+All five continents|Đủ năm châu lục
+Best of every country|Tốt nhất mỗi nước
+players|tay vợt
+Opponents ranked|Đối thủ hạng
+groups, winners go on|bảng, lấy nhất bảng
+groups, top two go on|bảng, lấy hai người đầu
 Test yourself|Thử thách bản thân
 Prove your mettle|Khẳng định bản lĩnh
 Wear the flag|Khoác áo đội tuyển
@@ -645,6 +654,7 @@ Order of play|Lịch thi đấu
 Draw|Sơ đồ giải
 Groups|Bảng đấu
 Group|Bảng
+Group F|Bảng F
 Qualifier|Vòng loại
 Bronze match|Tranh giải ba
 Final|Chung kết
@@ -1249,6 +1259,7 @@ Oceania Masters 500|Masters 500 châu Đại Dương
 Central Asia Masters 500|Masters 500 Trung Á
 Southern Europe Masters 500|Masters 500 Nam Âu
 Latin America Masters 500|Masters 500 Mỹ Latinh
+West Asia Masters 500|Masters 500 Tây Á
 Africa Masters 750|Masters 750 châu Phi
 North America Masters 750|Masters 750 Bắc Mỹ
 Oceania Masters 750|Masters 750 châu Đại Dương
@@ -1259,6 +1270,7 @@ Royal Classic 1000|Royal Classic 1000
 Pacific Masters 1000|Masters 1000 Thái Bình Dương
 Eastern Masters 1000|Masters 1000 phương Đông
 Grand Masters 1000|Grand Masters 1000
+Nordic Masters 1000|Masters 1000 Bắc Âu
 Tour Finals|Chung kết Pro Tour
 Asia Crown|Giải Vô địch châu Á
 Asia Games|Đại hội châu Á

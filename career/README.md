@@ -83,11 +83,11 @@ Mỗi năm có 52 tuần, một hoạt động chính mỗi tuần. Giải chạ
 |National / Trials|–|–|300 / 390|500 / 400|
 |Future / Series / Challenge|Future Series / International Series / International Challenge|– / 400 / 260|450 / 560 / 700|1.700 / 2.500 / 4.000|
 |Lift100 / 300 / 500|Super 100 / 300 / 500|160 / 95 / 80|900 / 1.150 / 1.500|5.500 / 7.000 / 9.200|
-|Lift750 / Crown|Super 750 / Super 1000|48 / 40|2.000 / 2.800|11.000 / 12.000|
+|Lift750 / Crown|Super 750 / Super 1000|48 / 60|2.000 / 2.800|11.000 / 13.500|
 |Continental / Nations|giải châu lục (game tự đặt) / đồng đội|120 / 85|1.000 / 1.200|7.000 / 0|
-|World / Finals / Games|World Championships / World Tour Finals / Olympic|64 / 16 / 16|3.800 / 4.500 / 5.500|14.500 / 14.000 / 14.500|
+|World / Finals / Games|World Championships / World Tour Finals / Olympic|64 / 16 / 16|4.000 / 3.200 / 5.500|16.500 / 16.000 / 16.500|
 
-**Điểm xếp hạng theo BWF (bảng 2024–2026).** Giải tour dùng đúng bảng điểm BWF theo vòng (Season.bwf). Ví dụ Super 500: vô địch 9.200, á quân 7.800, bán kết 6.420, tứ kết 5.040, R16 3.600, R32 2.220, R64 880, vòng loại 430. Olympic: đồng 11.500, hạng tư 10.500. Finals bị loại ở bảng nhận 7.700 (BWF chưa công bố mức 2024–2026 nên game tự ước). Continental dùng bảng Super 300 vì BWF không nêu điểm chung cho các giải châu lục. Province/National/Trials là giải nội bộ của game, chia theo tỉ lệ 100/85/70/55/40/25%. Hạng tính tổng 10 kết quả tốt nhất trong 52 tuần. Bằng điểm thì người đánh nhiều giải hơn xếp trên, tiếp theo hạng tuần trước.
+**Điểm xếp hạng theo BWF (bảng từ 2027).** Giải tour dùng đúng bảng điểm BWF theo vòng (Season.bwf). Ví dụ Super 500: vô địch 9.200, á quân 7.800, bán kết 6.420, tứ kết 5.040, R16 3.600, R32 2.220, R64 880, vòng loại 430. Olympic: đồng 12.850, hạng tư 11.600. Finals bị loại ở bảng nhận 8.800. Continental: châu Á dùng bảng Super 1000, châu Âu dùng bảng Super 500, các châu khác dùng bảng Super 300. Province/National/Trials là giải nội bộ của game, chia theo tỉ lệ 100/85/70/55/40/25%. Hạng tính tổng 10 kết quả tốt nhất trong 52 tuần. Bằng điểm thì người đánh nhiều giải hơn xếp trên, tiếp theo hạng tuần trước.
 
 **Chỉ số người chơi.** Trận đấu không chạy theo thời gian thực giữa các tuần nên không có thể lực tuần hay nghỉ ngơi: vào trận nào cũng đủ thể lực như nhau. Game chỉ có các chỉ số sau:
 - **Giày → Tốc độ (Speed).** Mỗi điểm +0,7% tốc độ chạy.
@@ -98,10 +98,30 @@ Mỗi năm có 52 tuần, một hoạt động chính mỗi tuần. Giải chạ
 
 Cân bằng ngày 22/12/2026 dựa trên route test: tiền thưởng từ Future trở lên giảm để đồ cấp 5–7 còn ý nghĩa, Province có 8 giải mỗi năm, Province/National/Trials cho điểm xếp hạng để rời hạng #500 sớm hơn, cổng hạng Lift500/Lift750/Crown/World nới ra.
 
+### Ai được tham dự giải nào
+
+Luật nằm ở bảng `_Entry.all` trong `lib/career_field.dart`, kiểm tra bằng `test/field_test.dart`. Giải mới phải có một dòng trong bảng.
+
+|Giải|Người tham dự|
+|---|---|
+|Club, District, Province, JuniorU17, JuniorU19|Chỉ người cùng nước, chưa có hạng thế giới|
+|ClubNationals|Chỉ người cùng nước, tối đa 4 người hạng 351–500|
+|National / NationalGames|Chỉ người cùng nước, hạng 201–500 / 161–500, còn lại chưa có hạng. Nhóm trên đang đánh giải quốc tế|
+|Future / Series / Challenge|Hạng 201–400 / 151–300 / 101–220. Giải mang tên châu lục nào thì khoảng 60% là người châu lục đó, nếu đủ người|
+|Lift100 / 300 / 500|Hạng 51–160 / 21–95 / 1–64, thêm 1 suất đặc cách cho chủ nhà|
+|Lift750 / Crown|Hạng 1–48, chắc chắn có top 16, 1 suất đặc cách / hạng 1–60, chắc chắn có top 32, 2 suất đặc cách|
+|Finals|8 người đầu Race (14 kết quả tốt nhất, tối đa 3 từ Lift100), tối đa 2 người mỗi nước. Nhà vô địch World hoặc Games trong năm được mời nếu còn trong top 20|
+|Continental|Chỉ người cùng châu lục, theo hạng, tối đa 4 người mỗi nước, riêng Đại hội châu lục 2 người|
+|Intercontinental|Suất theo châu lục: Á 11, Âu 9, Mỹ 5, Phi 4, Đại Dương 3, tối đa 3 người mỗi nước|
+|World|48 người theo hạng. Mỗi nước 4 suất nếu trong top 8, 3 nếu trong top 24, 2 nếu trong top 150, còn lại 1. Mỗi châu lục có ít nhất 1 người. Không tổ chức vào năm có World Games, trừ khi là mục tiêu hiện tại|
+|Games|32 người. 2 suất nếu cả hai trong top 16, còn lại 1. Mỗi châu lục có ít nhất 2 người trong top 250|
+
+Thiếu người thì bổ sung tay vợt hư cấu không có hạng. Người chơi luôn có suất khi đủ chương, đồ và tiền.
+
 ### Bốc thăm và thi đấu
 
-- Chốt danh sách đầu tuần. Người đủ điều kiện có suất ưu tiên trong game ngoại trừ Finals và Games. KO bốc thăm loại trực tiếp. Hạt giống 1–2 ở hai nửa, 3–4 khác phần tư, 5–8 khác phần tám. Xáo phần còn lại bằng seed đã lưu. Ở nội địa ưu tiên cùng quốc gia, Continental lọc khu vực. Bổ sung tay vợt địa phương hư cấu không điểm khi thiếu. Thắng hai set, mỗi set 15, từ 14 đều cần cách hai, 20 đều điểm kế tiếp quyết định như Quick Match.
-- Lift100/300/500 có 28 vé thẳng và 4 vé vòng loại. Nếu hạng vượt 28 thì người chơi vào vòng loại. Chia q_ms hoặc q_ws thành 4 nhánh đều, chỉ người thắng nhánh vào vòng chính. Không trả hai lần tiền hay điểm. Lift750 và Crown có 32 vé thẳng. World gồm 64 người, khóa hồ sơ người chơi nghiêm hơn suất khách mời.
+- Chốt danh sách đầu tuần. Người đủ điều kiện có suất ưu tiên trong game ngoại trừ Finals và Games. KO bốc thăm loại trực tiếp. Hạt giống xếp theo hạng thế giới: 16 hạt giống từ 64 người, 8 từ 32, 4 từ 16, còn lại 2. Hạt giống 1–2 ở hai nửa, 3–4 khác phần tư, 5–8 khác phần tám. Xáo phần còn lại bằng seed đã lưu. Ở nội địa ưu tiên cùng quốc gia, Continental lọc khu vực. Bổ sung tay vợt địa phương hư cấu không điểm khi thiếu. Thắng hai set, mỗi set 15, từ 14 đều cần cách hai, 20 đều điểm kế tiếp quyết định như Quick Match.
+- Lift100/300/500 có 28 vé thẳng và 4 vé vòng loại. Người chơi vào vòng loại nếu đứng sau 28 người khác trong danh sách đăng ký của giải, tính theo hạng thế giới. Chia q_ms hoặc q_ws thành 4 nhánh đều, chỉ người thắng nhánh vào vòng chính. Không trả hai lần tiền hay điểm. Lift750 có 32 vé thẳng. Crown và World có 48 người (GROUP48): 16 bảng 3 người, nhất bảng vào vòng 16.
 - PODS gồm 2 bảng 4, vòng tròn 3 lượt. Hai người đầu mỗi bảng đấu chéo bán kết. GROUP32 gồm 8 bảng 4, lấy 2 vào vòng 16, khác bảng ở vòng đầu, có tranh đồng. Bằng số trận thắng xét đối đầu nếu chỉ hai người, tiếp đến hiệu số set, hiệu số điểm, seed. Rút lui trước khi hết vòng bảng hủy kết quả bảng của người đó.
 - TEAM và MIXED_TEAM có 16 đội, 4 bảng 4, hai đội mỗi bảng vào tứ kết. Một cuộc đấu gồm MS1, MD1, MS2, MD2, MS3 hoặc phiên bản nữ. Đội hỗn hợp dùng MS, WS, MD, WD, XD. Người chơi điều khiển trận đơn số 1 đúng nội dung, các trận khác mô phỏng. Vòng bảng đánh đủ năm, loại trực tiếp dừng khi đủ ba. Xếp bảng theo số cuộc thắng, đối đầu, hiệu trận, set, điểm rồi seed. Đội tuyển vào theo chương 5, gọi thi đấu khi đủ cổng Nations. Chưa yêu cầu điều khiển đôi trong Career v1.
 - Finals lấy đúng 8 người có Race cao nhất sau tuần 48, còn trong top 16 thế giới ở ngày chốt, tối đa hai người mỗi quốc gia. Race tính tổng điểm Lift100–Crown cùng mùa. Games mỗi năm thứ tư, chốt tuần 26 theo điểm thế giới, tối đa hai suất mỗi nước trong top 16 rồi tối đa một suất mỗi nước khác đến đủ 32. Ưu tiên đại diện năm khu vực bằng vé còn lại, dùng khách mời nếu thiếu. Lưu danh sách chốt, khóa điều kiện hạng tại ngày đó. Cho phép thi đấu bảo vệ bằng giải thường nếu chưa đủ chương. Có nút **Plan next cycle** tự chọn giải mở để giữ hạng, nghỉ khi mệt, dừng ở tuần chốt hoặc khi tiền không đủ. Mô phỏng vẫn tính hao hụt, thu nhập và điểm, không vượt hộ chương.

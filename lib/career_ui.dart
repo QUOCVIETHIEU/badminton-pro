@@ -216,11 +216,11 @@ class _CareerMenuState extends State<CareerMenu> {
     }
   });
 
-  /// Matches to win [e]: one per knockout round, plus three group games
-  /// before a knockout of the group's top two.
+  /// Matches to win [e]: one per knockout round, after one against each of
+  /// the others in the group.
   static int _matchesToWin(RowData e) {
-    final rounds = (log(e.numAt('draw')) / ln2).round();
-    return e['format'] == 'KO' ? rounds : 3 + rounds - 1;
+    final rounds = (log(Season.knockoutSize(e)) / ln2).round();
+    return rounds + max(0, Season.groupWidth(e) - 1);
   }
 
   /// What winning the next milestone event leads to.
@@ -295,6 +295,7 @@ class _CareerMenuState extends State<CareerMenu> {
           : _tierLabel(e.str('tier')),
       trophy: Trophy.of(e.str('id'), e.str('tier')),
       story: _eventStory(e.str('tier')),
+      note: entryNote(e),
       goal: milestone ? _milestoneGoal(s) : null,
       figures: [
         (

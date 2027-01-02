@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'lineup.dart';
 import 'model.dart' show Look;
+import 'nations.dart';
 
 part 'career_draw.dart';
+part 'career_field.dart';
 part 'rewards.dart';
 
 /// A number with its thousands parted, as in 1,234.
@@ -59,7 +61,7 @@ class CareerStore {
     return CareerStore._(db);
   }
 
-  static const catalogVersion = 21;
+  static const catalogVersion = 22;
   static const _catalog = {
     'item': [
       'category', 'name', 'tier', 'rarity', 'price', 'power', 'accuracy', //
@@ -225,8 +227,9 @@ class CareerStore {
       whereArgs: [profile['division']],
       orderBy: 'slot',
     );
-    final nations = [for (final r in places) r.str('nation')];
-    if (!known) nations.shuffle(dice);
+    final nations = known
+        ? [for (final r in places) r.str('nation')]
+        : _Nations.ranking(dice, places.length);
     final people = drawLineup(
       dice,
       nations,
@@ -521,14 +524,14 @@ class Season {
   /// Equipped gear: racket power and accuracy, shoe speed, kit stamina.
   int stat(String key) => p.numAt(key);
 
-  /// BWF World Ranking points (2024 to 2026 table) by finishing position:
+  /// BWF World Ranking points (the table from 2027) by finishing position:
   /// winner, runner-up, semi-final, quarter-final, round of 16, round of 32,
   /// round of 64 and the round before it, used here for qualifying.
   static const bwf = {
-    'World': [14500, 12500, 10500, 8200, 6000, 3700, 1450, 750],
-    'Games': [14500, 12500, 10500, 8200, 6000, 3700, 1450, 750],
-    'Finals': [14000, 12000, 10000, 7800, 5700, 3500, 1400, 720],
-    'Crown': [12000, 10200, 8400, 6600, 4800, 3000, 1200, 600],
+    'World': [16500, 14100, 11600, 9000, 6600, 4000, 1650, 820],
+    'Games': [16500, 14100, 11600, 9000, 6600, 4000, 1650, 820],
+    'Finals': [16000, 13600, 11300, 8800, 6400, 3900, 1600, 790],
+    'Crown': [13500, 11500, 9500, 7400, 5400, 3300, 1350, 670],
     'Lift750': [11000, 9350, 7700, 6050, 4320, 2660, 1060, 520],
     'Lift500': [9200, 7800, 6420, 5040, 3600, 2220, 880, 430],
     'Lift300': [7000, 5950, 4900, 3850, 2750, 1670, 660, 320],
@@ -542,7 +545,14 @@ class Season {
   /// Ranking points for finishing [e] at [place]. Tour events follow the
   /// BWF table; home events use a share of their catalog points.
   static int pointsFor(RowData e, String place) {
-    final table = bwf[e['tier']];
+    // The championships of Asia count as a 1000 event, those of Europe as a
+    // 500 event and the others as a 300 event.
+    final table =
+        bwf[switch (e['scope']) {
+          'AS' when e['tier'] == 'Continental' => 'Crown',
+          'EU' when e['tier'] == 'Continental' => 'Lift500',
+          _ => e['tier'],
+        }];
     if (table == null) {
       const share = {
         'QUAL': 5, 'R64': 10, 'R32': 25, 'R16': 40, 'GROUP': 20, 'QF': 55, //
@@ -553,13 +563,13 @@ class Season {
     return switch (place) {
       'WIN' => table[0],
       'F' => table[1],
-      // Olympic bronze 11,500; fourth place keeps the semi-final 10,500.
-      'BRONZE' => e['tier'] == 'Games' ? 11500 : table[2],
+      // Olympic bronze 12,850; fourth place keeps the semi-final 11,600.
+      'BRONZE' => e['tier'] == 'Games' ? 12850 : table[2],
       'SF' => table[2],
       'QF' => table[3],
-      // Finals group exits finish third or fourth in the group. Games
-      // group exits finish 17th to 32nd.
-      'GROUP' => e['tier'] == 'Finals' ? 7700 : table[5],
+      // Finals group exits get the points of fourth in the group at least.
+      // The other group exits finish 17th or lower.
+      'GROUP' => e['tier'] == 'Finals' ? 8800 : table[5],
       'R16' => table[4],
       'R32' => table[5],
       'R64' => table[6],
@@ -892,6 +902,12 @@ class Season {
         [p['zone'], p['division'], 'N:${p['nation']}', year],
       ),
     );
+    // The world title is not played for in a year of the World Games.
+    if (year % 4 == 0) {
+      events.removeWhere(
+        (e) => e['tier'] == 'World' && e['id'] != goalEvent?['id'],
+      );
+    }
     milestones = await db.rawQuery(
       "SELECT * FROM journal WHERE owner=? AND kind LIKE 'Chapter % complete' ORDER BY rowid",
       [id],
@@ -1129,9 +1145,9 @@ class Season {
       final r = bot.numAt('rank');
       if (rng.nextDouble() > .28) continue;
       final ceiling = r <= 8
-          ? 12000
+          ? 13500
           : r <= 32
-          ? 10000
+          ? 11000
           : r <= 60
           ? 8500
           : r <= 95
@@ -1159,17 +1175,26 @@ class Season {
     // Aggregate in Dart so the app also works on Android SQLite builds
     // that predate window functions. The original order breaks complete ties.
     final results = await t.rawQuery(
-      'SELECT athlete,world,race,week_no FROM result WHERE owner=? AND week_no BETWEEN ? AND ? ORDER BY world DESC',
+      'SELECT athlete,world,race,week_no,event FROM result WHERE owner=? AND week_no BETWEEN ? AND ? ORDER BY world DESC',
       [id, week - 51, week],
     );
     final top = <String, List<int>>{}, tour = <String, int>{};
+    // Of a season the best 14 results count for the finals, at most three
+    // of them from 100 events. The rows come best first.
+    final counted = <String, int>{}, small = <String, int>{};
     final played = <String, int>{};
     for (final row in results) {
       final key = row.str('athlete');
       played[key] = (played[key] ?? 0) + 1;
       final list = top.putIfAbsent(key, () => []);
       if (list.length < 10) list.add(row.numAt('world'));
-      if (row.numAt('week_no') >= seasonStart) {
+      if (row.numAt('week_no') >= seasonStart && row.numAt('race') > 0) {
+        final low = '${row['event']}'.startsWith('T08-');
+        if ((counted[key] ?? 0) >= 14 || low && (small[key] ?? 0) >= 3) {
+          continue;
+        }
+        counted[key] = (counted[key] ?? 0) + 1;
+        if (low) small[key] = (small[key] ?? 0) + 1;
         tour[key] = (tour[key] ?? 0) + row.numAt('race');
       }
     }
@@ -1197,16 +1222,34 @@ class Season {
     if (day == 48 || (day == 26 && year % 4 == 0)) {
       final finals = day == 48;
       final kind = finals ? 'Finals' : 'Games';
-      final contenders = ranked.take(16).toList();
-      if (finals) contenders.sort((a, b) => b.numAt('tour') - a.numAt('tour'));
       final selected = <String>[];
-      final quotas = <String, int>{};
-      for (final row in contenders) {
-        final country = row.str('nation');
-        if ((quotas[country] ?? 0) >= 2) continue;
-        selected.add(row.str('athlete'));
-        quotas[country] = (quotas[country] ?? 0) + 1;
-        if (finals && selected.length == 8) break;
+      if (finals) {
+        final race = [...ranked]
+          ..sort((a, b) => b.numAt('tour') - a.numAt('tour'));
+        // The world champion of the year is asked too, if still in the top 20.
+        final champion = await _worldChampion(t, seasonStart);
+        final at = ranked.indexWhere((r) => r['athlete'] == champion);
+        final quotas = <String, int>{};
+        void ask(Iterable<RowData> from, int most) {
+          for (final row in from) {
+            if (selected.length == most) return;
+            final country = row.str('nation'), who = row.str('athlete');
+            if ((quotas[country] ?? 0) >= 2 || selected.contains(who)) continue;
+            selected.add(who);
+            quotas[country] = (quotas[country] ?? 0) + 1;
+          }
+        }
+
+        ask(race, 7);
+        if (at >= 0 && at < 20) ask([ranked[at]], 8);
+        ask(race, 8);
+      } else {
+        final places = _Places('Games');
+        final rows = [
+          for (final (i, r) in ranked.indexed)
+            {'id': r['athlete'], 'nation': r['nation'], 'rank': i + 1},
+        ];
+        selected.addAll([for (final r in places.pick(rows, 32)) r.str('id')]);
       }
       await t.insert('journal', {
         'owner': id,
@@ -1241,6 +1284,43 @@ class Season {
     );
   }
 
+  /// Who won the world title in the season from week [start], when the player
+  /// was there to see it.
+  Future<Object?> _worldChampion(Transaction t, int start) async {
+    final rows = await t.rawQuery(
+      "SELECT x.bracket_json FROM entry x JOIN event e ON e.id=x.event WHERE x.owner=? AND x.week_no>=? AND e.tier IN ('World','Games') AND x.state='paid' ORDER BY x.week_no DESC LIMIT 1",
+      [id, start],
+    );
+    if (rows.isEmpty) return null;
+    final rounds =
+        (jsonDecode(rows.single.str('bracket_json')) as Map)['rounds']
+            as List? ??
+        [];
+    for (final r in rounds.reversed) {
+      if (r['stage'] != 'Knockout' || r['n'] != 2) continue;
+      final m = (r['matches'] as List).first as Map;
+      final sets = m['sets'] as List;
+      final first = sets.where((v) => v[0] > v[1]).length > sets.length ~/ 2;
+      return (m[first ? 'a' : 'b'] as Map?)?['id'];
+    }
+    return null;
+  }
+
+  /// How many play in a group of [e], and how many go through: three and the
+  /// winner, or four and the best two. None in a knockout.
+  static int groupWidth(RowData e) => switch (e['format']) {
+    'KO' => 0,
+    'GROUP48' => 3,
+    _ => 4,
+  };
+
+  /// How many start the knockout rounds of [e].
+  static int knockoutSize(RowData e) => switch (groupWidth(e)) {
+    0 => e.numAt('draw'),
+    3 => e.numAt('draw') ~/ 3,
+    _ => e.numAt('draw') ~/ 2,
+  };
+
   /// [prep] is the chapter 16 choice before the draw: 'video' studies the
   /// chapter rival, 'rest' sleeps on the train and packs a Citrus Boost.
   Future<void> enter(RowData e, {String? prep}) => action('Entered', (t) async {
@@ -1252,113 +1332,66 @@ class Season {
       'SELECT o.id,coalesce(l.alias,o.alias) alias,coalesce(l.nation,o.nation) nation,o.rating,o.style,o.hand,coalesce(l.look,o.face_seed) face_seed,coalesce(l.height_cm,o.height_cm) height_cm,s.rank FROM opponent o JOIN standing s ON s.athlete=o.id LEFT JOIN lineup l ON l.owner=s.owner AND l.athlete=o.id WHERE s.owner=? ORDER BY s.rank',
       [id],
     );
-    final pool = rivals
-        .where((r) => !local || r['nation'] == p['nation'])
-        .toList();
     final entrants = e.numAt('draw');
     final qualifier = e.numAt(woman ? 'q_ws' : 'q_ms');
-    final qualifying = qualifier > 0 && p.numAt('world_rank') > 28;
     final group = e['format'] != 'KO';
-    final width = group ? 4 : 0;
-    final count = entrants - 1 + (qualifying ? qualifier ~/ 4 - 1 : 0);
-    final rating = [40, 43, 46, 49, 52];
-    final people = <RowData>[];
-    if (local) {
-      pool.shuffle(random);
-      // Where the ranking has too few players of the nation, others who have
-      // no rank fill the draw. They are made up once for a career, so a
-      // number always stands for the same person.
-      final others = rivals.where((r) => r['nation'] != p['nation']).toList()
-        ..sort((a, b) => a.str('id').compareTo(b.str('id')));
-      final locals = drawLineup(
-        Random(p.numAt('seed')),
-        List.filled(min(64, others.length), p.str('nation')),
-        woman: woman,
-        besides: pool.map((r) => r.str('alias')),
-      );
-      final extras = [
-        for (final (i, who) in locals.indexed)
-          {
-            ...others[i],
-            // Told apart from the ranked player whose style they have.
-            'id': 'guest-${others[i]['id']}',
-            'alias': who.name,
-            'nation': who.nation,
-            'face_seed': who.look.id,
-            'height_cm': who.look.height,
-          },
-      ]..shuffle(random);
-      for (int i = 0; i < count; i++) {
-        final guest = i < pool.length ? pool[i] : extras[i - pool.length];
-        people.add({
-          ...guest,
-          'rating': rating[e.numAt('chapter')] + random.nextInt(6),
-        });
-      }
-    } else {
-      final eligible =
-          pool.take(max(entrants, e.numAt('max_rank')) + qualifier).toList()
-            ..shuffle(random);
-      final reserved = invites[e['tier']] ?? [];
-      final chosen = pool.where((r) => reserved.contains(r['id']));
-      people.addAll(
-        [
-          ...chosen,
-          ...eligible.where((r) => !reserved.contains(r['id'])),
-        ].take(count),
-      );
+    final width = groupWidth(e);
+    // The last four places of a draw go through qualifying. Who has to play
+    // there is decided by the place among those who entered, not by the
+    // world rank itself.
+    final extra = qualifier > 0 ? qualifier ~/ 4 - 1 : 0;
+    var people = _field(e, rivals, entrants - 1 + extra, random);
+    final better = people.where((r) => _ahead(e, r, self) < 0).length;
+    final qualifying = qualifier > 0 && better >= entrants - 4;
+    if (!qualifying) people = people.take(entrants - 1).toList();
+    people.sort((a, b) => _ahead(e, b, a));
+    if (group) people = _pots(e, people, entrants ~/ width, random);
+    final q = qualifying ? extra : 0;
+    if (q > 0) {
+      // A wild card is a place in the main draw.
+      people = [
+        ...people.where((r) => r['wild'] != true),
+        ...people.where((r) => r['wild'] == true),
+      ];
     }
-    people.sort((a, b) => a.numAt('rating').compareTo(b.numAt('rating')));
-    if (group) people.shuffle(random);
-    final q = qualifying ? qualifier ~/ 4 - 1 : 0;
     final stage = q > 0
         ? 'Qualifier'
         : group
         ? 'Group'
         : 'Knockout';
-    final initial =
-        people
-            .take(
-              q > 0
-                  ? q
-                  : group
-                  ? width - 1
-                  : count,
-            )
-            .toList()
-          ..shuffle(random);
-    // Keep the top seeds in separate halves. The human occupies slot zero.
-    if (!qualifying && !group && initial.length >= 7) {
-      final seeds = people.reversed.take(3).toList();
-      final positions = [
-        entrants ~/ 2 - 1,
-        entrants ~/ 4 - 1,
-        3 * entrants ~/ 4 - 1,
-      ];
-      for (int i = 0; i < 3; i++) {
-        final from = initial.indexOf(seeds[i]), to = positions[i];
-        initial[from] = initial[to];
-        initial[to] = seeds[i];
-      }
-    }
-    final rest = people.skip(initial.length).toList()..shuffle(random);
+    var initial = people
+        .take(
+          q > 0
+              ? q
+              : group
+              ? width - 1
+              : entrants - 1,
+        )
+        .toList();
+    var rest = people.skip(initial.length).toList();
     // The chapter rival is the top seed of a knockout draw. In a group
     // event they close out the player's own group. Catalog rows are
     // read-only, so the styled rival is a copy in place of the original.
     if (e['tier'] == goal['tier'] && initial.isNotEmpty) {
-      final star = group ? initial.last : people.last;
+      final star = group
+          ? initial.last
+          : people.lastWhere((r) => r['wild'] != true);
       final styled = {...star, 'style': goal['opponent']};
       for (final list in [initial, rest]) {
         final at = list.indexOf(star);
         if (at >= 0) list[at] = styled;
       }
     }
+    if (!group) {
+      initial = _seeded(e, initial, random);
+      if (rest.isNotEmpty) rest = _seeded(e, rest, random);
+    }
     final groups = <List<RowData>>[];
     if (group) {
       final participants = [self, ...initial, ...rest];
-      for (int start = 0; start < entrants; start += 4) {
+      for (int start = 0; start < entrants; start += width) {
         groups.add([
-          for (int i = 0; i < 4; i++)
+          for (int i = 0; i < width; i++)
             _Draw.member(participants[start + i], start + i),
         ]);
       }
@@ -1642,7 +1675,19 @@ class Season {
     }
     if (group) {
       final pools = b['groups'] as List?;
-      if (pools != null) sim.groupRound(pools, b['groupGames'], score);
+      if (pools != null) {
+        sim.groupRound(pools, b['groupGames'], score);
+        // In a group of three the other two meet on the last day.
+        if (pools.first.length == 3 && b['groupGames'] == 1) {
+          final last = _Draw(random, sim.team)..lastDay(pools);
+          rounds.add({
+            'stage': 'Group',
+            'n': pools.length * 2,
+            'day': 3,
+            'matches': last.matches,
+          });
+        }
+      }
       field.removeAt(0);
       b['groupGames']++;
       if (progress) b['wins']++;
@@ -1843,10 +1888,10 @@ class Season {
   /// Before the last group match, what each result of the player's match
   /// means for reaching the knockout stage. Null outside that moment.
   List<(String, String)>? groupOutlook() {
-    if (draw['stage'] != 'Group' || draw['groupGames'] != 2) return null;
     final pools = draw['groups'] as List?;
-    if (pools == null || pools.isEmpty) return null;
-    final group = pools.first as List;
+    if (draw['stage'] != 'Group' || pools == null || pools.isEmpty) return null;
+    final group = pools.first as List, last = group.length - 1;
+    if (draw['groupGames'] != last - 1) return null;
     const outcomes = {
       'Win 2–0': [(15, 10), (15, 10)],
       'Win 2–1': [(15, 10), (10, 15), (15, 10)],
@@ -1861,9 +1906,11 @@ class Season {
       for (final MapEntry(key: side, value: theirs) in outcomes.entries) {
         final copy = jsonDecode(jsonEncode(group)) as List;
         final sim = _Draw(Random(0), false);
-        sim.record(copy[0], copy[3], mine);
+        sim.record(copy[0], copy[last], mine);
         sim.record(copy[1], copy[2], theirs);
-        final top = _Draw.standings(copy).take(2).map((m) => m['id']);
+        final top = _Draw.standings(
+          copy,
+        ).take(last == 2 ? 1 : 2).map((m) => m['id']);
         final ok = top.contains('SELF');
         through.add(ok);
         other[side] = ok;

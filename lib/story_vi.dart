@@ -155,7 +155,7 @@ const _story = {
       "Bạn đã tìm đúng độ sâu mà không cần gồng tay.",
   "The first lift was short. The next one can be deep.":
       "Cú vớt đầu hơi ngắn. Cú sau vẫn có thể đi sâu.",
-  "Four Arenas": "Bốn đấu trường",
+  "Five Arenas": "Năm đấu trường",
   "The crowd counts down your serve. Across the net the returner hardly moves.":
       "Khán giả đếm ngược khi bạn giao cầu. Người nhận bên kia lưới gần như bất động.",
   "You made a quiet corner in a loud arena.":

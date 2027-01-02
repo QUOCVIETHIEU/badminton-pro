@@ -116,7 +116,8 @@ class Route {
 
   Future<Season> play(Season s) async {
     while (s.event != null) {
-      if (s.draw['stage'] == 'Group' && s.draw['groupGames'] == 2) {
+      if (s.draw['stage'] == 'Group' &&
+          s.draw['groupGames'] == Season.groupWidth(s.event!) - 2) {
         final outlook = s.groupOutlook();
         expect(outlook, hasLength(4));
         outlooks++;
@@ -503,12 +504,12 @@ void main() {
 
   test('tour events pay BWF ranking points', () {
     RowData e(String tier) => {'tier': tier, 'points': 0};
-    expect(Season.pointsFor(e('Crown'), 'WIN'), 12000);
+    expect(Season.pointsFor(e('Crown'), 'WIN'), 13500);
     expect(Season.pointsFor(e('Lift500'), 'QF'), 5040);
     expect(Season.pointsFor(e('Future'), 'R32'), 350);
-    expect(Season.pointsFor(e('Games'), 'BRONZE'), 11500);
-    expect(Season.pointsFor(e('Games'), 'SF'), 10500);
-    expect(Season.pointsFor(e('World'), 'R64'), 1450);
+    expect(Season.pointsFor(e('Games'), 'BRONZE'), 12850);
+    expect(Season.pointsFor(e('Games'), 'SF'), 11600);
+    expect(Season.pointsFor(e('World'), 'R64'), 1650);
     expect(Season.pointsFor({'tier': 'National', 'points': 500}, 'F'), 425);
   });
 
@@ -724,45 +725,37 @@ void main() {
   );
 
   for (final [nation, zone, division] in cases) {
-    test(
-      'career road $nation $division',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('route');
-        await databaseFactory.setDatabasesPath(dir.path);
-        final store = await CareerStore.open();
-        final id = await store.create(
-          'Route Bot',
-          nation,
-          zone,
-          division,
-          Random(1).nextInt(12),
-          leftHanded: false,
-        );
-        final route = Route(
-          store,
-          id,
-          usePlanner: planner,
-          useSkip: skipping,
-          skill: skill,
-        );
-        await route.run(weeks);
-        // ignore: avoid_print
-        print('--- $nation $zone $division\n${route.log.join('\n')}');
-        if (skill == 1) {
-          final s = await store.load(id);
-          expect(
-            route.reached[s.lastChapter],
-            isNotNull,
-            reason: route.log.last,
-          );
-          expect(s.milestones, hasLength(s.lastChapter));
-          expect(s.h2h, isNotEmpty);
-          expect(route.outlooks, greaterThan(0));
-        }
-        await store.db.close();
-        await dir.delete(recursive: true);
-      },
-      timeout: const Timeout(Duration(minutes: 30)),
-    );
+    test('career road $nation $division', () async {
+      final dir = await Directory.systemTemp.createTemp('route');
+      await databaseFactory.setDatabasesPath(dir.path);
+      final store = await CareerStore.open();
+      final id = await store.create(
+        'Route Bot',
+        nation,
+        zone,
+        division,
+        Random(1).nextInt(12),
+        leftHanded: false,
+      );
+      final route = Route(
+        store,
+        id,
+        usePlanner: planner,
+        useSkip: skipping,
+        skill: skill,
+      );
+      await route.run(weeks);
+      // ignore: avoid_print
+      print('--- $nation $zone $division\n${route.log.join('\n')}');
+      if (skill == 1) {
+        final s = await store.load(id);
+        expect(route.reached[s.lastChapter], isNotNull, reason: route.log.last);
+        expect(s.milestones, hasLength(s.lastChapter));
+        expect(s.h2h, isNotEmpty);
+        expect(route.outlooks, greaterThan(0));
+      }
+      await store.db.close();
+      await dir.delete(recursive: true);
+    }, timeout: const Timeout(Duration(minutes: 30)));
   }
 }

@@ -122,12 +122,13 @@ class _Draw {
 
   void groupRound(List groups, int round, List<(int, int)> playerResult) {
     for (final (i, g) in groups.indexed) {
-      final other = [1, 2, 3]..remove(round + 1);
       record(
         g[0],
         g[round + 1],
         i == 0 ? playerResult : tie(g[0], g[round + 1], group: true),
       );
+      if (g.length == 3) continue;
+      final other = [1, 2, 3]..remove(round + 1);
       record(
         g[other.first],
         g[other.last],
@@ -136,9 +137,24 @@ class _Draw {
     }
   }
 
+  /// The third day of groups of three: the two who have not met.
+  void lastDay(List groups) {
+    for (final g in groups) {
+      record(g[1], g[2], tie(g[1], g[2], group: true));
+    }
+  }
+
   static List<List<RowData>> pairGroups(List groups) {
     final ranks = [for (final group in groups) standings(group)];
     final games = <List<RowData>>[];
+    // Of a group of three the winner goes through, and the groups stand in
+    // the order of the draw.
+    if ((groups.first as List).length == 3) {
+      return [
+        for (int i = 0; i < ranks.length; i += 2)
+          [ranks[i].first, ranks[i + 1].first],
+      ];
+    }
     final half = ranks.length ~/ 2;
     for (int i = 0; i < ranks.length; i++) {
       games.add([ranks[i][0], ranks[(i + half) % ranks.length][1]]);

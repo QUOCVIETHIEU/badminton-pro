@@ -25,6 +25,7 @@ Future<bool> _gameConfirm(
   List<String> keep = const [],
   String? warning,
   String? story,
+  String? note,
   String? goal,
   required String action,
   bool hold = false,
@@ -45,6 +46,7 @@ Future<bool> _gameConfirm(
         keep: keep,
         warning: warning,
         story: story,
+        note: note,
         goal: goal,
         action: action,
         hold: hold,
@@ -67,6 +69,7 @@ class _GameDialog extends StatefulWidget {
     required this.keep,
     required this.warning,
     required this.story,
+    required this.note,
     required this.goal,
     required this.action,
     required this.hold,
@@ -75,7 +78,7 @@ class _GameDialog extends StatefulWidget {
   final Color accent;
   final IconData icon;
   final String kicker, title, action;
-  final String? subtitle, warning, story, goal;
+  final String? subtitle, warning, story, note, goal;
   final Trophy? trophy;
   final bool dimTrophy, hold, cancel;
   final List<_Figure> figures;
@@ -284,7 +287,8 @@ class _GameDialogState extends State<_GameDialog>
     ],
   );
 
-  /// A short introduction to what is being confirmed, and its goal.
+  /// A short introduction to what is being confirmed, who takes part, and
+  /// its goal.
   Widget _story() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -294,27 +298,31 @@ class _GameDialogState extends State<_GameDialog>
           maxLines: 4,
           style: const TextStyle(fontSize: 12, height: 1.5, color: _ice),
         ),
-      if (widget.goal != null) ...[
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Icon(Icons.sports_score_rounded, size: 13, color: accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: _T(
-                widget.goal!,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  fontStyle: FontStyle.italic,
-                  color: accent,
+      for (final (icon, line, color) in [
+        (Icons.groups_rounded, widget.note, white),
+        (Icons.sports_score_rounded, widget.goal, accent),
+      ])
+        if (line != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: _T(
+                  line,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    fontStyle: FontStyle.italic,
+                    color: color,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
     ],
   );
 
