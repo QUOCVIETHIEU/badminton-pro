@@ -561,7 +561,7 @@ class HeadLibrary {
     if (near) {
       weave.smooth(body.normals.raw, _still, const [.6, .45]);
       _soften(body, n, total, ears, look.feminine == 1);
-      _seams.cut(body, total, look.feminine == 1);
+      _seams.cut(body, total, look.feminine == 1 ? _plainNear : null);
     }
     final tied = body.points.length;
     // Dark between the lips, whichever way they part.
@@ -1496,25 +1496,31 @@ class _Seams {
   late final Int32List corners, twins;
   late final Float32List at;
 
-  // In the atlas from tool/anatomy.py the neck is a separate island with
-  // V running around the collar. Extend the jaw's colour along that axis
-  // through the shared vertices, leaving the mesh and its indices intact.
-  late final Float32List joined = _joinNeckUV();
-  Float32List _joinNeckUV() {
+  // The jaw and neck have separate atlas islands. Match their boundary
+  // by angle on the reference mesh so colour follows the neck vertically
+  // even where the UV strip fans out towards the shoulders.
+  Float32List? _joined;
+  Float32List _joinNeckUV(Float64List rest) {
     final uv = Float32List.fromList(at);
     bool neck(int k) => uv[k] >= 1900 / 2048 && uv[k + 1] >= 1 + 730 / 2048;
     final edge = <(double, int)>[];
     final total = uv.length ~/ 2 - twins.length;
+    double angle(int k) {
+      final index = k ~/ 2;
+      final i = 3 * (index < total ? index : twins[index - total]);
+      return atan2(rest[i], rest[i + 1] + .21);
+    }
+
     for (int i = 0; i < twins.length; i++) {
       final a = 2 * twins[i], b = 2 * (total + i);
       if (neck(a) == neck(b)) continue;
-      edge.add(neck(a) ? (uv[a + 1], b) : (uv[b + 1], a));
+      edge.add((angle(a), neck(a) ? b : a));
     }
     if (edge.length < 2) return at;
     edge.sort((a, b) => a.$1.compareTo(b.$1));
     for (int k = 0; k < uv.length; k += 2) {
       if (!neck(k)) continue;
-      final v = uv[k + 1];
+      final v = angle(k);
       var j = 1;
       while (j < edge.length - 1 && edge[j].$1 < v) {
         j++;
@@ -1530,14 +1536,15 @@ class _Seams {
 
   /// Parts the finished skin of [body], its first [total] points, where the
   /// seams run.
-  void cut(Body body, int total, bool fitted) {
+  void cut(Body body, int total, Float64List? rest) {
     body.faces.raw.setRange(0, corners.length, corners);
     for (final i in twins) {
       body.points.add(body.points[i]);
       body.normals.add(body.normals[i]);
       body.colors.add(body.colors[i]);
     }
-    body.hide.add((start: 0, at: fitted ? joined : at));
+    final skin = rest == null ? at : (_joined ??= _joinNeckUV(rest));
+    body.hide.add((start: 0, at: skin));
   }
 }
 

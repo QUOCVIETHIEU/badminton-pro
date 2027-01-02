@@ -768,10 +768,12 @@ Motion pose({
     final pass = f.leftHanded ? 0.0 : f.transfer;
     final together = 1 - (2 * pass - 1).abs();
     final gripSide = pass < .5 ? 1 : -1;
-    final shaft = const P(.24, .34, .91).unit
+    var shaft = const P(.24, .34, .91).unit
         .mix(P(.46 * (1 - 2 * pass), .55 - .94 * f.greeting, -.82), relaxed)
         .unit;
     final exchange = chest + const P(0, .35, -.26);
+    final carry =
+        relaxed * (1 - together) * (1 - max(f.reach, max(f.salute, f.bend)));
     late P grip;
     for (final side in [-1, 1]) {
       final shoulder = chest + across * (.202 * side);
@@ -781,7 +783,7 @@ Motion pose({
           (side == 1
               ? const P(-.022, .425, -.165)
               : const P(-.085, .335, -.165));
-      final swingArm = .15 * speed * rhythm * side;
+      final swingArm = -.15 * speed * rhythm * side;
       var palm =
           shoulder + P(.085 * side, .075 + swingArm, -.535 + .035 * speed);
       palm = palm.mix(exchange + P(.024 * side, 0, 0), together);
@@ -796,13 +798,32 @@ Motion pose({
       palm = start.mix(palm, relaxed);
       final arm = palm - shoulder;
       if (arm.length > .583) palm = shoulder + arm.unit * .583;
-      final elbow = hinge(
+      var elbow = hinge(
         shoulder,
         palm,
         P((.30 + .70 * f.greeting) * side, -.57 + .49 * f.greeting, -1),
         _upperArm,
         _forearm,
       );
+      HandHold? carried;
+      if (carry > 0) {
+        // The arm swings opposite its leg. Rotate fixed-length segments
+        // instead of pulling the palm along a horizontal line.
+        final phase = -rhythm * speed * side;
+        final swing = -.14 + .26 * phase;
+        // The racket's weight damps the forearm swing.
+        final flex = holds ? .34 - .065 * phase : .40 + .04 * phase;
+        P direction(double angle, double out) =>
+            P(out * side, sin(angle), -cos(angle)).unit;
+        final joint = shoulder + direction(swing, .17) * _upperArm;
+        final fore = direction(swing + flex, .11);
+        final wrist = joint + fore * _forearm;
+        final (hand, centre, axis) = body.walkingHand(wrist, fore, side, holds);
+        elbow = elbow.mix(joint, carry);
+        palm = palm.mix(holds ? centre : wrist, carry);
+        if (holds) shaft = shaft.mix(axis, carry).unit;
+        if (carry == 1) carried = hand;
+      }
       mesh?.arm(
         shoulder,
         elbow,
@@ -810,6 +831,8 @@ Motion pose({
         1,
         side: side,
         gripAxis: holds ? shaft : null,
+        carried: carried,
+        relaxedWrist: carry > 0,
         handAxis: holds
             ? null
             : (palm - elbow).unit.mix(f.handAxis, f.greeting),

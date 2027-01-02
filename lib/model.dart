@@ -751,8 +751,6 @@ class Body {
     colors.raw.fillRange(start, start + count, detail ? look.hide : skin);
     final p = points.raw, normal = normals.raw, g = _girth;
     normal.fillRange(from, from + 3 * count, 0);
-    // The way down the upper bone, and out of the bend of the joint.
-    final down = upper.unit, outside = (down - way).unit;
     // The forearm turns along its length to where the thumb points.
     var twist = .0;
     if (hand != null) {
@@ -784,31 +782,27 @@ class Body {
       p[k + 1] = py + (qy - py) * w;
       p[k + 2] = pz + (qz - pz) * w;
       if (real != null && !arm && w > 0 && w < 1) {
-        // Over the kneecap the skin goes round the joint and stays as far
-        // from it as it is. Straight between the two bones it would sink in.
-        // Behind the knee it may: there the flesh folds.
+        // Preserve the radius about the hinge axis as the two bone
+        // frames blend. The back of the knee still needs room to fold.
         final ix = p[k] - b.x, iy = p[k + 1] - b.y, iz = p[k + 2] - b.z;
-        final front = _share(
-          .5 + (ix * outside.x + iy * outside.y + iz * outside.z) / .05,
-        );
-        if (front > 0) {
-          final ax = px - b.x, ay = py - b.y, az = pz - b.z;
-          final bx = qx - b.x, by = qy - b.y, bz = qz - b.z;
-          final ma = ax * x.x + ay * x.y + az * x.z;
-          final mb = bx * x.x + by * x.y + bz * x.z;
-          final a1 = ax * y.x + ay * y.y + az * y.z;
-          final a2 = ax * down.x + ay * down.y + az * down.z;
-          final b1 = bx * y.x + by * y.y + bz * y.z;
-          final b2 = bx * down.x + by * down.y + bz * down.z;
-          final far = sqrt(a1 * a1 + a2 * a2);
-          final reach = far + (sqrt(b1 * b1 + b2 * b2) - far) * w;
-          final turn =
-              atan2(a2, a1) + w * atan2(a1 * b2 - a2 * b1, a1 * b1 + a2 * b2);
-          final m = ma + (mb - ma) * w;
-          final u = reach * cos(turn), v = reach * sin(turn);
-          p[k] += (b.x + x.x * m + y.x * u + down.x * v - p[k]) * front;
-          p[k + 1] += (b.y + x.y * m + y.y * u + down.y * v - p[k + 1]) * front;
-          p[k + 2] += (b.z + x.z * m + y.z * u + down.z * v - p[k + 2]) * front;
+        final lateral = ix * x.x + iy * x.y + iz * x.z;
+        final rx = ix - lateral * x.x;
+        final ry = iy - lateral * x.y;
+        final rz = iz - lateral * x.z;
+        final radius2 = rx * rx + ry * ry + rz * rz;
+        if (radius2 > 1e-8) {
+          final dx = qx - px, dy = qy - py, dz = qz - pz;
+          final axisDelta = dx * x.x + dy * x.y + dz * x.z;
+          final lost =
+              w *
+              (1 - w) *
+              max(0.0, dx * dx + dy * dy + dz * dz - axisDelta * axisDelta);
+          final front = _ramp(-.035, .025, (uy + ly) * .5);
+          final restore =
+              min(.48, sqrt(1 + lost / radius2) - 1) * (.28 + .72 * front);
+          p[k] += rx * restore;
+          p[k + 1] += ry * restore;
+          p[k + 2] += rz * restore;
         }
       }
       if (hand == null || shape[i + 7] == 0) continue;
@@ -1603,6 +1597,30 @@ class Body {
     );
   }
 
+  /// When walking the arm drives the racket. Use the same local handle
+  /// and finger frame as the stroke solver, allowing the head to hang slightly.
+  (HandHold, P, P) walkingHand(P wrist, P forearm, int side, bool holds) {
+    final real = _real[look.feminine > .6 ? 2 : 0];
+    // Project forward onto the palm plane. Unlike crossing with vertical,
+    // this stays continuous as the arm swings through its lowest point.
+    final forward = P((holds ? .24 : -.18) * side, 1);
+    final upGrip = (forward - forearm * forward.dot(forearm)).unit;
+    // A modest, fixed deviation (about 12 degrees) keeps the handle
+    // pointing down without forcing a sharp bend as the arm swings.
+    final along = holds ? (forearm - upGrip * .21).unit : forearm;
+    final thumb = holds ? (upGrip + forearm * .21).unit : upGrip;
+    final back = along.cross(thumb) * (-side * real.turn);
+    P world(P local) => along * local.x + thumb * local.y + back * local.z;
+    final hand = (
+      wrist: wrist,
+      along: along,
+      thumb: thumb,
+      back: back,
+      grip: holds,
+    );
+    return (hand, wrist + world(real.heart), world(real.way).unit);
+  }
+
   /// The hand round a handle that runs through [grip] along [shaft], with
   /// the head on the side of the thumb. Of all ways to hold it, the one that
   /// carries on the line of the [forearm].
@@ -1694,13 +1712,16 @@ class Body {
     double curl = 0,
     bool showGrip = false,
     bool relaxedWrist = false,
+    HandHold? carried,
     bool joinHands = false,
     P? thumbFace,
     double pinch = 0,
   }) {
     if (detail && !joinHands) {
       HandHold hand;
-      if (handAxis == null && gripAxis != null) {
+      if (carried != null) {
+        hand = carried;
+      } else if (handAxis == null && gripAxis != null) {
         // The racket stays where it is: the wrist comes to it, and the elbow
         // bends for an arm as long as before.
         final grip = wrist, hint = elbow;
@@ -2270,6 +2291,7 @@ class Body {
       final step = arm ? 14 : 7, shape = scalars(step * n);
       arm ? _tuck(shape, step) : _slim(shape, step, k < 4);
       P at(int i) => P(sits[i], sits[i + 1], sits[i + 2]);
+      final heart = arm ? _fitHands(shape, step, at(4), at(7), k < 4) : at(4);
       _real.add(
         _Limb(
           step,
@@ -2279,11 +2301,65 @@ class Body {
           indices(3 * m),
           thumb: at(0),
           turn: sits[3].sign,
-          heart: at(4),
+          heart: heart,
           way: at(7),
         ),
       );
     }
+  }
+
+  /// Fit both hand poses to the same wrist once, in the local frame of
+  /// the hand. The smaller rig already has a shorter palm.
+  static P _fitHands(Float64List shape, int step, P centre, P axis, bool man) {
+    final scale = man ? .90 : .97;
+    final grip = centre * scale;
+    final width = man ? .089 : .071;
+    for (int i = 0; i < shape.length; i += step) {
+      if (shape[i + 7] == 0) continue;
+      final wrist = 1 - _ramp(.0, .55 * width, shape[i + 8]);
+      final size = scale + (1.04 - scale) * wrist;
+
+      // Preserve the inner surface of the fingers around the full-sized
+      // handle. Only the outer knuckles follow the smaller palm.
+      final point = P(shape[i + 8], shape[i + 9], shape[i + 10]);
+      final offset = point - centre;
+      final radial = offset - axis * offset.dot(axis);
+      final contact = 1 - _ramp(.016, .034, radial.length);
+      final held = point * size + radial * ((1 - scale) * contact);
+      shape[i + 8] = held.x;
+      shape[i + 9] = held.y;
+      shape[i + 10] = held.z;
+
+      // Bring the loose thumb towards the fingers around its base.
+      // The fingertip fan narrows gradually beyond the knuckles.
+      final along = shape[i + 11], across = shape[i + 12], back = shape[i + 13];
+      final thumb = _ramp(.49, .77, across / width);
+      final fan = _ramp(1.05, 1.7, along / width) * (1 - thumb);
+      final angle = .31 * thumb;
+      // Let the fingers hang from the knuckles, retaining the bend at
+      // the last two joints. The little finger was curled furthest in.
+      final relax =
+          (.15 + .13 * _ramp(.2, -.4, across / width)) *
+          _ramp(.89, 1.28, along / width) *
+          (1 - thumb);
+      final dx = along - 1.02 * width;
+      final depth = back + .12 * width;
+      final dy = across - .34 * width;
+      shape[i + 11] =
+          (along + dx * (cos(relax) - 1) - depth * sin(relax)) * size;
+      shape[i + 12] =
+          (across * (1 - .055 * fan) +
+              dy * (cos(angle) - 1) +
+              depth * sin(angle)) *
+          size;
+      shape[i + 13] =
+          (back +
+              depth * (cos(angle) + cos(relax) - 2) -
+              dy * sin(angle) +
+              dx * sin(relax)) *
+          size;
+    }
+    return grip;
   }
 
   /// Keeps the [shape] of an arm inside its sleeve.
@@ -2318,6 +2394,19 @@ class Body {
         shape[i] *= to / level;
         shape[i + 1] *= to / level;
       }
+      // A single profile in bind space for both bones. Leave the shorts
+      // and sock unchanged, and carry the calf up into the knee.
+      final along = (uz - 1 + lz) * .5;
+      final exposed = _ramp(-.43, -.21, along) * _ramp(.59, .31, along);
+      final joint = _ramp(.25, .035, along.abs());
+      final volume = 1 + exposed * (.10 + .065 * joint);
+      shape[i] *= volume;
+      shape[i + 1] *= volume;
+      shape[i + 3] *= volume;
+      shape[i + 4] *= volume;
+      // Spread the rotation over the whole knee instead of a narrow hinge.
+      shape[i + 6] = _ramp(-.215, .215, along);
+
       // Inside the sock the leg is a little slimmer than it.
       final hidden = lz < .655 ? 1.0 : max(.6, 1 - (lz - .655) * 6);
       shape[i + 3] *= hidden;
