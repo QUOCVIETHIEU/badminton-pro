@@ -100,18 +100,13 @@ class _CreatorState extends State<_Creator>
   final name = TextEditingController();
   final naming = FocusNode();
   String nation = 'VN';
-  int page = 0;
-  _Trait part = _Trait.face;
   bool ladies = false, left = false;
 
   /// Whether the player has changed a part: from then on only the dice
   /// makes up a new look.
   bool touched = false;
   late Look look = _thrown();
-  late final _Actor actor = _Actor(this)..acting.addListener(_moved);
-
-  /// The kind of moves on the board; null while the form is there.
-  _Deed? board;
+  late final _Actor actor = _Actor(this, poster: true);
   late Outfit club = _club(nation);
 
   @override
@@ -136,8 +131,10 @@ class _CreatorState extends State<_Creator>
 
   void _dress() => actor.wear(look, woman: ladies, outfit: club);
 
-  /// A look made up for the nation, of the sex chosen so far.
-  Look _thrown([int sex = Look.male]) {
+  Look _thrown([int sex = Look.male]) => _dealt(dice, nation, ladies, sex);
+
+  /// A look made up for the [nation].
+  static Look _dealt(Random dice, String nation, bool ladies, int sex) {
     final made = Look.random(dice, nation, woman: ladies);
     return made.copyWith(sex: sex, beard: sex == Look.female ? 0 : made.beard);
   }
@@ -148,9 +145,24 @@ class _CreatorState extends State<_Creator>
     _dress();
   });
 
-  void _roll() {
-    touched = false;
-    _wear(_thrown(look.sex), mine: false);
+  /// Opens the page where the player is put together.
+  Future<void> _edit() async {
+    naming.unfocus();
+    final made = await Navigator.push(
+      context,
+      MaterialPageRoute<({Look look, bool touched})>(
+        builder: (_) => _LookEditor(
+          look: look,
+          touched: touched,
+          nation: nation,
+          ladies: ladies,
+          left: left,
+        ),
+      ),
+    );
+    if (made == null || !mounted) return;
+    touched = made.touched;
+    _wear(made.look, mine: false);
   }
 
   void _setSex(int sex) {
@@ -182,49 +194,8 @@ class _CreatorState extends State<_Creator>
         i,
   ];
 
-  void _open(int to) => setState(() {
-    page = to;
-    board = null;
-    actor.reel = false;
-    // Close to what the page is about.
-    actor.play(_Move.stand);
-    actor.look(to > 1 ? _Sight.head : _Sight.full);
-    _PartPictures.forget();
-  });
-
-  /// The board goes along with what the player shows.
-  void _moved() {
-    if (mounted && board != null) {
-      setState(() => board = actor.act.kind ?? board);
-    }
-  }
-
-  /// Has the player move, with the board of every move in place of the form,
-  /// or stand still again.
-  void _motion() {
-    naming.unfocus();
-    if (board != null) return _open(page);
-    setState(() {
-      board = _Deed.footwork;
-      _PartPictures.forget();
-      if (actor.sight != _Sight.full) actor.look(_Sight.full);
-      _playAll();
-    });
-  }
-
-  void _playAll() {
-    actor.reel = true;
-    actor.play(_Deed.values.first.moves.first);
-  }
-
-  void _show(_Move move) => setState(() {
-    actor.reel = false;
-    actor.play(move);
-  });
-
   void _begin() {
     if (name.text.trim().isEmpty) {
-      if (page != 0) _open(0);
       naming.requestFocus();
       return;
     }
@@ -239,7 +210,6 @@ class _CreatorState extends State<_Creator>
 
   @override
   void dispose() {
-    _PartPictures.clear();
     actor.dispose();
     name.dispose();
     naming.dispose();
@@ -255,7 +225,7 @@ class _CreatorState extends State<_Creator>
 
   Widget _form() => LayoutBuilder(
     builder: (context, c) {
-      final short = c.maxHeight < 320;
+      final short = c.maxHeight < 400;
       final gap = short ? 7.0 : 12.0;
       if (MediaQuery.viewInsetsOf(context).bottom > 0 && c.maxHeight < 220) {
         // Only the name while the keyboard is up.
@@ -265,125 +235,49 @@ class _CreatorState extends State<_Creator>
           ],
         );
       }
-      if (board case final kind?) return _board(kind, gap, short);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: short ? 38 : 46,
-            child: _Segments(
-              const [
-                ('Profile', Icons.badge_rounded),
-                ('Body', Icons.accessibility_new_rounded),
-                ('Face', Icons.face_rounded),
-                ('Hair', Icons.content_cut_rounded),
-              ],
-              page,
-              _open,
+          Expanded(
+            flex: 10,
+            child: _fit(
+              Row(
+                children: [
+                  Container(width: 18, height: 3, color: lime),
+                  const SizedBox(width: 8),
+                  _caption('CREATE PLAYER   ·   SINGLES'),
+                ],
+              ),
+            ),
+          ),
+          _slot(20, _heading('Your player', 40)),
+          SizedBox(height: gap / 2),
+          const Expanded(
+            flex: 15,
+            // All three grow and shrink as one.
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                spacing: 8,
+                children: [
+                  _StatTile(Icons.leaderboard_rounded, 'World rank', '#500'),
+                  _StatTile(Icons.payments_outlined, 'Purse', '\$100'),
+                  _StatTile(Icons.route_rounded, 'Milestones', '$_lastChapter'),
+                ],
+              ),
             ),
           ),
           SizedBox(height: gap),
-          Expanded(
-            child: switch (page) {
-              0 => _profile(gap, short),
-              1 => _body(gap),
-              2 => _face(gap),
-              _ => _hair(gap),
-            },
-          ),
+          Expanded(flex: 96, child: _profile(gap, short)),
           SizedBox(height: gap * 1.3),
           SizedBox(
-            height: short ? 46 : 58,
+            height: short ? 42 : 58,
             child: _BeginButton(name.text.trim().isNotEmpty, _begin),
           ),
         ],
       );
     },
   );
-
-  /// Every move of the match by kind, each a picture of this very player.
-  Widget _board(_Deed kind, double gap, bool short) {
-    final moves = kind.moves;
-    final columns = (moves.length / 2).ceil();
-    final rows = moves.length > 3 ? 2 : 1;
-    final across = rows == 1 ? moves.length : columns;
-    final who = (look: look, woman: ladies, outfit: club);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: short ? 38 : 46,
-          child: _Segments(
-            [for (final k in _Deed.values) (k.label, k.icon)],
-            kind.index,
-            (i) {
-              _PartPictures.forget();
-              _show(_Deed.values[i].moves.first);
-            },
-          ),
-        ),
-        SizedBox(height: gap),
-        Expanded(
-          child: Column(
-            spacing: 6,
-            children: [
-              for (int r = 0; r < rows; r++)
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 6,
-                    children: [
-                      for (int i = r * across; i < (r + 1) * across; i++)
-                        Expanded(
-                          child: i < moves.length
-                              ? _PictureTile(
-                                  key: ValueKey(('board', moves[i])),
-                                  name: _say(moves[i].label),
-                                  chosen: actor.act == moves[i],
-                                  onTap: () => _show(moves[i]),
-                                  picture: _MovePainter(
-                                    moves[i],
-                                    who,
-                                    left,
-                                    MediaQuery.devicePixelRatioOf(context),
-                                  ),
-                                )
-                              : const SizedBox(),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(height: gap),
-        SizedBox(
-          height: short ? 38 : 46,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
-              Expanded(
-                child: _StageAction(
-                  'Play all',
-                  Icons.play_circle_fill_rounded,
-                  on: actor.reel,
-                  () => setState(_playAll),
-                ),
-              ),
-              Expanded(
-                child: _StageAction(
-                  'Close',
-                  Icons.close_rounded,
-                  () => _open(page),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _nameField(bool short) => _Field(
     child: Row(
@@ -541,324 +435,50 @@ class _CreatorState extends State<_Creator>
     );
   }
 
-  Widget _body(double gap) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: gap,
-    children: [
-      Expanded(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 6,
-          children: [
-            for (int i = 0; i < Look.builds.length; i++)
-              Expanded(child: _tile(_Trait.build, i)),
-          ],
-        ),
-      ),
-      SizedBox(
-        height: 32,
-        child: Row(
-          children: [
-            const SizedBox(width: 74, child: _Said('Height')),
-            Expanded(
-              child: SliderTheme(
-                data: const SliderThemeData(
-                  trackHeight: 5,
-                  activeTrackColor: lime,
-                  inactiveTrackColor: Color(0xff1d3a57),
-                  thumbColor: lime,
-                  overlayColor: Color(0x22d8ff3e),
-                  overlayShape: RoundSliderOverlayShape(overlayRadius: 16),
-                ),
-                child: Slider(
-                  min: Look.lowest + .0,
-                  max: Look.highest + .0,
-                  value: look.height + .0,
-                  onChanged: (v) {
-                    if (v.round() != look.height) {
-                      _wear(look.copyWith(height: v.round()));
-                    }
-                  },
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 62,
-              child: Text(
-                '${look.height} cm',
-                textAlign: TextAlign.right,
-                style: _sport(15),
-              ),
-            ),
-          ],
-        ),
-      ),
-      _swatches(
-        'Skin',
-        Look.skins,
-        look.skin,
-        (i) => _wear(look.copyWith(skin: i)),
-      ),
-    ],
-  );
+  /// On to the next part, and round again after the last.
+  void _nextSight() => setState(() {
+    const all = _Sight.values;
+    actor.look(all[(actor.sight.index + 1) % all.length]);
+  });
 
-  Widget _face(double gap) {
-    final parts = [
-      for (final p in _Trait.values)
-        if (p != _Trait.hair &&
-            p != _Trait.build &&
-            (p != _Trait.beard || look.sex != Look.female))
-          p,
-    ];
-    final shown = parts.contains(part) ? part : _Trait.face;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: gap,
+  /// The player fills the frame; the way to their looks floats over it.
+  Widget _preview() => _CreatorStage(
+    lit: true,
+    child: Stack(
+      fit: StackFit.expand,
       children: [
-        SizedBox(
-          height: 30,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 4,
+        _ActorStage(actor, aside: 0, glow: true),
+        Positioned(
+          right: 6,
+          top: 6,
+          child: Column(
             children: [
-              for (final p in parts)
-                Expanded(
-                  // Room by the length of the word.
-                  flex: 4 + _say(p.label).length,
-                  child: _PartTab(_say(p.label), p == shown, () {
-                    _PartPictures.forget();
-                    setState(() => part = p);
-                  }),
+              _GlassButton(
+                key: const ValueKey('editLook'),
+                label: 'Edit',
+                onTap: _edit,
+                child: const Icon(Icons.edit_rounded),
+              ),
+              // One button goes round all the views and shows which one it
+              // is at.
+              _GlassButton(
+                key: const ValueKey('views'),
+                label: actor.sight.label,
+                onTap: _nextSight,
+                child: SizedBox.square(
+                  dimension: 27,
+                  child: CustomPaint(
+                    painter: _FigureSign(
+                      _Sign.values.byName(actor.sight.name),
+                      false,
+                    ),
+                  ),
                 ),
+              ),
             ],
           ),
         ),
-        Expanded(
-          child: _rail(shown, [...shown.choices.indexed.map((e) => e.$1)]),
-        ),
-        if (shown == _Trait.eyes)
-          _swatches(
-            'Colour',
-            Look.irises,
-            look.iris,
-            (i) => _wear(look.copyWith(iris: i)),
-          ),
       ],
-    );
-  }
-
-  Widget _hair(double gap) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: gap,
-    children: [
-      Expanded(child: _rail(_Trait.hair, _cuts(look))),
-      _swatches(
-        'Colour',
-        Look.tones,
-        look.tone,
-        (i) => _wear(look.copyWith(tone: i)),
-      ),
-    ],
-  );
-
-  Widget _tile(_Trait p, int i) => _PictureTile(
-    picture: _PartPainter(
-      p,
-      p.on(look, i),
-      ladies,
-      MediaQuery.devicePixelRatioOf(context),
-    ),
-    name: _partName(p, p.choices[i].name),
-    chosen: p.of(look) == i,
-    onTap: () => _wear(p.on(look, i)),
-  );
-
-  /// The choices of [p] in a rail that slides sideways, in as many rows as
-  /// there is room for. It opens where the chosen one is.
-  Widget _rail(_Trait p, List<int> choices) => LayoutBuilder(
-    builder: (context, c) {
-      const gap = 6.0;
-      final rows = c.maxHeight >= 190 ? 2 : 1;
-      final tall = (c.maxHeight - gap * (rows - 1)) / rows;
-      final wide = (tall * .62).clamp(74.0, 128.0);
-      final columns = (choices.length / rows).ceil();
-      final full = columns * (wide + gap) - gap;
-      final at = choices.indexOf(p.of(look)) ~/ rows;
-      return GridView.builder(
-        key: ValueKey((p, look.sex, rows)),
-        scrollDirection: Axis.horizontal,
-        controller: ScrollController(
-          initialScrollOffset: (at * (wide + gap) - (c.maxWidth - wide) / 2)
-              .clamp(0, max(0, full - c.maxWidth)),
-        ),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: rows,
-          mainAxisSpacing: gap,
-          crossAxisSpacing: gap,
-          mainAxisExtent: wide,
-        ),
-        itemCount: choices.length,
-        itemBuilder: (_, k) => _tile(p, choices[k]),
-      );
-    },
-  );
-
-  Widget _swatches(
-    String label,
-    List<int> colours,
-    int chosen,
-    ValueChanged<int> onPick,
-  ) => SizedBox(
-    height: 34,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 74,
-          child: Align(alignment: Alignment.centerLeft, child: _Said(label)),
-        ),
-        for (final (i, colour) in colours.indexed)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: i == chosen,
-              label: '${_say(label)} ${i + 1}',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onPick(i),
-                child: CustomPaint(
-                  painter: _SwatchPainter(
-                    Color(0xff000000 | colour),
-                    i == chosen,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-
-  Widget _preview() => _CreatorStage(
-    lit: true,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: _stage()),
-        _plate(),
-      ],
-    ),
-  );
-
-  /// The player beside one column of buttons: the parts to look at, and the
-  /// switch that has them move or stand still.
-  Widget _stage() => LayoutBuilder(
-    builder: (context, c) {
-      const edge = 7.0;
-      final gap = c.maxHeight < 260 ? 5.0 : 7.0;
-      // The parts to look at, and the switch for the moves under them.
-      final keys = _Sight.values.length + 1;
-      // Small beside the player, who is what the page is about.
-      final tall = ((c.maxHeight - 2 * edge - gap * (keys - 1)) / keys * .88)
-          .clamp(24.0, 42.0);
-      final wide = (tall * 1.95).clamp(60.0, 76.0);
-      Widget fitted(Widget key) =>
-          SizedBox(width: wide, height: tall, child: key);
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          const RepaintBoundary(child: CustomPaint(painter: _StudioRoom())),
-          GestureDetector(
-            onHorizontalDragUpdate: (d) => actor.drag(d.delta.dx * .015),
-            child: RepaintBoundary(
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _ActorPainter(actor, wide + edge),
-              ),
-            ),
-          ),
-          const IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0, .2, .9, 1],
-                  colors: [
-                    Color(0x66071426),
-                    Color(0x00071426),
-                    Color(0x00071426),
-                    Color(0x66071426),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: edge,
-            top: 0,
-            bottom: 0,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: gap,
-              children: [
-                for (final s in _Sight.values)
-                  fitted(
-                    _StageKey(
-                      key: ValueKey(s),
-                      label: _say(s.label),
-                      figure: _Sign.values.byName(s.name),
-                      on: actor.sight == s,
-                      onTap: () => setState(() => actor.look(s)),
-                    ),
-                  ),
-                fitted(
-                  _StageKey(
-                    key: const ValueKey('motion'),
-                    label: _say('Motion'),
-                    figure: _Sign.motion,
-                    on: board != null,
-                    onTap: _motion,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    },
-  );
-
-  /// Under the player: their flag and name, and the dice.
-  Widget _plate() => ColoredBox(
-    color: const Color(0xff0a1c31),
-    child: SizedBox(
-      height: 54,
-      child: Row(
-        children: [
-          const SizedBox(width: 14),
-          Text(_flag(nation), style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _fit(
-              Text(
-                (name.text.trim().isEmpty
-                        ? _tr('New player')
-                        : name.text.trim())
-                    .toUpperCase(),
-                maxLines: 1,
-                style: _sport(
-                  18,
-                  name.text.trim().isEmpty ? const Color(0x99e6eff9) : _ice,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          _StageAction('Random', Icons.casino_rounded, _roll),
-          const SizedBox(width: 9),
-        ],
-      ),
     ),
   );
 }
@@ -934,19 +554,180 @@ class _Said extends StatelessWidget {
   );
 }
 
-/// A cut plate with a sign before its word.
+/// One figure of the career about to begin.
+class _StatTile extends StatelessWidget {
+  const _StatTile(this.icon, this.label, this.value);
+  final IconData icon;
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 36,
+    child: DecoratedBox(
+      decoration: const ShapeDecoration(
+        shape: _cut,
+        gradient: LinearGradient(
+          colors: [Color(0xaa16314f), Color(0x660b1c31)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: lime),
+            const SizedBox(width: 8),
+            Text(value, style: _sport(19)),
+            const SizedBox(width: 7),
+            _T(
+              label.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+                color: _muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The player in the lit room, turned with a finger, clear of the [aside]
+/// that buttons take on the right.
+class _ActorStage extends StatelessWidget {
+  const _ActorStage(this.actor, {required this.aside, this.glow = false});
+  final _Actor actor;
+  final double aside;
+
+  /// A soft light behind the player.
+  final bool glow;
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const RepaintBoundary(child: CustomPaint(painter: _StudioRoom())),
+      if (glow)
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0, -.25),
+              radius: .75,
+              colors: [Color(0x553f8fe0), Color(0x003f8fe0)],
+            ),
+          ),
+        ),
+      GestureDetector(
+        onHorizontalDragUpdate: (d) => actor.drag(d.delta.dx * .015),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _ActorPainter(actor, aside),
+          ),
+        ),
+      ),
+      // Buttons need darker edges; the player alone is better lit.
+      if (!glow)
+        const IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, .2, .9, 1],
+                colors: [
+                  Color(0x66071426),
+                  Color(0x00071426),
+                  Color(0x00071426),
+                  Color(0x66071426),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// A small cut pane of clear glass with a sign, floating over a picture:
+/// what lies behind is seen through it.
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  static final _pane = _cut.copyWith(
+    borderRadius: const BorderRadius.only(
+      topLeft: Radius.circular(8),
+      bottomRight: Radius.circular(8),
+    ),
+    side: const BorderSide(color: Color(0xb358ebff), width: 1.1),
+  );
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: _say(label),
+    child: Semantics(
+      button: true,
+      label: _say(label),
+      // The finger has more room than the eye sees.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: _pane,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0x33ffffff), Color(0x0affffff)],
+              ),
+            ),
+            child: SizedBox.square(
+              dimension: 38,
+              child: IconTheme(
+                data: const IconThemeData(size: 19, color: Colors.white),
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A cut plate with a sign before its word; [full] is the one to go on with.
 class _StageAction extends StatelessWidget {
-  const _StageAction(this.label, this.icon, this.onTap, {this.on = false});
+  const _StageAction(
+    this.label,
+    this.icon,
+    this.onTap, {
+    this.on = false,
+    this.full = false,
+  });
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final bool on;
+  final bool on, full;
   @override
   Widget build(BuildContext context) => Material(
     shape: _cut.copyWith(
-      side: BorderSide(color: on ? lime : _aqua, width: 1.3),
+      side: BorderSide(color: on || full ? lime : _aqua, width: 1.3),
     ),
-    color: on ? const Color(0xff21402f) : const Color(0xee0d2a45),
+    color: full
+        ? lime
+        : on
+        ? const Color(0xff21402f)
+        : const Color(0xee0d2a45),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -957,9 +738,27 @@ class _StageAction extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 20, color: on ? lime : _aqua),
+              Icon(
+                icon,
+                size: 20,
+                color: full
+                    ? navy
+                    : on
+                    ? lime
+                    : _aqua,
+              ),
               const SizedBox(width: 8),
-              Text(_say(label), style: _sport(15, on ? lime : _ice)),
+              Text(
+                _say(label),
+                style: _sport(
+                  15,
+                  full
+                      ? navy
+                      : on
+                      ? lime
+                      : _ice,
+                ),
+              ),
             ],
           ),
         ),
@@ -1265,6 +1064,9 @@ Walk|Đi bộ
 Run|Chạy
 Save|Cứu cầu
 Smash|Đập cầu
+Edit|Thay đổi
+Appearance|Ngoại hình
+Done|Xong
 Motion|Chuyển động
 Play all|Phát tất cả
 Footwork|Di chuyển

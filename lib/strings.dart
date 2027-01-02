@@ -366,7 +366,6 @@ Americas|Châu Mỹ
 Oceania|Châu Đại Dương
 Africa|Châu Phi
 Create player|Tạo tuyển thủ
-New player|Tuyển thủ mới
 Nation|Quốc gia
 Division|Nội dung
 Racket hand|Tay cầm vợt

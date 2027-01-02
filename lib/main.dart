@@ -55,6 +55,7 @@ part 'settings.dart';
 part 'ceremony.dart';
 part 'career_ui.dart';
 part 'creator.dart';
+part 'look_editor.dart';
 part 'actor.dart';
 part 'countries.dart';
 part 'career_hub.dart';

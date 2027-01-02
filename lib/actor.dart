@@ -432,10 +432,13 @@ class _Action {
 /// The player on the creation page: shows a part close up, and walks, runs
 /// and plays. It only draws anew while something moves.
 class _Actor extends ChangeNotifier {
-  _Actor(TickerProvider host) {
+  _Actor(TickerProvider host, {this.poster = false}) {
     _ticker = host.createTicker(_tick);
   }
   late final Ticker _ticker;
+
+  /// Whether the player, short or tall, fills the picture from top to bottom.
+  final bool poster;
 
   late _Action _run = _Action(_Move.stand, left: left);
   _Move get act => _run.act;
@@ -613,6 +616,11 @@ class _Actor extends ChangeNotifier {
     final moving = act != _Move.stand;
     // The arm nearer to the camera is the one to see.
     final side = .33 * sin(left ? -angle : angle);
+    if (poster && !moving && sight == _Sight.full) {
+      // As wide as the disc they stand on.
+      final top = 1.83 * tall, under = -.14;
+      return (at: P(0, 0, (top + under) / 2), high: top - under, wide: 1.6);
+    }
     return switch (sight) {
       _Sight.full => act.room.framing(head.z),
       _Sight.head => (at: P(0, .03, 1.615 * tall) + head, high: .48, wide: .36),

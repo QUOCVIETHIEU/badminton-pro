@@ -23,8 +23,8 @@ void main() {
   for (final (made, english, vietnamese) in const [
     (
       false,
-      ['Body', 'Face', 'Hair', 'PLAYER NAME', 'RACKET HAND', 'SEX', 'Random'],
-      ['Cơ thể', 'Khuôn mặt', 'TÊN TUYỂN THỦ', 'TAY THUẬN', 'Ngẫu nhiên'],
+      ['Your player', 'PLAYER NAME', 'RACKET HAND', 'SEX'],
+      ['Tuyển thủ của bạn', 'TÊN TUYỂN THỦ', 'TAY THUẬN', 'GIỚI TÍNH'],
     ),
     (
       true,

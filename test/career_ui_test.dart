@@ -164,6 +164,30 @@ void main() {
     await tester.tap(find.text('Female'));
     await tester.tap(find.text('Left'));
     await tester.pump();
+    // The looks have a page of their own; out here is only the form.
+    expect(find.text('Hair'), findsNothing);
+    Future<void> turn() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // One button goes round the six views, back to the whole player.
+    for (final view in const [
+      'Full',
+      'Head',
+      'Chest',
+      'Back',
+      'Arms',
+      'Legs',
+    ]) {
+      expect(find.byTooltip(view), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('views')));
+      await turn();
+    }
+    expect(find.byTooltip('Full'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('editLook')));
+    await turn();
     // Every part can be chosen; the dice make up all of them.
     for (final (page, parts) in const [
       ('Body', ['Slim', 'Heavy']),
@@ -174,6 +198,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       for (final part in parts) {
         // The strip opens at what the dice chose, which may be far along.
+        // and only what is near is built: go back to its start, then along.
+        if (find.text(part).evaluate().isEmpty) {
+          final strip = find.descendant(
+            of: find.byType(GridView),
+            matching: find.byType(Scrollable),
+          );
+          tester.state<ScrollableState>(strip).position.jumpTo(0);
+          await tester.pump();
+          await tester.scrollUntilVisible(
+            find.text(part),
+            80,
+            scrollable: strip,
+          );
+        }
         await tester.ensureVisible(find.text(part));
         await tester.pump();
         await tester.tap(find.text(part));
@@ -238,6 +276,9 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
     await tester.tap(find.text('Random'));
     await tester.pump();
+    await tester.tap(find.text('Done'));
+    await turn();
+    expect(find.text('Hair'), findsNothing);
     await tester.tap(find.text('Enter a name to begin'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('nationPicker')));
