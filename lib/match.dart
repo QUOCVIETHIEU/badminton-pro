@@ -240,6 +240,17 @@ class Player {
     return -remaining - short * left * left;
   }
 
+  /// Goes on from [clock] when the shuttle is now met in [remaining] seconds:
+  /// a stroke that is under way never jumps back.
+  void keepClock(double clock, double remaining) {
+    if (remaining <= 0 || remaining >= preparationDuration) return;
+    var low = remaining, high = preparationDuration;
+    for (int i = 0; i < 20; i++) {
+      lead = (low + high) / 2;
+      preparationClock(remaining) < clock ? low = lead : high = lead;
+    }
+  }
+
   double impact = 0;
   bool served = false, backhand = false, blockingSmash = false;
   double slice = 0;
@@ -431,10 +442,12 @@ class Match {
   bool twoBeatQueued = false;
   bool _botBeat = false;
   // Replays keep the decision rules in force when the rally started.
-  static const _currentTactics = 15;
+  static const _currentTactics = 16;
   static const _midcourt = 3.35;
   static const _driveStart = 2.75;
   bool get _midcourtDrives => _tacticsVersion >= 14;
+  // The player's clears go to the rear court, and higher the harder they are.
+  bool get _deepClears => _tacticsVersion >= 16;
 
   double _driveDepth(double power, P contact, double x) {
     // F also allows light drives below the combined button's threshold.
@@ -722,7 +735,9 @@ class Match {
         // Keep the first tap's takeoff and intercept, even in mid-air.
         me.beat = remaining.clamp(.0, preparationTime);
       } else {
+        final clock = me.loading ? me.preparationClock(swingIn) : null;
         planContact(shot);
+        if (clock != null) me.keepClock(clock, swingIn);
       }
     }
   }
@@ -1631,6 +1646,13 @@ class Match {
       y = switch (s) {
         Shot.drop => .62 + 1.62 * power,
         Shot.clear when power > longClear => 6.78 + 2.2 * (power - longClear),
+        Shot.clear when _deepClears && p.backhand =>
+          4.4 +
+              2.1 *
+                  (1 - pow(1 - (power - .3) / (longClear - .3), 1.8))
+                      .toDouble(),
+        Shot.clear when _deepClears =>
+          4.7 + 1.85 * (1 - pow(1 - power / longClear, 2.2)).toDouble(),
         Shot.clear when p.backhand => 1.34 + 5.33 * ease(.30, longClear, power),
         Shot.clear =>
           3.15 + 3.52 * (1 - pow(1 - power / longClear, 1.65)).toDouble(),
@@ -1641,7 +1663,12 @@ class Match {
     // Keep input thresholds and intentional faults independent of fatigue.
     final tired = p.fatigue;
     final depthLoss = switch (s) {
-      Shot.clear => _pressurePlay && !human ? .065 : .38,
+      Shot.clear =>
+        _pressurePlay && !human
+            ? .065
+            : _deepClears
+            ? .18
+            : .38,
       Shot.drive => .32,
       Shot.smash => .22,
       Shot.drop => .09,
@@ -1703,7 +1730,9 @@ class Match {
           clearance = net ? 1.18 + power * 1.55 : 1.59 + .52 * power * power;
           time += .24 * power;
         case Shot.clear:
-          time = .81 + .043 * dist + .53 * power;
+          time = _deepClears
+              ? .98 + .043 * dist + .46 * power
+              : .81 + .043 * dist + .53 * power;
           clearance = 1.74 + .80 * power;
         case Shot.smash:
           // Partial swings still hang longer than a full smash.
@@ -1777,6 +1806,11 @@ class Match {
       clearance,
       intoNet: net,
       keepWidth: defendCorner,
+      top: _deepClears && human && !serve && s == Shot.clear
+          // Full power goes highest: a lower top for less of it.
+          ? Flight.highTop -
+                .6 * (1 - min(1.0, (power ?? longClear) / longClear))
+          : Flight.usualTop,
       sidelines: sidelines,
     );
     if (_fastRally && !serve) {

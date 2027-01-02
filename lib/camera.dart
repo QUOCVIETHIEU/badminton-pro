@@ -35,7 +35,8 @@ class CourtCamera {
         (v * y + d * z) / (distance + d * y - v * z);
     // Include the magnified feathers as well as the cork. The upper flight
     // boundary is linear on each half. The near side peaks at the net.
-    double featherEdge(double y) => elevation(y, Flight.ceiling(y) + .18);
+    double featherEdge(double y) =>
+        elevation(y, Flight.ceiling(y, Flight.highTop) + .18);
     final upper = max(
       max(elevation(5.42, 2.94), elevation(6.7, 2.18)),
       max(featherEdge(0), featherEdge(7.0)),

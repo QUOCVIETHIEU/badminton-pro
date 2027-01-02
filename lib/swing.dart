@@ -248,6 +248,20 @@ class _Blow {
   final bool high, reverse, parry, jumpClear;
   final double power, slice, brush, beat;
 
+  /// The same stroke played in one go.
+  _Blow get plain => _Blow(
+    shot: shot,
+    contact: contact,
+    high: high,
+    reverse: reverse,
+    parry: parry,
+    power: power,
+    slice: slice,
+    brush: brush,
+    beat: 0,
+    jumpClear: jumpClear,
+  );
+
   bool get soft => shot == Shot.drop;
   bool get smash => high && shot == Shot.smash;
   bool get feint => smash && beat > 0;
@@ -335,12 +349,16 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
     double start,
     List<_Moment> before,
     _Moment after,
-    double end,
-  ) {
+    double end, {
+    double? pace,
+    List<_Moment> earlier = const [],
+    RacketArm? from,
+  }) {
+    final first = from ?? base;
     final speed = _through(
       at,
       way,
-      b.pace,
+      pace ?? b.pace,
       before.last.arm,
       before.last.t,
       after.arm,
@@ -349,14 +367,15 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
     final spent = moment(after.t, _spent(at, speed, after.arm, after.t));
     // Behind the back the head of the racket swings round without a stop.
     final last = before.last;
-    final loop = b.high && !b.soft && before.length > 1
+    final loop = b.high && !b.soft && !b.twoBeats && before.length > 1
         ? (at + before[before.length - 2].arm * -1) *
               (_loop / (0 - before[before.length - 2].t))
         : null;
     return [
-      (t: start, arm: base, speed: null),
-      if (base.shaft.dot(before.first.arm.shaft) < 0)
-        moment((start + before.first.t) / 2, _round(base, before.first.arm)),
+      ...earlier,
+      (t: start, arm: first, speed: null),
+      if (first.shaft.dot(before.first.arm.shaft) < 0)
+        moment((start + before.first.t) / 2, _round(first, before.first.arm)),
       ...before.take(before.length - 1),
       (t: last.t, arm: last.arm, speed: loop),
       (t: 0, arm: at, speed: speed),
@@ -370,6 +389,49 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
         ),
       (t: end, arm: base, speed: null),
     ];
+  }
+
+  // Two beats: a drop shows a full swing, checks it under the shuttle and only
+  // touches; a clear holds a soft racket out, draws it back and flicks.
+  // It may be called for late, so it goes on from where one beat has got to.
+  List<_Moment> twice(RacketArm up, RacketArm load, _Moment after) {
+    double when(double phase) => -b.beat * (1 - phase);
+    final plain = _moments(b.plain, at, way, base);
+    final List<_Moment> before;
+    if (b.soft) {
+      final far = b.high ? 1.0 : .62;
+      RacketArm held(double k) =>
+          _swung(at, way, -.14 * k * far, -.28 * k * far, -.66 * k * far);
+      before = [
+        if (b.high && b.beat > .40) moment(when(.40), up),
+        moment(when(.64), held(1)),
+        moment(when(.78), held(.92)),
+      ];
+    } else {
+      final let = min(-.10, when(.79)), room = b.beat + let;
+      // With little time left there is less to show.
+      final held = load.mix(
+        _swung(at, way, -.08, -.16, -.34),
+        .3 + .7 * ease(.22, .45, b.beat),
+      );
+      before = [
+        moment(let - .47 * room, held),
+        moment(let - .30 * room, held),
+        moment(let, load),
+      ];
+    }
+    return stroke(
+      -b.beat,
+      before,
+      after,
+      _rest,
+      pace: b.soft ? min(b.pace, 7) : b.pace * .85,
+      earlier: [
+        for (final m in plain)
+          if (m.t < -b.beat - .01) m,
+      ],
+      from: _flow(plain, -b.beat),
+    );
   }
 
   // Side-on under the shuttle with the racket up; then the elbow comes
@@ -424,7 +486,7 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
         : b.smash
         ? ahead.mix(over, .75)
         : ahead.mix(over, .3);
-    if (b.twoBeats) return _twice(b, at, way, base, up, moment(.17, end));
+    if (b.twoBeats) return twice(up, at.mix(drop, .62), moment(.16, end));
     final quick = .010 * b.power;
     return stroke(
       b.smash ? -.52 : -.50,
@@ -456,7 +518,7 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
             P(.90, -.40, .08),
             P(.62, -.76, -.10),
           );
-    if (b.twoBeats) return _twice(b, at, way, base, fold, moment(.15, end));
+    if (b.twoBeats) return twice(fold, at.mix(fold, .62), moment(.14, end));
     return stroke(
       -.49,
       [moment(-.19, fold), moment(-.085, lead.mix(at, b.soft ? .5 : .2))],
@@ -470,7 +532,7 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
     final swing = b.parry && !b.soft ? 1.7 : 1.0;
     final back = _swung(at, way, -.08 * swing, -.14 * swing, -.34 * swing);
     final on = _swung(at, way, .05 * swing, .10 * swing, .26 * swing);
-    if (b.twoBeats) return _twice(b, at, way, base, back, moment(.13, on));
+    if (b.twoBeats) return twice(back, back, moment(.13, on));
     return stroke(-.38, [moment(-.125, back)], moment(.13, on), _rest);
   }
   final (load, end) = b.reverse
@@ -526,7 +588,6 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
             b.low,
           ),
         );
-  if (b.twoBeats) return _twice(b, at, way, base, load, moment(.15, end));
   // The hand of a forehand drive stays closed on through the shuttle: the
   // racket goes along with the forearm, which rolls over and gives the pace.
   final gone = at.fore.cross(end.fore);
@@ -545,12 +606,9 @@ List<_Moment> _moments(_Blow b, RacketArm at, P way, RacketArm base) {
           end.fore,
           _about(along, end.fore, over).mix(end.shaft, b.low),
         );
-  return stroke(
-    -.42,
-    [moment(-.108, load)],
-    moment(b.reverse ? .135 : .12 + .015 * b.low, out),
-    _rest,
-  );
+  final after = moment(b.reverse ? .135 : .12 + .015 * b.low, out);
+  if (b.twoBeats) return twice(load, at.mix(load, .5), after);
+  return stroke(-.42, [moment(-.108, load)], after, _rest);
 }
 
 /// Half way from [a] to [b] with the racket kept in front of the body.
@@ -562,50 +620,4 @@ RacketArm _round(RacketArm a, RacketArm b) {
     half.shaft + const P(0, .5, .1),
     half.face,
   ).unit;
-}
-
-/// A stroke that shows one shot and plays another. A drop checks a full swing
-/// just before the shuttle; a clear holds a soft racket out and then flicks.
-List<_Moment> _twice(
-  _Blow b,
-  RacketArm at,
-  P way,
-  RacketArm base,
-  RacketArm load,
-  _Moment after,
-) {
-  double when(double phase) => -b.beat * (1 - phase);
-  final held = b.soft
-      ? _swung(at, way, -.16, -.30, -.62)
-      : _swung(at, way, -.08, -.16, -.30);
-  final back = b.soft
-      ? _swung(at, way, -.24, -.46, -.95)
-      : at.mix(load, .72).unit;
-  final let = b.soft ? when(.64) : min(-.11, when(.76));
-  _Moment moment(double t, RacketArm arm) => (
-    t: t,
-    arm: RacketArm(arm.upper, arm.fore, arm.shaft, at.face).unit,
-    speed: null,
-  );
-  return [
-    (t: when(0), arm: base, speed: null),
-    if (b.soft) moment(when(.20), load),
-    moment(when(b.soft ? .42 : .34), held),
-    moment(let, back),
-    (
-      t: 0,
-      arm: at,
-      speed: _through(
-        at,
-        way,
-        b.soft ? min(b.pace, 9) : b.pace * .85,
-        back,
-        let,
-        after.arm,
-        after.t,
-      ),
-    ),
-    after,
-    (t: _rest, arm: base, speed: null),
-  ];
 }

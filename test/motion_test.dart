@@ -25,6 +25,7 @@ void main() {
     P contact = const P(0, 0),
     bool backhand = false,
     double? jump,
+    double beat = 0,
   }) => pose(
     blue: true,
     detail: stage,
@@ -38,6 +39,7 @@ void main() {
     contact: contact,
     backhand: backhand,
     jumpWeight: jump,
+    beat: beat,
     clock: .7,
   );
 
@@ -302,6 +304,42 @@ void main() {
             greaterThan(50),
             reason: why,
           );
+        }
+      }
+    });
+
+    test('of two beats is held, then is one clean swing', () {
+      for (final beat in [.25, .33, .42, .54]) {
+        for (final (name, shot, contact, backhand) in const [
+          ('clear', Shot.clear, overhead, false),
+          ('drop', Shot.drop, overhead, false),
+          ('backhand clear', Shot.clear, P(-.54, .36, 2.16), true),
+          ('backhand drop', Shot.drop, P(-.54, .36, 2.16), true),
+          ('lift', Shot.clear, P(.57, .87, .64), false),
+          ('push', Shot.clear, P(.31, .94, 1.34), false),
+        ]) {
+          Motion at(double time) => moved(
+            false,
+            false,
+            time: time,
+            shot: shot,
+            contact: contact,
+            backhand: backhand,
+            beat: beat,
+          );
+          final why = '$name in $beat', hit = speed(at, 0);
+          expect((at(0).tip - contact).length, lessThan(.01), reason: why);
+          // Nothing is thrown about before it, and it runs out after it.
+          for (var time = -.5; time < -.05; time += .01) {
+            expect(speed(at, time), lessThan(16), reason: '$why at $time');
+          }
+          var last = speed(at, .02);
+          for (var time = .03; time < .11; time += .01) {
+            final now = speed(at, time);
+            expect(now, lessThan(last * 1.1 + .5), reason: '$why at $time');
+            last = now;
+          }
+          expect(last, lessThan(hit), reason: why);
         }
       }
     });

@@ -513,17 +513,11 @@ class _PlayerCard extends StatelessWidget {
     this.color, {
     this.right = false,
     required this.intro,
-    this.moving,
-    this.sheet,
   });
   final _Corner p;
   final Color color;
   final bool right;
   final Animation<double> intro;
-
-  /// Tells when the portrait has changed its face.
-  final Listenable? moving;
-  final int? sheet;
 
   @override
   Widget build(BuildContext context) {
@@ -582,14 +576,9 @@ class _PlayerCard extends StatelessWidget {
                         true,
                         mirrored: p.left,
                         stage: true,
-                        sheet: sheet,
-                        shine: moving == null,
-                        // Near enough to read the face when it moves.
-                        near: moving == null ? 1 : 1.14,
-                        aim: moving == null ? 1.60 : 1.615,
+                        aim: 1.60,
                       ),
                       MediaQuery.devicePixelRatioOf(context),
-                      moving,
                     ),
                   ),
                 ),
@@ -657,6 +646,35 @@ class _PlayerCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Draws a [portrait] at twice the sharpness of the screen and scales it
+/// down, so lashes, irises and teeth are not broken up into dots.
+class _SoftPortrait extends CustomPainter {
+  _SoftPortrait(this.portrait, this.ratio) : super(repaint: _FlagArt.arrivals);
+  final Studio portrait;
+  final double ratio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final image = _CasePainter._picture(
+      size,
+      2 * ratio,
+      (c) => portrait.paint(c, size),
+    );
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width + .0, image.height + .0),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    // The recorded frame keeps what it needs of it.
+    image.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_SoftPortrait old) =>
+      old.ratio != ratio || portrait.shouldRepaint(old.portrait);
 }
 
 /// Slanted light behind a portrait, leaning toward the opponent.

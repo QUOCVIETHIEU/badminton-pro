@@ -42,7 +42,14 @@ class _Arc {
   static double _sag(double q, double change) =>
       _g * (.5 * q * q + change * (q / 3 + change / 12));
 
-  _Arc(P from, P target, double seconds, double drag, double clearance) {
+  _Arc(
+    P from,
+    P target,
+    double seconds,
+    double drag,
+    double clearance,
+    double top,
+  ) {
     final delta = target - from;
     final step = delta.flat.length / _n;
     final net = from.y.abs() / max(.000001, delta.y.abs());
@@ -75,7 +82,7 @@ class _Arc {
           final u = i / _n;
           final rise = fall * u - _time[i];
           final gap =
-              Flight.ceiling(from.y + delta.y * u) - from.z - delta.z * u;
+              Flight.ceiling(from.y + delta.y * u, top) - from.z - delta.z * u;
           if (rise > 0 && gap > 0) maxTime2 = min(maxTime2, gap / rise);
         }
       }
@@ -164,7 +171,9 @@ class Flight {
   final P _delta;
 
   // Launch envelope for the fixed broadcast view, with room for the skirt.
-  static double ceiling(double y) => 5.35 - .50 * max(0.0, y);
+  // Only a clear that is struck to go high has all of it.
+  static const usualTop = 5.35, highTop = 6.0;
+  static double ceiling(double y, double top) => top - .50 * max(0.0, y);
 
   Flight._(this.from, P target, this._arc, this.sidelines, [this.tempo = 1])
     : _delta = target - from,
@@ -192,6 +201,7 @@ class Flight {
     double clearance, {
     bool intoNet = false,
     bool keepWidth = false,
+    double top = usualTop,
     Sidelines sidelines = Sidelines.singles,
   }) {
     // On an underpowered drop the first segment ends in the mesh.
@@ -204,7 +214,7 @@ class Flight {
     Flight launch(P target) => Flight._(
       from,
       target,
-      _Arc(from, target, seconds, resistance, clearance),
+      _Arc(from, target, seconds, resistance, clearance, top),
       sidelines,
     );
     final requested = launch(to);

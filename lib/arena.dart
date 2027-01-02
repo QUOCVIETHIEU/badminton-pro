@@ -763,18 +763,24 @@ class Arena extends CustomPainter {
     // brought the arm by now.
     final now = g.clock + _lead;
     final stroke = preparing
-        ? (p.stroke, p.backhand, p.blockingSmash, p.slice, true)
-        : (p.stroke, p.backhand, p.blockingSmash, p.slice, false);
+        ? (p.stroke, p.backhand, p.blockingSmash, p.slice, p.beat > 0, true)
+        : (p.stroke, p.backhand, p.blockingSmash, p.slice, p.beat > 0, false);
     if (preparing && stroke != p.drawnStroke) {
       final from = p.drawn, left = g.swingIn - _lead;
       p.takeover = from == null
           ? null
           : (from: from, since: now, until: now + min(.17, .6 * left));
+      // The second beat begins here, on the clock of the stroke.
+      p.drawnBeat = p.beat > 0 ? -p.preparationClock(left) : 0;
     } else if (!preparing) {
       p.takeover = null;
     }
     p.drawnStroke = stroke;
-    if (preparing || p.swing < .1 || p.swing > .6) p.drawnBeat = p.beat;
+    if (!preparing &&
+        (p.swing < .1 || p.swing > .6) &&
+        (p.beat == 0 || p.drawnBeat == 0)) {
+      p.drawnBeat = p.beat;
+    }
     final carried = switch (p.takeover) {
       (:final from, :final since, :final until) when now < until => (
         arm: from.arm,

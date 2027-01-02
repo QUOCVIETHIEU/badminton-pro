@@ -2497,72 +2497,6 @@ class Body {
   }
 }
 
-/// A body on its way from one shape to another that is built the same.
-class Morph {
-  Morph(this._from, this._end)
-    : body = Body(
-        _from.blue,
-        detail: _from.detail,
-        woman: _from.woman,
-        outfit: _from.outfit,
-        lookId: _from.lookId,
-      ) {
-    assert(_from.faces.length == _end.faces.length);
-    final n = _from.points.length, f = 3 * _from.faces.length;
-    body
-      ..tall = _from.tall
-      ..points.extend(n)
-      ..normals.extend(n)
-      ..colors.extend(n)
-      ..faces.extend(_from.faces.length);
-    body.faces.raw.setRange(0, f, _from.faces.raw);
-    body.cloth.addAll(_from.cloth);
-    body.hide.addAll(_from.hide);
-    body.lifts.addAll(_from.lifts);
-    body.points.raw.setRange(0, 3 * n, _from.points.raw);
-    body.normals.raw.setRange(0, 3 * n, _from.normals.raw);
-    body.colors.raw.setRange(0, n, _from.colors.raw);
-    // Only the head moves: leave the rest alone.
-    final a = _from.points.raw, b = _end.points.raw;
-    while (_first < n && _still(a, b, _first)) {
-      _first++;
-    }
-    while (_last > _first && _still(a, b, _last - 1)) {
-      _last--;
-    }
-  }
-  static bool _still(Float64List a, Float64List b, int i) =>
-      a[3 * i] == b[3 * i] &&
-      a[3 * i + 1] == b[3 * i + 1] &&
-      a[3 * i + 2] == b[3 * i + 2];
-
-  final Body _from, _end, body;
-  int _first = 0;
-  late int _last = _from.points.length;
-  double _at = 0;
-
-  /// Goes to [t] of the way, and tells whether that changed anything.
-  bool to(double t) {
-    if (t == _at) return false;
-    _at = t;
-    void mix(Float64List a, Float64List b, Float64List out) {
-      for (int i = 3 * _first; i < 3 * _last; i++) {
-        out[i] = a[i] + (b[i] - a[i]) * t;
-      }
-    }
-
-    mix(_from.points.raw, _end.points.raw, body.points.raw);
-    mix(_from.normals.raw, _end.normals.raw, body.normals.raw);
-    // Lids shut in a moment, not as slowly as a mouth moves.
-    final tint = _ramp(.45, .70, t);
-    final a = _from.colors.raw, b = _end.colors.raw, out = body.colors.raw;
-    for (int i = _first; i < _last; i++) {
-      out[i] = a[i] == b[i] ? a[i] : _Comb.blend(a[i], b[i], tint);
-    }
-    return true;
-  }
-}
-
 /// A player standing square, or only their [bust], down to the hands.
 Body portrait(
   bool blue, {
@@ -2570,7 +2504,6 @@ Body portrait(
   Outfit? outfit,
   int lookId = 0,
   bool bust = false,
-  bool legs = true,
   Mood mood = Mood.calm,
 }) {
   final body = Body(
@@ -2595,7 +2528,7 @@ Body portrait(
     },
   );
   for (int s in [-1, 1]) {
-    if (legs && !bust) {
+    if (!bust) {
       body.leg(
         P(s * .102, 0, .91),
         P(s * .125, .042, .489),

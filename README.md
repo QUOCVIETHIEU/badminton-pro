@@ -50,10 +50,10 @@ Hold a shot button or its keyboard key to build power. Release to lock the power
 | Shot | Quick tap | Longer hold |
 | --- | --- | --- |
 | Drop | Only releasing in under 40 ms before contact hits the net | Up to 85% plays Drop. Above the white mark the button changes to Drive |
-| Clear | Shallow arc to midcourt | Deep clear. Above 90% lands out |
+| Clear | Fast clear to the front of the rear court | High clear close to the baseline. Above 90% lands out |
 | Smash | Below 32% disguises a drop | Faster, harder smash |
 | Drive (F shortcut) | Short and slower | Fast, up to midcourt |
-| Backhand clear or drive | Below 30% plays a net shot | Longer reach, with the usual clear limit |
+| Backhand clear or drive | Below 30% plays a net shot | Goes deeper, with the usual clear limit |
 
 For a regular smash, high contact near the net gives a steeper, shorter finish. Contact farther back or lower down sends the shuttle deeper. More power adds depth, and a cross-court angle takes a little depth off for the extra lateral travel. Left and right still set the landing lane. Net Kill and double-tap finishes use their own targets.
 

@@ -288,26 +288,4 @@ void main() {
     await store.db.close();
     await dir.delete(recursive: true);
   });
-
-  test('a face turns from calm to every mood without a change of build', () {
-    for (final woman in [true, false]) {
-      for (int i = 0; i < 6; i++) {
-        final id = Look.random(Random(i), 'VN', woman: woman).id;
-        Body bust(Mood mood) =>
-            portrait(true, woman: woman, lookId: id, bust: true, mood: mood);
-        final calm = bust(Mood.calm);
-        for (final mood in [Mood.joy, Mood.regret]) {
-          final end = bust(mood), way = Morph(calm, end);
-          expect(end.points.length, calm.points.length);
-          expect(way.to(0), isFalse);
-          expect(way.to(1), isTrue);
-          final n = 3 * end.points.length;
-          for (int k = 0; k < n; k += 97) {
-            expect(way.body.points.raw[k], closeTo(end.points.raw[k], 1e-9));
-          }
-          expect(way.body.colors.raw.take(n ~/ 3), end.colors.raw.take(n ~/ 3));
-        }
-      }
-    }
-  });
 }

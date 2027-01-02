@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 import 'career_store.dart';
 import 'package:flutter/foundation.dart'
-    show compute, kIsWeb, defaultTargetPlatform, mapEquals;
+    show compute, kIsWeb, defaultTargetPlatform, listEquals;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -834,7 +834,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                 if (practice == null && !g.live && _Prefs.pointBanner)
                   Transform.scale(
                     scale: scale,
-                    child: _PointBanner(game: g, frames: frames, faces: faces),
+                    child: _PointBanner(game: g, frames: frames),
                   ),
               ],
               if (!over && !_choosing)
@@ -858,12 +858,9 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                       if (over)
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: _ResultStage(
-                            game: g,
-                            faces: faces,
-                            season: widget.season,
-                            me: widget.me,
-                            board: Material(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Material(
                               clipBehavior: Clip.antiAlias,
                               shape: _cut,
                               color: const Color(0xf2091827),

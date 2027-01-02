@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:badminton_pro/career_store.dart';
+import 'package:badminton_pro/flight.dart';
 import 'package:badminton_pro/motion.dart';
 import 'package:badminton_pro/main.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,64 @@ void main() {
       expect(p.preparationClock(.01), closeTo(-.01, .006));
       expect(p.preparationClock(0), 0);
     }
+  });
+
+  test('a second tap goes on from where the first has got to', () {
+    for (final (left, later) in [(.30, .33), (.20, .28), (.12, .21)]) {
+      final p = Player(1)..lead = .32;
+      final before = p.preparationClock(left);
+      p.keepClock(before, later);
+      final now = p.preparationClock(later);
+      // Back only as far as the shuttle is now met later.
+      expect(now, closeTo(min(before, -later), .002));
+      expect(p.preparationClock(0), 0);
+    }
+  });
+
+  test('a clear goes to the rear court, higher the longer it is held', () {
+    // Where the first clear of the player comes down, and how high it goes.
+    (double, double) clear(double hold) {
+      for (var seed = 0; seed < 60; seed++) {
+        final g = Match((_) {}, random: Random(seed));
+        Flight? incoming;
+        var pressed = false;
+        for (var i = 0; i < 4000 && g.phase != Phase.over; i++) {
+          if (g.phase == Phase.ready && g.server == g.me) g.play(Shot.clear);
+          if (g.canReturn && !pressed && g.remaining < .62) {
+            g.press(Shot.clear, 1);
+            incoming = g.flight;
+            pressed = true;
+          } else if (pressed && g.charge != null && g.charge! > hold) {
+            g.release(1);
+          }
+          g.tick(.008);
+          if (pressed && g.flight != incoming) {
+            final f = g.flight!;
+            // A pickup under the tape cannot go as deep.
+            if (g.me.stroke != Shot.clear ||
+                g.me.backhand ||
+                f.from.y > -3 ||
+                f.fault) {
+              break;
+            }
+            var top = .0;
+            for (var t = .0; t < f.duration; t += .01) {
+              top = max(top, f.at(t).z);
+            }
+            return (f.to.y, top);
+          }
+        }
+      }
+      throw StateError('no clear was played');
+    }
+
+    final tap = clear(.15), firm = clear(.5), full = clear(.8);
+    expect(tap.$1, inInclusiveRange(5.0, 6.0));
+    expect(firm.$1, inInclusiveRange(6.0, 6.6));
+    expect(full.$1, inInclusiveRange(6.3, 6.7));
+    expect(firm.$2, greaterThan(tap.$2));
+    expect(full.$2, greaterThan(firm.$2 - .1));
+    expect(full.$2, greaterThan(4.2));
   });
 
   test('the clock runs from the first serve and stops with the match', () {

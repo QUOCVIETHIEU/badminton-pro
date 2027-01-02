@@ -199,13 +199,8 @@ class SetIndicator extends StatelessWidget {
 /// A short frosted note over the court after each rally: who took the
 /// point, why, the score, and a game or match point warning.
 class _PointBanner extends StatelessWidget {
-  const _PointBanner({
-    required this.game,
-    required this.frames,
-    required this.faces,
-  });
+  const _PointBanner({required this.game, required this.frames});
   final Match game;
-  final _Faces faces;
   final Listenable frames;
 
   static const _show = 1.85, _fadeIn = .18, _fadeOut = .35;
@@ -218,7 +213,6 @@ class _PointBanner extends StatelessWidget {
     builder: (context, _) {
       final g = game;
       final t = g.clock - g.pointAt;
-      if (g.phase == Phase.ready) faces.prepare(g);
       if (g.live || g.setFinished || t < 0 || t > _show) {
         return const SizedBox.shrink();
       }
@@ -364,6 +358,8 @@ class MatchScoreboard extends StatelessWidget {
   final Match game;
   static const height = 112.0;
   static const _cell = 46.0;
+  // Where the flags begin, and the names after them.
+  static const _edge = 12.0, _inset = _edge + 27 + 10;
   static const _muted = Color(0xff9aafc1);
   static const _nameStyle = TextStyle(
     color: white,
@@ -395,7 +391,7 @@ class MatchScoreboard extends StatelessWidget {
       text = max(text, painter.width);
       painter.dispose();
     }
-    return 3 * (_cell + 1) + 5 + 12 + min(text, 190).ceilToDouble() + 26;
+    return 3 * (_cell + 1) + _inset + min(text, 190).ceilToDouble() + 26;
   }
 
   Widget _column(int index) {
@@ -530,21 +526,9 @@ class MatchScoreboard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 5,
-            decoration: BoxDecoration(
-              color: human ? Colors.blueAccent : _rivalSide,
-              boxShadow: [
-                BoxShadow(
-                  color: (human ? Colors.blueAccent : _rivalSide).withAlpha(
-                    150,
-                  ),
-                  blurRadius: 6,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
+          const SizedBox(width: _edge),
+          _Flag(game.outfitOf(human ? game.me : game.cpu)['Kit']?.nation ?? ''),
+          const SizedBox(width: _inset - _edge - 27),
           Expanded(
             child: Text(
               _label(game, human),
@@ -620,7 +604,7 @@ class MatchScoreboard extends StatelessWidget {
                   Container(
                     height: 22,
                     alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 17),
+                    padding: const EdgeInsets.only(left: _edge),
                     decoration: const BoxDecoration(
                       border: Border(
                         bottom: BorderSide(color: Color(0x334ea8df)),
@@ -647,7 +631,7 @@ class MatchScoreboard extends StatelessWidget {
                   _clock(
                     Alignment.centerLeft,
                     Padding(
-                      padding: const EdgeInsets.only(left: 16),
+                      padding: const EdgeInsets.only(left: _edge),
                       child: Row(
                         spacing: 5,
                         children: [
@@ -693,6 +677,43 @@ class MatchScoreboard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// The flag of a player's nation, 27 by 18, as it is sewn on the shirt.
+class _Flag extends StatelessWidget {
+  const _Flag(this.nation);
+  final String nation;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 27,
+    height: 18,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: const Color(0xff1d3247),
+      borderRadius: BorderRadius.circular(3),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x80000000),
+          blurRadius: 4,
+          offset: Offset(0, 1),
+        ),
+      ],
+    ),
+    // Keeps a white or a dark flag apart from the board.
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(3),
+      border: Border.all(color: const Color(0x59ffffff), width: .8),
+    ),
+    child: ListenableBuilder(
+      listenable: _FlagArt.arrivals,
+      builder: (_, _) => RawImage(
+        image: _FlagArt.of(nation)?.image,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
       ),
     ),
   );
