@@ -763,9 +763,19 @@ class CareerRoadMapState extends State<CareerRoadMap>
                               right: 0,
                               top: 12,
                               bottom: 6,
-                              child: TrophyView(
-                                trophyOf(id),
-                                dim: !won && !next,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _showCup(
+                                  context,
+                                  trophyOf(id),
+                                  nameOf(id),
+                                  won ? 'Champion' : 'Milestone $id',
+                                  won: won,
+                                ),
+                                child: TrophyView(
+                                  trophyOf(id),
+                                  dim: !won && !next,
+                                ),
                               ),
                             ),
                           ],
@@ -998,7 +1008,7 @@ class _MapPainter extends CustomPainter {
   final List<List<Trophy>> trophies; // Last cup of each act block.
   final int done;
   final double turn; // How far the road swings out at a row's end.
-  const _MapPainter({
+  _MapPainter({
     required this.regions,
     required this.trophies,
     required this.locked,
@@ -1006,7 +1016,7 @@ class _MapPainter extends CustomPainter {
     required this.points,
     required this.done,
     required this.turn,
-  });
+  }) : super(repaint: _CupArt.news);
 
   @override
   void paint(Canvas canvas, Size size) {

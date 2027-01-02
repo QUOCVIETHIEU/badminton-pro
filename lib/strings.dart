@@ -963,6 +963,14 @@ Live|Đang đấu
 Group stage|Vòng bảng
 Main draw|Vòng chính
 Champion|Nhà vô địch
+Cast in gold|Đúc bằng vàng
+Cast in silver|Đúc bằng bạc
+Cast in bronze|Đúc bằng đồng
+Bronze and gold|Đồng và vàng
+Silver and gold|Bạc và vàng
+Platinum and gold|Bạch kim và vàng
+Black steel and platinum|Thép đen và bạch kim
+Black steel and gold|Thép đen và vàng
 Swipe to explore|Kéo để xem các nhánh
 Drag to explore|Kéo để xem các nhánh
 Team score|Tỉ số đồng đội

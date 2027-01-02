@@ -198,8 +198,11 @@ Rules for every screen in Badminton Career. Follow them when you add or change U
 
 ## Trophies
 
-- **One cup per event.** Every event has its own trophy from `Trophy.of(id, tier)` in `lib/trophy.dart`. The tier picks the family (shape, metal, plinth); the event id picks the variant.
-- **Same cup everywhere.** Menus, the road map and the future victory animation all draw that trophy. Do not stand in an icon for an event's cup. The profile is a lathe outline, so a 3D scene can revolve it.
+- **Real 3D.** Cups and medals are meshes built in `lib/cups.dart` from the parts in `lib/forge.dart` (lathe, flutes, handles, wings, laurels, flames, stones), lit by the material picture `assets/metal.webp` from `tool/metal.dart`. Never draw a flat cup or stand in an icon for an event's cup.
+- **One design per tier, one cup per event.** Each of the 21 tiers has its own silhouette, to be told apart at 40 px. The event id picks the enamel, the flutes, the way they turn and the build.
+- **Same cup everywhere.** Menus draw `TrophyView(Trophy.of(id, tier))`, a picture from `assets/cups`. After any change to the forge, the cups or the metal, or a new event in the catalogue, run `flutter test tool/bake_cups.dart`.
+- **Medals.** `Trophy.won(id, tier, result)` gives what a player takes home: the cup, silver for the final, bronze for the semi-finals. Show a medal in full colour; only a prize that got away is dim.
+- **To be looked at.** A tap on a large cup or a cabinet niche opens `_showCup`, to turn and zoom the piece itself. Cups stand in a dark niche with a lamp in their own metal, never on a flat yellow plate, and take all the height the words leave.
 
 ## Language
 

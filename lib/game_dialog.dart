@@ -142,7 +142,17 @@ class _GameDialogState extends State<_GameDialog>
             ? SizedBox(
                 width: 86,
                 height: 92,
-                child: TrophyView(widget.trophy!, dim: widget.dimTrophy),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _showCup(
+                    context,
+                    widget.trophy!,
+                    widget.title,
+                    widget.kicker,
+                    won: !widget.dimTrophy,
+                  ),
+                  child: TrophyView(widget.trophy!, dim: widget.dimTrophy),
+                ),
               )
             : SizedBox(
                 width: 86,

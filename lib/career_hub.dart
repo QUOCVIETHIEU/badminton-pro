@@ -519,6 +519,9 @@ extension _Hub on _CareerMenuState {
         .firstOrNull;
     if (row == null || !mounted) return;
     final won = row['result'] == 'WIN';
+    final id = row.str('event_id'), tier = row.str('tier');
+    // The cup, a medal, or the cup that got away.
+    final prize = Trophy.won(id, tier, row['result']);
     await _gameConfirm(
       context,
       accent: won ? _gold : _aqua,
@@ -526,8 +529,8 @@ extension _Hub on _CareerMenuState {
       kicker: _place(row['result']),
       title: row.str('name'),
       subtitle: row['payload_json'] == null ? null : _payout(row),
-      trophy: Trophy.of(row.str('event_id'), row.str('tier')),
-      dimTrophy: !won,
+      trophy: prize ?? Trophy.of(id, tier),
+      dimTrophy: prize == null,
       figures: [
         (
           Icons.payments_rounded,
@@ -1700,7 +1703,6 @@ class _TrophyRoom extends StatelessWidget {
           trophy,
           name,
           year != null ? 'Year $year' : 'Milestone $milestone',
-          year != null,
           won: year != null,
         );
       },
@@ -1709,7 +1711,7 @@ class _TrophyRoom extends StatelessWidget {
 }
 
 /// The road's cups before the Super Grand Slam, one column per act: won,
-/// best result so far, or still ahead. A tap opens that event's last draw.
+/// best result so far, or still ahead.
 class _RoadCups extends StatelessWidget {
   const _RoadCups(this.s, this.results);
   final Season s;
@@ -1745,14 +1747,15 @@ class _RoadCups extends StatelessWidget {
       );
       tiles.add(
         _cupTile(
-          Trophy.of(e.str('id'), e.str('tier')),
+          // The best taken home so far: the cup, or a medal till then.
+          Trophy.won(e.str('id'), e.str('tier'), best?['result']) ??
+              Trophy.of(e.str('id'), e.str('tier')),
           e.str('name'),
           win
               ? 'Year ${(first! - 1) ~/ 52 + 1}'
               : best != null
               ? _place(best['result'])
               : 'Milestone $id',
-          win,
           won: win,
           played: best != null,
           tag: (_acts[act].numeral, _metals[act][0]),
@@ -1775,109 +1778,133 @@ class _RoadCups extends StatelessWidget {
   }
 }
 
-/// One cup in a cabinet: the 3D cup, its event and a status line. It
-/// fills the slot it is given and scales its content to fit.
+/// One cup in a cabinet: a dark niche with a lamp on the 3D cup, its event
+/// and a status line. The cup takes all the height the words leave. A tap
+/// shows it from close by.
 Widget _cupTile(
   Trophy trophy,
   String name,
-  String status,
-  bool gold, {
+  String status, {
   required bool won,
   bool played = false,
   (String, Color)? tag,
-}) => Stack(
-  fit: StackFit.expand,
-  children: [
-    Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: won
-              ? [const Color(0x55ffcf64), const Color(0x22ffcf64)]
-              : [const Color(0x33193d5c), const Color(0x22081627)],
-        ),
-        border: Border.all(
-          color: won ? _gold.withAlpha(200) : const Color(0x334ea8df),
-        ),
-        boxShadow: won
-            ? [BoxShadow(color: _gold.withAlpha(60), blurRadius: 10)]
-            : null,
-      ),
-      child: FittedBox(
-        child: SizedBox(
-          width: 96,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 38,
-                height: 40,
-                child: TrophyView(trophy, dim: !won),
+}) {
+  final metal = trophy.metal, home = won || trophy.place > 0;
+  final edge = won
+      ? _gold.withAlpha(210)
+      : home
+      ? metal[1].withAlpha(120)
+      : const Color(0x334ea8df);
+  return Builder(
+    builder: (context) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showCup(context, trophy, name, status, won: home),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: RadialGradient(
+                center: const Alignment(0, -.25),
+                radius: .85,
+                colors: [
+                  Color.lerp(
+                    const Color(0xff0b1828),
+                    metal[1],
+                    won
+                        ? .46
+                        : home
+                        ? .26
+                        : .07,
+                  )!,
+                  const Color(0xff081320),
+                ],
               ),
-              const SizedBox(height: 3),
-              SizedBox(
-                height: 27,
-                child: Center(
-                  child: _T(
-                    name,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: won ? white : _muted,
-                    ),
+              border: Border.all(color: edge),
+              boxShadow: won
+                  ? [BoxShadow(color: _gold.withAlpha(50), blurRadius: 10)]
+                  : null,
+            ),
+            child: LayoutBuilder(
+              builder: (context, box) => FittedBox(
+                child: SizedBox(
+                  width: 96,
+                  // As tall as the niche is for its width.
+                  height: (96 * box.maxHeight / box.maxWidth).clamp(84, 150),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          width: 88,
+                          child: TrophyView(trophy, dim: !home),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SizedBox(
+                        height: 25,
+                        child: Center(
+                          child: _T(
+                            name,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w800,
+                              color: home ? white : _muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      _T(
+                        status,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: won
+                              ? _gold
+                              : played
+                              ? _aqua
+                              : const Color(0x99acbfd4),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
-              _T(
-                status,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: won
-                      ? _gold
-                      : played
-                      ? _aqua
-                      : const Color(0x99acbfd4),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-    // The act this cup belongs to, in that act's metal.
-    if (tag != null)
-      Positioned(
-        left: 4,
-        top: 4,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          decoration: BoxDecoration(
-            color: tag.$2.withAlpha(60),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: tag.$2.withAlpha(150), width: .8),
-          ),
-          child: Text(
-            tag.$1,
-            style: TextStyle(
-              fontSize: 7.5,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              color: tag.$2,
             ),
           ),
-        ),
+          // The act this cup belongs to, in that act's metal.
+          if (tag != null)
+            Positioned(
+              left: 4,
+              top: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: tag.$2.withAlpha(60),
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: tag.$2.withAlpha(150), width: .8),
+                ),
+                child: Text(
+                  tag.$1,
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: tag.$2,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
-  ],
-);
+    ),
+  );
+}
 
 /// A trophy cabinet panel: a heading with a count, rows of tiles and an
 /// optional footer line. Tiles share
@@ -2497,11 +2524,10 @@ class _RankingsState extends State<_Rankings> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Every step keeps the crown's room so all scale alike.
-                    Icon(
-                      Icons.emoji_events_rounded,
-                      color: place == 1 ? _gold : Colors.transparent,
-                      size: 18,
+                    SizedBox(
+                      width: 30,
+                      height: 30,
+                      child: TrophyView(Trophy.medal(place)),
                     ),
                     Container(
                       width: 34,

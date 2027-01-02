@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/
     - assets/skin/
+    - assets/cups/
     - career/catalog.sqlite
   fonts:
     # The names on the backs of shirts.
