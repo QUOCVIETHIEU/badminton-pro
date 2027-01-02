@@ -711,6 +711,9 @@ SIZE = {"male": 0.1055, "female": 0.1005}
 HANDLE = 0.0145
 # How far the first two joints of each finger bend round it.
 FIST = [(0.80, 1.15), (0.95, 1.30), (1.05, 1.35), (1.10, 1.35)]
+# Where the ball of a thumb at ease points: along the fingers, aside, and
+# out of the back of the hand.
+THUMB = (0.56, 0.69, -0.46)
 THICK = [0.0088, 0.0092, 0.0088, 0.0076]
 
 
@@ -775,14 +778,30 @@ class Hand:
         return np.array(line)
 
     def easy(self):
-        """Hanging at ease: the thumb lies along the palm, and the fingers are
-        together, each a little more bent than the last."""
-        side = turn([0, 0, 1.0], -0.42) @ turn([1, 0, 0], 0.56)
-        turns = [[side] + [turn(self.bend(0, n), 0.16) for n in (1, 2)]]
-        for i, m, close in zip(range(1, 5), [0.5, 0.64, 0.78, 0.9], [-0.07, 0, 0.06, 0.12]):
-            bent = [turn(self.bend(i, n), by * m) for n, by in enumerate([0.34, 0.55, 0.32])]
-            turns.append([turn([0, 0, 1.0], close) @ bent[0]] + bent[1:])
-        return self.pose(turns)
+        """Open at ease: the fingers side by side, each a little more bent
+        than the last, and the thumb beside the palm."""
+        turns = [None] * 5
+        # Which way each finger points across the palm, to the side of the
+        # thumb. They fan out in the source.
+        for i, m, goal in zip(range(1, 5), [0.72, 0.84, 0.96, 1.08], [0.06, 0.0, -0.055, -0.13]):
+            d = self.joints[i][3] - self.joints[i][0]
+            bent = [turn(self.bend(i, n), by * m) for n, by in enumerate([0.30, 0.46, 0.26])]
+            turns[i] = [turn([0, 0, 1.0], goal - np.arctan2(d[1], d[0])) @ bent[0]] + bent[1:]
+        # The ball of the thumb goes to the index finger and a little into
+        # the palm; its last two joints stay almost straight.
+        now = unit(self.joints[0][1] - self.joints[0][0])
+        goal = unit(np.array(THUMB))
+        axis = np.cross(now, goal)
+        side = turn(unit(axis), np.arcsin(np.linalg.norm(axis)))
+        turns[0] = [side] + [turn(self.bend(0, n), by) for n, by in ((1, 0.10), (2, 0.18))]
+        p = self.pose(turns)
+        # Soften the creases where one finger runs into the next.
+        fingers = sum(sum(digit) for digit in self.share)
+        patch = tri[(fingers[tri] > 0).any(axis=1)]
+        used, local = np.unique(patch, return_inverse=True)
+        relaxed = smooth(p[used], local.reshape(-1, 3))
+        p[used] += 0.6 * fingers[used, None] * (relaxed - p[used])
+        return p
 
     def grip(self):
         """Round a handle: the points, where its middle line runs, and which
@@ -962,7 +981,9 @@ def limb(arm, detail):
         p = smooth(p, t)
     u = (p - a) @ first
     l = (p - b) @ second
-    weight = np.clip(((u[:, 2] - 1 + l[:, 2]) * 0.5 + 0.23) / 0.46, 0, 1)
+    # Close up an elbow bends short, so that its bone shows.
+    bend = (0.28 if arm else 0.30) if detail else 0.46
+    weight = np.clip(((u[:, 2] - 1 + l[:, 2]) * 0.5 + bend / 2) / bend, 0, 1)
     weight = weight**2 * (3 - 2 * weight)
     wide = (SIZE[sex] if detail else 0.108) if arm else 0.105
     u[:, :2] *= wide

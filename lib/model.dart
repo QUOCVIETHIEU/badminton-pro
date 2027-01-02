@@ -751,6 +751,8 @@ class Body {
     colors.raw.fillRange(start, start + count, detail ? look.hide : skin);
     final p = points.raw, normal = normals.raw, g = _girth;
     normal.fillRange(from, from + 3 * count, 0);
+    // The way down the upper bone, and out of the bend of the joint.
+    final down = upper.unit, outside = (down - way).unit;
     // The forearm turns along its length to where the thumb points.
     var twist = .0;
     if (hand != null) {
@@ -765,7 +767,9 @@ class Body {
       var lx = shape[i + 3] * side * g, ly = shape[i + 4] * g;
       final w = shape[i + 6];
       if (twist != 0) {
-        final by = side * twist * _share((lz - .08) / .88);
+        // [lx] already has its side: the turn is the same way for both arms,
+        // and is done where the hand begins.
+        final by = twist * _share((lz - .08) / .80);
         final cosine = cos(by), sine = sin(by);
         (lx, ly) = (lx * cosine + ly * sine, ly * cosine - lx * sine);
       }
@@ -779,6 +783,34 @@ class Body {
       p[k] = px + (qx - px) * w;
       p[k + 1] = py + (qy - py) * w;
       p[k + 2] = pz + (qz - pz) * w;
+      if (real != null && !arm && w > 0 && w < 1) {
+        // Over the kneecap the skin goes round the joint and stays as far
+        // from it as it is. Straight between the two bones it would sink in.
+        // Behind the knee it may: there the flesh folds.
+        final ix = p[k] - b.x, iy = p[k + 1] - b.y, iz = p[k + 2] - b.z;
+        final front = _share(
+          .5 + (ix * outside.x + iy * outside.y + iz * outside.z) / .05,
+        );
+        if (front > 0) {
+          final ax = px - b.x, ay = py - b.y, az = pz - b.z;
+          final bx = qx - b.x, by = qy - b.y, bz = qz - b.z;
+          final ma = ax * x.x + ay * x.y + az * x.z;
+          final mb = bx * x.x + by * x.y + bz * x.z;
+          final a1 = ax * y.x + ay * y.y + az * y.z;
+          final a2 = ax * down.x + ay * down.y + az * down.z;
+          final b1 = bx * y.x + by * y.y + bz * y.z;
+          final b2 = bx * down.x + by * down.y + bz * down.z;
+          final far = sqrt(a1 * a1 + a2 * a2);
+          final reach = far + (sqrt(b1 * b1 + b2 * b2) - far) * w;
+          final turn =
+              atan2(a2, a1) + w * atan2(a1 * b2 - a2 * b1, a1 * b1 + a2 * b2);
+          final m = ma + (mb - ma) * w;
+          final u = reach * cos(turn), v = reach * sin(turn);
+          p[k] += (b.x + x.x * m + y.x * u + down.x * v - p[k]) * front;
+          p[k + 1] += (b.y + x.y * m + y.y * u + down.y * v - p[k + 1]) * front;
+          p[k + 2] += (b.z + x.z * m + y.z * u + down.z * v - p[k + 2]) * front;
+        }
+      }
       if (hand == null || shape[i + 7] == 0) continue;
       final (:wrist, :along, :thumb, :back, :grip) = hand;
       final share = shape[i + 7], at = i + (grip ? 8 : 11);
@@ -803,6 +835,19 @@ class Body {
     final gone = arm && real != null && hand == null;
     for (int i = 0; i < triangles.length; i += 3) {
       if (gone && shape[step * triangles[i] + 7] > .5) continue;
+      // The thigh deep in the shorts is never seen, and would cut their hem.
+      if (!arm &&
+          real != null &&
+          max(
+                shape[step * triangles[i] + 2],
+                max(
+                  shape[step * triangles[i + 1] + 2],
+                  shape[step * triangles[i + 2] + 2],
+                ),
+              ) <
+              .495) {
+        continue;
+      }
       final i0 = start + triangles[i],
           i1 = start + triangles[side < 0 ? i + 1 : i + 2],
           i2 = start + triangles[side < 0 ? i + 2 : i + 1];
@@ -952,6 +997,9 @@ class Body {
     }
   }
 
+  /// The thighs under the shirt, until it is laid over them.
+  final _thighs = <(P, P)>[];
+
   void leg(
     P hip,
     P knee,
@@ -961,6 +1009,7 @@ class Body {
     double heading = 0,
     double pitch = 0,
   }) {
+    if (detail) _thighs.add((hip, knee));
     limb(hip, knee, foot, false, side);
     _short(hip, knee, side, d);
 
@@ -1094,18 +1143,33 @@ class Body {
   }
 
   /// One leg of the shorts.
+  static const _shortFar = [
+    (-.067, .059, .078),
+    (0.0, .084, .094),
+    (.26, .094, .103),
+    (.4, .095, .106),
+    (.46, .095, .106),
+    (.49, .096, .105),
+    (.503, .097, .104),
+    (.52, .097, .104),
+    (.52, .07, .073),
+  ];
+
+  /// Close up the turned edge is narrow, as the lining closes the leg.
+  static const _shortNear = [
+    (-.067, .059, .078),
+    (0.0, .084, .094),
+    (.26, .094, .103),
+    (.4, .095, .106),
+    (.46, .095, .106),
+    (.49, .096, .105),
+    (.503, .097, .104),
+    (.52, .097, .104),
+    (.52, .089, .096),
+  ];
+
   void _short(P hip, P knee, int side, int d) {
-    const rings = [
-      (-.067, .059, .078),
-      (0.0, .084, .094),
-      (.26, .094, .103),
-      (.4, .095, .106),
-      (.46, .095, .106),
-      (.49, .096, .105),
-      (.503, .097, .104),
-      (.52, .097, .104),
-      (.52, .07, .073),
-    ];
+    final rings = detail ? _shortNear : _shortFar;
     final start = points.length;
     // As wide as the thighs in them, from the seat down.
     final more = max(.94, _girth) - 1;
@@ -1130,6 +1194,23 @@ class Body {
           : shorts,
     );
     _dress(start, cut, false, side);
+    if (detail) {
+      // The dark inside of the leg, closed above the hem: round a raised
+      // thigh nothing of what is behind the player shows through.
+      final wide = 1 + more;
+      bone(
+        hip,
+        knee,
+        [
+          (.517, .0935 * wide, .1005 * wide),
+          (.49, .088 * wide, .094 * wide),
+          (.44, .070 * wide, .075 * wide),
+          (.40, .002, .002),
+        ],
+        0x070b14,
+        segments: 32,
+      );
+    }
     final leg = (start: start, cut: cut, hip: hip, knee: knee, side: side);
     if (_firstLeg case final other?) {
       _firstLeg = null;
@@ -1552,8 +1633,9 @@ class Body {
     final real = _real[look.feminine > .6 ? 2 : 0];
     final along = forward.unit, across = along.cross(up);
     final lateral = across.length < .02 ? const P(1, 0) : across.unit;
-    // Hanging down it rolls in a little, as a loose arm does.
-    final roll = .45 * max(0, -along.z);
+    // A loose arm rolls in: a little where it hangs, more held out ahead,
+    // where the palm looks down and across.
+    final roll = .45 * max(0, -along.z) + .55 * (1 - along.z.abs());
     final thumb = (lateral.cross(along) - lateral * (side * roll)).unit;
     return (
       wrist: wrist,
@@ -1566,11 +1648,19 @@ class Body {
 
   /// Presses the shirt in where an upper arm rests against it, so that the
   /// two never cut through each other. Under the sleeve it stays as sewn.
-  void _giveWay(P shoulder, P elbow) {
+  /// The same goes for the front of a [raised] thigh, with [thick] shorts
+  /// from [top] on.
+  void _giveWay(
+    P shoulder,
+    P elbow, {
+    double thick = .058,
+    double top = .2,
+    double raised = 0,
+  }) {
     final fit = _fit;
     if (fit == null) return;
     final bone = elbow - shoulder, long = bone.dot(bone);
-    final room = .058 * _girth, p = points.raw;
+    final room = thick * _girth, p = points.raw;
     final shirt = fit.shirt;
     final end = 3 * (fit.start + shirt.rows * shirt.columns);
     for (int k = 3 * fit.start; k < end; k += 3) {
@@ -1578,11 +1668,12 @@ class Body {
           y = p[k + 1] - shoulder.y,
           z = p[k + 2] - shoulder.z;
       final t = (x * bone.x + y * bone.y + z * bone.z) / long;
-      if (t < .2 || t > 1.1) continue;
+      if (t < top || t > 1.1) continue;
       final ox = x - bone.x * t, oy = y - bone.y * t, oz = z - bone.z * t;
       final far = sqrt(ox * ox + oy * oy + oz * oz);
       if (far >= room || far < .001) continue;
-      final by = (room / far - 1) * _share((t - .2) / .2);
+      var by = (room / far - 1) * _share((t - top) / .2);
+      if (raised > 0) by *= raised * _share(1.6 * oy / far);
       p[k] += ox * by;
       p[k + 1] += oy * by;
       p[k + 2] += oz * by;
@@ -1637,6 +1728,13 @@ class Body {
         final line = (hand.wrist - elbow).unit.dot(hand.along);
         wristBend = acos(line.clamp(-1.0, 1.0));
       }
+      for (final (hip, knee) in _thighs) {
+        final raised = _share((.98 + (knee - hip).unit.z) / .10);
+        if (raised > 0) {
+          _giveWay(hip, knee, thick: .112, top: -.10, raised: raised);
+        }
+      }
+      _thighs.clear();
       _giveWay(shoulder, elbow);
       limb(shoulder, elbow, hand.wrist, true, side, hand: hand);
       _sleeve(shoulder, elbow, side);

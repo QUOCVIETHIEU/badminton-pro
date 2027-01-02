@@ -337,7 +337,9 @@ Motion pose({
       .52 * retreat * (1 - ease(.04, .42, run.x.abs()));
   final shuffle = max(corner, lateral * (1 - sprint));
   final stride = strideLength(pace) / tall;
-  final halfPlant = min(.42, stride * .39) * (1 - .38 * shuffle);
+  // Walking, a foot stays down until the other one lands.
+  final halfPlant =
+      min(.42, stride * (.39 + .09 * relaxed)) * (1 - .38 * shuffle);
   final swing = 1 - halfPlant / stride;
   final rhythm = sin(step - pi * swing);
   final travelYaw = speed * travelTurn;
@@ -384,8 +386,9 @@ Motion pose({
   final hipZ =
       .835 +
       .052 * relaxed +
-      // Off the court they walk tall, on nearly straight legs.
-      tallWalk * (.030 + .033 * speed) -
+      // Off the court they walk tall, on nearly straight legs,
+      // tallest as they pass over the standing foot.
+      tallWalk * (.030 + speed * (.030 + .029 * (1 - rhythm * rhythm))) -
       .055 * block -
       (parry ? .095 * engage : 0) -
       (.026 + .038 * waiting) * receiving +
@@ -654,7 +657,7 @@ Motion pose({
           : halfPlant - 2 * stride * (cycle - swing);
       final track = P(
         s * (.146 - .048 * relaxed + .187 * shuffle),
-        s * .045,
+        s * .045 * (1 - relaxed),
       ).yaw(travelTurn);
       final walking =
           track +
@@ -663,6 +666,20 @@ Motion pose({
       ankle = ankle.mix(walking, speed);
       rollFoot = speed * (.23 - .13 * shuffle) * sin(2 * pi * phase);
       travelHeading = (.82 * travelTurn - .28 * run.x) * speed;
+      if (tallWalk > 0) {
+        // A walk lands on the heel, rolls over the foot and leaves from the
+        // toes.
+        final gait = tallWalk * speed;
+        final stood = ((cycle - swing) / (1 - swing)).clamp(0.0, 1.0);
+        final toes = cycle < swing
+            ? 1 - ease(0, .42, phase)
+            : ease(.52, 1, stood);
+        final heel = cycle < swing
+            ? ease(.62, .96, phase)
+            : 1 - ease(0, .20, stood);
+        rollFoot = rollFoot * (1 - gait) + gait * (.50 * toes - .30 * heel);
+        ankle = ankle + up * (.062 * toes * gait) + run * (.022 * toes * gait);
+      }
     }
     if (relaxed > 0) {
       ankle = ankle.mix(P(.146 * s, .055 * s, .066), relaxed * (1 - speed));
@@ -764,8 +781,9 @@ Motion pose({
           (side == 1
               ? const P(-.022, .425, -.165)
               : const P(-.085, .335, -.165));
-      final swingArm = .17 * speed * rhythm * side;
-      var palm = shoulder + P(.10 * side, .07 + swingArm, -.535 + .045 * speed);
+      final swingArm = .15 * speed * rhythm * side;
+      var palm =
+          shoulder + P(.085 * side, .075 + swingArm, -.535 + .035 * speed);
       palm = palm.mix(exchange + P(.024 * side, 0, 0), together);
       if (!holds) {
         final offset = Body.gripOffset(f.handAxis, side.toDouble());
@@ -781,7 +799,7 @@ Motion pose({
       final elbow = hinge(
         shoulder,
         palm,
-        P((.48 + .52 * f.greeting) * side, -.57 + .49 * f.greeting, -1),
+        P((.30 + .70 * f.greeting) * side, -.57 + .49 * f.greeting, -1),
         _upperArm,
         _forearm,
       );

@@ -413,7 +413,10 @@ class _Action {
       step: player?.step ?? _step,
       clock: clock,
       stand: act == _Move.stand ? 1 : 0,
-      farewell: _farewell?.gesture,
+      // Nobody walks in the stance of a rally.
+      farewell: act == _Move.walk
+          ? _Farewell.strolling(leftHanded: _leftHanded)
+          : _farewell?.gesture,
     );
     // A hand held out is drawn apart from its arm, as on court.
     if (motion.body.offeredHand case final hand? when mesh) {

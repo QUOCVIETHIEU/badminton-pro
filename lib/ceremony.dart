@@ -20,6 +20,23 @@ class _Farewell {
   double lift = 0;
   P carry = const P(0, 0);
 
+  /// Only walking, upright and with the racket down, as on the way to the
+  /// net before the hands go out.
+  static FarewellPose strolling({required bool leftHanded}) => (
+    blend: 1,
+    leftHanded: leftHanded,
+    transfer: 0,
+    reach: 0,
+    palm: const P(0, 0),
+    handAxis: const P(0, 1),
+    greeting: 0,
+    bend: 0,
+    look: 0,
+    glance: 0,
+    salute: 0,
+    pump: 0,
+  );
+
   static double greet(double t) => ease(0, .30, t) * (1 - ease(.66, .94, t));
   static double shake(double t) =>
       .035 *
