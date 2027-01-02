@@ -1,7 +1,8 @@
 part of 'main.dart';
 
-/// The page where a player is put together: body, face and hair on the left,
-/// the player with the views and the moves on the right. Gives back the look
+/// The page where a player is put together, in two parts of its own: how they
+/// look (body, face and hair) and how they move (every move of the match).
+/// Beside either stands the player with the six views. Gives back the look
 /// when it is done, nothing when it is left.
 class _LookEditor extends StatefulWidget {
   const _LookEditor({
@@ -29,7 +30,8 @@ class _LookEditorState extends State<_LookEditor>
   late bool touched = widget.touched;
   late final ladies = widget.ladies, left = widget.left;
   late final Outfit club = _CreatorState._club(widget.nation);
-  late final _Actor actor = _Actor(this)..acting.addListener(_moved);
+  late final _Actor actor = _Actor(this, poster: true)
+    ..acting.addListener(_moved);
 
   /// The kind of moves on the board; null while the parts are there.
   _Deed? board;
@@ -43,10 +45,29 @@ class _LookEditorState extends State<_LookEditor>
 
   @override
   void dispose() {
-    _PartPictures.clear();
+    _coming?.removeStatusListener(_came);
+    // The pictures stay for the next time the page opens.
+    _PartPictures.forget();
+    _PartPictures.held = false;
     actor.dispose();
     super.dispose();
   }
+
+  /// The page coming in or going out.
+  Animation<double>? _coming;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final coming = ModalRoute.of(context)?.animation;
+    if (coming == null || coming == _coming) return;
+    _coming?.removeStatusListener(_came);
+    _coming = coming..addStatusListener(_came);
+    _came(coming.status);
+  }
+
+  void _came(AnimationStatus now) =>
+      _PartPictures.held = now != AnimationStatus.completed;
 
   void _dress() => actor.wear(look, woman: ladies, outfit: club);
 
@@ -78,10 +99,9 @@ class _LookEditorState extends State<_LookEditor>
     }
   }
 
-  /// Has the player move, with the board of every move in place of the form,
-  /// or stand still again.
+  /// Goes over to how the player moves: the board of every move.
   void _motion() {
-    if (board != null) return _open(page);
+    if (board != null) return;
     setState(() {
       board = _Deed.footwork;
       _PartPictures.forget();
@@ -124,9 +144,40 @@ class _LookEditorState extends State<_LookEditor>
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.face_retouching_natural, color: lime),
-                    const SizedBox(width: 10),
-                    Text(_say('Appearance').toUpperCase(), style: _sport(22)),
+                    Expanded(
+                      child: _fit(
+                        Row(
+                          children: [
+                            _PageTitle(
+                              key: const ValueKey('looks'),
+                              label: _say('Appearance'),
+                              on: board == null,
+                              onTap: () {
+                                if (board != null) _open(page);
+                              },
+                              sign: Icon(
+                                Icons.face_retouching_natural,
+                                color: board == null ? lime : _aqua,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            _PageTitle(
+                              key: const ValueKey('motion'),
+                              label: _say('Motion'),
+                              on: board != null,
+                              onTap: _motion,
+                              sign: CustomPaint(
+                                size: const Size.square(24),
+                                painter: _FigureSign(
+                                  _Sign.motion,
+                                  board != null,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 Expanded(
@@ -181,21 +232,20 @@ class _LookEditorState extends State<_LookEditor>
                 Expanded(
                   child: _StageAction('Random', Icons.casino_rounded, _roll),
                 ),
-                Expanded(
-                  child: _StageAction(
-                    'Done',
-                    Icons.check_rounded,
-                    full: true,
-                    () =>
-                        Navigator.pop(context, (look: look, touched: touched)),
-                  ),
-                ),
+                Expanded(child: _done()),
               ],
             ),
           ),
         ],
       );
     },
+  );
+
+  Widget _done() => _StageAction(
+    'Done',
+    Icons.check_rounded,
+    full: true,
+    () => Navigator.pop(context, (look: look, touched: touched)),
   );
 
   /// Every move of the match by kind, each a picture of this very player.
@@ -268,13 +318,7 @@ class _LookEditorState extends State<_LookEditor>
                   () => setState(_playAll),
                 ),
               ),
-              Expanded(
-                child: _StageAction(
-                  'Close',
-                  Icons.close_rounded,
-                  () => _open(page),
-                ),
-              ),
+              Expanded(child: _done()),
             ],
           ),
         ),
@@ -480,56 +524,74 @@ class _LookEditorState extends State<_LookEditor>
     ),
   );
 
-  /// The player beside one column of buttons: the parts to look at, and the
-  /// switch that has them move or stand still.
-  Widget _stage() => LayoutBuilder(
-    builder: (context, c) {
-      const edge = 7.0;
-      final gap = c.maxHeight < 260 ? 5.0 : 7.0;
-      // The parts to look at, and the switch for the moves under them.
-      final keys = _Sight.values.length + 1;
-      // Small beside the player, who is what the page is about.
-      final tall = ((c.maxHeight - 2 * edge - gap * (keys - 1)) / keys * .88)
-          .clamp(24.0, 42.0);
-      final wide = (tall * 1.95).clamp(60.0, 76.0);
-      Widget fitted(Widget key) =>
-          SizedBox(width: wide, height: tall, child: key);
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          _ActorStage(actor, aside: wide + edge),
-          Positioned(
-            right: edge,
-            top: 0,
-            bottom: 0,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: gap,
-              children: [
-                for (final s in _Sight.values)
-                  fitted(
-                    _StageKey(
-                      key: ValueKey(s),
-                      label: _say(s.label),
-                      figure: _Sign.values.byName(s.name),
-                      on: actor.sight == s,
-                      onTap: () => setState(() => actor.look(s)),
-                    ),
+  /// The player fills the frame; the one button for the views floats over it.
+  Widget _stage() => Stack(
+    fit: StackFit.expand,
+    children: [
+      _ActorStage(actor),
+      Positioned(
+        right: 6,
+        top: 6,
+        child: _ViewsButton(actor, () => setState(actor.lookOn)),
+      ),
+    ],
+  );
+}
+
+/// The title of one of the two parts of the page, and the way to it. The one
+/// in view is lit over a leaning bar.
+class _PageTitle extends StatelessWidget {
+  const _PageTitle({
+    super.key,
+    required this.label,
+    required this.sign,
+    required this.on,
+    required this.onTap,
+  });
+  final String label;
+  final Widget sign;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: on,
+    child: InkWell(
+      customBorder: _cut,
+      onTap: onTap,
+      child: SizedBox(
+        height: 42,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 14, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  sign,
+                  const SizedBox(width: 9),
+                  Text(
+                    label.toUpperCase(),
+                    style: _sport(20, on ? white : _muted),
                   ),
-                fitted(
-                  _StageKey(
-                    key: const ValueKey('motion'),
-                    label: _say('Motion'),
-                    figure: _Sign.motion,
-                    on: board != null,
-                    onTap: _motion,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      );
-    },
+            if (on)
+              Positioned(
+                left: 10,
+                right: 14,
+                bottom: 1,
+                height: 3,
+                child: Transform(
+                  transform: Matrix4.skewX(-.6),
+                  child: const ColoredBox(color: lime),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
   );
 }

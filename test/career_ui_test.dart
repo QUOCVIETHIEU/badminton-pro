@@ -221,19 +221,12 @@ void main() {
     }
     expect(find.text('Beard'), findsNothing);
     // Every part can be looked at.
-    for (final part in const [
-      'Head',
-      'Chest',
-      'Back',
-      'Arms',
-      'Legs',
-      'Full',
-    ]) {
-      await tester.tap(find.text(part));
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byKey(const ValueKey('views')));
       await tester.pump(const Duration(milliseconds: 200));
     }
     // The board holds every move of the match, in this very page.
-    await tester.tap(find.text('Motion'));
+    await tester.tap(find.text('MOTION'));
     await tester.pump(const Duration(milliseconds: 400));
     for (final (kind, moves) in const [
       (
@@ -266,7 +259,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Net drop'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.text('APPEARANCE'));
     await tester.pump();
     expect(find.text('Play all'), findsNothing);
     // At rest again nothing is drawn anew.

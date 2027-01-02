@@ -505,6 +505,10 @@ class _Actor extends ChangeNotifier {
     _face(to == _Sight.full ? act.turn : to.turn);
   }
 
+  /// On to the next part, and round again after the last.
+  void lookOn() =>
+      look(_Sight.values[(sight.index + 1) % _Sight.values.length]);
+
   void play(_Move to) {
     if (to == act) return;
     _begin();
@@ -664,19 +668,14 @@ extension type _Marks(_MarkPoints at) {
 
 /// Draws the actor on the lit disc, and the shuttle they play.
 class _ActorPainter extends CustomPainter {
-  _ActorPainter(this.actor, this.aside)
+  _ActorPainter(this.actor)
     : super(repaint: Listenable.merge([actor, _FlagArt.arrivals]));
   final _Actor actor;
-
-  /// The room the buttons take on the right.
-  final double aside;
 
   @override
   void paint(Canvas c, Size size) {
     c.save();
     c.clipRect(Offset.zero & size);
-    // In the middle of what the buttons leave free.
-    size = Size(size.width - aside, size.height);
     final studio = Studio(
       actor.body,
       actor.angle,
@@ -707,8 +706,7 @@ class _ActorPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ActorPainter old) =>
-      old.actor != actor || old.aside != aside;
+  bool shouldRepaint(_ActorPainter old) => old.actor != actor;
 }
 
 /// A move on the board: this very player in the middle of it.
@@ -757,77 +755,6 @@ class _MovePainter extends CustomPainter {
   @override
   bool shouldRepaint(_MovePainter old) =>
       old.act != act || old.who != who || old.left != left;
-}
-
-/// A button on the stage: a small figure over its word.
-class _StageKey extends StatelessWidget {
-  const _StageKey({
-    super.key,
-    required this.label,
-    required this.figure,
-    required this.on,
-    required this.onTap,
-  });
-  final String label;
-  final _Sign figure;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: on,
-    child: Material(
-      shape: _cut.copyWith(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          bottomRight: Radius.circular(8),
-        ),
-        side: BorderSide(
-          color: on ? lime : const Color(0x554ea8df),
-          width: on ? 1.5 : 1,
-        ),
-      ),
-      color: on ? const Color(0xff21402f) : const Color(0xff0b1d33),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: LayoutBuilder(
-          builder: (_, c) {
-            final text = (c.maxHeight * .21).clamp(7.5, 11.0);
-            return Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 7,
-                vertical: c.maxHeight * .11,
-              ),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: CustomPaint(painter: _FigureSign(figure, on)),
-                    ),
-                  ),
-                  SizedBox(height: c.maxHeight * .04),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: _sport(
-                        text,
-                        on ? lime : _ice,
-                      ).copyWith(height: 1.15),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    ),
-  );
 }
 
 /// The signs of the stage, on a field of 24 by 24: a head, limbs as lines,

@@ -150,8 +150,15 @@ class _CreatorState extends State<_Creator>
     naming.unfocus();
     final made = await Navigator.push(
       context,
-      MaterialPageRoute<({Look look, bool touched})>(
-        builder: (_) => _LookEditor(
+      // A short fade: two players sliding across the screen is a lot to draw.
+      PageRouteBuilder<({Look look, bool touched})>(
+        transitionDuration: const Duration(milliseconds: 240),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (_, shown, _, page) => FadeTransition(
+          opacity: shown.drive(CurveTween(curve: Curves.easeOut)),
+          child: page,
+        ),
+        pageBuilder: (_, _, _) => _LookEditor(
           look: look,
           touched: touched,
           nation: nation,
@@ -210,6 +217,7 @@ class _CreatorState extends State<_Creator>
 
   @override
   void dispose() {
+    _PartPictures.clear();
     actor.dispose();
     name.dispose();
     naming.dispose();
@@ -435,19 +443,13 @@ class _CreatorState extends State<_Creator>
     );
   }
 
-  /// On to the next part, and round again after the last.
-  void _nextSight() => setState(() {
-    const all = _Sight.values;
-    actor.look(all[(actor.sight.index + 1) % all.length]);
-  });
-
   /// The player fills the frame; the way to their looks floats over it.
   Widget _preview() => _CreatorStage(
     lit: true,
     child: Stack(
       fit: StackFit.expand,
       children: [
-        _ActorStage(actor, aside: 0, glow: true),
+        _ActorStage(actor),
         Positioned(
           right: 6,
           top: 6,
@@ -459,22 +461,7 @@ class _CreatorState extends State<_Creator>
                 onTap: _edit,
                 child: const Icon(Icons.edit_rounded),
               ),
-              // One button goes round all the views and shows which one it
-              // is at.
-              _GlassButton(
-                key: const ValueKey('views'),
-                label: actor.sight.label,
-                onTap: _nextSight,
-                child: SizedBox.square(
-                  dimension: 27,
-                  child: CustomPaint(
-                    painter: _FigureSign(
-                      _Sign.values.byName(actor.sight.name),
-                      false,
-                    ),
-                  ),
-                ),
-              ),
+              _ViewsButton(actor, () => setState(actor.lookOn)),
             ],
           ),
         ),
@@ -596,55 +583,32 @@ class _StatTile extends StatelessWidget {
 /// The player in the lit room, turned with a finger, clear of the [aside]
 /// that buttons take on the right.
 class _ActorStage extends StatelessWidget {
-  const _ActorStage(this.actor, {required this.aside, this.glow = false});
+  const _ActorStage(this.actor);
   final _Actor actor;
-  final double aside;
-
-  /// A soft light behind the player.
-  final bool glow;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       const RepaintBoundary(child: CustomPaint(painter: _StudioRoom())),
-      if (glow)
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -.25),
-              radius: .75,
-              colors: [Color(0x553f8fe0), Color(0x003f8fe0)],
-            ),
+      // A soft light behind the player.
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -.25),
+            radius: .75,
+            colors: [Color(0x553f8fe0), Color(0x003f8fe0)],
           ),
         ),
+      ),
       GestureDetector(
         onHorizontalDragUpdate: (d) => actor.drag(d.delta.dx * .015),
         child: RepaintBoundary(
           child: CustomPaint(
             size: Size.infinite,
-            painter: _ActorPainter(actor, aside),
+            painter: _ActorPainter(actor),
           ),
         ),
       ),
-      // Buttons need darker edges; the player alone is better lit.
-      if (!glow)
-        const IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0, .2, .9, 1],
-                colors: [
-                  Color(0x66071426),
-                  Color(0x00071426),
-                  Color(0x00071426),
-                  Color(0x66071426),
-                ],
-              ),
-            ),
-          ),
-        ),
     ],
   );
 }
@@ -700,6 +664,26 @@ class _GlassButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// The one button for all the views: each press goes on to the next, round and
+/// round, and its figure shows which one it is at.
+class _ViewsButton extends StatelessWidget {
+  const _ViewsButton(this.actor, this.onTap)
+    : super(key: const ValueKey('views'));
+  final _Actor actor;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => _GlassButton(
+    label: actor.sight.label,
+    onTap: onTap,
+    child: SizedBox.square(
+      dimension: 27,
+      child: CustomPaint(
+        painter: _FigureSign(_Sign.values.byName(actor.sight.name), false),
       ),
     ),
   );
@@ -869,7 +853,13 @@ abstract final class _PartPictures {
   static final _kept = <Object, ui.Image>{};
   static final _wanted = <Object, ui.Image Function()>{};
   static final arrived = ValueNotifier(0);
-  static bool _busy = false;
+  static bool _busy = false, _held = false;
+
+  /// While a page comes in no picture is made: each would hold up a frame.
+  static set held(bool on) {
+    _held = on;
+    if (!on && _wanted.isNotEmpty) _next();
+  }
 
   static ui.Image? of(Object key, ui.Image Function() make) {
     final old = _kept.remove(key);
@@ -880,12 +870,12 @@ abstract final class _PartPictures {
   }
 
   static void _next() {
-    if (_busy) return;
+    if (_busy || _held) return;
     _busy = true;
     SchedulerBinding.instance
       ..addPostFrameCallback((_) {
         _busy = false;
-        if (_wanted.isEmpty) return;
+        if (_held || _wanted.isEmpty) return;
         final key = _wanted.keys.first;
         _kept[key] = _wanted.remove(key)!();
         // More than any page shows at a time.
