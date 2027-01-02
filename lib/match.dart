@@ -216,12 +216,28 @@ class Player {
   P pos = const P(0, 0), velocity = const P(0, 0), contact = const P(0, 0);
   double step = 0, swing = 1, jumpWeight = 0;
   double windup = preparationTime;
-  // Compress a late takeoff without skipping the crouch or moving contact.
+
+  /// How long before the strike this preparation began. For the picture only.
+  double lead = preparationTime;
+  bool loading = false;
+
+  /// The stroke last drawn, and what the one after it takes over from it.
+  Object? drawnStroke;
+  Carried? drawn;
+
+  /// The beat of the stroke last drawn. The one to come must not change a
+  /// swing that is still running out.
+  double drawnBeat = 0;
+  ({Carried from, double since, double until})? takeover;
+
+  /// The time the picture gives a stroke that is [remaining] seconds away. One
+  /// called for late hurries through getting ready, skips nothing, and swings
+  /// as fast as any other.
   double preparationClock(double remaining) {
-    if (stroke != Shot.smash || windup >= preparationTime || remaining <= 0) {
-      return -remaining;
-    }
-    return -remaining * preparationTime / windup;
+    final short = preparationDuration - lead;
+    if (short <= 0 || remaining <= 0) return -remaining;
+    final left = min(1.0, remaining / lead);
+    return -remaining - short * left * left;
   }
 
   double impact = 0;
@@ -2629,7 +2645,11 @@ class Match {
           ? _base
           : const P(-.05, -3.32);
       if (p.swing > .61) p.jumpWeight = 0;
-      if (incoming && shot != null && remaining < p.preparationDuration) {
+      final loading =
+          incoming && shot != null && remaining < p.preparationDuration;
+      if (loading && !p.loading) p.lead = max(.05, swingIn);
+      p.loading = loading;
+      if (loading) {
         p.blockingSmash = blocking;
         p.backhand = blocking
             ? (intercept.x - dest.x) * p.lateral < -.12

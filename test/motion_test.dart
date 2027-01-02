@@ -214,4 +214,96 @@ void main() {
       contains('_Farewell.strolling('),
     );
   });
+
+  group('a stroke', () {
+    const overhead = P(.31, .36, 2.34);
+    const strokes = <(String, Shot, P, bool, double)>[
+      ('clear', Shot.clear, overhead, false, 15),
+      ('drop', Shot.drop, overhead, false, 9),
+      ('smash', Shot.smash, P(.30, .35, 2.76), false, 25),
+      ('backhand clear', Shot.clear, P(-.54, .36, 2.16), true, 15),
+      ('drive', Shot.drive, P(.31, .94, 1.42), false, 7),
+      ('backhand drive', Shot.drive, P(-.39, .94, 1.42), true, 9),
+      ('lift', Shot.clear, P(.72, .72, .58), false, 7),
+      ('backhand lift', Shot.clear, P(-.62, .72, .62), true, 9),
+      ('net', Shot.drop, P(.31, .94, 1.34), false, 1),
+      ('low net', Shot.drop, P(.36, .95, .75), false, 1),
+    ];
+    Motion Function(double) player((String, Shot, P, bool, double) stroke) =>
+        (time) => moved(
+          false,
+          false,
+          time: time,
+          shot: stroke.$2,
+          contact: stroke.$3,
+          backhand: stroke.$4,
+          jump: stroke.$2 == Shot.smash ? 1 : null,
+        );
+    double speed(Motion Function(double) at, double time) =>
+        (at(time + .002).tip - at(time - .002).tip).length / .004;
+
+    test('meets the cork with the middle of the strings, moving', () {
+      for (final stroke in strokes) {
+        final at = player(stroke);
+        expect(
+          (at(0).tip - stroke.$3).length,
+          lessThan(.01),
+          reason: stroke.$1,
+        );
+        expect(speed(at, 0), greaterThan(stroke.$5), reason: stroke.$1);
+      }
+    });
+
+    test('from overhead is at its fastest on the cork', () {
+      for (final stroke in strokes.take(4)) {
+        final at = player(stroke), hit = speed(at, 0);
+        for (var time = -.5; time < .45; time += .01) {
+          if (time.abs() < .05) continue;
+          expect(
+            speed(at, time),
+            lessThan(hit * 1.15),
+            reason: '${stroke.$1} at $time',
+          );
+        }
+      }
+    });
+
+    test('is one swing: it only slows down after the hit', () {
+      for (final stroke in strokes.where((s) => s.$5 > 5)) {
+        final at = player(stroke), hit = speed(at, 0);
+        var last = speed(at, .02);
+        for (var time = .03; time < .6; time += .01) {
+          final now = speed(at, time);
+          final why = '${stroke.$1} at ${time.toStringAsFixed(2)}';
+          // Until it has run out, then a calm way back to the guard.
+          if (time < .11) expect(now, lessThan(last * 1.1 + .5), reason: why);
+          if (time > .17) expect(now, lessThan(hit * .5), reason: why);
+          last = now;
+        }
+      }
+    });
+
+    test('asks nothing of wrist and elbow that an arm cannot do', () {
+      double between(P a, P b) =>
+          acos(a.unit.dot(b.unit).clamp(-1.0, 1.0)) * 180 / pi;
+      for (final stroke in strokes) {
+        final at = player(stroke);
+        for (var time = -.5; time < .6; time += .01) {
+          final arm = at(time).carried!.arm;
+          final why = '${stroke.$1} at ${time.toStringAsFixed(2)}';
+          // The handle from the forearm, and the inside of the elbow.
+          expect(
+            between(arm.fore, arm.shaft),
+            inInclusiveRange(25, 105),
+            reason: why,
+          );
+          expect(
+            180 - between(arm.upper, arm.fore),
+            greaterThan(50),
+            reason: why,
+          );
+        }
+      }
+    });
+  });
 }

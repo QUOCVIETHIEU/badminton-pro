@@ -95,17 +95,31 @@ class Arena extends CustomPainter {
     _flightTime = g.elapsed;
     _shuttlePosition = g.ball;
     final match = g;
-    if (match is! _CareerMatch || !match.live || match.frameRemainder <= 0) {
-      return;
-    }
+    if (!match.live) return;
     final f = match.flight!;
-    final limit = match.requested == null
+    final strike = match.requested == null
         ? f.duration
-        : min(f.duration, match.contactTime);
+        : match.elapsed + match.swingIn;
+    final limit = min(f.duration, strike);
     if (limit <= match.elapsed) return;
-    _flightTime = min(limit, match.elapsed + match.frameRemainder);
+    final ahead = match is _CareerMatch ? match.frameRemainder : 0.0;
+    var time = match.elapsed + ahead;
+    // A swing covers half a metre from one frame to the next. Of every stroke
+    // one frame, the nearest, shows the cork on the strings.
+    const half = .5 / 60;
+    if (match.requested != null && limit == strike && strike - time < half) {
+      time = strike;
+    } else if (time < half) {
+      time = 0;
+    }
+    if (time == match.elapsed) return;
+    _flightTime = min(limit, time);
     _shuttlePosition = f.at(_flightTime);
   }
+
+  /// How far the picture is from the last step of the match. Racket and
+  /// shuttle go by one clock.
+  double get _lead => g.live ? _flightTime - g.elapsed : 0;
 
   Offset project(P p) {
     final point = camera.project(p);
@@ -722,6 +736,7 @@ class Arena extends CustomPainter {
     final near = p.dir == 1, d = p.dir;
 
     final preparing =
+        p.loading &&
         g.requested != null &&
         g.receiver == p &&
         g.remaining < p.preparationDuration;
@@ -744,6 +759,32 @@ class Arena extends CustomPainter {
           ? g.ball - p.pos
           : p.contact - (preparing ? p.pos : p.strikeOrigin),
     );
+    // A reply goes on from where the last stroke, or a change of mind, has
+    // brought the arm by now.
+    final now = g.clock + _lead;
+    final stroke = preparing
+        ? (p.stroke, p.backhand, p.blockingSmash, p.slice, true)
+        : (p.stroke, p.backhand, p.blockingSmash, p.slice, false);
+    if (preparing && stroke != p.drawnStroke) {
+      final from = p.drawn, left = g.swingIn - _lead;
+      p.takeover = from == null
+          ? null
+          : (from: from, since: now, until: now + min(.17, .6 * left));
+    } else if (!preparing) {
+      p.takeover = null;
+    }
+    p.drawnStroke = stroke;
+    if (preparing || p.swing < .1 || p.swing > .6) p.drawnBeat = p.beat;
+    final carried = switch (p.takeover) {
+      (:final from, :final since, :final until) when now < until => (
+        arm: from.arm,
+        turn: from.turn,
+        lean: from.lean,
+        hips: from.hips,
+        left: 1 - ease(since, until, now),
+      ),
+      _ => null,
+    };
     final closing = g._closing[p];
     final yaw = closing?.yaw ?? g.turnOf(p);
     final motion = pose(
@@ -766,7 +807,7 @@ class Arena extends CustomPainter {
           : p.blockingSmash && !preparing
           ? 1 - ease(0, .16, p.swing)
           : 0,
-      beat: waiting ? 0 : p.beat,
+      beat: waiting ? 0 : p.drawnBeat,
       jumpClear: preparing ? g.jumpClearQueued : p.jumpClear,
       wrongStep: g.live && g.receiver == p && g._biteUntil > 0
           ? g._misstep *
@@ -783,8 +824,8 @@ class Arena extends CustomPainter {
       time: waiting
           ? g.serviceTime
           : preparing
-          ? p.preparationClock(g.swingIn)
-          : p.swing,
+          ? p.preparationClock(g.swingIn - _lead)
+          : max(0, p.swing + _lead),
       contact: localContact,
       shot: waiting ? g.pendingServe ?? Shot.clear : p.stroke,
       jumpWeight: p.jumpWeight,
@@ -800,7 +841,9 @@ class Arena extends CustomPainter {
       splitTime: g.live && g.receiver == p && g.hits > 1 ? g.elapsed : null,
       clock: g.clock,
       serve: waiting || (!preparing && p.served),
+      carried: carried,
     );
+    p.drawn = motion.carried;
     if (motion.body.offeredHand != null) {
       _offer(
         motion.body,

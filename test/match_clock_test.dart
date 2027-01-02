@@ -17,6 +17,22 @@ void main() {
     expect(clockOf(3729), '1:02:09');
   });
 
+  test('a stroke called for late hurries, and skips nothing', () {
+    for (final lead in [.12, .25, .54]) {
+      final p = Player(1)..lead = lead;
+      var last = p.preparationClock(lead);
+      expect(last, closeTo(-p.preparationDuration, .001));
+      for (var left = lead - .005; left > 0; left -= .005) {
+        final now = p.preparationClock(left);
+        expect(now, greaterThan(last));
+        last = now;
+      }
+      // The swing itself is as fast as any other.
+      expect(p.preparationClock(.01), closeTo(-.01, .006));
+      expect(p.preparationClock(0), 0);
+    }
+  });
+
   test('the clock runs from the first serve and stops with the match', () {
     final g = Match((_) {});
     void run(double seconds) {

@@ -140,8 +140,8 @@ enum _Move {
     clear => const [_Stroke(Shot.clear, P(.31, .36, 2.34), P(0, 5.5, 6.5))],
     drop => const [_Stroke(Shot.drop, P(.31, .36, 2.30), P(0, 4.2, .8))],
     net => const [
-      _Stroke(Shot.drop, P(.31, .94, 1.34), P(0, 1.5, 1.7)),
-      _Stroke(Shot.drop, P(-.39, .94, 1.34), P(0, 1.5, 1.7), back: true),
+      _Stroke(Shot.drop, P(.31, .94, 1.34), P(0, 3.5, 2.9)),
+      _Stroke(Shot.drop, P(-.39, .94, 1.34), P(0, 3.5, 2.9), back: true),
     ],
     drive => const [
       _Stroke(Shot.drive, P(.31, .94, 1.42), P(0, 11, 1)),
@@ -264,7 +264,18 @@ class _Stroke {
 
   P flight(double t) =>
       contact + (t < 0 ? near : away) * t + Body.up * (-4.2 * t * t);
-  P heading(double t) => ((t < 0 ? near : away) + Body.up * (-8.4 * t)).unit;
+
+  /// The cork leads; off the strings the skirt turns over behind it, as in
+  /// [Flight.launchHeading].
+  P heading(double t) {
+    const turn = .05;
+    final coming = near.unit;
+    final going = ((t < 0 ? near : away) + Body.up * (-8.4 * t)).unit;
+    if (t < 0 || t >= turn || serve) return going;
+    final side = coming.cross(going).cross(coming).unit;
+    final angle = acos(coming.dot(going).clamp(-1.0, 1.0)) * ease(0, turn, t);
+    return coming * cos(angle) + side * sin(angle);
+  }
 }
 
 typedef _Shuttle = ({P at, P heading});
@@ -301,11 +312,15 @@ class _Action {
     return all.isEmpty ? null : all[turn];
   }
 
-  // Slightly slower than in a match, so the stroke can be followed.
-  static const _slow = .82;
-  double get swing => _Stroke.start + time * _slow;
+  // At the speed of a match. As on court, one picture of every stroke shows
+  // the cork on the strings.
+  double get swing {
+    final t = _Stroke.start + time;
+    return t.abs() < .5 / 60 ? 0 : t;
+  }
+
   double get _length =>
-      stroke == null ? act.length : (_Stroke.end - _Stroke.start) / _slow;
+      stroke == null ? act.length : _Stroke.end - _Stroke.start;
 
   /// Whether everything of this move has been seen.
   bool get seen => total > 1.9 && turn == 0;
@@ -732,9 +747,7 @@ class _MovePainter extends CustomPainter {
 
   void _draw(Canvas c, Size size) {
     final run = _Action(act, left: left);
-    final until = act.strokes.isEmpty
-        ? act.key
-        : (act.key - _Stroke.start) / _Action._slow;
+    final until = act.strokes.isEmpty ? act.key : act.key - _Stroke.start;
     const dt = .02;
     for (var t = dt; t <= until; t += dt) {
       run.advance(dt);

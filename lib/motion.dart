@@ -2,6 +2,8 @@ import 'dart:math';
 import 'model.dart';
 import 'equipment.dart';
 
+part 'swing.dart';
+
 const preparationTime = .54;
 const smashRise = .65;
 
@@ -29,9 +31,6 @@ P hinge(P root, P end, P pole, double upper, double lower) {
   return root + axis * along + tangent * offset;
 }
 
-// The hand must stay on the thumb end of the grip. A forearm and
-// shaft folding back over each other shorten the elbow-to-strings span.
-// Solve that span first, then put the grip back on the same string target.
 const _upperArm = .313;
 const _forearm = .272;
 // Elbow-to-string distance for a given angle between forearm and shaft.
@@ -40,26 +39,8 @@ double _spanAtCosine(double cosine) => sqrt(
       gripToCenter * gripToCenter +
       2 * _forearm * gripToCenter * cosine,
 );
-final _minSpan = _spanAtCosine(.26);
-final _extendedSpan = _spanAtCosine(cos(10 * pi / 180));
-
-(P, P, P) _fitGrip(P shoulder, P elbow, P hand, P shaft, double extension) {
-  final target = hand + shaft * gripToCenter;
-  final span = (target - elbow).length;
-  // Leave some wrist angle even at full reach. The elbow leads the
-  // high backhand, then the forearm and grip open up as a single lever.
-  final limit = _minSpan + (_extendedSpan - _minSpan) * extension;
-  if (span >= limit) return (elbow, hand, shaft);
-  final reach = target - shoulder;
-  // An inside feed can be closer than even a fully folded upper arm
-  // allows. Keep the racket outside the body on the same line.
-  final aim = reach.length > .0001 ? reach.unit : const P(0, 1, 0);
-  final tip = shoulder + aim * max(reach.length, _minSpan - _upperArm + .002);
-  final distance = min(limit, (tip - shoulder).length + _upperArm - .002);
-  final joint = hinge(shoulder, tip, elbow - shoulder, _upperArm, distance);
-  final grip = hinge(joint, tip, hand - joint, _forearm, gripToCenter);
-  return (joint, grip, (tip - grip).unit);
-}
+// As far as the strings get from the shoulder.
+final _armReach = .975 * (_upperArm + _span(_leastBend));
 
 // Metres per step in the athlete's frame. One full cycle is two steps.
 double strideLength(double pace) => .72 + .82 * ease(1, 8, pace);
@@ -69,7 +50,28 @@ class Motion {
   final P hand, tip, head;
   final List<P> feet;
   Motion(this.body, this.hand, this.tip, this.feet, this.head);
+
+  /// The racket arm, and how far the chest it hangs on is turned and leans.
+  RacketArm? _arm;
+  double _turn = 0, _lean = 0;
+  P _hips = const P(0, 0);
+
+  /// What a stroke takes over from the one before it, for [pose].
+  Carried? get carried => switch (_arm) {
+    final arm? => (arm: arm, turn: _turn, lean: _lean, hips: _hips, left: 1),
+    null => null,
+  };
 }
+
+/// How the last stroke left the racket arm and the chest, and how much of that
+/// is [left]. A quick reply starts from there and not from the guard.
+typedef Carried = ({
+  RacketArm arm,
+  double turn,
+  double lean,
+  P hips,
+  double left,
+});
 
 /// [m] as tall as its athlete is, and moved by [shift].
 Motion _grown(Motion m, double tall, P shift) {
@@ -89,8 +91,12 @@ Motion _grown(Motion m, double tall, P shift) {
     );
   }
   return Motion(m.body, at(m.hand), at(m.tip), [
-    for (final foot in m.feet) at(foot),
-  ], at(m.head));
+      for (final foot in m.feet) at(foot),
+    ], at(m.head))
+    .._arm = m._arm
+    .._turn = m._turn
+    .._lean = m._lean
+    .._hips = m._hips;
 }
 
 /// An athlete standing for a picture: upright, feet apart, arms loose at the
@@ -168,8 +174,10 @@ Motion pose({
   // The height a stroke is chosen by, where it is not that of the contact.
   double? level,
   Mood mood = Mood.calm,
+  Carried? carried,
 }) {
   const up = Body.up;
+  final held = carried?.left ?? 0.0;
   final body = Body(
     blue,
     detail: detail,
@@ -184,7 +192,7 @@ Motion pose({
   // go by one standard athlete; only what is drawn is as tall as its look.
   final mesh = buildMesh ? body : null;
   final tall = mesh == null ? 1.0 : body.look.size;
-  final asked = contact, height = level ?? contact.z;
+  final height = level ?? contact.z;
   contact = contact * (1 / tall);
   // Widen the bot's backhand swing around contact, keeping both the
   // preparation boundary and the instant the strings meet the cork fixed.
@@ -210,7 +218,6 @@ Motion pose({
   final disguised = slice != 0 && high;
   final slicing = disguised && shot == Shot.drop;
   final brushSide = reverseSlice ? -slice : slice;
-  final punch = disguised && shot == Shot.clear;
   final noLook = disguised && shot == Shot.drive;
   final reverse = backhand && !serve && shot != Shot.smash;
   final rear = reverse && high;
@@ -228,13 +235,10 @@ Motion pose({
   final unwindBackhand = shoulderTurn * ease(-.115, .105, t);
   final soft = shot == Shot.drop;
   final deceptive = beat > 0 && !serve && (soft || shot == Shot.clear);
-  final highDrop = deceptive && high && soft;
-  final jumpFeint = smash && beat > 0;
   final phase = deceptive ? (1 + time / beat).clamp(.0, 1.0) : .0;
   // A late second tap has room for a smaller check of the wrist.
   final amplitude = ease(.055, .25, beat);
   final show = amplitude * ease(0, .29, phase) * (1 - ease(.72, 1, phase));
-  final check = highDrop ? ease(.34, .62, phase) : ease(.46, .61, phase);
   final reload = rear ? ease(.46, .62, phase) : ease(.62, .81, phase);
   final bluffTurn =
       (reverse ? -1 : 1) *
@@ -251,15 +255,26 @@ Motion pose({
       ease(-.39 - .12 * drive, -.13 - .14 * drive, t) *
       (1 - ease(.15 + .16 * drive, .49 + .10 * drive, t));
   // Lead with the hips, then unwind the shoulders and finally the wrist.
+  final early = high && !smash ? 1.0 : 0.0;
   final wind =
-      ease(-.39 - .07 * drive, -.15 - .028 * drive, t) *
+      ease(
+        -.39 - .07 * drive - .11 * early,
+        -.15 - .028 * drive - .07 * early,
+        t,
+      ) *
       (1 - ease(-.145 + .04 * drive, .022, t));
   final hit =
       ease(-.135 + .055 * drive, 0, t) *
       (1 - ease(.01, .185 - .065 * drive, t));
+  // The body unwinds straight on through the hit and slows down from there.
+  final through = soft ? .19 : .155 - .05 * drive;
+  final begun = ease(-.015, through, min(t, 0));
+  final ran = (t / through).clamp(0.0, 1.0);
   final follow =
-      ease(-.015, soft ? .19 : .14 - .05 * drive, t) *
-      (1 - ease(.19 + .055 * drive, .49 + .055 * drive, t));
+      (begun + (1 - begun) * ran * (2 - ran)) * (1 - ease(.17, _rest, t));
+  // The feet keep their own time.
+  final tread =
+      ease(-.015, soft ? .19 : .14 - .05 * drive, t) * (1 - ease(.16, .44, t));
   final overhead = high ? engage : 0.0;
   // Turn the back to the net on a deep backhand. Start the recovery
   // with the pelvis while the hitting shoulder is still loaded.
@@ -413,7 +428,7 @@ Motion pose({
       squat +
       jump;
   final pickupBend = farewell?.bend ?? 0.0;
-  final hips = P(
+  var hips = P(
     (.065 * lunge + .15 * wide) * side -
         .09 * brace -
         (rear ? .215 : .09) * shift +
@@ -427,6 +442,7 @@ Motion pose({
         .055 * wrongStep,
     hipZ - .16 * pickupBend,
   ).mix(const P(0, 0, .930), stand);
+  if (carried != null) hips = hips.mix(carried.hips, held);
   // Sell the opposite corner with the eyes and chest. Keep the gaze
   // there slightly longer than the shoulders as the wrist reverses.
   final fake = slicing
@@ -466,7 +482,7 @@ Motion pose({
       : serve
       ? .09 * serving - .085 * drawServe + .13 * pushServe
       : -.19 * side * wind + .4 * side * hit + .46 * side * follow;
-  final turn =
+  final ownTurn =
       strokeTurn -
       .16 * arch +
       .38 * travelYaw +
@@ -477,6 +493,7 @@ Motion pose({
       .32 * cheer +
       bluffTurn +
       .24 * wrongStep * braceStep;
+  final turn = ownTurn + ((carried?.turn ?? 0) - ownTurn) * held;
   final roll = rear
       ? -.19 * coil + .48 * ease(-.14, -.012, t) * (1 - ease(.025, .22, t))
       : high
@@ -485,7 +502,7 @@ Motion pose({
             .16 * follow +
             (smash ? .12 * reachUp : 0)
       : -.19 * lunge * side;
-  final lean =
+  final ownLean =
       .26 -
       .27 * relaxed -
       (.19 + .10 * receiving) * proud +
@@ -505,6 +522,7 @@ Motion pose({
       .135 * reachStep +
       (.26 + .22 * drive - .36 * scoop) * follow * lungeScale * (1 - serving) +
       squat * .7;
+  final lean = ownLean + ((carried?.lean ?? 0) - ownLean) * held;
   final spine =
       P(
         (.12 * lunge + .38 * wide) * side -
@@ -518,7 +536,7 @@ Motion pose({
   // Only the relaxed studio stance changes. Keep the court skeleton and
   // contact forecasts independent of the selected appearance.
   final fit = stand == 0 ? 0.0 : body.look.feminine * stand;
-  final chest =
+  var chest =
       hips +
       spine.mix(P(0, -.035 + .025 * fit, 1), stand).unit * (.515 - .015 * fit);
   final across = P(
@@ -526,6 +544,21 @@ Motion pose({
     sin(turn),
     tan(roll),
   ).unit.mix(const P(1, 0), stand).unit;
+  // What the arm cannot reach, the body leans out to. A forecast has to know
+  // what is out of reach.
+  final forecast = mesh == null && level == null;
+  if (!forecast && !serve && farewell == null && stand == 0) {
+    final far = contact - chest - across * .202;
+    final lack =
+        (far.length - _armReach).clamp(.0, .30) *
+        ease(-.26, -.03, t) *
+        (1 - ease(.03, .26, t));
+    if (lack > 0) {
+      final out = far.flat.unit * lack, back = (chest - hips).length;
+      hips = hips + out * .4;
+      chest = hips + (chest + out - hips).unit * back;
+    }
+  }
   final head =
       chest +
       P(
@@ -542,7 +575,7 @@ Motion pose({
     var rollFoot = 0.0;
     var travelHeading = 0.0;
     final scissor = (high && !rear
-        ? -.28 * wind + .11 * hit + .26 * follow
+        ? -.28 * wind + .11 * hit + .26 * tread
         : 0.0);
     final lead = s == side;
     var ankle = P(
@@ -947,178 +980,7 @@ Motion pose({
       .mix(const P(-.67, .69, .29), defense)
       .mix(const P(-.92, .36, .10), receiving)
       .unit;
-  final loading =
-      shoulder +
-      (smash
-          ? P(.225, -.24, .34 + .072 * arch)
-          : high
-          ? const P(.29, -.31, .345)
-          : P(.22 * side, .27, -.25));
-  final finish =
-      chest +
-      (high
-          ? P(
-              soft ? -.055 : -.27 - .09 * drive,
-              .415,
-              soft ? .03 : -.29 - .10 * drive,
-            )
-          : P(-.1 * side, .49, soft ? -.025 : .145));
-  final delta = contact - shoulder;
-  // The wrist, racket and contact form a triangle. Preserve the shaft
-  // length while bringing the strings to the contact point.
-  // A lower backhand needs a bent elbow. Forcing full reach here
-  // folds the shaft back over the wrist even with the correct contact.
-  final reach = rear
-      ? (delta.length * .60).clamp(.29, .577)
-      : high
-      ? .577
-      : (delta.length * .76).clamp(.39, .582);
-  final strike = hinge(
-    shoulder,
-    contact,
-    reverse
-        ? const P(.48, .71, -.40)
-        : high
-        ? const P(.83, -.45, .23)
-        : P(.95 * side, .37, -.34),
-    reach,
-    gripToCenter,
-  );
-  final snap =
-      ease(high ? -.105 + .025 * drive : -.12, 0, t) *
-      (1 - ease(0, soft ? .185 : .15 - .045 * drive, t));
-  var wrist = ready.mix(loading, wind).mix(finish, follow).mix(strike, snap);
-  if (rear) {
-    // Carry the grip around with the shoulder. Lead with the elbow, then
-    // extend the forearm and brake outside the face after the strike.
-    final load =
-        shoulder +
-        const P(
-          -.12,
-          .345,
-          .075,
-        ).yaw(turn).mix(const P(-.26, -.255, .17), shoulderTurn);
-    final cocked = shoulder + const P(-.24, -.29, .22);
-    final exit = shoulder + const P(-.28, .425, .095);
-    wrist = ready
-        .mix(load, pivot)
-        .mix(cocked, ease(-.18, -.065, t))
-        .mix(strike, ease(-.132, 0, t))
-        .mix(exit, ease(0, .145, t))
-        .mix(ready, ease(.145, .46, t));
-  } else if (reverse) {
-    final load = shoulder + const P(.08, .36, .01);
-    final end = shoulder + const P(-.22, .47, .07);
-    wrist = ready.mix(load, pivot).mix(end, follow).mix(strike, snap);
-  }
-  // Bring the elbow forward while the hand stays behind the shoulder.
-  // Interpolate direction and reach separately so the arm stays long
-  // through impact instead of folding back towards the face.
-  final leadElbow = smash
-      ? ease(-.19, -.075, t) * (1 - ease(-.04, .065, t))
-      : 0.0;
-  if (smash) {
-    final cocked = ready
-        .mix(loading, ease(-.43, -.19, t))
-        .mix(shoulder + const P(.17, -.208, .33), ease(-.19, -.085, t));
-    final extend = ease(-.091, -.004, t);
-    final sweep = ease(.034, .176, t);
-    final impactArm = strike - shoulder;
-    final out = const P(.035, .96, .31).mix((finish - shoulder).unit, sweep);
-    final arc = (cocked - shoulder).unit
-        .mix(impactArm.unit, extend)
-        .mix(out, sin(.5 * pi * (t / .065).clamp(.0, 1.0)));
-    final length = (cocked - shoulder).length;
-    final radius = length + (impactArm.length - length) * extend - .064 * sweep;
-    wrist = (shoulder + arc.unit * radius).mix(ready, ease(.19, .51, t));
-  }
-  // Move the string bed through contact on a rising arc. Start below the
-  // cork, leave the face open, and carry a clear higher than a net shot.
-  final lift = underhand
-      ? 0.0
-      : scoop * ease(-.32, -.12, t) * (1 - ease(.15, .42, t));
-  var pickup = contact;
-  if (lift > 0) {
-    final rise = sin(pi * .5 * (t / .16).clamp(-1.0, 1.0));
-    final height = soft
-        ? .33
-        : shot == Shot.clear
-        ? .56
-        : .41;
-    final dz = rise * (rise < 0 ? min(height, contact.z - .17) : height);
-    pickup =
-        contact + P(-.12 * side * rise, .14 * rise - .09 * rise * rise, dz);
-    final grip = hinge(
-      shoulder,
-      pickup,
-      P(reverse ? .72 : .72 * side, -.25, .12),
-      ((pickup - shoulder).length * .76).clamp(.39, .577),
-      gripToCenter,
-    );
-    wrist = wrist.mix(grip, lift);
-  }
-  // Guide the strings through the cork. The elbow stays below the grip
-  // on a block, while a low lift starts below the cork and carries upward.
-  final guideWeight = underhand
-      ? ease(-.32, -.11, t) * (1 - ease(.105, .36, t))
-      : 0.0;
-  if (underhand) wrist = ready;
-  P? guidedAxis;
-  if (guideWeight > 0) {
-    if (forehandLift) {
-      // Match the vertical speed on either side of contact. Let the
-      // racket head rise farther past the hand for a deep lift.
-      final arc = sin(pi * .5 * (t / .17).clamp(-1.0, 1.0));
-      final dip = (contact.z - .18).clamp(.0, .225);
-      final carry = soft
-          ? .23
-          : shot == Shot.clear
-          ? .58
-          : .38;
-      final slope = min(1.8 * dip, carry);
-      final height =
-          arc * (slope + (arc < 0 ? slope - dip : carry - slope) * arc);
-      pickup =
-          contact + P(.045 * arc * arc, .19 * arc - .11 * arc * arc, height);
-    } else {
-      final carry = parry
-          ? (soft ? .065 : .16)
-          : (soft ? .18 : .39) * (1 - .62 * ease(1, 1.65, contact.z));
-      final swing = sin(pi * .5 * (t / .17).clamp(-1.0, 1.0));
-      final dip = min(max(.0, contact.z - .18), parry ? .045 : .24);
-      final slope = min(dip, carry);
-      pickup =
-          contact +
-          P(
-            -.045 * side * swing,
-            (parry ? .055 : .12) * swing,
-            swing * (slope + (swing < 0 ? slope - dip : carry - slope) * swing),
-          );
-    }
-    final span = (pickup - shoulder).length;
-    // Turn the grip across the body on central blocks. Bias the elbow
-    // inward on the forehand so the hand never leads outside the strings.
-    final pole = forehandLift
-        ? P(.45, -.23, -.24 - .73 * ease(-.06, .13, t))
-        : parry
-        ? P(.80 - 1.44 * ease(.10, .36, contact.x), .28, -.62)
-        : P(
-            reverse ? .82 : .66,
-            .23,
-            -.72 + .98 * scoop * (1 - ease(0, .145, t)),
-          );
-    final grip = hinge(
-      shoulder,
-      pickup,
-      pole,
-      forehandLift
-          ? (span * .72).clamp(.46, .572)
-          : (span * .67).clamp(.32, .578),
-      gripToCenter,
-    );
-    guidedAxis = (pickup - grip).unit;
-    wrist = wrist.mix(grip, guideWeight);
-  }
+  var wrist = ready;
   // Accelerate through the cork, with no pause at t=0. Keep the same
   // preparation for the short serve and the faster wrist flick.
   P? serviceAxis;
@@ -1152,106 +1014,6 @@ Motion pose({
   final recoil = t > 0 && t < .14
       ? impact * ease(.008, .055, t) * (1 - ease(.055, .14, t))
       : 0.0;
-  if (recoil > 0) wrist = wrist + const P(0, -.025, -.011) * recoil;
-  // Show a smash preparation, hold the elbow high, then brush across
-  // the cork. Both paths meet the ordinary contact solution at t = 0.
-  if (slicing) {
-    final hold = ease(-.36, -.16, t) * (1 - ease(-.055, 0, t));
-    final extend = ease(0, .048, t) * (1 - ease(.048, .125, t));
-    final sweep = ease(.028, .155, t) * (1 - ease(.17, .46, t));
-    wrist = wrist
-        .mix(shoulder + P(.27 - .12 * fake, -.15, .418), hold)
-        .mix(shoulder + const P(.08, .43, .35), extend)
-        .mix(shoulder + P(-.46 * brushSide, .32, -.21), sweep);
-  } else if (punch || noLook) {
-    // Show a short touch, then snap forward. Both weights vanish at contact.
-    final hold = ease(-.38, -.17, t) * (1 - ease(-.085, 0, t));
-    final snap = ease(0, .065, t) * (1 - ease(.10, .32, t));
-    wrist = wrist
-        .mix(shoulder + P(.23 - .13 * slice, .08, .40), hold)
-        .mix(
-          shoulder +
-              (punch ? const P(.12, .38, .32) : P(.23 * slice, .46, .05)),
-          snap,
-        );
-  }
-  // The first beat stops short of the cork. A drop brakes a full swing,
-  // a clear presents a soft face before the late forearm acceleration.
-  final disguise =
-      amplitude * ease(0, .28, phase) * (1 - ease(.11, soft ? .32 : .37, time));
-  // The overhead path is longer. Give the elbow time to lead the flick
-  // even when the second tap arrives late.
-  final releaseBeat = highDrop
-      ? ease(.63, 1, phase)
-      : rear && deceptive
-      ? ease(-min(soft ? .19 : .15, beat * (soft ? .46 : .38)), 0, time)
-      : ease(soft ? .72 : .82, 1, phase);
-  final carry = ease(
-    0,
-    highDrop
-        ? .21
-        : soft
-        ? .115
-        : .09,
-    time,
-  );
-  if (deceptive) {
-    final sign = reverse ? -1.0 : 1.0;
-    final draw =
-        shoulder + P(.28 * sign, high ? -.26 : -.13, high ? .24 : -.34);
-    // Check the first swing short of contact. Hold the grip back for a
-    // visible pause, then either cushion the cork or flick through it.
-    // A turned backhand needs room outside the hitting shoulder. Draw
-    // back in depth instead of lowering the hand onto the deltoid.
-    final offered = highDrop
-        ? shoulder + P(.32 * sign, rear ? -.035 : .09, .24)
-        : rear
-        ? shoulder + const P(-.34, -.065, .24)
-        : strike + P(.055 * sign, -.085, high ? -.085 : .065);
-    final pulled = highDrop
-        ? shoulder + P(.37 * sign, rear ? -.13 : .025, .045)
-        : rear
-        ? shoulder + const P(-.33, -.18, .225)
-        : offered + P(.07 * sign, -.15, high ? -.075 : -.09);
-    final first = soft
-        ? draw
-              .mix(
-                offered,
-                highDrop ? ease(.06, .31, phase) : ease(.22, .46, phase),
-              )
-              .mix(pulled, check)
-        : offered.mix(pulled, reload);
-    final exit = highDrop
-        ? shoulder + P(.15 * sign, .44, -.09)
-        : rear
-        ? shoulder + const P(-.27, .41, .12)
-        : soft
-        ? strike + const P(0, .055, -.038)
-        : shoulder + P(-.07 * sign, .49, high ? -.18 : .25);
-    wrist = wrist.mix(
-      first.mix(strike, releaseBeat).mix(exit, carry),
-      disguise,
-    );
-  }
-  // Show the same jump and shoulder drive as a smash. Check the elbow
-  // before extension, then soften the hand or flick through the cork.
-  final holdBack = jumpFeint
-      ? amplitude *
-            ease(-min(.32, beat), -min(.16, beat * .52), t) *
-            (1 - ease(-.125, 0, t))
-      : .0;
-  final settle = jumpFeint
-      ? amplitude * ease(0, jumpClear ? .115 : .19, t) * (1 - ease(.20, .43, t))
-      : .0;
-  if (jumpFeint) {
-    wrist = wrist
-        .mix(shoulder + const P(.27, -.03, .32), holdBack)
-        .mix(
-          shoulder +
-              (jumpClear ? const P(-.08, .47, .08) : const P(.14, .44, .18)),
-          settle,
-        );
-  }
   wrist = wrist.mix(shoulder + const P(.22, .20, -.44), cheer);
   final arm = wrist - shoulder;
   wrist =
@@ -1259,240 +1021,103 @@ Motion pose({
       (arm.length < 1e-8 ? const P(0, 1, 0) : arm.unit) *
           arm.length.clamp(.145, .583);
   wrist = wrist.mix(shoulder + P(.119 - .014 * fit, .028, -.653), stand);
-  final pole = const P(
-    .88,
-    -.52,
-    -.82,
-  ).mix(const P(1, -.46, -.16), overhead).yaw(reverse ? turn : 0);
   var elbow = hinge(
     shoulder,
     wrist,
-    pole
+    const P(.88, -.52, -.82)
         .mix(const P(.31, -.24, -1), guard)
-        .mix(const P(-.85, .24, -.57), shoulderTurn * (1 - ease(.01, .16, t)))
-        .mix(
-          const P(-.33, .86, -.47),
-          rear
-              ? (1 - ease(.72, .97, delta.length)) *
-                    ease(-.14, -.02, t) *
-                    (1 - ease(.035, .155, t))
-              : 0,
-        )
-        .mix(const P(.36, -.2, -1), guideWeight)
-        .mix(const P(.45, -.86, -.15), reachStep)
         .mix(const P(1, .02, -.34), serving)
-        .mix(const P(1, .0, -.10), receiving)
-        .mix(const P(.43, .94, .23), leadElbow),
+        .mix(const P(1, .0, -.10), receiving),
     _upperArm,
     _forearm + .055 * stand,
   );
-  final cock = high
-      ? P(-.19 + .71 * drive, -.82, .55 - .27 * drive)
-      : P(.48 * side, .68, -.35);
-  final trail = high
-      ? P(-.73, .54, soft ? -.03 : -.77)
-      : P(-.62 * side, .68, .42);
-  // Keep the racket loaded behind the elbow until the last wrist rotation.
-  final lag = drive * ease(-.21, -.12, t) * (1 - ease(-.06, 0, t));
-  final direction = rest.mix(cock, max(wind, lag)).mix(trail, follow);
-  final release =
-      ease(high ? -.069 + .016 * drive : -.097, 0, t) *
-      (1 - ease(0, soft ? .17 : .125 - .042 * drive, t));
-  var shaft = direction.mix((contact - wrist).unit, release).unit;
-  if (rear) {
-    // The head trails the hand until forearm rotation brings the strings up.
-    const loaded = P(.18, -.81, .50);
-    final whip = const P(
-      -.15,
-      -.96,
-      .19,
-    ).mix(const P(-.49, -.65, .58), ease(-.078, -.029, t));
-    shaft = rest
-        .mix(loaded, pivot)
-        .mix(whip, ease(-.18, -.068, t))
-        .mix((contact - wrist).unit, ease(-.10, 0, t))
-        .mix(const P(-.46, .81, .34), ease(0, .08, t))
-        .mix(const P(-.72, .62, -.21), ease(.08, .18, t))
-        .mix(rest, ease(.18, .45, t))
-        .unit;
-  } else if (reverse) {
-    const loaded = P(.36, .43, .77);
-    final flick = loaded.mix(const P(-.93, .31, .16), ease(-.105, -.035, t));
-    const exit = P(-.45, .77, .42);
-    shaft = rest
-        .mix(flick, pivot)
-        .mix(exit, follow)
-        .mix((contact - wrist).unit, release)
-        .unit;
-  }
-  if (smash) {
-    // Drop the head behind the upper arm, then accelerate through the
-    // contact tangent. Keep the racket moving after the cork has left.
-    final load = rest
-        .mix(const P(.08, -.76, .64), ease(-.42, -.20, t))
-        .mix(const P(.15, -.94, -.32), ease(-.19, -.074, t));
-    final axis = (contact - strike).unit;
-    final swing = t < 0
-        ? 1 - cos(.5 * pi * ((t + .068) / .068).clamp(.0, 1.0))
-        : sin(.5 * pi * (t / .052).clamp(.0, 1.0));
-    shaft =
-        (t < 0
-                ? load.mix(axis, swing)
-                : axis.mix(const P(-.20, .90, -.38), swing))
-            .mix(const P(-.72, .25, -.65), ease(.043, .145, t))
-            .mix(const P(-.18, .96, -.12), ease(.17, .335, t))
-            .mix(rest, ease(.30, .50, t))
-            .unit;
-    if (jumpFeint) {
-      final axis = (contact - strike).unit;
-      final brush = jumpClear
-          ? const P(-.42, .85, .25)
-          : const P(.26, .91, .32);
-      final control =
-          amplitude *
-          ease(-min(.30, beat), -min(.14, beat * .48), t) *
-          (1 - ease(.14, .37, t));
-      final path = const P(.42, -.84, .33)
-          .mix(axis, ease(-.115, 0, t))
-          .mix(brush, ease(0, jumpClear ? .075 : .155, t));
-      shaft = shaft.mix(path, control).unit;
-    }
-  }
-  if (slicing) {
-    final bluff = ease(-.25, -.105, t) * (1 - ease(-.050, 0, t));
-    shaft = shaft.mix(P(-.69 * brushSide, -.64, .39), bluff).unit;
-    final brush = ease(0, .068, t) * (1 - ease(.14, .36, t));
-    final rollOver = ease(.035, .18, t);
-    shaft = shaft
-        .mix(P(-.74 * brushSide, .69, .24 - .83 * rollOver), brush)
-        .unit;
-  } else if (punch || noLook) {
-    final showDrop = ease(-.30, -.15, t) * (1 - ease(-.08, 0, t));
-    final finish = ease(0, .065, t) * (1 - ease(.12, .32, t));
-    shaft = shaft
-        .mix(P(-.45 * slice, -.24, .86), showDrop)
-        .mix(punch ? const P(.08, .82, .57) : P(.45 * slice, .87, -.22), finish)
-        .unit;
-  }
-  if (forehandLift) {
-    shaft = rest.mix((pickup - wrist).unit, guideWeight).unit;
-  } else if (underhand) {
-    // Sweep outside the body on the way down instead of reversing the
-    // shaft through the hand as the face drops below knee height.
-    final sideArc = reverse ? const P(-1, 0, 0) : const P(1, 0, 0);
-    final arc = 4 * guideWeight * (1 - guideWeight);
-    final target = guidedAxis ?? rest;
-    shaft =
-        (rest.mix(target, guideWeight) +
-                sideArc * (arc * .55 * ease(.0, .85, -rest.dot(target))))
-            .unit;
-  } else if (lift > 0) {
-    shaft = shaft.mix((pickup - wrist).unit, lift).unit;
-  }
-  if (deceptive) {
-    final sign = reverse ? -1.0 : 1.0;
-    final cocked = rear
-        ? const P(.32, -.74, .57)
-        : P(.52 * sign, -.68, high ? .45 : -.42);
-    final offered = highDrop
-        ? P(.44 * sign, .60, .57)
-        : rear
-        ? const P(-.44, -.10, .89)
-        : P(.42 * sign, .78, high ? .45 : -.27);
-    final checked = highDrop
-        ? P(.75 * sign, .39, .13)
-        : rear
-        ? const P(-.22, -.39, .89)
-        : P(.78 * sign, .42, high ? .32 : -.39);
-    final reloaded = rear
-        ? const P(-.12, -.68, .73)
-        : P(.82 * sign, -.25, high ? .38 : -.54);
-    final first = soft
-        ? cocked
-              .mix(
-                offered,
-                highDrop ? ease(.07, .32, phase) : ease(.25, .46, phase),
-              )
-              .mix(checked, check)
-        : offered.mix(reloaded, reload);
-    final axis = (contact - strike).unit;
-    final exit = highDrop
-        ? P(.24 * sign, .9, -.24)
-        : rear
-        ? const P(-.56, .78, .18)
-        : soft
-        ? axis + const P(0, .12, -.04)
-        : reverse
-        ? const P(-.52, .65, .56)
-        : P(-.36, .68, high ? -.64 : .85);
-    shaft = shaft
-        .mix(
-          first
-              .mix(axis, releaseBeat)
-              .mix(
-                exit,
-                ease(
-                  0,
-                  highDrop
-                      ? .22
-                      : soft
-                      ? .13
-                      : .068,
-                  time,
-                ),
-              )
-              .unit,
-          disguise,
-        )
-        .unit;
-  }
+  var shaft = rest;
   if (serviceAxis != null) shaft = rest.mix(serviceAxis, serving).unit;
-  if (recoil > 0) shaft = (shaft + const P(0, -.033, .026) * recoil).unit;
-  if (cheer > 0) {
-    shaft = shaft.mix(const P(.59, .62, -.51), cheer).unit;
-  }
-  if (reverse || blockingSmash) {
-    if (shaft.length < .5) shaft = (wrist - elbow).unit;
-    // Keep the grip aligned throughout both beats. Use the elbow for
-    // a close feed and reserve full extension for a distant contact.
-    final extension = rear
-        ? max(
-            .92 * disguise * (1 - releaseBeat),
-            (.92 + .08 * ease(.50, .86, delta.length)) *
-                ease(-.26, -.12, t) *
-                (1 - ease(.064, .185, t)),
-          )
-        : 0.0;
-    (elbow, wrist, shaft) = _fitGrip(shoulder, elbow, wrist, shaft, extension);
-  }
+  if (cheer > 0) shaft = shaft.mix(const P(.59, .62, -.51), cheer).unit;
   if (stand > 0) shaft = shaft.mix(const P(.08, .91, -.40), stand).unit;
-  final tip = wrist + shaft * gripToCenter;
-  final normal = const P(
-    .34,
-    1,
-    .14,
-  ).mix(P(0, 1, soft ? .22 : .22 + .34 * ease(-.055, .025, t)), serving);
-  final openFace = P(0, .52 + .42 * ease(0, .16, t), 1);
-  final cut = slicing ? ease(-.08, 0, t) * (1 - ease(.06, .25, t)) : 0.0;
-  // Rotate the string bed from edge-on to square, then turn it over.
-  final face = smash
-      ? normal
-            .mix(const P(1, .08, 0), ease(-.34, -.12, t))
-            .mix(const P(0, 1, -.32), ease(-.046, 0, t))
-            .mix(const P(-.78, .12, -.61), ease(0, .077, t))
-            .mix(normal, ease(.16, .48, t))
-      : normal;
-  // Use the shaft's side view to orient the string bed through the lift.
-  // A fixed normal can become parallel to the shaft and flip the rim.
-  final guideFace = forehandLift
-      ? P(.12, shaft.z, -shaft.y)
-      : P(0, 1, parry ? .32 : .87);
-  final stringFace = face
+  var stringFace = const P(.34, 1, .14)
+      .mix(P(0, 1, soft ? .22 : .22 + .34 * ease(-.055, .025, t)), serving)
       .mix(const P(.56, .85, .04).mix(const P(.21, .85, .48), defense), guard)
-      .mix(const P(.28, .90, .34), receiving)
-      .mix(openFace, lift)
-      .mix(guideFace, guideWeight)
-      .mix(P(.84 * brushSide, .72, .09), cut);
+      .mix(const P(.28, .90, .34), receiving);
+  // A stroke is one movement: out of the guard, back, through the shuttle at
+  // full speed and on into the guard again.
+  RacketArm? stroke;
+  var nudge = const P(0, 0);
+  if (!serve &&
+      stand == 0 &&
+      t < _rest &&
+      (held > 0 || t > -max(preparationTime, beat))) {
+    final blow = _Blow(
+      shot: shot,
+      contact: contact,
+      high: high,
+      reverse: reverse,
+      parry: parry,
+      power: power,
+      slice: slice,
+      brush: brushSide,
+      beat: beat,
+      jumpClear: jumpClear,
+    );
+    if (mesh == null && time == 0) {
+      stroke = blow.meet(shoulder);
+    } else {
+      final met = pose(
+        blue: blue,
+        time: 0,
+        contact: contact,
+        level: height,
+        shot: shot,
+        velocity: velocity,
+        step: step,
+        clock: clock,
+        backhand: backhand,
+        blockingSmash: blockingSmash,
+        jumpWeight: jumpWeight,
+        slice: slice,
+        reverseSlice: reverseSlice,
+        beat: beat,
+        jumpClear: jumpClear,
+        buildMesh: false,
+      );
+      final guarded = RacketArm(
+        (elbow - shoulder).unit,
+        (wrist - elbow).unit,
+        shaft,
+      ).facing(stringFace);
+      stroke = _flow(
+        _moments(
+          blow,
+          met._arm!.yaw(-met._turn),
+          blow.way.yaw(-met._turn),
+          guarded.yaw(strokeTurn + bluffTurn - turn),
+        ),
+        t,
+      ).yaw(turn).natural;
+      if (cheer > 0) stroke = stroke.mix(guarded, cheer).unit;
+      // A shuttle that is missed stays missed.
+      final off = contact - met.tip;
+      nudge =
+          off *
+          (min(1, .3 / max(.3, off.length)) *
+              ease(-.22, -.01, t) *
+              (1 - ease(.03, .24, t)));
+      if (held > 0) stroke = stroke.mix(carried!.arm, held).unit.natural;
+    }
+    if (recoil > 0) {
+      stroke = RacketArm(
+        stroke.upper,
+        stroke.fore,
+        (stroke.shaft + const P(0, -.05, .03) * recoil).unit,
+        stroke.face,
+      );
+    }
+    elbow = stroke.elbow(shoulder);
+    wrist = stroke.grip(shoulder);
+    shaft = stroke.shaft;
+    stringFace = stroke.normal;
+  }
+  final tip = wrist + shaft * gripToCenter;
   mesh?.arm(
     shoulder,
     elbow,
@@ -1506,32 +1131,15 @@ Motion pose({
   );
   mesh?.racket(wrist, tip, stringFace);
   if (serve && t < 0) mesh?.heldShuttle(serviceCork(t) * (1 / tall));
-  if (tall == 1) return Motion(body, wrist, tip, feet, head);
-  // The strings still meet the cork where the match says they do.
-  final near = farewell != null || stand > 0 || serve
-      ? 0.0
-      : ease(-.22, -.01, t) * (1 - ease(.03, .24, t));
-  var nudge = const P(0, 0);
-  if (near > 0) {
-    final met = pose(
-      blue: blue,
-      time: 0,
-      contact: contact,
-      level: height,
-      shot: shot,
-      velocity: velocity,
-      step: step,
-      clock: clock,
-      backhand: backhand,
-      blockingSmash: blockingSmash,
-      jumpWeight: jumpWeight,
-      slice: slice,
-      reverseSlice: reverseSlice,
-      beat: beat,
-      jumpClear: jumpClear,
-      buildMesh: false,
-    );
-    nudge = (asked - met.tip * tall) * near;
-  }
-  return _grown(Motion(body, wrist, tip, feet, head), tall, nudge);
+  final motion = Motion(body, wrist, tip, feet, head)
+    .._arm =
+        stroke ??
+        RacketArm((elbow - shoulder).unit, (wrist - elbow).unit, shaft)
+    .._turn = turn
+    .._lean = lean
+    .._hips = hips;
+  // Whoever is taller or shorter than the standard athlete still meets the
+  // cork where the match says they do.
+  if (tall == 1 && nudge.length < 1e-6) return motion;
+  return _grown(motion, tall, nudge * tall);
 }
