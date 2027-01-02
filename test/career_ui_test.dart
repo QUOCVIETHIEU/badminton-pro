@@ -182,7 +182,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: page);
     }
     expect(find.text('Beard'), findsNothing);
-    // Every part can be looked at while every move is shown.
+    // Every part can be looked at.
     for (final part in const [
       'Head',
       'Chest',
@@ -194,16 +194,44 @@ void main() {
       await tester.tap(find.text(part));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    for (final move in const ['Walk', 'Run', 'Hit', 'Save', 'Smash']) {
-      await tester.tap(find.text(move));
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
+    // The board holds every move of the match, in this very page.
+    await tester.tap(find.text('Motion'));
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final (kind, moves) in const [
+      (
+        'Footwork',
+        ['Ready', 'Walk', 'Run', 'Side step', 'Split step', 'Leave it'],
+      ),
+      (
+        'Strokes',
+        ['Clear', 'Drop', 'Smash', 'Save', 'Block', 'Serve', 'Receive'],
+      ),
+      ('Tricks', ['Two-beat clear', 'Smash feint', 'Jump slice']),
+      ('Celebration', ['Handshake', 'Victory']),
+    ]) {
+      await tester.tap(find.text(kind));
+      await tester.pump(const Duration(milliseconds: 100));
+      for (final move in moves) {
+        await tester.tap(find.text(move));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(tester.takeException(), isNull, reason: move);
+        expect(tester.hasRunningAnimations, isTrue, reason: move);
       }
-      expect(tester.takeException(), isNull, reason: move);
-      expect(tester.hasRunningAnimations, isTrue, reason: move);
     }
+    // Played by itself it goes on to the next move.
+    await tester.tap(find.text('Play all'));
+    await tester.pump();
+    expect(find.text('Ready'), findsOneWidget);
+    for (var i = 0; i < 460; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Net drop'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    expect(find.text('Play all'), findsNothing);
     // At rest again nothing is drawn anew.
-    await tester.tap(find.text('Stand'));
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

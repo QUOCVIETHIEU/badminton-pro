@@ -294,6 +294,25 @@ enum _Trick {
   final String label;
 }
 
+/// How a player who lets the shuttle go turns the head after it, [dt] later.
+({double yaw, double pitch}) _watching(
+  P shuttle,
+  double yaw,
+  double pitch,
+  double dt,
+) {
+  final toCork = shuttle - const P(0, 0, 1.58);
+  // Keep looking over the same shoulder as a deep clear passes overhead.
+  final turn = toCork.y < 0 && toCork.x.abs() < .25
+      ? (yaw < 0 ? -1.0 : 1.0) * 1.68
+      : atan2(-toCork.x, toCork.y).clamp(-1.68, 1.68);
+  final nod = atan2(toCork.z, toCork.flat.length).clamp(-.62, .72);
+  return (
+    yaw: yaw + (turn - yaw).clamp(-7 * dt, 7 * dt),
+    pitch: pitch + (nod - pitch).clamp(-5 * dt, 5 * dt),
+  );
+}
+
 class Match {
   final void Function(SoundCue) sound;
   Match(this.sound, {Random? random}) : rng = random ?? Random() {
@@ -327,15 +346,14 @@ class Match {
   void _watchOut(double dt) {
     if (_leaveAt == null) return;
     final watcher = receiver ?? cpu;
-    final toCork =
-        watcher.localOffset(ball - watcher.pos) - const P(0, 0, 1.58);
-    // Keep looking over the same shoulder as a deep clear passes overhead.
-    final yaw = toCork.y < 0 && toCork.x.abs() < .25
-        ? (_watchYaw < 0 ? -1.0 : 1.0) * 1.68
-        : atan2(-toCork.x, toCork.y).clamp(-1.68, 1.68);
-    final pitch = atan2(toCork.z, toCork.flat.length).clamp(-.62, .72);
-    _watchYaw += (yaw - _watchYaw).clamp(-7 * dt, 7 * dt);
-    _watchPitch += (pitch - _watchPitch).clamp(-5 * dt, 5 * dt);
+    final look = _watching(
+      watcher.localOffset(ball - watcher.pos),
+      _watchYaw,
+      _watchPitch,
+      dt,
+    );
+    _watchYaw = look.yaw;
+    _watchPitch = look.pitch;
   }
 
   final me = Player(1), cpu = Player(-1);

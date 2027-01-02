@@ -17,6 +17,7 @@ import 'dart:typed_data';
 import 'dye.dart';
 import 'model.dart';
 import 'motion.dart';
+import 'motion.dart' as motions show pose;
 import 'nations.dart';
 import 'camera.dart';
 import 'flight.dart';

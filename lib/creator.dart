@@ -108,7 +108,10 @@ class _CreatorState extends State<_Creator>
   /// makes up a new look.
   bool touched = false;
   late Look look = _thrown();
-  late final _Actor actor = _Actor(this);
+  late final _Actor actor = _Actor(this)..acting.addListener(_moved);
+
+  /// The kind of moves on the board; null while the form is there.
+  _Deed? board;
   late Outfit club = _club(nation);
 
   @override
@@ -181,10 +184,42 @@ class _CreatorState extends State<_Creator>
 
   void _open(int to) => setState(() {
     page = to;
+    board = null;
+    actor.reel = false;
     // Close to what the page is about.
     actor.play(_Move.stand);
     actor.look(to > 1 ? _Sight.head : _Sight.full);
     _PartPictures.forget();
+  });
+
+  /// The board goes along with what the player shows.
+  void _moved() {
+    if (mounted && board != null) {
+      setState(() => board = actor.act.kind ?? board);
+    }
+  }
+
+  /// Has the player move, with the board of every move in place of the form,
+  /// or stand still again.
+  void _motion() {
+    naming.unfocus();
+    if (board != null) return _open(page);
+    setState(() {
+      board = _Deed.footwork;
+      _PartPictures.forget();
+      if (actor.sight != _Sight.full) actor.look(_Sight.full);
+      _playAll();
+    });
+  }
+
+  void _playAll() {
+    actor.reel = true;
+    actor.play(_Deed.values.first.moves.first);
+  }
+
+  void _show(_Move move) => setState(() {
+    actor.reel = false;
+    actor.play(move);
   });
 
   void _begin() {
@@ -230,6 +265,7 @@ class _CreatorState extends State<_Creator>
           ],
         );
       }
+      if (board case final kind?) return _board(kind, gap, short);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -264,6 +300,90 @@ class _CreatorState extends State<_Creator>
       );
     },
   );
+
+  /// Every move of the match by kind, each a picture of this very player.
+  Widget _board(_Deed kind, double gap, bool short) {
+    final moves = kind.moves;
+    final columns = (moves.length / 2).ceil();
+    final rows = moves.length > 3 ? 2 : 1;
+    final across = rows == 1 ? moves.length : columns;
+    final who = (look: look, woman: ladies, outfit: club);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: short ? 38 : 46,
+          child: _Segments(
+            [for (final k in _Deed.values) (k.label, k.icon)],
+            kind.index,
+            (i) {
+              _PartPictures.forget();
+              _show(_Deed.values[i].moves.first);
+            },
+          ),
+        ),
+        SizedBox(height: gap),
+        Expanded(
+          child: Column(
+            spacing: 6,
+            children: [
+              for (int r = 0; r < rows; r++)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      for (int i = r * across; i < (r + 1) * across; i++)
+                        Expanded(
+                          child: i < moves.length
+                              ? _PictureTile(
+                                  key: ValueKey(('board', moves[i])),
+                                  name: _say(moves[i].label),
+                                  chosen: actor.act == moves[i],
+                                  onTap: () => _show(moves[i]),
+                                  picture: _MovePainter(
+                                    moves[i],
+                                    who,
+                                    left,
+                                    MediaQuery.devicePixelRatioOf(context),
+                                  ),
+                                )
+                              : const SizedBox(),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SizedBox(height: gap),
+        SizedBox(
+          height: short ? 38 : 46,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: _StageAction(
+                  'Play all',
+                  Icons.play_circle_fill_rounded,
+                  on: actor.reel,
+                  () => setState(_playAll),
+                ),
+              ),
+              Expanded(
+                child: _StageAction(
+                  'Close',
+                  Icons.close_rounded,
+                  () => _open(page),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _nameField(bool short) => _Field(
     child: Row(
@@ -541,10 +661,13 @@ class _CreatorState extends State<_Creator>
     ],
   );
 
-  Widget _tile(_Trait p, int i) => _PartTile(
-    part: p,
-    look: p.on(look, i),
-    woman: ladies,
+  Widget _tile(_Trait p, int i) => _PictureTile(
+    picture: _PartPainter(
+      p,
+      p.on(look, i),
+      ladies,
+      MediaQuery.devicePixelRatioOf(context),
+    ),
     name: _partName(p, p.choices[i].name),
     chosen: p.of(look) == i,
     onTap: () => _wear(p.on(look, i)),
@@ -627,29 +750,20 @@ class _CreatorState extends State<_Creator>
     ),
   );
 
-  /// The player between two rows of buttons: the parts to look at on the
-  /// left, what to show on the right.
+  /// The player beside one column of buttons: the parts to look at, and the
+  /// switch that has them move or stand still.
   Widget _stage() => LayoutBuilder(
     builder: (context, c) {
       const edge = 7.0;
-      final gap = c.maxHeight < 260 ? 4.0 : 5.0;
-      final keys = _Sight.values.length;
-      final tall = ((c.maxHeight - 2 * edge - gap * (keys - 1)) / keys).clamp(
-        24.0,
-        64.0,
-      );
-      final wide = (tall * 1.7).clamp(60.0, 92.0);
-      Widget rail(List<Widget> keys) => SizedBox(
-        width: wide,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: gap,
-          children: [
-            for (final key in keys)
-              SizedBox(width: wide, height: tall, child: key),
-          ],
-        ),
-      );
+      final gap = c.maxHeight < 260 ? 5.0 : 7.0;
+      // The parts to look at, and the switch for the moves under them.
+      final keys = _Sight.values.length + 1;
+      // Small beside the player, who is what the page is about.
+      final tall = ((c.maxHeight - 2 * edge - gap * (keys - 1)) / keys * .88)
+          .clamp(24.0, 42.0);
+      final wide = (tall * 1.95).clamp(60.0, 76.0);
+      Widget fitted(Widget key) =>
+          SizedBox(width: wide, height: tall, child: key);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -681,34 +795,34 @@ class _CreatorState extends State<_Creator>
             ),
           ),
           Positioned(
-            left: edge,
-            top: 0,
-            bottom: 0,
-            child: rail([
-              for (final s in _Sight.values)
-                _StageKey(
-                  key: ValueKey(s),
-                  label: _say(s.label),
-                  figure: _Sign.values.byName(s.name),
-                  on: actor.sight == s,
-                  onTap: () => setState(() => actor.look(s)),
-                ),
-            ]),
-          ),
-          Positioned(
             right: edge,
             top: 0,
             bottom: 0,
-            child: rail([
-              for (final a in _Move.values)
-                _StageKey(
-                  key: ValueKey(a),
-                  label: _say(a.label),
-                  figure: _Sign.values.byName(a.name),
-                  on: actor.act == a,
-                  onTap: () => setState(() => actor.play(a)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: gap,
+              children: [
+                for (final s in _Sight.values)
+                  fitted(
+                    _StageKey(
+                      key: ValueKey(s),
+                      label: _say(s.label),
+                      figure: _Sign.values.byName(s.name),
+                      on: actor.sight == s,
+                      onTap: () => setState(() => actor.look(s)),
+                    ),
+                  ),
+                fitted(
+                  _StageKey(
+                    key: const ValueKey('motion'),
+                    label: _say('Motion'),
+                    figure: _Sign.motion,
+                    on: board != null,
+                    onTap: _motion,
+                  ),
                 ),
-            ]),
+              ],
+            ),
           ),
         ],
       );
@@ -741,7 +855,7 @@ class _CreatorState extends State<_Creator>
             ),
           ),
           const SizedBox(width: 10),
-          _DiceButton(_roll),
+          _StageAction('Random', Icons.casino_rounded, _roll),
           const SizedBox(width: 9),
         ],
       ),
@@ -820,26 +934,34 @@ class _Said extends StatelessWidget {
   );
 }
 
-/// Throws the dice for a whole new look.
-class _DiceButton extends StatelessWidget {
-  const _DiceButton(this.onTap);
+/// A cut plate with a sign before its word.
+class _StageAction extends StatelessWidget {
+  const _StageAction(this.label, this.icon, this.onTap, {this.on = false});
+  final String label;
+  final IconData icon;
   final VoidCallback onTap;
+  final bool on;
   @override
   Widget build(BuildContext context) => Material(
-    shape: _cut.copyWith(side: const BorderSide(color: _aqua, width: 1.3)),
-    color: const Color(0xee0d2a45),
+    shape: _cut.copyWith(
+      side: BorderSide(color: on ? lime : _aqua, width: 1.3),
+    ),
+    color: on ? const Color(0xff21402f) : const Color(0xee0d2a45),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 20, 10),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.casino_rounded, size: 20, color: _aqua),
-            const SizedBox(width: 8),
-            Text(_say('Random'), style: _sport(15)),
-          ],
+        padding: const EdgeInsets.fromLTRB(16, 7, 20, 7),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: on ? lime : _aqua),
+              const SizedBox(width: 8),
+              Text(_say(label), style: _sport(15, on ? lime : _ice)),
+            ],
+          ),
         ),
       ),
     ),
@@ -881,19 +1003,17 @@ class _PartTab extends StatelessWidget {
   );
 }
 
-/// One choice of a part: the player wearing it, and its name.
-class _PartTile extends StatelessWidget {
-  const _PartTile({
-    required this.part,
-    required this.look,
-    required this.woman,
+/// One choice: a picture of the player with it, and its name.
+class _PictureTile extends StatelessWidget {
+  const _PictureTile({
+    super.key,
+    required this.picture,
     required this.name,
     required this.chosen,
     required this.onTap,
   });
-  final _Trait part;
-  final Look look;
-  final bool woman, chosen;
+  final CustomPainter picture;
+  final bool chosen;
   final String name;
   final VoidCallback onTap;
 
@@ -918,16 +1038,7 @@ class _PartTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _PartPainter(
-                    part,
-                    look,
-                    woman,
-                    MediaQuery.devicePixelRatioOf(context),
-                  ),
-                ),
-              ),
+              child: RepaintBoundary(child: CustomPaint(painter: picture)),
             ),
             ColoredBox(
               color: chosen ? lime : const Color(0xff0b1f35),
@@ -986,6 +1097,34 @@ abstract final class _PartPictures {
       ..scheduleFrame();
   }
 
+  /// Draws the picture kept under [key] on its lit ground, once it is made.
+  static void paint(
+    Canvas canvas,
+    Size size,
+    Object key,
+    double sharp,
+    void Function(Canvas) draw,
+  ) {
+    if (size.isEmpty) return;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          const [Color(0xff2b587f), Color(0xff12304c)],
+        ),
+    );
+    final image = of(key, () => _CasePainter._picture(size, sharp, draw));
+    if (image == null) return;
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width + .0, image.height + .0),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+
   /// Leaves out what is no longer waited for.
   static void forget() => _wanted.clear();
 
@@ -1007,32 +1146,13 @@ class _PartPainter extends CustomPainter {
   final double sharp;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(0, size.height),
-          const [Color(0xff2b587f), Color(0xff12304c)],
-        ),
-    );
-    final image = _PartPictures.of((
-      part.view,
-      look.id,
-      woman,
-      size,
-      sharp,
-    ), () => _CasePainter._picture(size, sharp, (c) => _draw(c, size)));
-    if (image == null) return;
-    canvas.drawImageRect(
-      image,
-      Offset.zero & Size(image.width + .0, image.height + .0),
-      Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.low,
-    );
-  }
+  void paint(Canvas canvas, Size size) => _PartPictures.paint(
+    canvas,
+    size,
+    (part.view, look.id, woman, size, sharp),
+    sharp,
+    (c) => _draw(c, size),
+  );
 
   void _draw(Canvas c, Size size) {
     final view = part.view, whole = view == _View.figure;
@@ -1141,12 +1261,39 @@ Chest|Thân trên
 Back|Sau lưng
 Arms|Cánh tay
 Legs|Đôi chân
-Stand|Đứng
 Walk|Đi bộ
 Run|Chạy
-Hit|Đánh cầu
 Save|Cứu cầu
 Smash|Đập cầu
+Motion|Chuyển động
+Play all|Phát tất cả
+Footwork|Di chuyển
+Strokes|Đánh cầu
+Tricks|Trickshot
+Celebration|Ăn mừng
+Ready|Thủ thế
+Side step|Di ngang
+Move back|Lùi sau
+Split step|Nhún tách chân
+Leave it|Bỏ cầu
+Clear|Phông cầu
+Drop|Bỏ nhỏ
+Net drop|Bỏ nhỏ lưới
+Drive|Tạt cầu
+Backhand|Trái tay
+Block|Đỡ cầu
+Serve|Giao cầu
+Receive|Đỡ giao cầu
+Two-beat clear|Phông 2 nhịp
+Two-beat drop|Bỏ nhỏ 2 nhịp
+Smash feint|Giả đập 2 nhịp
+Jump slice|Cắt cầu
+Reverse slice|Cắt ngược
+Punch clear|Phông nhanh
+No-look drive|Tạt không nhìn
+Celebrate|Ăn mừng
+Handshake|Bắt tay
+Victory|Chào khán giả
 Type|Kiểu mặt
 Shape|Dáng mặt
 Eyes|Mắt
